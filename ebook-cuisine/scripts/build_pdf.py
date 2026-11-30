@@ -7,6 +7,7 @@ Chaîne : Markdown -> HTML (gabarit Jinja2 + CSS) -> PDF (Chrome sans fenêtre)
          -> aperçus PNG de chaque page (pdftoppm) pour le contrôle visuel.
 Aucun package à installer : markdown, jinja2, Chrome et pdftoppm sont déjà présents.
 """
+import re
 import shutil
 import subprocess
 import sys
@@ -19,12 +20,21 @@ RACINE = Path(__file__).resolve().parents[1]
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
 
 
+def inserer_svg(html):
+    """Insère les schémas SVG dans la page (au lieu de <img>) pour qu'ils utilisent les polices du livre."""
+    def rempl(m):
+        f = RACINE / m.group(1)
+        return f.read_text(encoding="utf-8") if f.exists() else m.group(0)
+    return re.sub(r'<img[^>]*src="\.\./(illustrations/svg/[^"]+\.svg)"[^>]*/?>', rempl, html)
+
+
 def construire(sortie: Path, chapitres: list[Path], titre="Ma cuisine de A à Z"):
     md = markdown.Markdown(extensions=["tables", "attr_list", "md_in_html", "toc"])
     contenu = "\n".join(md.reset().convert(c.read_text(encoding="utf-8")) for c in chapitres)
     css = (RACINE / "maquette/styles/livre.css").read_text(encoding="utf-8")
     gabarit = Template((RACINE / "maquette/gabarits/livre.html.j2").read_text(encoding="utf-8"))
     html = gabarit.render(titre=titre, css=css, contenu=contenu)
+    html = inserer_svg(html)
 
     # le HTML est écrit à la racine pour que les chemins d'images relatifs fonctionnent
     html_path = RACINE / "export" / (sortie.stem + ".html")
