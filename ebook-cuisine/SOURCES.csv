@@ -1,0 +1,2 @@
+id,chapitre,affirmation_soutenue,titre,organisme_auteur,url,date_publication_edition,date_consultation,type_source,niveau_confiance,limites,statut
+S-000,00,"EXEMPLE DE LIGNE — à supprimer","Titre du document","Organisme","https://exemple.invalid","AAAA-MM-JJ","AAAA-MM-JJ","A-officielle|B-guide-technique|C-fabricant|D-metier|E-blog-forum","élevé|moyen|faible","Ce que la source NE couvre PAS","vérifié|corroboration nécessaire|à vérifier|rejeté"
