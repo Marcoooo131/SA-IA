@@ -1,192 +1,114 @@
 # Plan de livre — « Ma cuisine de A à Z »
 
-> Statut : **PROPOSITION v0.1 — en attente de validation**
-> Sous-titre de travail : *Concevoir, choisir, installer et entretenir sa cuisine soi-même*
+> Statut : **v1.0 — plan fusionné, en attente de validation de Marco** (30/11/2026)
+> Sous-titre : *Concevoir sa cuisine comme un cuisiniste*
 > Hypothèses : France, logement existant, cuisine domestique, lecteur débutant, lecture à l'écran (A4).
+> Origine : fusion du plan v0.1 de ce dépôt et de la V2 rédigée dans la conversation Claude (11 parties, 35 chapitres, 4 projets, 21 fiches). La V2 sert de **brouillon de départ** : chaque chapitre repasse par le cycle recherche → rédaction → schémas → QA → validation avant d'être marqué terminé.
 
 ## Gabarit commun à chaque chapitre
 
-1. **Objectifs** — ce que le lecteur saura faire à la fin (3 à 5 points)
-2. **Pourquoi ça compte** — l'enjeu concret, en quelques lignes
-3. **Vocabulaire** — termes expliqués dès leur première apparition
-4. **Explication** — le principe, illustré par un schéma
-5. **Méthode pas à pas** — étapes numérotées
-6. **Cas pratique** — exemple chiffré, toujours marqué « EXEMPLE »
+1. **Objectifs** : ce que le lecteur saura faire (3 à 5 points), avec la liste « Dans ce chapitre »
+2. **Pourquoi ça compte** : l'enjeu concret, en quelques lignes
+3. **Vocabulaire** : termes expliqués à leur première apparition (renvoi au glossaire)
+4. **Explication** : le principe, illustré par un schéma
+5. **Méthode pas à pas** : étapes numérotées, avec difficulté, durée et outils pour les procédures
+6. **Exemple concret** : cas chiffré, toujours marqué EXEMPLE (souvent le projet fil rouge)
 7. **Erreurs fréquentes**
-8. **Mini-checklist**
-9. **Sources et points à vérifier**
+8. **Conseils de cuisiniste**
+9. **Quand faire appel à un professionnel**
+10. **En résumé**
+11. **À faire avant de continuer** : mini-checklist et fiche à remplir
+12. **Sources et points à vérifier**
 
-### Encadrés normalisés (code couleur fixe)
+### Les 7 encadrés
 
 | Encadré | Rôle |
 |---|---|
-| **OBLIGATOIRE** | Exigence réglementaire ou normative, avec sa source |
-| **RECOMMANDÉ** | Bonne pratique, avec sa source |
-| **EXEMPLE** | Valeur ou cas illustratif, jamais universel |
-| **À VÉRIFIER** | Notice fabricant, mesure réelle ou règle locale à confirmer |
-| **STOP — PROFESSIONNEL** | Limite du « fait maison » (électricité, gaz, structure, amiante…) |
-| **ASTUCE** | Conseil de cuisiniste |
+| **CONSEIL DE CUISINISTE** | Le réflexe d'un professionnel (remplace « Astuce ») |
+| **ATTENTION À CETTE ERREUR** | Erreur fréquente, sa conséquence, comment l'éviter |
+| **EXEMPLE CONCRET** | Cas chiffré illustratif, jamais universel |
+| **À RETENIR** | L'essentiel du passage |
+| **À FAIRE AVANT DE CONTINUER** | Action et checklist de fin de chapitre |
+| **CE QUE DIT LA TECHNIQUE** | Norme, DTU, règle de l'art, avec sa source |
+| **FAITES APPEL À UN PROFESSIONNEL SI…** | Limite du « fait soi-même » (électricité, gaz, structure, amiante…) |
 
-Légende des visuels prévus : **[S]** schéma SVG original · **[P]** photo libre de droits (bord de page) · **[F]** fiche imprimable · **[T]** tableau
+### Les 6 étiquettes de fiabilité (sur chaque valeur ou règle)
+
+| Étiquette | Sens |
+|---|---|
+| **OBLIGATOIRE** | Exigée par un texte officiel ou une norme applicable, source citée |
+| **RECOMMANDÉ** | Bonne pratique d'un organisme, d'un DTU ou d'un guide technique, source citée |
+| **USAGE COURANT** | Habitude du métier, point de départ à adapter |
+| **SELON NOTICE** | Dépend du fabricant : la notice du modèle exact prime |
+| **EXEMPLE** | Valeur illustrative |
+| **À VÉRIFIER** | Source non confirmée, mesure réelle ou règle locale à contrôler |
+
+Légende des visuels : **[S]** schéma SVG original · **[P]** photo libre de droits en bord de page · **[F]** fiche imprimable · **[T]** tableau
 
 ---
 
 ## Ouverture
-
-- Couverture **[S/P]**
+- Couverture [S/P]
+- Présentation : à qui s'adresse le livre, ce que vous saurez faire, ce que le livre n'est pas
 - Mentions : avertissement sécurité, limites du guide, indépendance vis-à-vis des marques, date de mise à jour
-- Comment utiliser ce livre : parcours conseillé, lecture des encadrés et des cotes
+- Comment utiliser ce livre : trois parcours, les 7 encadrés, les 6 étiquettes, lecture des cotes
 - Sommaire cliquable
 
-## PARTIE 1 — Préparer son projet
+## PARTIE 1 — Comprendre son projet
+**Ch. 1 Avant de commencer** : pourquoi c'est plus complexe qu'il n'y paraît · étapes d'un projet · erreurs qui coûtent cher · esthétique ou fonctionnelle · le rôle du concepteur (le vôtre) · le matériel pour commencer · organiser son projet · [T] je fais / je délègue, tâche par tâche
+**Ch. 2 Définir ses besoins** : usage · ce qu'on range (inventaire appareils, vaisselle, provisions) · les personnes · location ou propriété, copropriété, délais, accessibilité · budget, style, priorités · du besoin au cahier des charges · [F] F1, F2 · exercice corrigé
+**Ch. 3 Construire son budget** : postes d'une cuisine · repères de prix publiés (datés) · économique / intermédiaire / premium · kit, à composer ou montée · comparer les devis · économies utiles et dangereuses · quantités et marges de coupe · calendrier de commande et délais · imprévus et réserve · garanties · [T] budget EXEMPLE
 
-### Ch. 1 — Définir ses besoins, son budget et ses contraintes
-- 1.1 Qui cuisine, combien de personnes, quelles habitudes
-- 1.2 Inventaire : appareils, vaisselle, provisions, besoins de rangement
-- 1.3 Contraintes : location ou propriété, copropriété, délais, accessibilité
-- 1.4 Les postes du budget, et pourquoi prévoir une réserve pour les imprévus
-- 1.5 Faire soi-même ou faire faire : grille de décision par tâche
-- Visuels : [S] carte des besoins · [F] questionnaire « ma cuisine idéale » · [T] grille « je fais / je délègue »
-- Encadrés : EXEMPLE répartition de budget · STOP — PROFESSIONNEL
-- Checklist : cahier des charges complet
+## PARTIE 2 — Mesurer et analyser sa pièce
+**Ch. 4 Prendre les mesures comme un professionnel** : outils · préparer le relevé · murs en trois points · hauteur, angles, diagonales (règle 3-4-5) · ouvertures et obstacles · poutres, coffrages, renfoncements · repérer les réseaux · niveau et aplomb · le sol (point haut) · vérifier ses mesures · relevé complet EXEMPLE · [S] 3 hauteurs, diagonales, faux niveau · [F] F3, F4
+**Ch. 5 Comprendre les contraintes de la pièce** : murs porteurs et cloisons · angles, portes, fenêtres · radiateurs, eau, évacuation · électricité et ventilation du logement · hauteur et circulation · amiante et plomb dans les logements anciens (repérage avant travaux) · ce qui bouge, ce qui ne bouge pas · [F] F6 · exercice corrigé
 
-### Ch. 2 — Relever les mesures de la pièce
-- 2.1 Outils de mesure et méthode
-- 2.2 Mesurer chaque mur à trois hauteurs ; vérifier l'équerrage (diagonales, règle du 3-4-5)
-- 2.3 Hauteur sous plafond, niveau du sol (faux niveau)
-- 2.4 Ouvertures : portes, fenêtres, allèges, sens d'ouverture
-- 2.5 Obstacles : radiateurs, tuyaux, compteurs, colonnes, coffrages, prises existantes
-- 2.6 Repérer les réseaux existants (eau, évacuation, électricité, gaz, ventilation)
-- 2.7 Photos annotées et croquis de relevé
-- Visuels : [S] mesure à 3 hauteurs · [S] diagonales/équerrage · [S] faux niveau du sol · [F] fiche de relevé
-- Encadrés : À VÉRIFIER (murs porteurs, présence d'amiante dans les logements anciens) · ASTUCE
-- Checklist : relevé complet avant de dessiner
+## PARTIE 3 — Concevoir l'implantation
+**Ch. 6 Les implantations** : lire les plans · linéaire, L, U, parallèle, G · îlot ou péninsule · petite, ouverte, sous pente · dimensions par implantation · tableau et arbre de choix · [S] vues de dessus
+**Ch. 7 L'ergonomie** : habituel / recommandé / obligatoire · triangle et zones (repère, pas règle) · circulation et dégagements, tiroirs et appareils ouverts · hauteurs de travail · placer four, réfrigérateur, lave-vaisselle · sécurité (plaque près d'une fenêtre, enfants, angles) · cuisine adaptée à chacun · exercice corrigé
+**Ch. 8 Concevoir autour des habitudes** : quatre zones dans l'ordre des gestes · stockage, préparation, cuisson, lavage · quatre profils de foyers
 
-## PARTIE 2 — Concevoir
+## PARTIE 4 — Les meubles et les dimensions
+**Ch. 9 Comprendre les modules** : trois familles · meuble bas pièce par pièce · façades · tableau des modules · pieds, plinthes, fileurs, joues · plan, crédence, finitions · quincaillerie · dimensions courantes · vérifier la fiche fabricant · [S] vue éclatée
+**Ch. 10 Construire son implantation avec les modules** : méthode du linéaire · angles · calcul des fileurs · murs irréguliers · tolérances (modules + fileurs + jeux = mur) · ne rien oublier · liste du projet fil rouge · [F] F8 · 3 exercices corrigés
+**Ch. 11 Les rangements** : tiroirs, portes, étagères, coulissants · objet par objet · angles · rangements inutiles · méthode personnalisée · exercice corrigé
 
-### Ch. 3 — Ergonomie, circulation et zones d'activité
-- 3.1 Les zones : stockage, lavage, préparation, cuisson, service
-- 3.2 Le triangle d'activité : un repère utile, pas une règle absolue
-- 3.3 Plans de travail entre les zones, hauteur de travail adaptée à la personne
-- 3.4 Passages et dégagements : portes, tiroirs, lave-vaisselle et four ouverts
-- 3.5 Sécurité : plaque près d'une fenêtre ou d'une porte, enfants, angles
-- Visuels : [S] flux des zones · [S] triangle · [S] dégagements avec tiroirs ouverts · [S] hauteurs de travail
-- Encadrés : RECOMMANDÉ (valeurs sourcées) · EXEMPLE
+## PARTIE 5 — Électroménager et équipements
+**Ch. 12 Choisir et positionner l'électroménager** : encastrable, intégrable, pose libre · lire une fiche et une cote d'encastrement · froid · plaque, four, micro-ondes · hotte (évacuation ou recyclage, hauteur selon notice) · ventilation des appareils encastrés · lave-vaisselle · autres appareils · éclairage et prises · acheter les appareils avant de figer le plan · [F] F10
+**Ch. 13 Évier, robinetterie et plomberie** : types et matériaux d'évier · robinet, douchette, filtration · arrivées, évacuation, siphon · fuites et accessibilité
 
-### Ch. 4 — Choisir son implantation
-- 4.1 Linéaire (I) · 4.2 En L · 4.3 En U · 4.4 Parallèle · 4.5 Îlot · 4.6 Péninsule
-- Pour chaque implantation : conditions d'usage, avantages, limites, pièges
-- 4.7 Tableau comparatif et arbre de décision
-- Visuels : [S] six vues de dessus · [S] arbre de décision
-- Cas pratiques : 3 pièces types (EXEMPLES)
+## PARTIE 6 — Matériaux et finitions
+**Ch. 14 Les matériaux des meubles** : fiche produit · particules, MDF, contreplaqué, massif · revêtements · laque et PVC · chants · synthèse · durée de vie
+**Ch. 15 Façades et quincaillerie** : familles de façades · finitions · couleurs · plate ou à cadre · poignées, gorge, pression · charnières (3 réglages) · coulisses (capacité selon fabricant) · fixations et pieds · gammes
+**Ch. 16 Les plans de travail** : dimensions · huit matériaux + solid surface · comparatif · poids et réparation · qui découpe, qui pose · [S] coupe
+**Ch. 17 Crédence, murs et sols** : rôle · matériaux · zones à protéger · peinture et panneaux · sols · cohérence
+**Ch. 18 Composer une cuisine harmonieuse** : couleurs, matières, lumière, détails · six compositions · erreurs de style
 
-### Ch. 5 — Les plans : plan coté, élévations, modules
-- 5.1 Lire et dessiner un plan : vue de dessus, élévation, coupe, orientation, échelle
-- 5.2 La trame des modules et les largeurs courantes (selon fabricant)
-- 5.3 Fileurs, joues, remplisseurs, plinthes : rôle et emplacement
-- 5.4 Gérer les angles (meubles d'angle, angles perdus)
-- 5.5 Tolérances : vérifier que modules + fileurs + jeux = longueur du mur
-- 5.6 Conflits d'ouverture et accès aux réseaux
-- 5.7 De l'esquisse au plan final (papier, appli gratuite, tableur)
-- Visuels : [S] trois vues d'une même cuisine · [S] fileur en angle · [S] calcul de longueur · [F] gabarit de plan quadrillé
-- Cas pratique : plan complet d'une cuisine en L (EXEMPLE)
+## PARTIE 7 — Plans techniques et chantier
+**Ch. 19 Réaliser les plans** : trois vues · échelle · dessiner pas à pas · élévations · plans par métier · symboles · papier ou logiciel · transmettre aux artisans · [F] gabarit quadrillé
+**Ch. 20 Électricité, éclairage et ventilation** : qui fait quoi · ce que demande la norme (pour planifier, pas pour câbler) · prises et sorties de câble · appareils · éclairage général, sous meubles, d'ambiance · ventilation du logement (ne jamais obstruer) · sécurité · [F] plan des réseaux
+**Ch. 21 Plomberie** : arrivées · évacuation, diamètre et pente (sourcés) · siphons et lave-vaisselle · étanchéité · limites
+**Ch. 22 Préparer le chantier** : ordre des travaux · couper les réseaux (gaz : professionnel) · dépose · déchets · murs et sols · protection et stockage · réception des colis · inventaire · espace de travail · [F] checklists préparation et livraison
 
-## PARTIE 3 — Choisir
+## PARTIE 8 — Tutoriel de montage
+**Ch. 23 Les outils** (+ équipements de protection) · **Ch. 24 Préparer les meubles** · **Ch. 25 Monter les meubles bas** (ligne de niveau, point haut, nivellement, liaison) · **Ch. 26 Monter les meubles hauts** (support mural, fixation selon le mur, rail ; STOP en cas de doute) · **Ch. 27 Installer les colonnes** · **Ch. 28 Installer le plan de travail** (découpes : outils, poussières de pierre et quartz de synthèse, protection) · **Ch. 29 Évier et robinetterie** (test de fuite) · **Ch. 30 Installer les appareils** (gaz : professionnel) · **Ch. 31 Façades et réglages** · **Ch. 32 Finitions** (plinthes, crédence, joints, contrôle final, [F] réception)
 
-### Ch. 6 — Meubles et quincaillerie
-- 6.1 Caissons : matériaux, épaisseurs, dos, chants
-- 6.2 Meubles bas, hauts, colonnes, meubles d'angle
-- 6.3 Façades : types, finitions, poignées ou sans poignée
-- 6.4 Charnières : types, réglages, amortisseurs
-- 6.5 Tiroirs et coulisses : capacité indiquée par le fabricant, sortie totale
-- 6.6 Pieds, plinthes, fixations murales et rails
-- Visuels : [S] vue éclatée d'un caisson · [S] 3 axes de réglage d'une charnière · [S] types de coulisses
-- Encadrés : À VÉRIFIER (charges et compatibilités selon la notice)
+## PARTIE 9 — Entretien, réparation et durabilité
+**Ch. 33 Entretenir sa cuisine** (produit par matériau, calendrier) · **Ch. 34 Réparer les problèmes courants** ([T] défaut → cause → solution sans danger) · **Ch. 35 Faire durer sa cuisine** (pièces de rechange, rénover sans tout changer)
 
-### Ch. 7 — Matériaux : plans de travail, crédences, sols, murs
-- 7.1 Plans de travail : stratifié, bois massif, compact, quartz de synthèse, céramique, pierre naturelle, inox, béton ciré
-- 7.2 Crédences : faïence, verre, stratifié, inox, peinture adaptée
-- 7.3 Sols et murs en cuisine : résistance à l'eau et entretien
-- 7.4 Grille de comparaison : chaleur, rayures, taches, eau, réparabilité, pose, coût relatif
-- Visuels : [T] grand comparatif · [S] coupe d'un plan de travail (support et revêtement) · [P] textures
-- Encadrés : à chaque matériau, ce que dit la fiche fabricant
+## PARTIE 10 — Cas pratiques (plans commentés)
+**P1** Petite cuisine d'appartement · **P2** Cuisine familiale en L (projet fil rouge) · **P3** Cuisine en U · **P4** Cuisine avec îlot
+Chacun : situation et dimensions · contraintes · cahier des charges · implantation et pourquoi · liste des meubles · électroménager et matériaux · plan et élévations · ordre de montage · budget EXEMPLE · erreurs évitées
 
-### Ch. 8 — Électroménager
-- 8.1 Encastrable ou pose libre
-- 8.2 Cotes d'encastrement : principe de lecture d'une notice
-- 8.3 Ventilation des appareils encastrés (four, réfrigérateur, micro-ondes)
-- 8.4 Hotte : évacuation ou recyclage, hauteur selon la notice, conduit
-- 8.5 Plaque : induction, vitrocéramique, gaz (raccordement réservé à un professionnel)
-- 8.6 Lave-vaisselle et évier : voisinage et raccordements
-- 8.7 Anticiper : acheter les appareils avant de figer le plan
-- Visuels : [S] lecture d'un schéma d'encastrement · [S] circulation d'air · [S] hotte en évacuation ou recyclage
-- Encadrés : STOP — PROFESSIONNEL (gaz) · À VÉRIFIER (notice du modèle exact)
-
-## PARTIE 4 — Préparer les réseaux
-
-### Ch. 9 — Eau, évacuation, électricité, éclairage, ventilation
-- 9.1 Cartographier les besoins par appareil
-- 9.2 Eau : vannes d'arrêt, flexibles, accès pour la maintenance
-- 9.3 Évacuation : siphon, pente, raccordement du lave-vaisselle (sources)
-- 9.4 Électricité : les principes des circuits spécialisés et des prises de cuisine, pour **planifier** et non pour câbler
-- 9.5 Éclairage : général, sous les meubles hauts, d'ambiance
-- 9.6 Ventilation du logement : ne jamais obstruer les entrées et bouches d'air
-- 9.7 Ce que je peux faire, ce qui revient à un professionnel ; contrôles non invasifs
-- Visuels : [S] carte des réseaux sur l'élévation · [S] zones d'éclairage · [F] plan de réseaux à remplir
-- Encadrés : OBLIGATOIRE (sources officielles uniquement) · STOP — PROFESSIONNEL (électricité, gaz)
-
-## PARTIE 5 — Réaliser
-
-### Ch. 10 — Préparer le chantier
-- 10.1 Planning et ordre général des travaux
-- 10.2 Réception et contrôle des colis
-- 10.3 Dépose de l'ancienne cuisine (couper l'eau et l'électricité, faire appel à un pro pour le gaz)
-- 10.4 Protections, déchets, déchetterie
-- 10.5 Outils indispensables ou utiles, équipements de protection
-- Visuels : [S] frise du chantier · [F] liste d'outils · [F] contrôle de réception
-
-### Ch. 11 — Monter et poser
-- 11.1 Tracer : ligne de niveau de référence, point haut du sol
-- 11.2 Assembler les caissons (selon notice)
-- 11.3 Poser les meubles bas : nivellement, alignement, liaison entre caissons
-- 11.4 Fixer les meubles hauts : choisir la fixation selon le mur (plein, creux, plaque de plâtre)
-- 11.5 Découpes : sécurité, poussières, outils
-- 11.6 Poser le plan de travail : découpes de l'évier et de la plaque, jonctions, chants
-- 11.7 Crédence, joints silicone, finitions
-- 11.8 Façades, réglages, plinthes
-- Visuels : [S] ligne de niveau · [S] nivellement par les pieds · [S] types de chevilles par mur · [S] séquence de pose · [S] étanchéité autour de l'évier
-- Encadrés : STOP (doute sur la tenue du mur) · ASTUCE
-
-### Ch. 12 — Contrôler, régler, dépanner
-- 12.1 Contrôles de réception : niveau, aplomb, alignement, jeux, fuites
-- 12.2 Essais : eau, évacuation, appareils (selon notice)
-- 12.3 Défauts courants et solutions sans danger
-- Visuels : [S] jeux entre façades · [T] défaut → cause → solution · [F] procès-verbal de réception
-
-## PARTIE 6 — Vivre avec sa cuisine
-
-### Ch. 13 — Entretien et petites réparations
-- 13.1 Nettoyage selon le matériau
-- 13.2 Prévention : humidité, chaleur, chocs
-- 13.3 Petites réparations : régler une charnière, reprendre un joint, remplacer une coulisse
-- Visuels : [T] produit par matériau · [F] calendrier d'entretien
-
-### Ch. 14 — Budget, achats, devis et checklist finale
-- 14.1 Établir le budget détaillé
-- 14.2 Comparer des devis : les points à examiner
-- 14.3 Calculer les quantités et les marges de coupe
-- 14.4 Calendrier de commande et délais
-- 14.5 La checklist maîtresse du projet
-- Visuels : [T] budget type (EXEMPLE) · [F] comparateur de devis · [F] checklist maîtresse
-
-## ANNEXES
-- A. Glossaire illustré
-- B. Fiches imprimables : relevé, plan quadrillé, réseaux, réception
-- C. Exemples de plans commentés (I, L, U)
-- D. Liste d'outils
-- E. Index des encadrés STOP — PROFESSIONNEL
-- F. Bibliographie et registre des sources
+## PARTIE 11 — Outils du lecteur
+- **21 fiches imprimables (F1–F21)** : projet, cahier des charges, budget, relevé, contraintes, élévation vierge, plan quadrillé, appareils, réseaux, devis, préparation chantier, livraison, réception, entretien, SAV…
+- Glossaire illustré
+- Dimensions de référence (chaque ligne étiquetée)
+- Liste d'outils
+- Index des encadrés « Faites appel à un professionnel si… »
+- Bibliographie et registre des sources (SOURCES.csv)
+- Conclusion : les 9 erreurs à garder en tête
 
 ---
 
-**Volume estimé** : 160 à 220 pages A4, environ 90 schémas originaux, 15 fiches imprimables.
+**Volume estimé** : 200 à 240 pages A4, environ 90 schémas originaux, 21 fiches, 11 photos de partie.
