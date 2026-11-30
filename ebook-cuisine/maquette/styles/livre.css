@@ -1,0 +1,26 @@
+/* Charte provisoire — « Ma cuisine de A à Z » (lecture écran, A4) */
+@page { size: A4; margin: 22mm 20mm 24mm 20mm; }
+:root {
+  --encre: #1F2A30; --accent: #D9692B; --sauge: #3E7C74; --creme: #F6F1EA;
+  --stop: #B3261E; --oblig: #1F4E79;
+}
+html { font-family: Inter, "DejaVu Sans", sans-serif; font-size: 11.5pt; line-height: 1.55; color: var(--encre); }
+h1 { font-size: 28pt; line-height: 1.1; margin: 0 0 6mm; letter-spacing: -0.02em; }
+h1 .num { display: block; font-size: 12pt; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; }
+h2 { font-size: 16pt; margin: 8mm 0 3mm; border-bottom: 3px solid var(--accent); padding-bottom: 1.5mm; break-after: avoid; }
+h3 { font-size: 12.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+figure { margin: 6mm 0; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; }
+figcaption { font-size: 9.5pt; color: var(--sauge); margin-top: 2mm; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; break-inside: avoid; }
+th, td { border: 1px solid #cfc7bb; padding: 2mm 3mm; text-align: left; vertical-align: top; }
+th { background: var(--creme); }
+.encadre { border-left: 6px solid; padding: 3mm 5mm; margin: 5mm 0; border-radius: 0 6px 6px 0; break-inside: avoid; }
+.encadre .titre { font-weight: 800; font-size: 9.5pt; letter-spacing: 0.12em; text-transform: uppercase; display: block; margin-bottom: 1mm; }
+.exemple { border-color: var(--sauge); background: #EAF2F0; }
+.astuce { border-color: var(--accent); background: #FBEDE4; }
+.stop { border-color: var(--stop); background: #FBE9E7; }
+.obligatoire { border-color: var(--oblig); background: #E8EEF5; }
+.averifier { border-color: #8A6D00; background: #FFF6D6; }
+.recommande { border-color: var(--sauge); background: #F1F6F5; }
