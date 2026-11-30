@@ -84,6 +84,9 @@ class Decouverte:
 
     def _parametres_action(self, wid: str) -> None:
         """Paramètres d'entrée d'une action CRM, lus dans sa définition (XAML)."""
+        if not wid:
+            self.p("        paramètres non lisibles (identifiant du processus absent)")
+            return
         try:
             xaml = self.gw._get(f"workflows({wid})", "Définition de l'action", {"$select": "xaml"}).get("xaml") or ""
         except Exception as ex:  # noqa: BLE001
@@ -101,7 +104,8 @@ class Decouverte:
 
     def lancer(self) -> list[str]:
         g = self.gw
-        self.p("DÉCOUVERTE DU CRM — noms techniques à reporter dans assistant.toml")
+        from . import __version__
+        self.p(f"DÉCOUVERTE DU CRM — noms techniques à reporter dans assistant.toml   (Assistant Movers {__version__})")
         self.p(f"Utilisateur connecté (WhoAmI) : OK")
         try:
             self.p(f"Version du CRM : {g._get('RetrieveVersion()', 'Version').get('Version', '?')}")
@@ -231,8 +235,8 @@ class Decouverte:
             for w in hits:
                 self.p(f"    « {w.get('name')} »  catégorie {w.get('category')}  à la demande = {w.get('ondemand')}  ({w.get('primaryentity')})"
                        + (f"  nom technique {w.get('uniquename')}" if w.get("uniquename") else ""))
-                if w.get("category") == 3:
-                    self._parametres_action(w["workflowid"])
+                if str(w.get("category")) == "3":
+                    self._parametres_action(w.get("workflowid") or "")
             if not hits:
                 self.p("    aucun processus trouvé : methode = \"win\" (action standard) ou \"assiste\".")
         except Exception as ex:  # noqa: BLE001
