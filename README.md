@@ -19,11 +19,6 @@ logement, la maquette 3D, l'audit de sécurité, la comparaison des offres et le
 > programmes, journal alimentaire (Open Food Facts), simulateur de poids, mensurations, photos privées, coach analytique,
 > bilans hebdomadaires et mensuels (PDF) ; local d'abord, synchronisation Supabase optionnelle (`…/SA-IA/bodytrack/`).
 
-> 🍳 **Ma cuisine de A à Z — l'Atelier** (React + TypeScript, distinct de l'application Movers) :
-> [`cuisine-premium/`](cuisine-premium/README.md) — plateforme d'accompagnement de projet cuisine, complément de l'ebook
-> [`ebook-cuisine/`](ebook-cuisine/README.md) : étapes personnalisables, budget prévu / réel avec alertes, tâches ;
-> local-first, schéma Supabase + RLS testé en CI (`…/SA-IA/cuisine/`).
-
 > 📈 **Prospection ERP BTP** (React + TypeScript, distinct de l'application Movers) :
 > [`prospection-erp/`](prospection-erp/README.md) — stratégie commerciale d'un ERP bâtiment à 15 € HT / mois : recherche d'artisans
 > et TPE du bâtiment dans les données publiques (filtre créations < 30 j / 3 / 6 / 12 mois), score /100 justifié avec niveau de confiance,
