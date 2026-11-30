@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/source-sans-3';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
+/* Charte « Ma cuisine de A à Z » (voir DESIGN_SYSTEM.md) */
+@theme {
+  --color-ink: #1e2528;
+  --color-terracotta: #d2603a;
+  --color-terracotta-dark: #b04a28;
+  --color-canard: #2e6e7e;
+  --color-sable: #f3eee6;
+  --color-sable-dark: #e6ddd0;
+  --color-pierre: #5f686b;
+  --color-ok: #4f7a3a;
+  --color-danger: #b3261e;
+  --color-ocre: #9a6a12;
+
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+html {
+  background: var(--color-sable);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.5;
+  min-height: 100dvh;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+:focus-visible {
+  outline: 3px solid var(--color-canard);
+  outline-offset: 2px;
+}
+input,
+select,
+textarea {
+  font-size: 16px; /* évite le zoom automatique sur mobile */
+}
