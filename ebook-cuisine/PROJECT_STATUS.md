@@ -1,8 +1,8 @@
 # État du projet
 
 **Mise à jour :** 2026-11-30
-**Phase actuelle :** Phase 1 — Plan fusionné, charte et prototype 3 pages livrés, en attente de validation de Marco
-**Prochain livrable :** Phase 2 (recherche et registre des sources), chapitre par chapitre
+**Phase actuelle :** Livre complet v3.0 généré (216 pages), en relecture par Marco
+**Prochain livrable :** Corrections de Marco, revérification chapitre par chapitre des sources « consulté (V2) »
 
 ## Roadmap
 
