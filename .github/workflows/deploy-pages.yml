@@ -73,14 +73,6 @@ jobs:
           npm test
           npm run build
           mkdir -p ../dist/prospection && cp -r dist/. ../dist/prospection/
-      # Ma cuisine de A à Z — l'Atelier (…/cuisine/) : plateforme cuisine Premium, local-first (aucun secret)
-      - name: Build de l'Atelier cuisine
-        working-directory: cuisine-premium
-        run: |
-          npm ci
-          npm test
-          npm run build
-          mkdir -p ../dist/cuisine && cp -r dist/. ../dist/cuisine/
       # Rappels de l'équipe Movers (…/rappels/) : page statique, sans aucune donnée (elle lit sur le PC de
       # l'agent le fichier écrit par l'agent Dispatch dans le dossier Teams)
       - name: Page des rappels de l'équipe
