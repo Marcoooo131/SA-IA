@@ -1,5 +1,5 @@
 /* Charte « Ma cuisine de A à Z » — v1.0 (voir maquette/CHARTE.md)
-   Lecture écran, A4. Chaque <section class="page"> est une page fixe :
+   Lecture écran, A4. Chaque <section class="pleine"> est une page fixe :
    photo de la partie en fond, fenêtre blanche pour le texte. */
 
 @font-face { font-family: "Bricolage Grotesque"; font-weight: 500; src: url("../maquette/fonts/BricolageGrotesque-500.ttf"); }
@@ -33,11 +33,11 @@ html, body { margin: 0; padding: 0; }
 body { font-family: var(--texte); font-size: 10.5pt; line-height: 1.5; color: var(--encre); }
 
 /* ---------- page et cadre photo ---------- */
-.page {
-  width: 210mm; height: 297mm; position: relative; overflow: hidden;
-  break-after: page; background: var(--photo) center / cover no-repeat, var(--p-clair);
+.pleine {
+  page: pleine; width: 210mm; height: 297mm; position: relative; overflow: hidden;
+  break-before: page; break-after: page; background: var(--photo) center / cover no-repeat, var(--p-clair);
 }
-.page:last-child { break-after: auto; }
+@page pleine { margin: 0; }
 .fenetre {
   position: absolute; left: 10mm; right: 10mm; top: 10mm; bottom: 10mm;
   background: #fff; border-radius: 4mm; padding: 15mm 15mm 17mm;
@@ -138,7 +138,7 @@ figcaption b { font: 600 7.5pt var(--mono); color: var(--terra); margin-right: 1
 .az .l::before { left: 0; } .az .l::after { right: 0; }
 
 /* ---------- page schéma ---------- */
-.page-schema .fenetre { padding-top: 14mm; }
+.pleine.page-schema .fenetre { padding-top: 14mm; }
 .vignettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-top: 3mm; }
 .vignettes div { font-size: 8.8pt; line-height: 1.35; padding-top: 2mm; border-top: 1.4pt solid var(--p-fonce); }
 .vignettes b { display: block; font-family: var(--titres); font-size: 10pt; }

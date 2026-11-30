@@ -1,7 +1,7 @@
 <!-- Prototype phase 1 : couverture, page explicative, page schéma.
      Contenu de démonstration tiré du chapitre 4 (relevé de la pièce). Les valeurs chiffrées sont des EXEMPLES. -->
 
-<section class="page couverture" style="--photo: url(../illustrations/photos/photo-01.jpg); --p-fonce: #7A5A3C; --p-clair: #E9E4DC;" markdown="1">
+<section class="pleine couverture" style="--photo: url(../illustrations/photos/photo-01.jpg); --p-fonce: #7A5A3C; --p-clair: #E9E4DC;" markdown="1">
 <div class="badge">GUIDE PRATIQUE · ÉDITION 2026<b>Indépendant de toute marque</b></div>
 <div class="fenetre" markdown="1">
 <div class="kicker">Concevoir · choisir · installer · entretenir</div>
@@ -18,7 +18,7 @@
 </div>
 </section>
 
-<section class="page" style="--photo: url(../illustrations/photos/photo-02.jpg); --p-fonce: #A88B4E; --p-clair: #F4F2EE;" markdown="1">
+<section class="pleine" style="--photo: url(../illustrations/photos/photo-02.jpg); --p-fonce: #A88B4E; --p-clair: #F4F2EE;" markdown="1">
 <div class="fenetre" markdown="1">
 <div class="entete"><span>Partie 2 · Mesurer et analyser sa pièce</span><span>4 · Prendre les mesures comme un professionnel</span></div>
 
@@ -60,7 +60,7 @@ Photographiez chaque mur en entier, puis chaque obstacle avec le mètre déplié
 </div>
 </section>
 
-<section class="page page-schema" style="--photo: url(../illustrations/photos/photo-02.jpg); --p-fonce: #A88B4E; --p-clair: #F4F2EE;" markdown="1">
+<section class="pleine page-schema" style="--photo: url(../illustrations/photos/photo-02.jpg); --p-fonce: #A88B4E; --p-clair: #F4F2EE;" markdown="1">
 <div class="fenetre" markdown="1">
 <div class="entete"><span>Partie 2 · Mesurer et analyser sa pièce</span><span>4 · Prendre les mesures comme un professionnel</span></div>
 
