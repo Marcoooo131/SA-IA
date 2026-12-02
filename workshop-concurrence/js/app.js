@@ -98,8 +98,8 @@
       '<div class="s2__head"><h2 class="h2">Le comparatif concurrentiel</h2>' +
         '<div class="legend"><span class="pill pill--ok">Inclus</span><span class="pill pill--opt">Option / conditions</span><span class="pill pill--no">Non inclus</span><span class="pill pill--na">Info non disponible</span>' +
         '<button type="button" class="rbtn rbtn--dark" data-cmd="gaps" aria-pressed="false">' + icon('target') + '<span>Faire ressortir les écarts</span></button></div></div>' +
-      '<table class="cmp' + (S.gaps ? ' is-gaps' : '') + '"><colgroup><col style="width:270px">' + cols.map(function (c) {
-        return c.sub.map(function () { return '<col style="width:' + (c.main ? 240 : (c.sub.length === 1 ? 190 : 162)) + 'px">'; }).join('');
+      '<table class="cmp' + (S.gaps ? ' is-gaps' : '') + '"><colgroup><col style="width:236px">' + cols.map(function (c) {
+        return c.sub.map(function () { return '<col style="width:' + (c.main ? 196 : (c.sub.length === 1 ? 176 : 146)) + 'px">'; }).join('');
       }).join('') + '</colgroup><thead>' + head1 + head2 + '</thead><tbody>' + body + '</tbody></table>' +
       '<div class="tnotes">' + D.tableNotes.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</div>');
   }
@@ -322,7 +322,7 @@
       case 'p': case 'P': cmd('print'); break;
       case 'Escape': stopTimer(); break;
       default:
-        if (S.i === 4 && /^[1-4]$/.test(e.key)) selectSit(+e.key - 1);
+        if (S.i === 4 && /^[1-9]$/.test(e.key) && +e.key <= D.situations.length) selectSit(+e.key - 1);
     }
   });
   document.getElementById('timerClose').addEventListener('click', stopTimer);
@@ -341,6 +341,7 @@
   });
 
   document.getElementById('srcDate').textContent = D.sourcesDate;
+  document.getElementById('webDate').textContent = D.webDate;
   var h = parseInt((location.hash || '').slice(1), 10);
   if (h >= 1 && h <= TOTAL) S.i = h - 1;
   build();
