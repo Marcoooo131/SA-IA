@@ -75,29 +75,9 @@ diagonales.
 Égales, la pièce est d'équerre.
 
 20
-00:00:31,920 --> 00:00:34,540
+00:00:31,920 --> 00:00:34,610
 Sinon, un mur est de travers.
 
 21
-00:00:34,540 --> 00:00:35,940
-Ce tuto, c'est une seule
-
-22
-00:00:35,940 --> 00:00:37,500
-page sur les 216 de mon
-
-23
-00:00:37,500 --> 00:00:40,260
-ebook : Ma cuisine de A à Z.
-
-24
-00:00:40,260 --> 00:00:41,620
+00:00:34,820 --> 00:00:36,950
 Le lien est dans ma bio.
-
-25
-00:00:41,620 --> 00:00:42,660
-Et enregistre la vidéo
-
-26
-00:00:42,660 --> 00:00:44,390
-pour ton projet !

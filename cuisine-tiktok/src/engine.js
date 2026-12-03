@@ -7,7 +7,7 @@ export const H = 1920;
 export const C = {
   encre: "#1E2528", terra: "#D2603A", terraClair: "#F4D3C6", canard: "#2E6E7E", canardClair: "#D5E6EA",
   sable: "#F3EEE6", gris: "#6B7477", filet: "#DDD6CC", blanc: "#FFFFFF", bois: "#C9A27A",
-  vert: "#2F8F5B", rouge: "#C8372D",
+  vert: "#2F8F5B", rouge: "#C8372D", meuble: "#F7F2EA",
 };
 export const F = { titre: '"Bricolage Grotesque"', texte: '"Source Sans 3"', mono: '"IBM Plex Mono"' };
 
@@ -170,23 +170,62 @@ export function pill(ctx, x, y, text, o = {}) {
   return w;
 }
 
-// Ligne de cote animée : traits d'extrémité, flèches, étiquette
+// Ligne de cote façon plan de cuisiniste : trait fin, tirets obliques aux extrémités, chiffres en mono
 export function dim(ctx, x1, y1, x2, y2, label, p, o = {}) {
   if (p <= 0) return;
-  const { color = C.terra, lw = 5, labelBg, size = 34, tick = 18 } = o;
+  const { color = C.terra, lw = 2.5, size = 34, tick = 13 } = o;
   const ang = Math.atan2(y2 - y1, x2 - x1);
-  const nx = -Math.sin(ang) * tick, ny = Math.cos(ang) * tick;
   const e = easeOut(clamp(p / 0.7));
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
   const ax = lerp(mx, x1, e), ay = lerp(my, y1, e), bx = lerp(mx, x2, e), by = lerp(my, y2, e);
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  ctx.lineCap = "round";
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = "butt";
   ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-  for (const [px, py] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.moveTo(px - nx, py - ny); ctx.lineTo(px + nx, py + ny); ctx.stroke(); }
+  const nx = -Math.sin(ang), ny = Math.cos(ang);
+  const ox = Math.cos(ang + Math.PI / 4) * tick, oy = Math.sin(ang + Math.PI / 4) * tick;
+  ctx.lineWidth = lw * 1.4;
+  for (const [px, py] of [[ax, ay], [bx, by]]) {
+    ctx.beginPath(); ctx.moveTo(px - ox, py - oy); ctx.lineTo(px + ox, py + oy); ctx.stroke();       // tiret oblique
+    ctx.lineWidth = lw * 0.8;
+    ctx.beginPath(); ctx.moveTo(px - nx * tick * 1.3, py - ny * tick * 1.3); ctx.lineTo(px + nx * tick * 1.3, py + ny * tick * 1.3); ctx.stroke(); // ligne d'attache
+    ctx.lineWidth = lw * 1.4;
+  }
   ctx.restore();
-  if (label) pop(ctx, seg(p, 0.55, 1), mx, my, () => pill(ctx, 0, 0, label, { bg: labelBg ?? color, size }));
+  if (label) pop(ctx, seg(p, 0.55, 1), mx, my, () => {
+    font(ctx, size * 0.82, 600, F.mono);
+    const w = ctx.measureText(label).width + 16, h = size * 1.05;
+    ctx.fillStyle = C.blanc; rr(ctx, -w / 2, -h / 2, w, h, 6); ctx.fill();
+    ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, 0, 1);
+  });
+}
+
+// Fiche de plan blanche quadrillée (fond des illustrations), avec son onglet « ÉLÉVATION », « PLAN COTÉ »…
+export function planCard(ctx, label, k = 1) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= clamp(k * 1.5);
+  const x = -458, y = -332, w = 916, h = 668;
+  ctx.fillStyle = "rgba(30,37,40,0.07)"; rr(ctx, x + 6, y + 10, w, h, 30); ctx.fill();
+  ctx.fillStyle = C.blanc; rr(ctx, x, y, w, h, 30); ctx.fill();
+  ctx.save(); rr(ctx, x, y, w, h, 30); ctx.clip();
+  ctx.strokeStyle = "rgba(30,37,40,0.045)"; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let gx = x + 38; gx < x + w; gx += 46) { ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); }
+  for (let gy = y + 30; gy < y + h; gy += 46) { ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); }
+  ctx.stroke(); ctx.restore();
+  ctx.strokeStyle = "rgba(30,37,40,0.10)"; ctx.lineWidth = 2; rr(ctx, x, y, w, h, 30); ctx.stroke();
+  if (label) {
+    font(ctx, 21, 600, F.mono);
+    const tw = ctx.measureText(label).width + 30;
+    ctx.fillStyle = C.encre; rr(ctx, x + 28, y - 19, tw, 38, 19); ctx.fill();
+    ctx.fillStyle = C.sable; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(label, x + 43, y + 1);
+  }
+  ctx.restore();
+}
+
+// Arc d'ouverture de porte (plan) : centre = charnière, de a0 à a1, en pointillés
+export function swing(ctx, x, y, r, a0, a1, color = C.gris) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.arc(x, y, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke(); ctx.restore();
 }
 
 export function check(ctx, x, y, r, k, color = C.vert) {
@@ -259,9 +298,21 @@ export function level(ctx, x, y, w, off) {
 export function hatch(ctx, x, y, w, h, step = 18, color = C.gris) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-  ctx.fillStyle = C.filet; ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.fillStyle = "#EEE9E1"; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
   for (let i = -h; i < w + h; i += step) { ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + h, y); ctx.stroke(); }
   ctx.restore();
-  ctx.strokeStyle = C.encre; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+  ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
 }
+
+// Instant (temps local de la scène) où la voix off dit `word` ; `fb` sans voix off (aperçu ?muet).
+// « mot* » = préfixe ; after = ignorer les mots dits avant cet instant ; end = fin du mot plutôt que début.
+const N = (x) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+export function at(sc, word, fb, { after = -1, end = false, n = 0 } = {}) {
+  const ws = sc?.words;
+  if (!ws) return fb;
+  const pre = word.endsWith("*"), k = N(word);
+  const m = ws.filter((w) => w.s > after && (pre ? N(w.text).startsWith(k) : N(w.text) === k));
+  return m[n] ? (end ? m[n].e : m[n].s) : fb;
+}
+

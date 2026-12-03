@@ -1,9 +1,11 @@
+import { at } from "./engine.js";
+
 // Cale les scènes sur la voix off : allonge les scènes trop courtes, synchronise l'accroche et la bascule
 // erreur → solution, et prépare les sous-titres (pages de mots avec minutage absolu).
 
-const LEAD = { hook: 0.1, step: 0.3, promo: 0.25, cta: 0.2 };
-const TAIL = { hook: 0.25, step: 0.45, promo: 0.4, cta: 0.7 };
-const SUB_Y = { step: 1300, promo: 1325, cta: 1345 };
+const LEAD = { hook: 0.1, step: 0.3, promo: 0.25, cta: 0.45 };
+const TAIL = { hook: 0.25, step: 0.45, promo: 0.4, cta: 1.2 };
+const SUB_Y = { step: 1300, promo: 1325, cta: 1330 };
 
 export function applyVoice(video, timings) {
   const clips = [];   // { key, t } pour le mixage
@@ -36,10 +38,14 @@ export function applyVoice(video, timings) {
     s.voiced = true;
     s.start = t;
     s.end = t + s.dur;
+    s.words = []; // mots de la scène, en temps local : les dessins se calent dessus
     for (const [key, off, k] of local) {
       clips.push({ key, t: t + off });
+      for (const w of k.words) s.words.push({ text: w.text, s: off + w.s, e: off + w.e });
       if (s.kind !== "hook") for (const w of k.words) words.push({ text: w.text, s: t + off + w.s, e: t + off + w.e, y: SUB_Y[s.kind] });
     }
+    // bruitages calés sur les mots : [mot, type, décalage, options de recherche]
+    if (s.sfxAt) s.sfx = s.sfxAt.map(([w, ty, d = 0, o]) => [at(s, w, null, o), ty, d]).filter(([x]) => x !== null).map(([x, ty, d]) => [x + d, ty]);
     t = s.end;
   });
   video.duration = t;

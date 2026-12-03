@@ -3,7 +3,7 @@ export const VIDEO = { width: 1080, height: 1920, fps: 30 };
 
 export const BRAND = {
   url: "ma-cuisine-de-a-a-z.netlify.app",
-  ctaButton: "Lien dans ma bio",
+  ctaButton: "Lien en bio",
 };
 
 // Voix off ElevenLabs (modèle multilingue). Changer l'id pour une autre voix française de ta bibliothèque.

@@ -420,7 +420,7 @@
  },
  "v1_4": {
   "src": "Et enfin, compare les deux diagonales. Égales, la pièce est d'équerre. Sinon, un mur est de travers.",
-  "dur": 6.04,
+  "dur": 6.12,
   "words": [
    {
     "text": "Et",
@@ -510,109 +510,8 @@
   ]
  },
  "v1_5": {
-  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
-  "dur": 5.12,
-  "words": [
-   {
-    "text": "Ce",
-    "s": 0.06,
-    "e": 0.1
-   },
-   {
-    "text": "tuto,",
-    "s": 0.18,
-    "e": 0.66
-   },
-   {
-    "text": "c'est",
-    "s": 0.74,
-    "e": 0.9
-   },
-   {
-    "text": "une",
-    "s": 0.98,
-    "e": 1.06
-   },
-   {
-    "text": "seule",
-    "s": 1.1,
-    "e": 1.3
-   },
-   {
-    "text": "page",
-    "s": 1.46,
-    "e": 1.62
-   },
-   {
-    "text": "sur",
-    "s": 1.7,
-    "e": 1.86
-   },
-   {
-    "text": "les",
-    "s": 1.98,
-    "e": 2.1
-   },
-   {
-    "text": "216",
-    "s": 2.14,
-    "e": 2.66
-   },
-   {
-    "text": "de",
-    "s": 2.74,
-    "e": 2.82
-   },
-   {
-    "text": "mon",
-    "s": 2.9,
-    "e": 2.98
-   },
-   {
-    "text": "ebook",
-    "s": 3.02,
-    "e": 3.3
-   },
-   {
-    "text": ":",
-    "s": 3.46,
-    "e": 3.487
-   },
-   {
-    "text": "Ma",
-    "s": 3.513,
-    "e": 3.54
-   },
-   {
-    "text": "cuisine",
-    "s": 3.62,
-    "e": 4.1
-   },
-   {
-    "text": "de",
-    "s": 4.18,
-    "e": 4.26
-   },
-   {
-    "text": "A",
-    "s": 4.34,
-    "e": 4.42
-   },
-   {
-    "text": "à",
-    "s": 4.5,
-    "e": 4.54
-   },
-   {
-    "text": "Z.",
-    "s": 4.58,
-    "e": 5.06
-   }
-  ]
- },
- "v1_6": {
-  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
-  "dur": 3.276,
+  "src": "Le lien est dans ma bio.",
+  "dur": 1.432,
   "words": [
    {
     "text": "Le",
@@ -643,46 +542,6 @@
     "text": "bio.",
     "s": 1.06,
     "e": 1.34
-   },
-   {
-    "text": "Et",
-    "s": 1.42,
-    "e": 1.5
-   },
-   {
-    "text": "enregistre",
-    "s": 1.58,
-    "e": 1.98
-   },
-   {
-    "text": "la",
-    "s": 2.06,
-    "e": 2.14
-   },
-   {
-    "text": "vidéo",
-    "s": 2.22,
-    "e": 2.38
-   },
-   {
-    "text": "pour",
-    "s": 2.46,
-    "e": 2.54
-   },
-   {
-    "text": "ton",
-    "s": 2.62,
-    "e": 2.7
-   },
-   {
-    "text": "projet",
-    "s": 2.78,
-    "e": 3.02
-   },
-   {
-    "text": "!",
-    "s": 3.14,
-    "e": 3.34
    }
   ]
  },
@@ -1037,7 +896,7 @@
  },
  "v2_4": {
   "src": "Pour circuler : {90 cm|quatre-vingt-dix centimètres} minimum, {120|cent vingt} pour cuisiner à deux. En dessous, on se gêne et les portes se percutent.",
-  "dur": 7.12,
+  "dur": 7.2,
   "words": [
    {
     "text": "Pour",
@@ -1147,109 +1006,8 @@
   ]
  },
  "v2_5": {
-  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
-  "dur": 5,
-  "words": [
-   {
-    "text": "Ce",
-    "s": 0.06,
-    "e": 0.14
-   },
-   {
-    "text": "tuto,",
-    "s": 0.18,
-    "e": 0.62
-   },
-   {
-    "text": "c'est",
-    "s": 0.7,
-    "e": 0.86
-   },
-   {
-    "text": "une",
-    "s": 0.94,
-    "e": 1.02
-   },
-   {
-    "text": "seule",
-    "s": 1.06,
-    "e": 1.26
-   },
-   {
-    "text": "page",
-    "s": 1.42,
-    "e": 1.58
-   },
-   {
-    "text": "sur",
-    "s": 1.66,
-    "e": 1.82
-   },
-   {
-    "text": "les",
-    "s": 1.9,
-    "e": 1.98
-   },
-   {
-    "text": "216",
-    "s": 2.02,
-    "e": 2.54
-   },
-   {
-    "text": "de",
-    "s": 2.62,
-    "e": 2.7
-   },
-   {
-    "text": "mon",
-    "s": 2.74,
-    "e": 2.78
-   },
-   {
-    "text": "ebook",
-    "s": 2.86,
-    "e": 3.18
-   },
-   {
-    "text": ":",
-    "s": 3.34,
-    "e": 3.367
-   },
-   {
-    "text": "Ma",
-    "s": 3.393,
-    "e": 3.42
-   },
-   {
-    "text": "cuisine",
-    "s": 3.5,
-    "e": 3.98
-   },
-   {
-    "text": "de",
-    "s": 4.02,
-    "e": 4.06
-   },
-   {
-    "text": "A",
-    "s": 4.22,
-    "e": 4.3
-   },
-   {
-    "text": "à",
-    "s": 4.38,
-    "e": 4.42
-   },
-   {
-    "text": "Z.",
-    "s": 4.46,
-    "e": 4.94
-   }
-  ]
- },
- "v2_6": {
-  "src": "Le lien est dans ma bio. Abonne-toi pour la suite de la série !",
-  "dur": 2.966,
+  "src": "Le lien est dans ma bio.",
+  "dur": 1.367,
   "words": [
    {
     "text": "Le",
@@ -1280,46 +1038,6 @@
     "text": "bio.",
     "s": 0.98,
     "e": 1.34
-   },
-   {
-    "text": "Abonne-toi",
-    "s": 1.38,
-    "e": 1.74
-   },
-   {
-    "text": "pour",
-    "s": 1.82,
-    "e": 1.9
-   },
-   {
-    "text": "la",
-    "s": 1.94,
-    "e": 1.98
-   },
-   {
-    "text": "suite",
-    "s": 2.06,
-    "e": 2.22
-   },
-   {
-    "text": "de",
-    "s": 2.247,
-    "e": 2.273
-   },
-   {
-    "text": "la",
-    "s": 2.3,
-    "e": 2.38
-   },
-   {
-    "text": "série",
-    "s": 2.46,
-    "e": 2.7
-   },
-   {
-    "text": "!",
-    "s": 2.94,
-    "e": 3.02
    }
   ]
  },
@@ -1694,7 +1412,7 @@
  },
  "v3_4": {
   "src": "Pour régler tout ça, on joue sur les pieds des meubles, en partant du point le plus haut du sol.",
-  "dur": 4.68,
+  "dur": 4.76,
   "words": [
    {
     "text": "Pour",
@@ -1799,109 +1517,8 @@
   ]
  },
  "v3_5": {
-  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
-  "dur": 4.96,
-  "words": [
-   {
-    "text": "Ce",
-    "s": 0.06,
-    "e": 0.14
-   },
-   {
-    "text": "tuto,",
-    "s": 0.18,
-    "e": 0.62
-   },
-   {
-    "text": "c'est",
-    "s": 0.7,
-    "e": 0.86
-   },
-   {
-    "text": "une",
-    "s": 0.98,
-    "e": 1.1
-   },
-   {
-    "text": "seule",
-    "s": 1.14,
-    "e": 1.34
-   },
-   {
-    "text": "page",
-    "s": 1.5,
-    "e": 1.66
-   },
-   {
-    "text": "sur",
-    "s": 1.74,
-    "e": 1.82
-   },
-   {
-    "text": "les",
-    "s": 1.9,
-    "e": 2.06
-   },
-   {
-    "text": "216",
-    "s": 2.1,
-    "e": 2.62
-   },
-   {
-    "text": "de",
-    "s": 2.7,
-    "e": 2.78
-   },
-   {
-    "text": "mon",
-    "s": 2.82,
-    "e": 2.86
-   },
-   {
-    "text": "ebook",
-    "s": 2.94,
-    "e": 3.26
-   },
-   {
-    "text": ":",
-    "s": 3.42,
-    "e": 3.447
-   },
-   {
-    "text": "Ma",
-    "s": 3.473,
-    "e": 3.5
-   },
-   {
-    "text": "cuisine",
-    "s": 3.58,
-    "e": 3.98
-   },
-   {
-    "text": "de",
-    "s": 4.1,
-    "e": 4.22
-   },
-   {
-    "text": "A",
-    "s": 4.26,
-    "e": 4.3
-   },
-   {
-    "text": "à",
-    "s": 4.38,
-    "e": 4.42
-   },
-   {
-    "text": "Z.",
-    "s": 4.46,
-    "e": 4.94
-   }
-  ]
- },
- "v3_6": {
-  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
-  "dur": 3.233,
+  "src": "Le lien est dans ma bio.",
+  "dur": 1.333,
   "words": [
    {
     "text": "Le",
@@ -1932,46 +1549,6 @@
     "text": "bio.",
     "s": 0.9,
     "e": 1.22
-   },
-   {
-    "text": "Et",
-    "s": 1.34,
-    "e": 1.46
-   },
-   {
-    "text": "enregistre",
-    "s": 1.54,
-    "e": 1.94
-   },
-   {
-    "text": "la",
-    "s": 2.02,
-    "e": 2.06
-   },
-   {
-    "text": "vidéo",
-    "s": 2.1,
-    "e": 2.42
-   },
-   {
-    "text": "pour",
-    "s": 2.46,
-    "e": 2.5
-   },
-   {
-    "text": "ton",
-    "s": 2.58,
-    "e": 2.66
-   },
-   {
-    "text": "projet",
-    "s": 2.74,
-    "e": 2.98
-   },
-   {
-    "text": "!",
-    "s": 3.1,
-    "e": 3.3
    }
   ]
  },
@@ -2246,7 +1823,7 @@
  },
  "v4_4": {
   "src": "Et enfin, le latéral, pour des jeux réguliers partout. Refais un petit réglage après quelques semaines.",
-  "dur": 5.6,
+  "dur": 5.68,
   "words": [
    {
     "text": "Et",
@@ -2331,109 +1908,8 @@
   ]
  },
  "v4_5": {
-  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
-  "dur": 4.88,
-  "words": [
-   {
-    "text": "Ce",
-    "s": 0.06,
-    "e": 0.14
-   },
-   {
-    "text": "tuto,",
-    "s": 0.18,
-    "e": 0.62
-   },
-   {
-    "text": "c'est",
-    "s": 0.7,
-    "e": 0.86
-   },
-   {
-    "text": "une",
-    "s": 0.94,
-    "e": 1.02
-   },
-   {
-    "text": "seule",
-    "s": 1.06,
-    "e": 1.26
-   },
-   {
-    "text": "page",
-    "s": 1.38,
-    "e": 1.5
-   },
-   {
-    "text": "sur",
-    "s": 1.58,
-    "e": 1.66
-   },
-   {
-    "text": "les",
-    "s": 1.78,
-    "e": 1.9
-   },
-   {
-    "text": "216",
-    "s": 1.94,
-    "e": 2.46
-   },
-   {
-    "text": "de",
-    "s": 2.54,
-    "e": 2.62
-   },
-   {
-    "text": "mon",
-    "s": 2.7,
-    "e": 2.78
-   },
-   {
-    "text": "ebook",
-    "s": 2.82,
-    "e": 3.1
-   },
-   {
-    "text": ":",
-    "s": 3.26,
-    "e": 3.287
-   },
-   {
-    "text": "Ma",
-    "s": 3.313,
-    "e": 3.34
-   },
-   {
-    "text": "cuisine",
-    "s": 3.42,
-    "e": 3.82
-   },
-   {
-    "text": "de",
-    "s": 3.9,
-    "e": 4.06
-   },
-   {
-    "text": "A",
-    "s": 4.14,
-    "e": 4.22
-   },
-   {
-    "text": "à",
-    "s": 4.26,
-    "e": 4.3
-   },
-   {
-    "text": "Z.",
-    "s": 4.38,
-    "e": 4.86
-   }
-  ]
- },
- "v4_6": {
-  "src": "Le lien est dans ma bio. Abonne-toi pour la suite de la série !",
-  "dur": 2.906,
+  "src": "Le lien est dans ma bio.",
+  "dur": 1.423,
   "words": [
    {
     "text": "Le",
@@ -2464,46 +1940,6 @@
     "text": "bio.",
     "s": 0.9,
     "e": 1.38
-   },
-   {
-    "text": "Abonne-toi",
-    "s": 1.42,
-    "e": 1.78
-   },
-   {
-    "text": "pour",
-    "s": 1.86,
-    "e": 1.94
-   },
-   {
-    "text": "la",
-    "s": 1.98,
-    "e": 2.02
-   },
-   {
-    "text": "suite",
-    "s": 2.1,
-    "e": 2.18
-   },
-   {
-    "text": "de",
-    "s": 2.26,
-    "e": 2.287
-   },
-   {
-    "text": "la",
-    "s": 2.313,
-    "e": 2.34
-   },
-   {
-    "text": "série",
-    "s": 2.42,
-    "e": 2.66
-   },
-   {
-    "text": "!",
-    "s": 2.78,
-    "e": 2.98
    }
   ]
  },
@@ -2940,7 +2376,7 @@
  },
  "v5_3b": {
   "src": "Place-le juste à côté de l'évier.",
-  "dur": 1.96,
+  "dur": 2.04,
   "words": [
    {
     "text": "Place-le",
@@ -2975,119 +2411,8 @@
   ]
  },
  "v5_4": {
-  "src": "Les {9|neuf} erreurs les plus coûteuses, et comment les éviter, sont dans mon ebook : Ma cuisine de A à Z.",
-  "dur": 5.4,
-  "words": [
-   {
-    "text": "Les",
-    "s": 0.06,
-    "e": 0.18
-   },
-   {
-    "text": "9",
-    "s": 0.22,
-    "e": 0.34
-   },
-   {
-    "text": "erreurs",
-    "s": 0.42,
-    "e": 0.74
-   },
-   {
-    "text": "les",
-    "s": 0.82,
-    "e": 0.9
-   },
-   {
-    "text": "plus",
-    "s": 0.98,
-    "e": 1.06
-   },
-   {
-    "text": "coûteuses,",
-    "s": 1.1,
-    "e": 1.62
-   },
-   {
-    "text": "et",
-    "s": 1.74,
-    "e": 1.86
-   },
-   {
-    "text": "comment",
-    "s": 1.98,
-    "e": 2.1
-   },
-   {
-    "text": "les",
-    "s": 2.18,
-    "e": 2.26
-   },
-   {
-    "text": "éviter,",
-    "s": 2.46,
-    "e": 2.82
-   },
-   {
-    "text": "sont",
-    "s": 2.86,
-    "e": 2.98
-   },
-   {
-    "text": "dans",
-    "s": 3.007,
-    "e": 3.06
-   },
-   {
-    "text": "mon",
-    "s": 3.14,
-    "e": 3.22
-   },
-   {
-    "text": "ebook",
-    "s": 3.3,
-    "e": 3.62
-   },
-   {
-    "text": ":",
-    "s": 3.78,
-    "e": 3.807
-   },
-   {
-    "text": "Ma",
-    "s": 3.833,
-    "e": 3.86
-   },
-   {
-    "text": "cuisine",
-    "s": 3.94,
-    "e": 4.42
-   },
-   {
-    "text": "de",
-    "s": 4.5,
-    "e": 4.58
-   },
-   {
-    "text": "A",
-    "s": 4.66,
-    "e": 4.74
-   },
-   {
-    "text": "à",
-    "s": 4.78,
-    "e": 4.82
-   },
-   {
-    "text": "Z.",
-    "s": 4.9,
-    "e": 5.38
-   }
-  ]
- },
- "v5_5": {
-  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
-  "dur": 3.322,
+  "src": "Le lien est dans ma bio.",
+  "dur": 1.419,
   "words": [
    {
     "text": "Le",
@@ -3118,46 +2443,6 @@
     "text": "bio.",
     "s": 0.9,
     "e": 1.3
-   },
-   {
-    "text": "Et",
-    "s": 1.42,
-    "e": 1.54
-   },
-   {
-    "text": "enregistre",
-    "s": 1.62,
-    "e": 2.1
-   },
-   {
-    "text": "la",
-    "s": 2.14,
-    "e": 2.18
-   },
-   {
-    "text": "vidéo",
-    "s": 2.26,
-    "e": 2.5
-   },
-   {
-    "text": "pour",
-    "s": 2.54,
-    "e": 2.58
-   },
-   {
-    "text": "ton",
-    "s": 2.66,
-    "e": 2.74
-   },
-   {
-    "text": "projet",
-    "s": 2.82,
-    "e": 3.06
-   },
-   {
-    "text": "!",
-    "s": 3.18,
-    "e": 3.38
    }
   ]
  }

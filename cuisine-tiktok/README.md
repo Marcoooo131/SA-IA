@@ -1,8 +1,8 @@
 # Vidéos TikTok — « Ma cuisine de A à Z »
 
-5 vidéos verticales de 36 à 44 s (1080 × 1920, 30 i/s, H.264 + AAC, −14 LUFS) pour faire connaître l'ebook et
-renvoyer vers le site. Chaque vidéo : **accroche (3 s) → mini-tuto animé en 3 ou 4 étapes → l'ebook →
-« lien dans ma bio »**, avec **voix off française** (ElevenLabs, voix « Hugo – Punchy French Creator ») et
+5 vidéos verticales de 30 à 37 s (1080 × 1920, 30 i/s, H.264 + AAC, −14 LUFS) pour faire connaître l'ebook et
+renvoyer vers le site. Chaque vidéo : **accroche (3 s) → mini-tuto animé en 3 ou 4 étapes → fin courte « l'ebook complet,
+lien en bio »**, avec **voix off française** (ElevenLabs, voix « Hugo – Punchy French Creator ») et
 **sous-titres incrustés mot à mot**. Un fichier `.srt` accompagne chaque vidéo.
 
 | # | Vidéo | Source dans l'ebook |
@@ -18,7 +18,8 @@ renvoyer vers le site. Chaque vidéo : **accroche (3 s) → mini-tuto animé en 
 
 ## Fabrication
 
-Tout est dessiné par le code (Canvas 2D), dans la charte de l'ebook (encre, terracotta, bleu canard, sable ;
+Tout est dessiné par le code (Canvas 2D), au style des plans de cuisiniste (fiche blanche quadrillée, élévations,
+plans cotés, cotes en millimètres, murs hachurés, arcs d'ouverture), dans la charte de l'ebook (encre, terracotta, bleu canard, sable ;
 polices Bricolage Grotesque, Source Sans 3, IBM Plex Mono sous licence SIL OFL). La couverture est redessinée,
 sans la photo de l'ebook (licence encore « à vérifier »). La musique et les bruitages sont synthétisés
 (`scripts/audio.mjs`) : aucun son externe, aucun droit à payer.
@@ -32,7 +33,7 @@ sans la photo de l'ebook (licence encore « à vérifier »). La musique et les 
 | `scripts/render.mjs` | rendu Playwright → FFmpeg, image n à t = n / 30 s (déterministe) |
 | `scripts/audio.mjs` | musique 120 BPM (baissée sous la voix) + effets calés sur la timeline |
 | `src/voix.js` | textes de la voix off ; `{affiché\|prononcé}` pour les nombres (« 90 cm » / « quatre-vingt-dix centimètres ») |
-| `src/voice-timing.js` | allonge les scènes à la durée de la voix, cale l'accroche, prépare les pages de sous-titres |
+| `src/voice-timing.js` | allonge les scènes à la durée de la voix, cale l'accroche, prépare les sous-titres ; chaque scène reçoit le minutage de ses mots (`at(scène, "mot")`) pour que le dessin arrive quand la voix le dit |
 | `scripts/importer-voix.mjs` | découpe une voix générée d'un seul tenant (`voix/brut/vN.mp3` + minutage des mots `vN.times`) en clips par scène → `voix/timings.json` |
 | `scripts/voix.mjs` | variante : génère la voix directement par l'API ElevenLabs (clé API) |
 

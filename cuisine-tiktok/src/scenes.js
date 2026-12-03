@@ -1,6 +1,6 @@
 // Gabarits de scènes communs aux 5 vidéos : accroche, étape de tuto, ebook, appel à l'action.
 import { BRAND } from "./config.js";
-import { C, F, W, H, back, check, clamp, cross, easeInOut, easeOut, font, lerp, pill, pop, pulse, rich, rr, seg, arrow } from "./engine.js";
+import { C, F, W, H, back, check, planCard, clamp, cross, easeInOut, easeOut, font, lerp, pill, pop, pulse, rich, rr, seg, arrow } from "./engine.js";
 
 export const CX = 505;           // centre horizontal du contenu (colonne de boutons TikTok à droite)
 export const ART_Y = 930;        // centre de la zone d'illustration
@@ -145,6 +145,7 @@ export function stepScene(ctx, lt, s, video, assets) {
   rich(ctx, s.title, CX, 372, { size: s.titleSize ?? 72, maxW: 860, t: lt, start: 0.28, stagger: 0.06 });
   ctx.save();
   ctx.translate(CX, s.artY ?? ART_Y);
+  if (s.view !== false) planCard(ctx, s.view ?? "PLAN", seg(lt, 0.0, 0.25));
   s.art(ctx, lt, s.dur, assets, s);
   ctx.restore();
   const capY = s.capY ?? 1290;
@@ -179,27 +180,25 @@ export function promoScene(ctx, lt, s, video, assets) {
 }
 
 export function ctaScene(ctx, lt, s, video, assets) {
-  rich(ctx, s.headline ?? "Le guide complet\npour réussir *ta* cuisine", CX, 330, { size: 78, maxW: 900, t: lt, start: 0.05, stagger: 0.06 });
-  // petit livre qui flotte
+  // fin courte : l'ebook + « lien en bio », rien d'autre
+  rich(ctx, s.headline ?? "L'*ebook* complet", CX, 330, { size: 84, maxW: 900, t: lt, start: 0.05, stagger: 0.06 });
+  const kb = easeOut(seg(lt, 0.0, 0.5));
   ctx.save();
-  ctx.globalAlpha = clamp(seg(lt, 0.2, 0.6) * 2);
-  drawBook(ctx, CX, 820 + Math.sin(lt * 2.4) * 10, 0.6 * back(seg(lt, 0.2, 0.7)) || 0.001, assets, -0.06);
+  ctx.globalAlpha = clamp(kb * 2);
+  drawBook(ctx, CX, 790 + Math.sin(lt * 2.4) * 10, 0.74 * lerp(0.8, 1, kb), assets, lerp(0.12, -0.04, kb));
   ctx.restore();
-  // bouton « lien en bio » qui pulse
-  const k = seg(lt, 0.7, 1.05);
-  const pz = 1 + 0.05 * pulse(lt, 1.6) * (lt > 1.1 ? 1 : 0);
-  pop(ctx, k, CX, 1180, () => {
+  const k = seg(lt, 0.3, 0.65);
+  const pz = 1 + 0.06 * pulse(lt, 1.6) * (lt > 0.7 ? 1 : 0);
+  pop(ctx, k, CX, 1200, () => {
     ctx.scale(pz, pz);
     ctx.fillStyle = C.terra;
-    rr(ctx, -330, -68, 660, 136, 68); ctx.fill();
-    font(ctx, 62, 800, F.titre); ctx.fillStyle = C.blanc; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    rr(ctx, -310, -72, 620, 144, 72); ctx.fill();
+    font(ctx, 72, 800, F.titre); ctx.fillStyle = C.blanc; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(BRAND.ctaButton, 0, 4);
   });
   // flèche vers la photo de profil (colonne de droite)
   const b = 10 * pulse(lt, 1.6);
-  arrow(ctx, [[CX + 350, 1150], [CX + 420 + b, 1080], [CX + 450 + b, 1010 - b]], seg(lt, 1.1, 1.6), C.encre, 10);
-  rich(ctx, BRAND.url, CX, 1290, { size: 34, weight: 600, fam: F.mono, maxW: 900, t: lt, start: 1.3, pop: false, color: C.gris });
-  if (!s.voiced) rich(ctx, "Enregistre ce tuto pour ton projet", CX, 1360, { size: 42, weight: 700, fam: F.texte, maxW: 860, t: lt, start: 1.6, stagger: 0.03, pop: false, color: C.encre });
+  arrow(ctx, [[CX + 330, 1160], [CX + 410 + b, 1090], [CX + 440 + b, 1020 - b]], seg(lt, 0.6, 1.0), C.encre, 10);
 }
 
 // Sous-titres synchronisés mot à mot (mot prononcé en terracotta)
