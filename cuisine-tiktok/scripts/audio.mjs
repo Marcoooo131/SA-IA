@@ -19,7 +19,7 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1;
 }
 
-export function renderSoundtrack(duration, cues, file) {
+export function renderSoundtrack(duration, cues, file, voiceSpans = []) {
   const n = Math.ceil((duration + 0.05) * SR);
   const L = new Float32Array(n), R = new Float32Array(n);
   const noise = rng(42);
@@ -99,6 +99,20 @@ export function renderSoundtrack(duration, cues, file) {
         const tt = j / SR;
         add(i0 + j, Math.sin(2 * Math.PI * f * tt) * Math.exp(-tt * 14) * 0.06);
       }
+    }
+  }
+
+  // musique baissée sous la voix off (rampes de 150 ms)
+  if (voiceSpans.length) {
+    const DUCK = 0.3, R0 = 0.15;
+    for (let j = 0; j < n; j++) {
+      const t = j / SR;
+      let g = 1;
+      for (const [a, b] of voiceSpans) {
+        const k = Math.min(Math.max((t - (a - R0)) / R0, 0), 1) * Math.min(Math.max((b + R0 - t) / R0, 0), 1);
+        g = Math.min(g, 1 - (1 - DUCK) * k);
+      }
+      L[j] *= g; R[j] *= g;
     }
   }
 

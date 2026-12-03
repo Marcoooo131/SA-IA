@@ -1,7 +1,8 @@
 // Page de rendu : ?v=1..5 choisit la vidéo ; ?t=12.3 affiche une image fixe ; ?preview lit en temps réel ;
 // ?safe superpose les zones masquées par l'interface TikTok.
 import { VIDEOS } from "./videos.js";
-import { KINDS, TR, background, overlay, safeGuides } from "./scenes.js";
+import { KINDS, TR, background, overlay, safeGuides, subtitles } from "./scenes.js";
+import { applyVoice } from "./voice-timing.js";
 import { W, H, easeInOut } from "./engine.js";
 
 const q = new URLSearchParams(location.search);
@@ -29,6 +30,7 @@ function draw(t) {
     KINDS[s.kind](ctx, Math.min(lt, s.dur + TR), s, video, assets);
     ctx.restore();
   });
+  subtitles(ctx, t, video);
   overlay(ctx, t, video);
   if (q.has("safe")) safeGuides(ctx);
 }
@@ -55,13 +57,20 @@ async function init() {
     document.fonts.load('700 40px "Source Sans 3"'),
     document.fonts.load('600 40px "IBM Plex Mono"'),
   ]);
+  // voix off : si voix/timings.json existe (et que ?muet n'est pas demandé), on cale tout dessus
+  if (!q.has("muet")) {
+    try {
+      const r = await fetch("voix/timings.json");
+      if (r.ok) applyVoice(video, await r.json());
+    } catch { /* pas de voix off */ }
+  }
   const img = new Image();
   img.src = "assets/couverture-elevation.svg";
   await img.decode();
   assets.elevation = img;
 
   window.drawFrame = (t, quality = 0.92) => { draw(t); return canvas.toDataURL("image/jpeg", quality); };
-  window.videoInfo = { duration: video.duration, slug: video.slug, title: video.title, cues: cues() };
+  window.videoInfo = { duration: video.duration, slug: video.slug, title: video.title, cues: cues(), clips: video.clips ?? [], subtitles: video.subtitles ?? [] };
 
   if (q.has("preview")) {
     const t0 = performance.now();

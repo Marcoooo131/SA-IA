@@ -422,12 +422,12 @@ const V4 = {
 // =====================================================================================================
 const SW = 3.1; // bascule erreur → solution
 
-function phases(ctx, lt, drawA, drawB) {
-  fade(ctx, 1 - seg(lt, SW - 0.15, SW + 0.05), () => drawA(lt));
-  fade(ctx, seg(lt, SW, SW + 0.2), () => drawB(lt - SW));
+function phases(ctx, lt, drawA, drawB, sw = SW) {
+  fade(ctx, 1 - seg(lt, sw - 0.15, sw + 0.05), () => drawA(lt));
+  fade(ctx, seg(lt, sw, sw + 0.2), () => drawB(lt - sw));
 }
 
-function fileurArt(ctx, lt) {
+function fileurArt(ctx, lt, dur, assets, sc) {
   const doorScene = (lt2, withFileur) => {
     hatch(ctx, -410, -270, 60, 575);
     hatch(ctx, -350, -270, 760, 50);
@@ -458,10 +458,10 @@ function fileurArt(ctx, lt) {
       check(ctx, 220, 160, 38, seg(lt2, 1.4, 1.7));
     }
   };
-  phases(ctx, lt, (l) => doorScene(l, false), (l) => doorScene(l, true));
+  phases(ctx, lt, (l) => doorScene(l, false), (l) => doorScene(l, true), sc?.switchAt);
 }
 
-function niveauArt(ctx, lt) {
+function niveauArt(ctx, lt, dur, assets, sc) {
   phases(ctx, lt,
     (l) => {
       const bx = lerp(-260, 290, easeIn(seg(l, 0.6, 2.2)));
@@ -475,10 +475,10 @@ function niveauArt(ctx, lt) {
       polyline(ctx, [[-410, levelBottom - 230 - 14], [410, levelBottom - 230 - 14]], seg(l, 0.1, 0.6)); ctx.restore();
       pop(ctx, seg(l, 0.3, 0.6), -230, -265, () => pill(ctx, 0, 0, "LIGNE DE NIVEAU", { size: 24, bg: C.canard }));
       check(ctx, 250, -265, 36, seg(l, 1.4, 1.7));
-    });
+    }, sc?.switchAt);
 }
 
-function laveVaisselleArt(ctx, lt) {
+function laveVaisselleArt(ctx, lt, dur, assets, sc) {
   const run = (l, lvx, good) => {
     hatch(ctx, -410, -270, 820, 50);
     ctx.fillStyle = C.filet; ctx.strokeStyle = C.encre; ctx.lineWidth = 4;
@@ -501,7 +501,7 @@ function laveVaisselleArt(ctx, lt) {
       check(ctx, 30, 160, 38, seg(l, 1.3, 1.6));
     }
   };
-  phases(ctx, lt, (l) => run(l, 300, false), (l) => run(l, lerp(300, -110, easeInOut(seg(l, 0.0, 0.8))), true));
+  phases(ctx, lt, (l) => run(l, 300, false), (l) => run(l, lerp(300, -110, easeInOut(seg(l, 0.0, 0.8))), true), sc?.switchAt);
 }
 
 const V5 = {

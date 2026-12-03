@@ -7,7 +7,7 @@
 //   node scripts/render.mjs --stills 1,6,12    images fixes → out/stills/ (ajouter --safe pour les zones TikTok)
 //   node scripts/render.mjs --fps 15           brouillon rapide
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, resolve } from "node:path";
@@ -34,7 +34,7 @@ async function loadPlaywright() {
   }
 }
 
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".json": "application/json", ".mp3": "audio/mpeg" };
 function serve() {
   const server = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");
@@ -52,6 +52,9 @@ const run = (cmd, a) => new Promise((ok, ko) => {
   p.stderr.on("data", (d) => (err += d));
   p.on("close", (c) => (c === 0 ? ok() : ko(new Error(`${cmd} ${c}\n${err.slice(-2000)}`))));
 });
+const stamp = (t) => { const ms = Math.max(0, Math.round(t * 1000)); const p = (n, l = 2) => String(n).padStart(l, "0");
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
+const srt = (pages) => pages.map((p, i) => `${i + 1}\n${stamp(p.t0)} --> ${stamp(p.t1)}\n${p.words.map((w) => w.text).join(" ")}\n`).join("\n");
 const decode = (u) => Buffer.from(u.slice(u.indexOf(",") + 1), "base64");
 
 mkdirSync(OUT, { recursive: true });
@@ -98,10 +101,23 @@ async function renderVideo(v) {
   ff.stdin.end();
   await done;
   await page.close();
-  renderSoundtrack(info.duration, info.cues, tmpA);
-  await run("ffmpeg", ["-y", "-i", tmpV, "-i", tmpA, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-    "-shortest", "-movflags", "+faststart", final]);
+  // durée de chaque clip de voix (pour baisser la musique dessous)
+  const timings = info.clips.length ? JSON.parse(readFileSync(join(ROOT, "voix/timings.json"), "utf8")) : {};
+  const spans = info.clips.map((c) => [c.t, c.t + timings[c.key].dur]);
+  renderSoundtrack(info.duration, info.cues, tmpA, spans);
+  // mixage : bande-son + chaque clip de voix placé à son instant, puis normalisation −14 LUFS
+  const inputs = ["-i", tmpV, "-i", tmpA];
+  const filters = [];
+  info.clips.forEach((c, i) => {
+    inputs.push("-i", join(ROOT, "voix", `${c.key}.mp3`));
+    const ms = Math.round(c.t * 1000);
+    filters.push(`[${i + 2}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume=1.9,adelay=${ms}|${ms}[v${i}]`);
+  });
+  const mixIn = ["[1:a]", ...info.clips.map((_, i) => `[v${i}]`)].join("");
+  filters.push(`${mixIn}amix=inputs=${info.clips.length + 1}:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]`);
+  await run("ffmpeg", ["-y", ...inputs, "-filter_complex", filters.join(";"), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", final]);
+  if (info.subtitles.length) writeFileSync(final.replace(/\.mp4$/, ".srt"), srt(info.subtitles));
   rmSync(tmpV); rmSync(tmpA);
   console.log(`[v${v}] ✓ ${final} (${info.duration.toFixed(1)} s, ${frames} images, ${((Date.now() - t0) / 1000).toFixed(0)} s de rendu)`);
 }

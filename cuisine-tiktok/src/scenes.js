@@ -145,9 +145,10 @@ export function stepScene(ctx, lt, s, video, assets) {
   rich(ctx, s.title, CX, 372, { size: s.titleSize ?? 72, maxW: 860, t: lt, start: 0.28, stagger: 0.06 });
   ctx.save();
   ctx.translate(CX, s.artY ?? ART_Y);
-  s.art(ctx, lt, s.dur, assets);
+  s.art(ctx, lt, s.dur, assets, s);
   ctx.restore();
   const capY = s.capY ?? 1290;
+  if (s.voiced) return; // la voix off et ses sous-titres remplacent la légende écrite
   if (s.caption2) {
     const sw = s.switchAt;
     const a1 = 1 - seg(lt, sw - 0.2, sw);
@@ -170,7 +171,7 @@ export function promoScene(ctx, lt, s, video, assets) {
   ctx.restore();
   // chapitre d'origine
   pop(ctx, seg(lt, 1.0, 1.35), CX, 1260, () => pill(ctx, 0, 0, s.chapter, { size: 30, bg: C.terra, fam: F.mono }));
-  const chips = ["35 chapitres", "4 projets complets", "21 fiches à remplir"];
+  const chips = s.voiced ? [] : ["35 chapitres", "4 projets complets", "21 fiches à remplir"];
   chips.forEach((c, i) => {
     const x = CX + (i - 1) * 290;
     pop(ctx, seg(lt, 1.5 + i * 0.22, 1.85 + i * 0.22), x, 1350, () => pill(ctx, 0, 0, c, { size: 30, bg: C.blanc, fg: C.encre, fam: F.texte, weight: 700, padX: 22 }));
@@ -198,7 +199,53 @@ export function ctaScene(ctx, lt, s, video, assets) {
   const b = 10 * pulse(lt, 1.6);
   arrow(ctx, [[CX + 350, 1150], [CX + 420 + b, 1080], [CX + 450 + b, 1010 - b]], seg(lt, 1.1, 1.6), C.encre, 10);
   rich(ctx, BRAND.url, CX, 1290, { size: 34, weight: 600, fam: F.mono, maxW: 900, t: lt, start: 1.3, pop: false, color: C.gris });
-  rich(ctx, "Enregistre ce tuto pour ton projet", CX, 1360, { size: 42, weight: 700, fam: F.texte, maxW: 860, t: lt, start: 1.6, stagger: 0.03, pop: false, color: C.encre });
+  if (!s.voiced) rich(ctx, "Enregistre ce tuto pour ton projet", CX, 1360, { size: 42, weight: 700, fam: F.texte, maxW: 860, t: lt, start: 1.6, stagger: 0.03, pop: false, color: C.encre });
+}
+
+// Sous-titres synchronisés mot à mot (mot prononcé en terracotta)
+export function subtitles(ctx, t, video) {
+  const page = (video.subtitles ?? []).find((p) => t >= p.t0 && t < p.t1);
+  if (!page) return;
+  const size = 56, lh = 68, maxW = 860;
+  font(ctx, size, 800, F.titre);
+  const space = ctx.measureText(" ").width;
+  const lines = [[]];
+  let lw = 0;
+  for (const w of page.words) {
+    const ww = ctx.measureText(w.text).width;
+    if (lines[lines.length - 1].length && lw + space + ww > maxW) { lines.push([]); lw = 0; }
+    lines[lines.length - 1].push({ ...w, w: ww });
+    lw += (lines[lines.length - 1].length > 1 ? space : 0) + ww;
+  }
+  const appear = easeOut(seg(t, page.t0, page.t0 + 0.12));
+  ctx.save();
+  ctx.globalAlpha = appear;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, li) => {
+    const total = line.reduce((n, w, i) => n + w.w + (i ? space : 0), 0);
+    let x = CX - total / 2;
+    const y = page.y + li * lh + lh / 2 + (1 - appear) * 12;
+    for (const w of line) {
+      const active = t >= w.s - 0.03 && t < w.e + 0.05;
+      const said = t >= w.s - 0.03;
+      ctx.save();
+      ctx.translate(x + w.w / 2, y);
+      if (active) {
+        ctx.fillStyle = C.terra;
+        rr(ctx, -w.w / 2 - 6, -size * 0.6, w.w + 12, size * 1.18, 10); ctx.fill();
+        ctx.fillStyle = C.blanc;
+      } else {
+        ctx.lineWidth = 10; ctx.lineJoin = "round"; ctx.strokeStyle = C.blanc;
+        ctx.strokeText(w.text, 0, 2);
+        ctx.fillStyle = said ? C.encre : "rgba(30,37,40,0.55)";
+      }
+      ctx.fillText(w.text, 0, 2);
+      ctx.restore();
+      x += w.w + space;
+    }
+  });
+  ctx.restore();
 }
 
 export const KINDS = { hook: hookScene, step: stepScene, promo: promoScene, cta: ctaScene };

@@ -8,8 +8,9 @@ animé tiré d'un chapitre de l'ebook, montre l'ebook, puis renvoie vers le **li
 1. **Mettre le lien du site dans la bio du compte** (`ma-cuisine-de-a-a-z.netlify.app` ou l'adresse de la page de
    vente). TikTok n'affiche un lien cliquable dans la bio qu'à partir d'un certain nombre d'abonnés ou avec un
    compte professionnel : vérifier dans *Modifier le profil*. En attendant, l'adresse est écrite en fin de vidéo.
-2. Son : les vidéos ont une musique originale (aucun droit à payer). Pour plus de portée, on peut la baisser à
-   10–20 % dans l'éditeur TikTok et ajouter un son tendance par-dessus.
+2. Son : voix off française + musique originale (aucun droit à payer). Les sous-titres sont déjà incrustés :
+   **ne pas activer les sous-titres automatiques de TikTok** (ils se superposeraient). Pour plus de portée, on peut
+   ajouter un son tendance très bas (5–10 %) dans l'éditeur TikTok, sans couvrir la voix.
 3. Rythme conseillé : une vidéo par jour, dans l'ordre 1 → 5 (les accroches disent « TUTO 1/5 », « 2/5 »…).
    Épingler la vidéo qui marche le mieux en haut du profil.
 4. Répondre aux commentaires par une vidéo (« Répondre avec une vidéo ») : c'est le format qui relance le mieux

@@ -1,0 +1,3164 @@
+{
+ "v1_0": {
+  "src": "Ton meuble de cuisine ne rentrera pas. Sauf si tu mesures comme un pro.",
+  "dur": 3.93,
+  "words": [
+   {
+    "text": "Ton",
+    "s": 0,
+    "e": 0.16
+   },
+   {
+    "text": "meuble",
+    "s": 0.2,
+    "e": 0.4
+   },
+   {
+    "text": "de",
+    "s": 0.48,
+    "e": 0.52
+   },
+   {
+    "text": "cuisine",
+    "s": 0.56,
+    "e": 0.96
+   },
+   {
+    "text": "ne",
+    "s": 1,
+    "e": 1.04
+   },
+   {
+    "text": "rentrera",
+    "s": 1.12,
+    "e": 1.52
+   },
+   {
+    "text": "pas.",
+    "s": 1.6,
+    "e": 2.08
+   },
+   {
+    "text": "Sauf",
+    "s": 2.12,
+    "e": 2.4
+   },
+   {
+    "text": "si",
+    "s": 2.48,
+    "e": 2.56
+   },
+   {
+    "text": "tu",
+    "s": 2.64,
+    "e": 2.72
+   },
+   {
+    "text": "mesures",
+    "s": 2.8,
+    "e": 3.12
+   },
+   {
+    "text": "comme",
+    "s": 3.16,
+    "e": 3.28
+   },
+   {
+    "text": "un",
+    "s": 3.32,
+    "e": 3.36
+   },
+   {
+    "text": "pro.",
+    "s": 3.44,
+    "e": 3.68
+   }
+  ]
+ },
+ "v1_1": {
+  "src": "Étape {1|une} : mesure chaque mur en {3|trois} points. Près du sol, à mi-hauteur et près du plafond. Un mur n'est jamais droit.",
+  "dur": 7.64,
+  "words": [
+   {
+    "text": "Étape",
+    "s": 0.06,
+    "e": 0.38
+   },
+   {
+    "text": "1",
+    "s": 0.46,
+    "e": 0.62
+   },
+   {
+    "text": ":",
+    "s": 0.94,
+    "e": 0.98
+   },
+   {
+    "text": "mesure",
+    "s": 1.02,
+    "e": 1.42
+   },
+   {
+    "text": "chaque",
+    "s": 1.5,
+    "e": 1.66
+   },
+   {
+    "text": "mur",
+    "s": 1.74,
+    "e": 1.98
+   },
+   {
+    "text": "en",
+    "s": 2.14,
+    "e": 2.22
+   },
+   {
+    "text": "3",
+    "s": 2.3,
+    "e": 2.46
+   },
+   {
+    "text": "points.",
+    "s": 2.54,
+    "e": 3.02
+   },
+   {
+    "text": "Près",
+    "s": 3.06,
+    "e": 3.18
+   },
+   {
+    "text": "du",
+    "s": 3.22,
+    "e": 3.26
+   },
+   {
+    "text": "sol,",
+    "s": 3.34,
+    "e": 3.9
+   },
+   {
+    "text": "à",
+    "s": 3.94,
+    "e": 3.98
+   },
+   {
+    "text": "mi-hauteur",
+    "s": 4.06,
+    "e": 4.7
+   },
+   {
+    "text": "et",
+    "s": 4.86,
+    "e": 5.02
+   },
+   {
+    "text": "près",
+    "s": 5.06,
+    "e": 5.18
+   },
+   {
+    "text": "du",
+    "s": 5.22,
+    "e": 5.26
+   },
+   {
+    "text": "plafond.",
+    "s": 5.34,
+    "e": 5.9
+   },
+   {
+    "text": "Un",
+    "s": 5.94,
+    "e": 5.98
+   },
+   {
+    "text": "mur",
+    "s": 6.06,
+    "e": 6.3
+   },
+   {
+    "text": "n'est",
+    "s": 6.38,
+    "e": 6.62
+   },
+   {
+    "text": "jamais",
+    "s": 6.7,
+    "e": 6.94
+   },
+   {
+    "text": "droit.",
+    "s": 7.02,
+    "e": 7.58
+   }
+  ]
+ },
+ "v1_2": {
+  "src": "Étape {2|deux} : garde la plus petite valeur. Trop long, le meuble ne rentre pas. Un peu court, un fileur rattrape l'écart.",
+  "dur": 7,
+  "words": [
+   {
+    "text": "Étape",
+    "s": 0.06,
+    "e": 0.3
+   },
+   {
+    "text": "2",
+    "s": 0.38,
+    "e": 0.66
+   },
+   {
+    "text": ":",
+    "s": 0.86,
+    "e": 0.94
+   },
+   {
+    "text": "garde",
+    "s": 1.02,
+    "e": 1.26
+   },
+   {
+    "text": "la",
+    "s": 1.34,
+    "e": 1.5
+   },
+   {
+    "text": "plus",
+    "s": 1.58,
+    "e": 1.66
+   },
+   {
+    "text": "petite",
+    "s": 1.74,
+    "e": 1.98
+   },
+   {
+    "text": "valeur.",
+    "s": 2.02,
+    "e": 2.62
+   },
+   {
+    "text": "Trop",
+    "s": 2.66,
+    "e": 2.78
+   },
+   {
+    "text": "long,",
+    "s": 2.86,
+    "e": 3.26
+   },
+   {
+    "text": "le",
+    "s": 3.3,
+    "e": 3.34
+   },
+   {
+    "text": "meuble",
+    "s": 3.42,
+    "e": 3.66
+   },
+   {
+    "text": "ne",
+    "s": 3.7,
+    "e": 3.74
+   },
+   {
+    "text": "rentre",
+    "s": 3.82,
+    "e": 4.06
+   },
+   {
+    "text": "pas.",
+    "s": 4.14,
+    "e": 4.54
+   },
+   {
+    "text": "Un",
+    "s": 4.62,
+    "e": 4.7
+   },
+   {
+    "text": "peu",
+    "s": 4.727,
+    "e": 4.78
+   },
+   {
+    "text": "court,",
+    "s": 4.86,
+    "e": 5.34
+   },
+   {
+    "text": "un",
+    "s": 5.42,
+    "e": 5.5
+   },
+   {
+    "text": "fileur",
+    "s": 5.62,
+    "e": 5.82
+   },
+   {
+    "text": "rattrape",
+    "s": 5.86,
+    "e": 6.22
+   },
+   {
+    "text": "l'écart.",
+    "s": 6.247,
+    "e": 6.94
+   }
+  ]
+ },
+ "v1_3": {
+  "src": "Étape {3|trois} : note tout en millimètres. « Environ {3,20 m|trois mètres vingt} », c'est le meilleur moyen de rater ta commande.",
+  "dur": 6.32,
+  "words": [
+   {
+    "text": "Étape",
+    "s": 0.06,
+    "e": 0.3
+   },
+   {
+    "text": "3",
+    "s": 0.38,
+    "e": 0.54
+   },
+   {
+    "text": ":",
+    "s": 0.94,
+    "e": 1.047
+   },
+   {
+    "text": "note",
+    "s": 1.153,
+    "e": 1.26
+   },
+   {
+    "text": "tout",
+    "s": 1.34,
+    "e": 1.58
+   },
+   {
+    "text": "en",
+    "s": 1.66,
+    "e": 1.74
+   },
+   {
+    "text": "millimètres.",
+    "s": 1.82,
+    "e": 2.54
+   },
+   {
+    "text": "«",
+    "s": 2.567,
+    "e": 2.593
+   },
+   {
+    "text": "Environ",
+    "s": 2.62,
+    "e": 3.1
+   },
+   {
+    "text": "3,20",
+    "s": 3.18,
+    "e": 3.66
+   },
+   {
+    "text": "m",
+    "s": 3.42,
+    "e": 3.927
+   },
+   {
+    "text": "»,",
+    "s": 4.033,
+    "e": 4.14
+   },
+   {
+    "text": "c'est",
+    "s": 4.167,
+    "e": 4.22
+   },
+   {
+    "text": "le",
+    "s": 4.3,
+    "e": 4.46
+   },
+   {
+    "text": "meilleur",
+    "s": 4.5,
+    "e": 4.78
+   },
+   {
+    "text": "moyen",
+    "s": 4.833,
+    "e": 5.1
+   },
+   {
+    "text": "de",
+    "s": 5.14,
+    "e": 5.18
+   },
+   {
+    "text": "rater",
+    "s": 5.26,
+    "e": 5.5
+   },
+   {
+    "text": "ta",
+    "s": 5.58,
+    "e": 5.66
+   },
+   {
+    "text": "commande.",
+    "s": 5.82,
+    "e": 6.3
+   }
+  ]
+ },
+ "v1_4": {
+  "src": "Et enfin, compare les deux diagonales. Égales, la pièce est d'équerre. Sinon, un mur est de travers.",
+  "dur": 6.04,
+  "words": [
+   {
+    "text": "Et",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "enfin,",
+    "s": 0.18,
+    "e": 0.74
+   },
+   {
+    "text": "compare",
+    "s": 0.94,
+    "e": 1.14
+   },
+   {
+    "text": "les",
+    "s": 1.22,
+    "e": 1.38
+   },
+   {
+    "text": "deux",
+    "s": 1.42,
+    "e": 1.5
+   },
+   {
+    "text": "diagonales.",
+    "s": 1.54,
+    "e": 2.26
+   },
+   {
+    "text": "Égales,",
+    "s": 2.34,
+    "e": 2.9
+   },
+   {
+    "text": "la",
+    "s": 2.94,
+    "e": 2.98
+   },
+   {
+    "text": "pièce",
+    "s": 3.06,
+    "e": 3.3
+   },
+   {
+    "text": "est",
+    "s": 3.34,
+    "e": 3.38
+   },
+   {
+    "text": "d'équerre.",
+    "s": 3.42,
+    "e": 4.1
+   },
+   {
+    "text": "Sinon,",
+    "s": 4.18,
+    "e": 4.58
+   },
+   {
+    "text": "un",
+    "s": 4.62,
+    "e": 4.66
+   },
+   {
+    "text": "mur",
+    "s": 4.82,
+    "e": 4.98
+   },
+   {
+    "text": "est",
+    "s": 5.02,
+    "e": 5.06
+   },
+   {
+    "text": "de",
+    "s": 5.1,
+    "e": 5.14
+   },
+   {
+    "text": "travers.",
+    "s": 5.22,
+    "e": 6.02
+   }
+  ]
+ },
+ "v1_5": {
+  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
+  "dur": 5.12,
+  "words": [
+   {
+    "text": "Ce",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "tuto,",
+    "s": 0.18,
+    "e": 0.66
+   },
+   {
+    "text": "c'est",
+    "s": 0.74,
+    "e": 0.9
+   },
+   {
+    "text": "une",
+    "s": 0.98,
+    "e": 1.06
+   },
+   {
+    "text": "seule",
+    "s": 1.1,
+    "e": 1.3
+   },
+   {
+    "text": "page",
+    "s": 1.46,
+    "e": 1.62
+   },
+   {
+    "text": "sur",
+    "s": 1.7,
+    "e": 1.86
+   },
+   {
+    "text": "les",
+    "s": 1.98,
+    "e": 2.1
+   },
+   {
+    "text": "216",
+    "s": 2.14,
+    "e": 2.66
+   },
+   {
+    "text": "de",
+    "s": 2.74,
+    "e": 2.82
+   },
+   {
+    "text": "mon",
+    "s": 2.9,
+    "e": 2.98
+   },
+   {
+    "text": "ebook",
+    "s": 3.02,
+    "e": 3.3
+   },
+   {
+    "text": ":",
+    "s": 3.46,
+    "e": 3.487
+   },
+   {
+    "text": "Ma",
+    "s": 3.513,
+    "e": 3.54
+   },
+   {
+    "text": "cuisine",
+    "s": 3.62,
+    "e": 4.1
+   },
+   {
+    "text": "de",
+    "s": 4.18,
+    "e": 4.26
+   },
+   {
+    "text": "A",
+    "s": 4.34,
+    "e": 4.42
+   },
+   {
+    "text": "à",
+    "s": 4.5,
+    "e": 4.54
+   },
+   {
+    "text": "Z.",
+    "s": 4.58,
+    "e": 5.06
+   }
+  ]
+ },
+ "v1_6": {
+  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
+  "dur": 3.276,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "lien",
+    "s": 0.3,
+    "e": 0.46
+   },
+   {
+    "text": "est",
+    "s": 0.54,
+    "e": 0.62
+   },
+   {
+    "text": "dans",
+    "s": 0.647,
+    "e": 0.7
+   },
+   {
+    "text": "ma",
+    "s": 0.78,
+    "e": 0.86
+   },
+   {
+    "text": "bio.",
+    "s": 1.06,
+    "e": 1.34
+   },
+   {
+    "text": "Et",
+    "s": 1.42,
+    "e": 1.5
+   },
+   {
+    "text": "enregistre",
+    "s": 1.58,
+    "e": 1.98
+   },
+   {
+    "text": "la",
+    "s": 2.06,
+    "e": 2.14
+   },
+   {
+    "text": "vidéo",
+    "s": 2.22,
+    "e": 2.38
+   },
+   {
+    "text": "pour",
+    "s": 2.46,
+    "e": 2.54
+   },
+   {
+    "text": "ton",
+    "s": 2.62,
+    "e": 2.7
+   },
+   {
+    "text": "projet",
+    "s": 2.78,
+    "e": 3.02
+   },
+   {
+    "text": "!",
+    "s": 3.14,
+    "e": 3.34
+   }
+  ]
+ },
+ "v2_0": {
+  "src": "Tu fais {10|dix} allers-retours pour cuire des pâtes ? Le secret des cuisinistes, c'est le triangle.",
+  "dur": 4.94,
+  "words": [
+   {
+    "text": "Tu",
+    "s": 0,
+    "e": 0.16
+   },
+   {
+    "text": "fais",
+    "s": 0.24,
+    "e": 0.4
+   },
+   {
+    "text": "10",
+    "s": 0.48,
+    "e": 0.64
+   },
+   {
+    "text": "allers-retours",
+    "s": 0.72,
+    "e": 1.2
+   },
+   {
+    "text": "pour",
+    "s": 1.24,
+    "e": 1.28
+   },
+   {
+    "text": "cuire",
+    "s": 1.36,
+    "e": 1.52
+   },
+   {
+    "text": "des",
+    "s": 1.6,
+    "e": 1.68
+   },
+   {
+    "text": "pâtes",
+    "s": 1.76,
+    "e": 2
+   },
+   {
+    "text": "?",
+    "s": 2.16,
+    "e": 2.32
+   },
+   {
+    "text": "Le",
+    "s": 2.48,
+    "e": 2.56
+   },
+   {
+    "text": "secret",
+    "s": 2.64,
+    "e": 2.88
+   },
+   {
+    "text": "des",
+    "s": 2.92,
+    "e": 2.96
+   },
+   {
+    "text": "cuisinistes,",
+    "s": 3.04,
+    "e": 3.76
+   },
+   {
+    "text": "c'est",
+    "s": 3.84,
+    "e": 3.92
+   },
+   {
+    "text": "le",
+    "s": 3.96,
+    "e": 4
+   },
+   {
+    "text": "triangle.",
+    "s": 4.16,
+    "e": 4.8
+   }
+  ]
+ },
+ "v2_1": {
+  "src": "D'abord, repère tes {3|trois} postes : le froid, l'eau et le chaud. Frigo, évier, plaque.",
+  "dur": 6.2,
+  "words": [
+   {
+    "text": "D'abord,",
+    "s": 0.06,
+    "e": 0.62
+   },
+   {
+    "text": "repère",
+    "s": 0.7,
+    "e": 1.02
+   },
+   {
+    "text": "tes",
+    "s": 1.1,
+    "e": 1.18
+   },
+   {
+    "text": "3",
+    "s": 1.22,
+    "e": 1.34
+   },
+   {
+    "text": "postes",
+    "s": 1.42,
+    "e": 1.86
+   },
+   {
+    "text": ":",
+    "s": 1.98,
+    "e": 2.02
+   },
+   {
+    "text": "le",
+    "s": 2.06,
+    "e": 2.14
+   },
+   {
+    "text": "froid,",
+    "s": 2.22,
+    "e": 2.78
+   },
+   {
+    "text": "l'eau",
+    "s": 2.86,
+    "e": 3.1
+   },
+   {
+    "text": "et",
+    "s": 3.34,
+    "e": 3.38
+   },
+   {
+    "text": "le",
+    "s": 3.42,
+    "e": 3.5
+   },
+   {
+    "text": "chaud.",
+    "s": 3.58,
+    "e": 3.98
+   },
+   {
+    "text": "Frigo,",
+    "s": 4.06,
+    "e": 4.7
+   },
+   {
+    "text": "évier,",
+    "s": 4.78,
+    "e": 5.42
+   },
+   {
+    "text": "plaque.",
+    "s": 5.46,
+    "e": 6.14
+   }
+  ]
+ },
+ "v2_2": {
+  "src": "Relie-les. Plus ton triangle est court et équilibré, moins tu marches à chaque repas.",
+  "dur": 4.36,
+  "words": [
+   {
+    "text": "Relie-les.",
+    "s": 0.06,
+    "e": 0.58
+   },
+   {
+    "text": "Plus",
+    "s": 0.7,
+    "e": 0.86
+   },
+   {
+    "text": "ton",
+    "s": 0.94,
+    "e": 1.02
+   },
+   {
+    "text": "triangle",
+    "s": 1.22,
+    "e": 1.42
+   },
+   {
+    "text": "est",
+    "s": 1.46,
+    "e": 1.5
+   },
+   {
+    "text": "court",
+    "s": 1.58,
+    "e": 1.82
+   },
+   {
+    "text": "et",
+    "s": 1.9,
+    "e": 1.98
+   },
+   {
+    "text": "équilibré,",
+    "s": 2.06,
+    "e": 2.78
+   },
+   {
+    "text": "moins",
+    "s": 2.86,
+    "e": 3.02
+   },
+   {
+    "text": "tu",
+    "s": 3.1,
+    "e": 3.18
+   },
+   {
+    "text": "marches",
+    "s": 3.26,
+    "e": 3.46
+   },
+   {
+    "text": "à",
+    "s": 3.5,
+    "e": 3.54
+   },
+   {
+    "text": "chaque",
+    "s": 3.58,
+    "e": 3.74
+   },
+   {
+    "text": "repas.",
+    "s": 3.82,
+    "e": 4.22
+   }
+  ]
+ },
+ "v2_3": {
+  "src": "Entre l'évier et la plaque, garde un plan continu de {80|quatre-vingts} à {120 cm|cent vingt centimètres}. C'est là que tu prépares.",
+  "dur": 5.84,
+  "words": [
+   {
+    "text": "Entre",
+    "s": 0.06,
+    "e": 0.3
+   },
+   {
+    "text": "l'évier",
+    "s": 0.34,
+    "e": 0.62
+   },
+   {
+    "text": "et",
+    "s": 0.66,
+    "e": 0.7
+   },
+   {
+    "text": "la",
+    "s": 0.74,
+    "e": 0.78
+   },
+   {
+    "text": "plaque,",
+    "s": 0.86,
+    "e": 1.34
+   },
+   {
+    "text": "garde",
+    "s": 1.42,
+    "e": 1.58
+   },
+   {
+    "text": "un",
+    "s": 1.66,
+    "e": 1.74
+   },
+   {
+    "text": "plan",
+    "s": 1.82,
+    "e": 1.9
+   },
+   {
+    "text": "continu",
+    "s": 1.98,
+    "e": 2.38
+   },
+   {
+    "text": "de",
+    "s": 2.46,
+    "e": 2.62
+   },
+   {
+    "text": "80",
+    "s": 2.66,
+    "e": 3.18
+   },
+   {
+    "text": "à",
+    "s": 3.26,
+    "e": 3.42
+   },
+   {
+    "text": "120",
+    "s": 3.46,
+    "e": 5.82
+   },
+   {
+    "text": "cm",
+    "s": 3.74,
+    "e": 4.46
+   },
+   {
+    "text": ".",
+    "s": 3.74,
+    "e": 4.46
+   },
+   {
+    "text": "C'est",
+    "s": 4.54,
+    "e": 4.7
+   },
+   {
+    "text": "là",
+    "s": 4.78,
+    "e": 4.86
+   },
+   {
+    "text": "que",
+    "s": 4.9,
+    "e": 4.94
+   },
+   {
+    "text": "tu",
+    "s": 5.02,
+    "e": 5.1
+   },
+   {
+    "text": "prépares.",
+    "s": 5.18,
+    "e": 5.82
+   }
+  ]
+ },
+ "v2_4": {
+  "src": "Pour circuler : {90 cm|quatre-vingt-dix centimètres} minimum, {120|cent vingt} pour cuisiner à deux. En dessous, on se gêne et les portes se percutent.",
+  "dur": 7.12,
+  "words": [
+   {
+    "text": "Pour",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "circuler",
+    "s": 0.18,
+    "e": 0.66
+   },
+   {
+    "text": ":",
+    "s": 0.9,
+    "e": 0.927
+   },
+   {
+    "text": "90",
+    "s": 0.953,
+    "e": 1.34
+   },
+   {
+    "text": "cm",
+    "s": 0.953,
+    "e": 1.94
+   },
+   {
+    "text": "minimum,",
+    "s": 2.02,
+    "e": 2.74
+   },
+   {
+    "text": "120",
+    "s": 2.82,
+    "e": 3.22
+   },
+   {
+    "text": "pour",
+    "s": 3.3,
+    "e": 3.38
+   },
+   {
+    "text": "cuisiner",
+    "s": 3.46,
+    "e": 3.78
+   },
+   {
+    "text": "à",
+    "s": 3.86,
+    "e": 3.94
+   },
+   {
+    "text": "deux.",
+    "s": 3.98,
+    "e": 4.26
+   },
+   {
+    "text": "En",
+    "s": 4.34,
+    "e": 4.42
+   },
+   {
+    "text": "dessous,",
+    "s": 4.5,
+    "e": 4.82
+   },
+   {
+    "text": "on",
+    "s": 4.9,
+    "e": 4.94
+   },
+   {
+    "text": "se",
+    "s": 4.98,
+    "e": 5.14
+   },
+   {
+    "text": "gêne",
+    "s": 5.22,
+    "e": 5.54
+   },
+   {
+    "text": "et",
+    "s": 5.62,
+    "e": 5.7
+   },
+   {
+    "text": "les",
+    "s": 5.78,
+    "e": 5.86
+   },
+   {
+    "text": "portes",
+    "s": 5.94,
+    "e": 6.1
+   },
+   {
+    "text": "se",
+    "s": 6.18,
+    "e": 6.26
+   },
+   {
+    "text": "percutent.",
+    "s": 6.34,
+    "e": 7.06
+   }
+  ]
+ },
+ "v2_5": {
+  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
+  "dur": 5,
+  "words": [
+   {
+    "text": "Ce",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "tuto,",
+    "s": 0.18,
+    "e": 0.62
+   },
+   {
+    "text": "c'est",
+    "s": 0.7,
+    "e": 0.86
+   },
+   {
+    "text": "une",
+    "s": 0.94,
+    "e": 1.02
+   },
+   {
+    "text": "seule",
+    "s": 1.06,
+    "e": 1.26
+   },
+   {
+    "text": "page",
+    "s": 1.42,
+    "e": 1.58
+   },
+   {
+    "text": "sur",
+    "s": 1.66,
+    "e": 1.82
+   },
+   {
+    "text": "les",
+    "s": 1.9,
+    "e": 1.98
+   },
+   {
+    "text": "216",
+    "s": 2.02,
+    "e": 2.54
+   },
+   {
+    "text": "de",
+    "s": 2.62,
+    "e": 2.7
+   },
+   {
+    "text": "mon",
+    "s": 2.74,
+    "e": 2.78
+   },
+   {
+    "text": "ebook",
+    "s": 2.86,
+    "e": 3.18
+   },
+   {
+    "text": ":",
+    "s": 3.34,
+    "e": 3.367
+   },
+   {
+    "text": "Ma",
+    "s": 3.393,
+    "e": 3.42
+   },
+   {
+    "text": "cuisine",
+    "s": 3.5,
+    "e": 3.98
+   },
+   {
+    "text": "de",
+    "s": 4.02,
+    "e": 4.06
+   },
+   {
+    "text": "A",
+    "s": 4.22,
+    "e": 4.3
+   },
+   {
+    "text": "à",
+    "s": 4.38,
+    "e": 4.42
+   },
+   {
+    "text": "Z.",
+    "s": 4.46,
+    "e": 4.94
+   }
+  ]
+ },
+ "v2_6": {
+  "src": "Le lien est dans ma bio. Abonne-toi pour la suite de la série !",
+  "dur": 2.966,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "lien",
+    "s": 0.26,
+    "e": 0.38
+   },
+   {
+    "text": "est",
+    "s": 0.46,
+    "e": 0.62
+   },
+   {
+    "text": "dans",
+    "s": 0.647,
+    "e": 0.7
+   },
+   {
+    "text": "ma",
+    "s": 0.78,
+    "e": 0.86
+   },
+   {
+    "text": "bio.",
+    "s": 0.98,
+    "e": 1.34
+   },
+   {
+    "text": "Abonne-toi",
+    "s": 1.38,
+    "e": 1.74
+   },
+   {
+    "text": "pour",
+    "s": 1.82,
+    "e": 1.9
+   },
+   {
+    "text": "la",
+    "s": 1.94,
+    "e": 1.98
+   },
+   {
+    "text": "suite",
+    "s": 2.06,
+    "e": 2.22
+   },
+   {
+    "text": "de",
+    "s": 2.247,
+    "e": 2.273
+   },
+   {
+    "text": "la",
+    "s": 2.3,
+    "e": 2.38
+   },
+   {
+    "text": "série",
+    "s": 2.46,
+    "e": 2.7
+   },
+   {
+    "text": "!",
+    "s": 2.94,
+    "e": 3.02
+   }
+  ]
+ },
+ "v3_0": {
+  "src": "Mal au dos en cuisinant ? Ce n'est pas toi. C'est ton plan de travail.",
+  "dur": 3.82,
+  "words": [
+   {
+    "text": "Mal",
+    "s": 0,
+    "e": 0.24
+   },
+   {
+    "text": "au",
+    "s": 0.28,
+    "e": 0.32
+   },
+   {
+    "text": "dos",
+    "s": 0.4,
+    "e": 0.48
+   },
+   {
+    "text": "en",
+    "s": 0.52,
+    "e": 0.56
+   },
+   {
+    "text": "cuisinant",
+    "s": 0.64,
+    "e": 1.04
+   },
+   {
+    "text": "?",
+    "s": 1.36,
+    "e": 1.387
+   },
+   {
+    "text": "Ce",
+    "s": 1.413,
+    "e": 1.44
+   },
+   {
+    "text": "n'est",
+    "s": 1.493,
+    "e": 1.6
+   },
+   {
+    "text": "pas",
+    "s": 1.64,
+    "e": 1.68
+   },
+   {
+    "text": "toi.",
+    "s": 1.76,
+    "e": 2.16
+   },
+   {
+    "text": "C'est",
+    "s": 2.32,
+    "e": 2.4
+   },
+   {
+    "text": "ton",
+    "s": 2.48,
+    "e": 2.56
+   },
+   {
+    "text": "plan",
+    "s": 2.64,
+    "e": 2.8
+   },
+   {
+    "text": "de",
+    "s": 2.84,
+    "e": 2.88
+   },
+   {
+    "text": "travail.",
+    "s": 2.96,
+    "e": 3.6
+   }
+  ]
+ },
+ "v3_1": {
+  "src": "Le bon repère : ton plan doit se trouver {10|dix} à {15 cm|quinze centimètres} sous tes coudes, bras pliés.",
+  "dur": 5.4,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "bon",
+    "s": 0.22,
+    "e": 0.3
+   },
+   {
+    "text": "repère",
+    "s": 0.42,
+    "e": 0.78
+   },
+   {
+    "text": ":",
+    "s": 1.1,
+    "e": 1.153
+   },
+   {
+    "text": "ton",
+    "s": 1.207,
+    "e": 1.26
+   },
+   {
+    "text": "plan",
+    "s": 1.34,
+    "e": 1.5
+   },
+   {
+    "text": "doit",
+    "s": 1.58,
+    "e": 1.66
+   },
+   {
+    "text": "se",
+    "s": 1.74,
+    "e": 1.82
+   },
+   {
+    "text": "trouver",
+    "s": 1.86,
+    "e": 2.22
+   },
+   {
+    "text": "10",
+    "s": 2.3,
+    "e": 2.46
+   },
+   {
+    "text": "à",
+    "s": 2.62,
+    "e": 2.78
+   },
+   {
+    "text": "15",
+    "s": 2.86,
+    "e": 3.66
+   },
+   {
+    "text": "cm",
+    "s": 3.02,
+    "e": 3.66
+   },
+   {
+    "text": "sous",
+    "s": 3.7,
+    "e": 3.82
+   },
+   {
+    "text": "tes",
+    "s": 3.9,
+    "e": 3.98
+   },
+   {
+    "text": "coudes,",
+    "s": 4.06,
+    "e": 4.46
+   },
+   {
+    "text": "bras",
+    "s": 4.58,
+    "e": 4.7
+   },
+   {
+    "text": "pliés.",
+    "s": 4.74,
+    "e": 5.34
+   }
+  ]
+ },
+ "v3_2": {
+  "src": "Soit entre {85|quatre-vingt-cinq} et {95 cm|quatre-vingt-quinze centimètres} selon ta taille. Le standard ne convient pas à tout le monde.",
+  "dur": 6.12,
+  "words": [
+   {
+    "text": "Soit",
+    "s": 0.06,
+    "e": 0.3
+   },
+   {
+    "text": "entre",
+    "s": 0.38,
+    "e": 0.62
+   },
+   {
+    "text": "85",
+    "s": 0.7,
+    "e": 1.34
+   },
+   {
+    "text": "et",
+    "s": 1.5,
+    "e": 1.66
+   },
+   {
+    "text": "95",
+    "s": 1.7,
+    "e": 2.22
+   },
+   {
+    "text": "cm",
+    "s": 1.7,
+    "e": 2.86
+   },
+   {
+    "text": "selon",
+    "s": 2.94,
+    "e": 3.18
+   },
+   {
+    "text": "ta",
+    "s": 3.26,
+    "e": 3.34
+   },
+   {
+    "text": "taille.",
+    "s": 3.42,
+    "e": 3.9
+   },
+   {
+    "text": "Le",
+    "s": 3.94,
+    "e": 3.98
+   },
+   {
+    "text": "standard",
+    "s": 4.22,
+    "e": 4.46
+   },
+   {
+    "text": "ne",
+    "s": 4.54,
+    "e": 4.62
+   },
+   {
+    "text": "convient",
+    "s": 4.7,
+    "e": 5.02
+   },
+   {
+    "text": "pas",
+    "s": 5.06,
+    "e": 5.1
+   },
+   {
+    "text": "à",
+    "s": 5.18,
+    "e": 5.26
+   },
+   {
+    "text": "tout",
+    "s": 5.3,
+    "e": 5.34
+   },
+   {
+    "text": "le",
+    "s": 5.38,
+    "e": 5.42
+   },
+   {
+    "text": "monde.",
+    "s": 5.5,
+    "e": 6.06
+   }
+  ]
+ },
+ "v3_3": {
+  "src": "Les meubles hauts se posent au moins {50 cm|cinquante centimètres} au-dessus du plan. Plus haut si tu es grand.",
+  "dur": 5,
+  "words": [
+   {
+    "text": "Les",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "meubles",
+    "s": 0.18,
+    "e": 0.46
+   },
+   {
+    "text": "hauts",
+    "s": 0.5,
+    "e": 0.7
+   },
+   {
+    "text": "se",
+    "s": 0.78,
+    "e": 0.94
+   },
+   {
+    "text": "posent",
+    "s": 1.02,
+    "e": 1.26
+   },
+   {
+    "text": "au",
+    "s": 1.3,
+    "e": 1.34
+   },
+   {
+    "text": "moins",
+    "s": 1.42,
+    "e": 1.66
+   },
+   {
+    "text": "50",
+    "s": 1.74,
+    "e": 4.94
+   },
+   {
+    "text": "cm",
+    "s": 2.06,
+    "e": 2.62
+   },
+   {
+    "text": "au-dessus",
+    "s": 2.66,
+    "e": 3.1
+   },
+   {
+    "text": "du",
+    "s": 3.14,
+    "e": 3.18
+   },
+   {
+    "text": "plan.",
+    "s": 3.26,
+    "e": 3.66
+   },
+   {
+    "text": "Plus",
+    "s": 3.74,
+    "e": 3.82
+   },
+   {
+    "text": "haut",
+    "s": 3.86,
+    "e": 3.98
+   },
+   {
+    "text": "si",
+    "s": 4.14,
+    "e": 4.22
+   },
+   {
+    "text": "tu",
+    "s": 4.3,
+    "e": 4.38
+   },
+   {
+    "text": "es",
+    "s": 4.42,
+    "e": 4.46
+   },
+   {
+    "text": "grand.",
+    "s": 4.54,
+    "e": 4.94
+   }
+  ]
+ },
+ "v3_4": {
+  "src": "Pour régler tout ça, on joue sur les pieds des meubles, en partant du point le plus haut du sol.",
+  "dur": 4.68,
+  "words": [
+   {
+    "text": "Pour",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "régler",
+    "s": 0.193,
+    "e": 0.38
+   },
+   {
+    "text": "tout",
+    "s": 0.46,
+    "e": 0.54
+   },
+   {
+    "text": "ça,",
+    "s": 0.62,
+    "e": 0.94
+   },
+   {
+    "text": "on",
+    "s": 1.02,
+    "e": 1.1
+   },
+   {
+    "text": "joue",
+    "s": 1.18,
+    "e": 1.34
+   },
+   {
+    "text": "sur",
+    "s": 1.42,
+    "e": 1.5
+   },
+   {
+    "text": "les",
+    "s": 1.58,
+    "e": 1.66
+   },
+   {
+    "text": "pieds",
+    "s": 1.74,
+    "e": 1.9
+   },
+   {
+    "text": "des",
+    "s": 1.98,
+    "e": 2.06
+   },
+   {
+    "text": "meubles,",
+    "s": 2.1,
+    "e": 2.513
+   },
+   {
+    "text": "en",
+    "s": 2.567,
+    "e": 2.62
+   },
+   {
+    "text": "partant",
+    "s": 2.7,
+    "e": 2.94
+   },
+   {
+    "text": "du",
+    "s": 3.02,
+    "e": 3.1
+   },
+   {
+    "text": "point",
+    "s": 3.18,
+    "e": 3.26
+   },
+   {
+    "text": "le",
+    "s": 3.34,
+    "e": 3.42
+   },
+   {
+    "text": "plus",
+    "s": 3.54,
+    "e": 3.66
+   },
+   {
+    "text": "haut",
+    "s": 3.713,
+    "e": 3.82
+   },
+   {
+    "text": "du",
+    "s": 3.9,
+    "e": 3.98
+   },
+   {
+    "text": "sol.",
+    "s": 4.1,
+    "e": 4.62
+   }
+  ]
+ },
+ "v3_5": {
+  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
+  "dur": 4.96,
+  "words": [
+   {
+    "text": "Ce",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "tuto,",
+    "s": 0.18,
+    "e": 0.62
+   },
+   {
+    "text": "c'est",
+    "s": 0.7,
+    "e": 0.86
+   },
+   {
+    "text": "une",
+    "s": 0.98,
+    "e": 1.1
+   },
+   {
+    "text": "seule",
+    "s": 1.14,
+    "e": 1.34
+   },
+   {
+    "text": "page",
+    "s": 1.5,
+    "e": 1.66
+   },
+   {
+    "text": "sur",
+    "s": 1.74,
+    "e": 1.82
+   },
+   {
+    "text": "les",
+    "s": 1.9,
+    "e": 2.06
+   },
+   {
+    "text": "216",
+    "s": 2.1,
+    "e": 2.62
+   },
+   {
+    "text": "de",
+    "s": 2.7,
+    "e": 2.78
+   },
+   {
+    "text": "mon",
+    "s": 2.82,
+    "e": 2.86
+   },
+   {
+    "text": "ebook",
+    "s": 2.94,
+    "e": 3.26
+   },
+   {
+    "text": ":",
+    "s": 3.42,
+    "e": 3.447
+   },
+   {
+    "text": "Ma",
+    "s": 3.473,
+    "e": 3.5
+   },
+   {
+    "text": "cuisine",
+    "s": 3.58,
+    "e": 3.98
+   },
+   {
+    "text": "de",
+    "s": 4.1,
+    "e": 4.22
+   },
+   {
+    "text": "A",
+    "s": 4.26,
+    "e": 4.3
+   },
+   {
+    "text": "à",
+    "s": 4.38,
+    "e": 4.42
+   },
+   {
+    "text": "Z.",
+    "s": 4.46,
+    "e": 4.94
+   }
+  ]
+ },
+ "v3_6": {
+  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
+  "dur": 3.233,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "lien",
+    "s": 0.18,
+    "e": 0.42
+   },
+   {
+    "text": "est",
+    "s": 0.5,
+    "e": 0.58
+   },
+   {
+    "text": "dans",
+    "s": 0.607,
+    "e": 0.66
+   },
+   {
+    "text": "ma",
+    "s": 0.74,
+    "e": 0.82
+   },
+   {
+    "text": "bio.",
+    "s": 0.9,
+    "e": 1.22
+   },
+   {
+    "text": "Et",
+    "s": 1.34,
+    "e": 1.46
+   },
+   {
+    "text": "enregistre",
+    "s": 1.54,
+    "e": 1.94
+   },
+   {
+    "text": "la",
+    "s": 2.02,
+    "e": 2.06
+   },
+   {
+    "text": "vidéo",
+    "s": 2.1,
+    "e": 2.42
+   },
+   {
+    "text": "pour",
+    "s": 2.46,
+    "e": 2.5
+   },
+   {
+    "text": "ton",
+    "s": 2.58,
+    "e": 2.66
+   },
+   {
+    "text": "projet",
+    "s": 2.74,
+    "e": 2.98
+   },
+   {
+    "text": "!",
+    "s": 3.1,
+    "e": 3.3
+   }
+  ]
+ },
+ "v4_0": {
+  "src": "Ta porte de cuisine est de travers ? {3|Trois} vis, {30|trente} secondes.",
+  "dur": 3.61,
+  "words": [
+   {
+    "text": "Ta",
+    "s": 0,
+    "e": 0.16
+   },
+   {
+    "text": "porte",
+    "s": 0.28,
+    "e": 0.4
+   },
+   {
+    "text": "de",
+    "s": 0.48,
+    "e": 0.52
+   },
+   {
+    "text": "cuisine",
+    "s": 0.56,
+    "e": 0.88
+   },
+   {
+    "text": "est",
+    "s": 0.92,
+    "e": 0.96
+   },
+   {
+    "text": "de",
+    "s": 1,
+    "e": 1.04
+   },
+   {
+    "text": "travers",
+    "s": 1.08,
+    "e": 1.44
+   },
+   {
+    "text": "?",
+    "s": 1.48,
+    "e": 1.52
+   },
+   {
+    "text": "3",
+    "s": 1.84,
+    "e": 2
+   },
+   {
+    "text": "vis,",
+    "s": 2.08,
+    "e": 2.64
+   },
+   {
+    "text": "30",
+    "s": 2.693,
+    "e": 2.8
+   },
+   {
+    "text": "secondes.",
+    "s": 2.88,
+    "e": 3.36
+   }
+  ]
+ },
+ "v4_1": {
+  "src": "Chaque charnière a {3|trois} vis de réglage : profondeur, hauteur, latéral. Et l'ordre compte.",
+  "dur": 6.12,
+  "words": [
+   {
+    "text": "Chaque",
+    "s": 0.06,
+    "e": 0.22
+   },
+   {
+    "text": "charnière",
+    "s": 0.3,
+    "e": 0.78
+   },
+   {
+    "text": "a",
+    "s": 0.86,
+    "e": 0.94
+   },
+   {
+    "text": "3",
+    "s": 1.02,
+    "e": 1.22
+   },
+   {
+    "text": "vis",
+    "s": 1.26,
+    "e": 1.42
+   },
+   {
+    "text": "de",
+    "s": 1.5,
+    "e": 1.58
+   },
+   {
+    "text": "réglage",
+    "s": 1.62,
+    "e": 2.06
+   },
+   {
+    "text": ":",
+    "s": 2.3,
+    "e": 2.38
+   },
+   {
+    "text": "profondeur,",
+    "s": 2.46,
+    "e": 3.18
+   },
+   {
+    "text": "hauteur,",
+    "s": 3.22,
+    "e": 3.9
+   },
+   {
+    "text": "latéral.",
+    "s": 3.98,
+    "e": 4.78
+   },
+   {
+    "text": "Et",
+    "s": 4.82,
+    "e": 4.86
+   },
+   {
+    "text": "l'ordre",
+    "s": 4.94,
+    "e": 5.26
+   },
+   {
+    "text": "compte.",
+    "s": 5.42,
+    "e": 5.94
+   }
+  ]
+ },
+ "v4_2": {
+  "src": "D'abord, la profondeur : la porte vient se plaquer contre le caisson.",
+  "dur": 4.04,
+  "words": [
+   {
+    "text": "D'abord,",
+    "s": 0.06,
+    "e": 0.54
+   },
+   {
+    "text": "la",
+    "s": 0.62,
+    "e": 0.7
+   },
+   {
+    "text": "profondeur",
+    "s": 0.78,
+    "e": 1.34
+   },
+   {
+    "text": ":",
+    "s": 1.66,
+    "e": 1.7
+   },
+   {
+    "text": "la",
+    "s": 1.74,
+    "e": 1.82
+   },
+   {
+    "text": "porte",
+    "s": 1.9,
+    "e": 2.14
+   },
+   {
+    "text": "vient",
+    "s": 2.22,
+    "e": 2.38
+   },
+   {
+    "text": "se",
+    "s": 2.46,
+    "e": 2.54
+   },
+   {
+    "text": "plaquer",
+    "s": 2.62,
+    "e": 2.94
+   },
+   {
+    "text": "contre",
+    "s": 3.06,
+    "e": 3.18
+   },
+   {
+    "text": "le",
+    "s": 3.22,
+    "e": 3.26
+   },
+   {
+    "text": "caisson.",
+    "s": 3.34,
+    "e": 3.98
+   }
+  ]
+ },
+ "v4_3": {
+  "src": "Ensuite, la hauteur : on aligne le haut des portes voisines.",
+  "dur": 3.68,
+  "words": [
+   {
+    "text": "Ensuite,",
+    "s": 0.06,
+    "e": 0.54
+   },
+   {
+    "text": "la",
+    "s": 0.62,
+    "e": 0.7
+   },
+   {
+    "text": "hauteur",
+    "s": 0.78,
+    "e": 1.26
+   },
+   {
+    "text": ":",
+    "s": 1.5,
+    "e": 1.553
+   },
+   {
+    "text": "on",
+    "s": 1.607,
+    "e": 1.66
+   },
+   {
+    "text": "aligne",
+    "s": 1.82,
+    "e": 2.06
+   },
+   {
+    "text": "le",
+    "s": 2.1,
+    "e": 2.14
+   },
+   {
+    "text": "haut",
+    "s": 2.3,
+    "e": 2.38
+   },
+   {
+    "text": "des",
+    "s": 2.46,
+    "e": 2.54
+   },
+   {
+    "text": "portes",
+    "s": 2.62,
+    "e": 2.86
+   },
+   {
+    "text": "voisines.",
+    "s": 2.9,
+    "e": 3.66
+   }
+  ]
+ },
+ "v4_4": {
+  "src": "Et enfin, le latéral, pour des jeux réguliers partout. Refais un petit réglage après quelques semaines.",
+  "dur": 5.6,
+  "words": [
+   {
+    "text": "Et",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "enfin,",
+    "s": 0.18,
+    "e": 0.66
+   },
+   {
+    "text": "le",
+    "s": 0.7,
+    "e": 0.74
+   },
+   {
+    "text": "latéral,",
+    "s": 0.82,
+    "e": 1.46
+   },
+   {
+    "text": "pour",
+    "s": 1.54,
+    "e": 1.62
+   },
+   {
+    "text": "des",
+    "s": 1.66,
+    "e": 1.7
+   },
+   {
+    "text": "jeux",
+    "s": 1.78,
+    "e": 1.94
+   },
+   {
+    "text": "réguliers",
+    "s": 1.993,
+    "e": 2.5
+   },
+   {
+    "text": "partout.",
+    "s": 2.62,
+    "e": 3.22
+   },
+   {
+    "text": "Refais",
+    "s": 3.34,
+    "e": 3.54
+   },
+   {
+    "text": "un",
+    "s": 3.62,
+    "e": 3.7
+   },
+   {
+    "text": "petit",
+    "s": 3.78,
+    "e": 3.94
+   },
+   {
+    "text": "réglage",
+    "s": 4.02,
+    "e": 4.34
+   },
+   {
+    "text": "après",
+    "s": 4.46,
+    "e": 4.58
+   },
+   {
+    "text": "quelques",
+    "s": 4.62,
+    "e": 4.82
+   },
+   {
+    "text": "semaines.",
+    "s": 4.9,
+    "e": 5.54
+   }
+  ]
+ },
+ "v4_5": {
+  "src": "Ce tuto, c'est une seule page sur les {216|deux cent seize} de mon ebook : Ma cuisine de A à Z.",
+  "dur": 4.88,
+  "words": [
+   {
+    "text": "Ce",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "tuto,",
+    "s": 0.18,
+    "e": 0.62
+   },
+   {
+    "text": "c'est",
+    "s": 0.7,
+    "e": 0.86
+   },
+   {
+    "text": "une",
+    "s": 0.94,
+    "e": 1.02
+   },
+   {
+    "text": "seule",
+    "s": 1.06,
+    "e": 1.26
+   },
+   {
+    "text": "page",
+    "s": 1.38,
+    "e": 1.5
+   },
+   {
+    "text": "sur",
+    "s": 1.58,
+    "e": 1.66
+   },
+   {
+    "text": "les",
+    "s": 1.78,
+    "e": 1.9
+   },
+   {
+    "text": "216",
+    "s": 1.94,
+    "e": 2.46
+   },
+   {
+    "text": "de",
+    "s": 2.54,
+    "e": 2.62
+   },
+   {
+    "text": "mon",
+    "s": 2.7,
+    "e": 2.78
+   },
+   {
+    "text": "ebook",
+    "s": 2.82,
+    "e": 3.1
+   },
+   {
+    "text": ":",
+    "s": 3.26,
+    "e": 3.287
+   },
+   {
+    "text": "Ma",
+    "s": 3.313,
+    "e": 3.34
+   },
+   {
+    "text": "cuisine",
+    "s": 3.42,
+    "e": 3.82
+   },
+   {
+    "text": "de",
+    "s": 3.9,
+    "e": 4.06
+   },
+   {
+    "text": "A",
+    "s": 4.14,
+    "e": 4.22
+   },
+   {
+    "text": "à",
+    "s": 4.26,
+    "e": 4.3
+   },
+   {
+    "text": "Z.",
+    "s": 4.38,
+    "e": 4.86
+   }
+  ]
+ },
+ "v4_6": {
+  "src": "Le lien est dans ma bio. Abonne-toi pour la suite de la série !",
+  "dur": 2.906,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "lien",
+    "s": 0.18,
+    "e": 0.42
+   },
+   {
+    "text": "est",
+    "s": 0.5,
+    "e": 0.58
+   },
+   {
+    "text": "dans",
+    "s": 0.62,
+    "e": 0.74
+   },
+   {
+    "text": "ma",
+    "s": 0.78,
+    "e": 0.82
+   },
+   {
+    "text": "bio.",
+    "s": 0.9,
+    "e": 1.38
+   },
+   {
+    "text": "Abonne-toi",
+    "s": 1.42,
+    "e": 1.78
+   },
+   {
+    "text": "pour",
+    "s": 1.86,
+    "e": 1.94
+   },
+   {
+    "text": "la",
+    "s": 1.98,
+    "e": 2.02
+   },
+   {
+    "text": "suite",
+    "s": 2.1,
+    "e": 2.18
+   },
+   {
+    "text": "de",
+    "s": 2.26,
+    "e": 2.287
+   },
+   {
+    "text": "la",
+    "s": 2.313,
+    "e": 2.34
+   },
+   {
+    "text": "série",
+    "s": 2.42,
+    "e": 2.66
+   },
+   {
+    "text": "!",
+    "s": 2.78,
+    "e": 2.98
+   }
+  ]
+ },
+ "v5_0": {
+  "src": "{3|Trois} erreurs qui ruinent une cuisine neuve. Vérifie la numéro {3|trois} avant de commander.",
+  "dur": 5.18,
+  "words": [
+   {
+    "text": "3",
+    "s": 0,
+    "e": 0.24
+   },
+   {
+    "text": "erreurs",
+    "s": 0.32,
+    "e": 0.72
+   },
+   {
+    "text": "qui",
+    "s": 0.8,
+    "e": 0.88
+   },
+   {
+    "text": "ruinent",
+    "s": 1.04,
+    "e": 1.36
+   },
+   {
+    "text": "une",
+    "s": 1.44,
+    "e": 1.52
+   },
+   {
+    "text": "cuisine",
+    "s": 1.6,
+    "e": 1.92
+   },
+   {
+    "text": "neuve.",
+    "s": 2,
+    "e": 2.64
+   },
+   {
+    "text": "Vérifie",
+    "s": 2.68,
+    "e": 3.04
+   },
+   {
+    "text": "la",
+    "s": 3.08,
+    "e": 3.12
+   },
+   {
+    "text": "numéro",
+    "s": 3.2,
+    "e": 3.44
+   },
+   {
+    "text": "3",
+    "s": 3.52,
+    "e": 3.76
+   },
+   {
+    "text": "avant",
+    "s": 3.92,
+    "e": 4.16
+   },
+   {
+    "text": "de",
+    "s": 4.24,
+    "e": 4.32
+   },
+   {
+    "text": "commander.",
+    "s": 4.44,
+    "e": 4.96
+   }
+  ]
+ },
+ "v5_1a": {
+  "src": "Erreur numéro {1|un} : oublier le fileur. Sans lui, la porte bute contre le mur.",
+  "dur": 5.2,
+  "words": [
+   {
+    "text": "Erreur",
+    "s": 0.06,
+    "e": 0.38
+   },
+   {
+    "text": "numéro",
+    "s": 0.46,
+    "e": 0.7
+   },
+   {
+    "text": "1",
+    "s": 0.86,
+    "e": 0.94
+   },
+   {
+    "text": ":",
+    "s": 1.34,
+    "e": 1.393
+   },
+   {
+    "text": "oublier",
+    "s": 1.447,
+    "e": 1.74
+   },
+   {
+    "text": "le",
+    "s": 1.82,
+    "e": 1.9
+   },
+   {
+    "text": "fileur.",
+    "s": 1.98,
+    "e": 2.7
+   },
+   {
+    "text": "Sans",
+    "s": 2.78,
+    "e": 2.86
+   },
+   {
+    "text": "lui,",
+    "s": 2.94,
+    "e": 3.34
+   },
+   {
+    "text": "la",
+    "s": 3.38,
+    "e": 3.42
+   },
+   {
+    "text": "porte",
+    "s": 3.5,
+    "e": 3.82
+   },
+   {
+    "text": "bute",
+    "s": 3.98,
+    "e": 4.14
+   },
+   {
+    "text": "contre",
+    "s": 4.22,
+    "e": 4.46
+   },
+   {
+    "text": "le",
+    "s": 4.5,
+    "e": 4.54
+   },
+   {
+    "text": "mur.",
+    "s": 4.62,
+    "e": 5.18
+   }
+  ]
+ },
+ "v5_1b": {
+  "src": "La solution : un fileur contre chaque mur et dans chaque angle.",
+  "dur": 3.88,
+  "words": [
+   {
+    "text": "La",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "solution",
+    "s": 0.34,
+    "e": 0.58
+   },
+   {
+    "text": ":",
+    "s": 0.82,
+    "e": 0.847
+   },
+   {
+    "text": "un",
+    "s": 0.873,
+    "e": 0.9
+   },
+   {
+    "text": "fileur",
+    "s": 1.06,
+    "e": 1.38
+   },
+   {
+    "text": "contre",
+    "s": 1.54,
+    "e": 1.7
+   },
+   {
+    "text": "chaque",
+    "s": 1.78,
+    "e": 1.94
+   },
+   {
+    "text": "mur",
+    "s": 2.02,
+    "e": 2.34
+   },
+   {
+    "text": "et",
+    "s": 2.5,
+    "e": 2.58
+   },
+   {
+    "text": "dans",
+    "s": 2.633,
+    "e": 2.74
+   },
+   {
+    "text": "chaque",
+    "s": 2.82,
+    "e": 2.98
+   },
+   {
+    "text": "angle.",
+    "s": 3.06,
+    "e": 3.7
+   }
+  ]
+ },
+ "v5_2a": {
+  "src": "Erreur numéro {2|deux} : poser sans niveau. Un sol n'est jamais plat, alors le plan penche.",
+  "dur": 5.6,
+  "words": [
+   {
+    "text": "Erreur",
+    "s": 0.06,
+    "e": 0.26
+   },
+   {
+    "text": "numéro",
+    "s": 0.34,
+    "e": 0.58
+   },
+   {
+    "text": "2",
+    "s": 0.74,
+    "e": 0.82
+   },
+   {
+    "text": ":",
+    "s": 1.22,
+    "e": 1.353
+   },
+   {
+    "text": "poser",
+    "s": 1.487,
+    "e": 1.62
+   },
+   {
+    "text": "sans",
+    "s": 1.7,
+    "e": 1.86
+   },
+   {
+    "text": "niveau.",
+    "s": 1.9,
+    "e": 2.5
+   },
+   {
+    "text": "Un",
+    "s": 2.54,
+    "e": 2.58
+   },
+   {
+    "text": "sol",
+    "s": 2.74,
+    "e": 2.98
+   },
+   {
+    "text": "n'est",
+    "s": 3.02,
+    "e": 3.22
+   },
+   {
+    "text": "jamais",
+    "s": 3.3,
+    "e": 3.54
+   },
+   {
+    "text": "plat,",
+    "s": 3.66,
+    "e": 3.94
+   },
+   {
+    "text": "alors",
+    "s": 4.02,
+    "e": 4.34
+   },
+   {
+    "text": "le",
+    "s": 4.42,
+    "e": 4.58
+   },
+   {
+    "text": "plan",
+    "s": 4.66,
+    "e": 4.74
+   },
+   {
+    "text": "penche.",
+    "s": 4.82,
+    "e": 5.46
+   }
+  ]
+ },
+ "v5_2b": {
+  "src": "Trace une ligne de niveau, et règle chaque pied.",
+  "dur": 2.8,
+  "words": [
+   {
+    "text": "Trace",
+    "s": 0.06,
+    "e": 0.22
+   },
+   {
+    "text": "une",
+    "s": 0.26,
+    "e": 0.3
+   },
+   {
+    "text": "ligne",
+    "s": 0.38,
+    "e": 0.54
+   },
+   {
+    "text": "de",
+    "s": 0.62,
+    "e": 0.7
+   },
+   {
+    "text": "niveau,",
+    "s": 0.74,
+    "e": 1.26
+   },
+   {
+    "text": "et",
+    "s": 1.3,
+    "e": 1.34
+   },
+   {
+    "text": "règle",
+    "s": 1.42,
+    "e": 1.74
+   },
+   {
+    "text": "chaque",
+    "s": 1.82,
+    "e": 1.98
+   },
+   {
+    "text": "pied.",
+    "s": 2.06,
+    "e": 2.62
+   }
+  ]
+ },
+ "v5_3a": {
+  "src": "Erreur numéro {3|trois} : le lave-vaisselle loin de l'évier. Ses tuyaux sont courts.",
+  "dur": 4.6,
+  "words": [
+   {
+    "text": "Erreur",
+    "s": 0.06,
+    "e": 0.26
+   },
+   {
+    "text": "numéro",
+    "s": 0.34,
+    "e": 0.58
+   },
+   {
+    "text": "3",
+    "s": 0.66,
+    "e": 1.02
+   },
+   {
+    "text": ":",
+    "s": 1.22,
+    "e": 1.247
+   },
+   {
+    "text": "le",
+    "s": 1.273,
+    "e": 1.3
+   },
+   {
+    "text": "lave-vaisselle",
+    "s": 1.38,
+    "e": 2.02
+   },
+   {
+    "text": "loin",
+    "s": 2.18,
+    "e": 2.42
+   },
+   {
+    "text": "de",
+    "s": 2.5,
+    "e": 2.54
+   },
+   {
+    "text": "l'évier.",
+    "s": 2.58,
+    "e": 3.22
+   },
+   {
+    "text": "Ses",
+    "s": 3.247,
+    "e": 3.3
+   },
+   {
+    "text": "tuyaux",
+    "s": 3.38,
+    "e": 3.7
+   },
+   {
+    "text": "sont",
+    "s": 3.753,
+    "e": 3.86
+   },
+   {
+    "text": "courts.",
+    "s": 3.94,
+    "e": 4.5
+   }
+  ]
+ },
+ "v5_3b": {
+  "src": "Place-le juste à côté de l'évier.",
+  "dur": 1.96,
+  "words": [
+   {
+    "text": "Place-le",
+    "s": 0.06,
+    "e": 0.5
+   },
+   {
+    "text": "juste",
+    "s": 0.62,
+    "e": 0.78
+   },
+   {
+    "text": "à",
+    "s": 0.82,
+    "e": 0.86
+   },
+   {
+    "text": "côté",
+    "s": 0.9,
+    "e": 1.06
+   },
+   {
+    "text": "de",
+    "s": 1.14,
+    "e": 1.167
+   },
+   {
+    "text": "l'évier.",
+    "s": 1.193,
+    "e": 1.86
+   }
+  ]
+ },
+ "v5_4": {
+  "src": "Les {9|neuf} erreurs les plus coûteuses, et comment les éviter, sont dans mon ebook : Ma cuisine de A à Z.",
+  "dur": 5.4,
+  "words": [
+   {
+    "text": "Les",
+    "s": 0.06,
+    "e": 0.18
+   },
+   {
+    "text": "9",
+    "s": 0.22,
+    "e": 0.34
+   },
+   {
+    "text": "erreurs",
+    "s": 0.42,
+    "e": 0.74
+   },
+   {
+    "text": "les",
+    "s": 0.82,
+    "e": 0.9
+   },
+   {
+    "text": "plus",
+    "s": 0.98,
+    "e": 1.06
+   },
+   {
+    "text": "coûteuses,",
+    "s": 1.1,
+    "e": 1.62
+   },
+   {
+    "text": "et",
+    "s": 1.74,
+    "e": 1.86
+   },
+   {
+    "text": "comment",
+    "s": 1.98,
+    "e": 2.1
+   },
+   {
+    "text": "les",
+    "s": 2.18,
+    "e": 2.26
+   },
+   {
+    "text": "éviter,",
+    "s": 2.46,
+    "e": 2.82
+   },
+   {
+    "text": "sont",
+    "s": 2.86,
+    "e": 2.98
+   },
+   {
+    "text": "dans",
+    "s": 3.007,
+    "e": 3.06
+   },
+   {
+    "text": "mon",
+    "s": 3.14,
+    "e": 3.22
+   },
+   {
+    "text": "ebook",
+    "s": 3.3,
+    "e": 3.62
+   },
+   {
+    "text": ":",
+    "s": 3.78,
+    "e": 3.807
+   },
+   {
+    "text": "Ma",
+    "s": 3.833,
+    "e": 3.86
+   },
+   {
+    "text": "cuisine",
+    "s": 3.94,
+    "e": 4.42
+   },
+   {
+    "text": "de",
+    "s": 4.5,
+    "e": 4.58
+   },
+   {
+    "text": "A",
+    "s": 4.66,
+    "e": 4.74
+   },
+   {
+    "text": "à",
+    "s": 4.78,
+    "e": 4.82
+   },
+   {
+    "text": "Z.",
+    "s": 4.9,
+    "e": 5.38
+   }
+  ]
+ },
+ "v5_5": {
+  "src": "Le lien est dans ma bio. Et enregistre la vidéo pour ton projet !",
+  "dur": 3.322,
+  "words": [
+   {
+    "text": "Le",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "lien",
+    "s": 0.18,
+    "e": 0.42
+   },
+   {
+    "text": "est",
+    "s": 0.5,
+    "e": 0.58
+   },
+   {
+    "text": "dans",
+    "s": 0.62,
+    "e": 0.74
+   },
+   {
+    "text": "ma",
+    "s": 0.78,
+    "e": 0.82
+   },
+   {
+    "text": "bio.",
+    "s": 0.9,
+    "e": 1.3
+   },
+   {
+    "text": "Et",
+    "s": 1.42,
+    "e": 1.54
+   },
+   {
+    "text": "enregistre",
+    "s": 1.62,
+    "e": 2.1
+   },
+   {
+    "text": "la",
+    "s": 2.14,
+    "e": 2.18
+   },
+   {
+    "text": "vidéo",
+    "s": 2.26,
+    "e": 2.5
+   },
+   {
+    "text": "pour",
+    "s": 2.54,
+    "e": 2.58
+   },
+   {
+    "text": "ton",
+    "s": 2.66,
+    "e": 2.74
+   },
+   {
+    "text": "projet",
+    "s": 2.82,
+    "e": 3.06
+   },
+   {
+    "text": "!",
+    "s": 3.18,
+    "e": 3.38
+   }
+  ]
+ }
+}

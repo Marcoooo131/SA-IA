@@ -1,0 +1,103 @@
+1
+00:00:04,590 --> 00:00:06,270
+Étape 1 : mesure chaque
+
+2
+00:00:06,270 --> 00:00:07,590
+mur en 3 points.
+
+3
+00:00:07,590 --> 00:00:09,390
+Près du sol, à mi-hauteur
+
+4
+00:00:09,390 --> 00:00:10,470
+et près du plafond.
+
+5
+00:00:10,470 --> 00:00:12,960
+Un mur n'est jamais droit.
+
+6
+00:00:12,980 --> 00:00:14,660
+Étape 2 : garde la plus
+
+7
+00:00:14,660 --> 00:00:15,580
+petite valeur.
+
+8
+00:00:15,580 --> 00:00:16,740
+Trop long, le meuble ne
+
+9
+00:00:16,740 --> 00:00:17,540
+rentre pas.
+
+10
+00:00:17,540 --> 00:00:18,780
+Un peu court, un fileur
+
+11
+00:00:18,780 --> 00:00:20,710
+rattrape l'écart.
+
+12
+00:00:20,730 --> 00:00:22,490
+Étape 3 : note tout en
+
+13
+00:00:22,490 --> 00:00:23,237
+millimètres.
+
+14
+00:00:23,237 --> 00:00:24,970
+« Environ 3,20 m », c'est
+
+15
+00:00:24,970 --> 00:00:26,250
+le meilleur moyen de rater
+
+16
+00:00:26,250 --> 00:00:27,800
+ta commande.
+
+17
+00:00:27,800 --> 00:00:29,280
+Et enfin, compare les deux
+
+18
+00:00:29,280 --> 00:00:30,080
+diagonales.
+
+19
+00:00:30,080 --> 00:00:31,920
+Égales, la pièce est d'équerre.
+
+20
+00:00:31,920 --> 00:00:34,540
+Sinon, un mur est de travers.
+
+21
+00:00:34,540 --> 00:00:35,940
+Ce tuto, c'est une seule
+
+22
+00:00:35,940 --> 00:00:37,500
+page sur les 216 de mon
+
+23
+00:00:37,500 --> 00:00:40,260
+ebook : Ma cuisine de A à Z.
+
+24
+00:00:40,260 --> 00:00:41,620
+Le lien est dans ma bio.
+
+25
+00:00:41,620 --> 00:00:42,660
+Et enregistre la vidéo
+
+26
+00:00:42,660 --> 00:00:44,390
+pour ton projet !
