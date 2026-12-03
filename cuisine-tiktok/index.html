@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ma cuisine de A à Z — vidéos TikTok</title>
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 700; src: url("fonts/BricolageGrotesque-700.ttf"); }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; src: url("fonts/BricolageGrotesque-800.ttf"); }
+  @font-face { font-family: "Source Sans 3"; font-weight: 600; src: url("fonts/SourceSans3-600.ttf"); }
+  @font-face { font-family: "Source Sans 3"; font-weight: 700; src: url("fonts/SourceSans3-700.ttf"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 600; src: url("fonts/IBMPlexMono-600.ttf"); }
+  html, body { margin: 0; background: #111; }
+  canvas { display: block; height: 100vh; margin: 0 auto; }
+  body.render canvas { height: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>if (!location.search.includes("preview")) document.body.classList.add("render");</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
