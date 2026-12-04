@@ -3,8 +3,8 @@ import { at } from "./engine.js";
 // Cale les scènes sur la voix off : allonge les scènes trop courtes, synchronise l'accroche et la bascule
 // erreur → solution, et prépare les sous-titres (pages de mots avec minutage absolu).
 
-const LEAD = { hook: 0.1, step: 0.3, promo: 0.25, cta: 0.45 };
-const TAIL = { hook: 0.25, step: 0.45, promo: 0.4, cta: 1.2 };
+const LEAD = { hook: 0.1, step: 0.3, promo: 0.25, cta: 0.45, free: 0.12 };
+const TAIL = { hook: 0.25, step: 0.45, promo: 0.4, cta: 1.2, free: 0.22 };
 const SUB_Y = { step: 1300, promo: 1325, cta: 1330 };
 
 export function applyVoice(video, timings) {
@@ -16,7 +16,7 @@ export function applyVoice(video, timings) {
     const kB = timings[`v${video.id}_${i}b`];
     const local = [];
     if (!kA) { s.start = t; s.end = t + s.dur; t = s.end; return; }
-    const lead = LEAD[s.kind];
+    const lead = s.lead ?? LEAD[s.kind];
     if (kB && s.switchAt !== undefined) {
       const sw0 = s.switchAt;
       const sw = Math.max(sw0, lead + kA.dur + 0.3);
@@ -26,7 +26,7 @@ export function applyVoice(video, timings) {
       s.dur = Math.max(s.dur + (sw - sw0), bLead + kB.dur + TAIL.step);
       local.push([`v${video.id}_${i}a`, lead, kA], [`v${video.id}_${i}b`, bLead, kB]);
     } else {
-      s.dur = Math.max(s.dur, lead + kA.dur + TAIL[s.kind]);
+      s.dur = Math.max(s.dur, lead + kA.dur + (s.tail ?? TAIL[s.kind]));
       local.push([kA === timings[`v${video.id}_${i}`] ? `v${video.id}_${i}` : `v${video.id}_${i}a`, lead, kA]);
     }
     if (s.kind === "hook") {
@@ -42,7 +42,7 @@ export function applyVoice(video, timings) {
     for (const [key, off, k] of local) {
       clips.push({ key, t: t + off });
       for (const w of k.words) s.words.push({ text: w.text, s: off + w.s, e: off + w.e });
-      if (s.kind !== "hook") for (const w of k.words) words.push({ text: w.text, s: t + off + w.s, e: t + off + w.e, y: SUB_Y[s.kind] });
+      if (s.kind !== "hook") for (const w of k.words) words.push({ text: w.text, s: t + off + w.s, e: t + off + w.e, y: s.subY ?? SUB_Y[s.kind] ?? 1330 });
     }
     // bruitages calés sur les mots : [mot, type, décalage, options de recherche]
     if (s.sfxAt) s.sfx = s.sfxAt.map(([w, ty, d = 0, o]) => [at(s, w, null, o), ty, d]).filter(([x]) => x !== null).map(([x, ty, d]) => [x + d, ty]);

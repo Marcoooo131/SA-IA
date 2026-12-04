@@ -32,18 +32,18 @@ export function background(ctx, t) {
   ctx.fillRect(0, 0, W, H);
 }
 
-export function overlay(ctx, t, video) {
+export function overlay(ctx, t, video, dark = false) {
   // marque en haut à gauche
   font(ctx, 26, 600, F.mono);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = C.encre;
+  ctx.fillStyle = dark ? C.sable : C.encre;
   ctx.fillText("MA CUISINE DE A À Z", 74, 196);
   ctx.fillStyle = C.terra;
   ctx.fillRect(74, 218, 64, 5);
   // barre de progression fine sous la marque
   const p = clamp(t / video.duration);
-  ctx.fillStyle = "rgba(30,37,40,0.12)";
+  ctx.fillStyle = dark ? "rgba(243,238,230,0.2)" : "rgba(30,37,40,0.12)";
   rr(ctx, 74, 236, 420, 8, 4); ctx.fill();
   ctx.fillStyle = C.terra;
   rr(ctx, 74, 236, Math.max(8, 420 * p), 8, 4); ctx.fill();
@@ -202,7 +202,7 @@ export function ctaScene(ctx, lt, s, video, assets) {
 }
 
 // Sous-titres synchronisés mot à mot (mot prononcé en terracotta)
-export function subtitles(ctx, t, video) {
+export function subtitles(ctx, t, video, dark = false) {
   const page = (video.subtitles ?? []).find((p) => t >= p.t0 && t < p.t1);
   if (!page) return;
   const size = 56, lh = 68, maxW = 860;
@@ -235,9 +235,9 @@ export function subtitles(ctx, t, video) {
         rr(ctx, -w.w / 2 - 6, -size * 0.6, w.w + 12, size * 1.18, 10); ctx.fill();
         ctx.fillStyle = C.blanc;
       } else {
-        ctx.lineWidth = 10; ctx.lineJoin = "round"; ctx.strokeStyle = C.blanc;
+        ctx.lineWidth = 10; ctx.lineJoin = "round"; ctx.strokeStyle = dark ? C.encre : C.blanc;
         ctx.strokeText(w.text, 0, 2);
-        ctx.fillStyle = said ? C.encre : "rgba(30,37,40,0.55)";
+        ctx.fillStyle = dark ? (said ? C.sable : "rgba(243,238,230,0.55)") : said ? C.encre : "rgba(30,37,40,0.55)";
       }
       ctx.fillText(w.text, 0, 2);
       ctx.restore();
@@ -247,6 +247,6 @@ export function subtitles(ctx, t, video) {
   ctx.restore();
 }
 
-export const KINDS = { hook: hookScene, step: stepScene, promo: promoScene, cta: ctaScene };
+export const KINDS = { hook: hookScene, step: stepScene, promo: promoScene, cta: ctaScene, free: (ctx, lt, s, video, assets) => s.draw(ctx, lt, s, video, assets) };
 
 export { check, cross, easeInOut };

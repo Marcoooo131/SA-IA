@@ -2445,5 +2445,1086 @@
     "e": 1.3
    }
   ]
+ },
+ "v6_0": {
+  "src": "Refaire sa cuisine, c'est des centaines de décisions. Et il suffit d'une seule cote fausse pour que rien ne rentre.",
+  "dur": 5.82,
+  "words": [
+   {
+    "text": "Refaire",
+    "s": 0,
+    "e": 0.293
+   },
+   {
+    "text": "sa",
+    "s": 0.32,
+    "e": 0.44
+   },
+   {
+    "text": "cuisine,",
+    "s": 0.48,
+    "e": 0.96
+   },
+   {
+    "text": "c'est",
+    "s": 1.12,
+    "e": 1.267
+   },
+   {
+    "text": "des",
+    "s": 1.28,
+    "e": 1.48
+   },
+   {
+    "text": "centaines",
+    "s": 1.52,
+    "e": 1.968
+   },
+   {
+    "text": "de",
+    "s": 2,
+    "e": 2.16
+   },
+   {
+    "text": "décisions.",
+    "s": 2.213,
+    "e": 2.88
+   },
+   {
+    "text": "Et",
+    "s": 2.92,
+    "e": 2.96
+   },
+   {
+    "text": "il",
+    "s": 3.04,
+    "e": 3.12
+   },
+   {
+    "text": "suffit",
+    "s": 3.2,
+    "e": 3.52
+   },
+   {
+    "text": "d'une",
+    "s": 3.6,
+    "e": 3.76
+   },
+   {
+    "text": "seule",
+    "s": 3.8,
+    "e": 3.92
+   },
+   {
+    "text": "cote",
+    "s": 4,
+    "e": 4.16
+   },
+   {
+    "text": "fausse",
+    "s": 4.2,
+    "e": 4.48
+   },
+   {
+    "text": "pour",
+    "s": 4.56,
+    "e": 4.72
+   },
+   {
+    "text": "que",
+    "s": 4.8,
+    "e": 4.88
+   },
+   {
+    "text": "rien",
+    "s": 5,
+    "e": 5.12
+   },
+   {
+    "text": "ne",
+    "s": 5.16,
+    "e": 5.2
+   },
+   {
+    "text": "rentre.",
+    "s": 5.32,
+    "e": 5.76
+   }
+  ]
+ },
+ "v6_1": {
+  "src": "Alors on a tout prévu pour que tu la conçoives comme un pro : Ma cuisine de A à Z.",
+  "dur": 5.16,
+  "words": [
+   {
+    "text": "Alors",
+    "s": 0.06,
+    "e": 0.22
+   },
+   {
+    "text": "on",
+    "s": 0.26,
+    "e": 0.3
+   },
+   {
+    "text": "a",
+    "s": 0.42,
+    "e": 0.54
+   },
+   {
+    "text": "tout",
+    "s": 0.62,
+    "e": 0.7
+   },
+   {
+    "text": "prévu",
+    "s": 0.78,
+    "e": 1.1
+   },
+   {
+    "text": "pour",
+    "s": 1.18,
+    "e": 1.26
+   },
+   {
+    "text": "que",
+    "s": 1.3,
+    "e": 1.34
+   },
+   {
+    "text": "tu",
+    "s": 1.38,
+    "e": 1.42
+   },
+   {
+    "text": "la",
+    "s": 1.5,
+    "e": 1.58
+   },
+   {
+    "text": "conçoives",
+    "s": 1.66,
+    "e": 2.14
+   },
+   {
+    "text": "comme",
+    "s": 2.18,
+    "e": 2.3
+   },
+   {
+    "text": "un",
+    "s": 2.38,
+    "e": 2.46
+   },
+   {
+    "text": "pro",
+    "s": 2.54,
+    "e": 2.62
+   },
+   {
+    "text": ":",
+    "s": 2.94,
+    "e": 3.02
+   },
+   {
+    "text": "Ma",
+    "s": 3.06,
+    "e": 3.1
+   },
+   {
+    "text": "cuisine",
+    "s": 3.18,
+    "e": 3.66
+   },
+   {
+    "text": "de",
+    "s": 3.82,
+    "e": 3.98
+   },
+   {
+    "text": "A",
+    "s": 4.06,
+    "e": 4.3
+   },
+   {
+    "text": "à",
+    "s": 4.34,
+    "e": 4.38
+   },
+   {
+    "text": "Z.",
+    "s": 4.46,
+    "e": 4.98
+   }
+  ]
+ },
+ "v6_2": {
+  "src": "D'abord, le guide. {11|Onze} parties, {35|trente-cinq} chapitres, {21|vingt et une} fiches à imprimer. De la prise de mesures au montage, chaque décision est expliquée, avec des schémas et des cas pratiques.",
+  "dur": 9.8,
+  "words": [
+   {
+    "text": "D'abord,",
+    "s": 0.06,
+    "e": 0.62
+   },
+   {
+    "text": "le",
+    "s": 0.7,
+    "e": 0.78
+   },
+   {
+    "text": "guide.",
+    "s": 0.86,
+    "e": 1.34
+   },
+   {
+    "text": "11",
+    "s": 1.42,
+    "e": 1.54
+   },
+   {
+    "text": "parties,",
+    "s": 1.58,
+    "e": 2.22
+   },
+   {
+    "text": "35",
+    "s": 2.273,
+    "e": 2.54
+   },
+   {
+    "text": "chapitres,",
+    "s": 2.62,
+    "e": 3.34
+   },
+   {
+    "text": "21",
+    "s": 3.42,
+    "e": 3.74
+   },
+   {
+    "text": "fiches",
+    "s": 3.82,
+    "e": 4.02
+   },
+   {
+    "text": "à",
+    "s": 4.06,
+    "e": 4.113
+   },
+   {
+    "text": "imprimer.",
+    "s": 4.167,
+    "e": 4.7
+   },
+   {
+    "text": "De",
+    "s": 4.74,
+    "e": 4.78
+   },
+   {
+    "text": "la",
+    "s": 4.82,
+    "e": 4.86
+   },
+   {
+    "text": "prise",
+    "s": 4.94,
+    "e": 5.18
+   },
+   {
+    "text": "de",
+    "s": 5.22,
+    "e": 5.26
+   },
+   {
+    "text": "mesures",
+    "s": 5.34,
+    "e": 5.58
+   },
+   {
+    "text": "au",
+    "s": 5.62,
+    "e": 5.66
+   },
+   {
+    "text": "montage,",
+    "s": 5.78,
+    "e": 6.38
+   },
+   {
+    "text": "chaque",
+    "s": 6.46,
+    "e": 6.62
+   },
+   {
+    "text": "décision",
+    "s": 6.7,
+    "e": 7.1
+   },
+   {
+    "text": "est",
+    "s": 7.18,
+    "e": 7.26
+   },
+   {
+    "text": "expliquée,",
+    "s": 7.38,
+    "e": 7.9
+   },
+   {
+    "text": "avec",
+    "s": 7.98,
+    "e": 8.06
+   },
+   {
+    "text": "des",
+    "s": 8.14,
+    "e": 8.22
+   },
+   {
+    "text": "schémas",
+    "s": 8.3,
+    "e": 8.7
+   },
+   {
+    "text": "et",
+    "s": 8.74,
+    "e": 8.78
+   },
+   {
+    "text": "des",
+    "s": 8.86,
+    "e": 8.9
+   },
+   {
+    "text": "cas",
+    "s": 8.94,
+    "e": 9.02
+   },
+   {
+    "text": "pratiques.",
+    "s": 9.06,
+    "e": 9.66
+   }
+  ]
+ },
+ "v6_3": {
+  "src": "Un exemple ? Mesure chaque mur à {3|trois} hauteurs, et garde toujours la plus petite cote.",
+  "dur": 5.16,
+  "words": [
+   {
+    "text": "Un",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "exemple",
+    "s": 0.34,
+    "e": 0.54
+   },
+   {
+    "text": "?",
+    "s": 0.647,
+    "e": 0.753
+   },
+   {
+    "text": "Mesure",
+    "s": 0.86,
+    "e": 1.26
+   },
+   {
+    "text": "chaque",
+    "s": 1.3,
+    "e": 1.5
+   },
+   {
+    "text": "mur",
+    "s": 1.58,
+    "e": 1.82
+   },
+   {
+    "text": "à",
+    "s": 1.9,
+    "e": 2.06
+   },
+   {
+    "text": "3",
+    "s": 2.14,
+    "e": 2.26
+   },
+   {
+    "text": "hauteurs,",
+    "s": 2.3,
+    "e": 2.86
+   },
+   {
+    "text": "et",
+    "s": 2.9,
+    "e": 2.94
+   },
+   {
+    "text": "garde",
+    "s": 3.02,
+    "e": 3.34
+   },
+   {
+    "text": "toujours",
+    "s": 3.38,
+    "e": 3.74
+   },
+   {
+    "text": "la",
+    "s": 3.78,
+    "e": 3.82
+   },
+   {
+    "text": "plus",
+    "s": 3.98,
+    "e": 4.14
+   },
+   {
+    "text": "petite",
+    "s": 4.22,
+    "e": 4.38
+   },
+   {
+    "text": "cote.",
+    "s": 4.46,
+    "e": 4.94
+   }
+  ]
+ },
+ "v6_4": {
+  "src": "Ensuite, l'Atelier : ton bureau d'études, sur téléphone comme sur ordinateur. Tu saisis ta pièce au millimètre, et tu choisis ton implantation : en {I,|i,} en L, en U, ou avec un îlot.",
+  "dur": 10.88,
+  "words": [
+   {
+    "text": "Ensuite,",
+    "s": 0.06,
+    "e": 0.7
+   },
+   {
+    "text": "l'Atelier",
+    "s": 0.78,
+    "e": 1.26
+   },
+   {
+    "text": ":",
+    "s": 1.5,
+    "e": 1.553
+   },
+   {
+    "text": "ton",
+    "s": 1.607,
+    "e": 1.66
+   },
+   {
+    "text": "bureau",
+    "s": 1.74,
+    "e": 1.98
+   },
+   {
+    "text": "d'études,",
+    "s": 2.06,
+    "e": 2.62
+   },
+   {
+    "text": "sur",
+    "s": 2.7,
+    "e": 2.78
+   },
+   {
+    "text": "téléphone",
+    "s": 2.82,
+    "e": 3.34
+   },
+   {
+    "text": "comme",
+    "s": 3.5,
+    "e": 3.66
+   },
+   {
+    "text": "sur",
+    "s": 3.74,
+    "e": 3.82
+   },
+   {
+    "text": "ordinateur.",
+    "s": 4.06,
+    "e": 4.46
+   },
+   {
+    "text": "Tu",
+    "s": 4.7,
+    "e": 4.86
+   },
+   {
+    "text": "saisis",
+    "s": 4.9,
+    "e": 5.1
+   },
+   {
+    "text": "ta",
+    "s": 5.18,
+    "e": 5.26
+   },
+   {
+    "text": "pièce",
+    "s": 5.34,
+    "e": 5.58
+   },
+   {
+    "text": "au",
+    "s": 5.62,
+    "e": 5.66
+   },
+   {
+    "text": "millimètre,",
+    "s": 5.74,
+    "e": 6.3
+   },
+   {
+    "text": "et",
+    "s": 6.34,
+    "e": 6.38
+   },
+   {
+    "text": "tu",
+    "s": 6.46,
+    "e": 6.54
+   },
+   {
+    "text": "choisis",
+    "s": 6.62,
+    "e": 6.94
+   },
+   {
+    "text": "ton",
+    "s": 6.98,
+    "e": 7.02
+   },
+   {
+    "text": "implantation",
+    "s": 7.1,
+    "e": 7.58
+   },
+   {
+    "text": ":",
+    "s": 7.82,
+    "e": 7.86
+   },
+   {
+    "text": "en",
+    "s": 7.9,
+    "e": 8.06
+   },
+   {
+    "text": "I,",
+    "s": 8.14,
+    "e": 8.54
+   },
+   {
+    "text": "en",
+    "s": 8.62,
+    "e": 8.7
+   },
+   {
+    "text": "L,",
+    "s": 8.86,
+    "e": 9.26
+   },
+   {
+    "text": "en",
+    "s": 9.3,
+    "e": 9.34
+   },
+   {
+    "text": "U,",
+    "s": 9.5,
+    "e": 9.9
+   },
+   {
+    "text": "ou",
+    "s": 9.94,
+    "e": 9.98
+   },
+   {
+    "text": "avec",
+    "s": 10.1,
+    "e": 10.22
+   },
+   {
+    "text": "un",
+    "s": 10.26,
+    "e": 10.3
+   },
+   {
+    "text": "îlot.",
+    "s": 10.38,
+    "e": 10.86
+   }
+  ]
+ },
+ "v6_5": {
+  "src": "Il place tes meubles et tes fileurs, puis dessine et cote chaque mur automatiquement.",
+  "dur": 4.44,
+  "words": [
+   {
+    "text": "Il",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "place",
+    "s": 0.18,
+    "e": 0.42
+   },
+   {
+    "text": "tes",
+    "s": 0.5,
+    "e": 0.58
+   },
+   {
+    "text": "meubles",
+    "s": 0.62,
+    "e": 0.9
+   },
+   {
+    "text": "et",
+    "s": 0.94,
+    "e": 0.98
+   },
+   {
+    "text": "tes",
+    "s": 1.06,
+    "e": 1.14
+   },
+   {
+    "text": "fileurs,",
+    "s": 1.22,
+    "e": 1.78
+   },
+   {
+    "text": "puis",
+    "s": 1.82,
+    "e": 1.94
+   },
+   {
+    "text": "dessine",
+    "s": 2.1,
+    "e": 2.5
+   },
+   {
+    "text": "et",
+    "s": 2.58,
+    "e": 2.66
+   },
+   {
+    "text": "cote",
+    "s": 2.767,
+    "e": 2.98
+   },
+   {
+    "text": "chaque",
+    "s": 3.02,
+    "e": 3.22
+   },
+   {
+    "text": "mur",
+    "s": 3.3,
+    "e": 3.54
+   },
+   {
+    "text": "automatiquement.",
+    "s": 3.62,
+    "e": 4.42
+   }
+  ]
+ },
+ "v6_6": {
+  "src": "Et tu découvres ta cuisine en {3D,|trois D,} avant d'avoir dépensé un seul euro.",
+  "dur": 4.32,
+  "words": [
+   {
+    "text": "Et",
+    "s": 0.06,
+    "e": 0.1
+   },
+   {
+    "text": "tu",
+    "s": 0.18,
+    "e": 0.26
+   },
+   {
+    "text": "découvres",
+    "s": 0.34,
+    "e": 0.74
+   },
+   {
+    "text": "ta",
+    "s": 0.82,
+    "e": 0.9
+   },
+   {
+    "text": "cuisine",
+    "s": 1.033,
+    "e": 1.3
+   },
+   {
+    "text": "en",
+    "s": 1.38,
+    "e": 1.54
+   },
+   {
+    "text": "3D,",
+    "s": 1.62,
+    "e": 2.18
+   },
+   {
+    "text": "avant",
+    "s": 2.26,
+    "e": 2.42
+   },
+   {
+    "text": "d'avoir",
+    "s": 2.473,
+    "e": 2.66
+   },
+   {
+    "text": "dépensé",
+    "s": 2.74,
+    "e": 3.3
+   },
+   {
+    "text": "un",
+    "s": 3.42,
+    "e": 3.54
+   },
+   {
+    "text": "seul",
+    "s": 3.58,
+    "e": 3.7
+   },
+   {
+    "text": "euro.",
+    "s": 3.753,
+    "e": 4.26
+   }
+  ]
+ },
+ "v6_7": {
+  "src": "Ensuite, tu imprimes ton dossier pour les cuisinistes, tu compares les devis ligne à ligne, et tu suis ton budget et ton planning.",
+  "dur": 6.52,
+  "words": [
+   {
+    "text": "Ensuite,",
+    "s": 0.06,
+    "e": 0.62
+   },
+   {
+    "text": "tu",
+    "s": 0.66,
+    "e": 0.7
+   },
+   {
+    "text": "imprimes",
+    "s": 0.78,
+    "e": 1.1
+   },
+   {
+    "text": "ton",
+    "s": 1.14,
+    "e": 1.18
+   },
+   {
+    "text": "dossier",
+    "s": 1.26,
+    "e": 1.58
+   },
+   {
+    "text": "pour",
+    "s": 1.62,
+    "e": 1.66
+   },
+   {
+    "text": "les",
+    "s": 1.74,
+    "e": 1.82
+   },
+   {
+    "text": "cuisinistes,",
+    "s": 1.873,
+    "e": 2.62
+   },
+   {
+    "text": "tu",
+    "s": 2.7,
+    "e": 2.78
+   },
+   {
+    "text": "compares",
+    "s": 2.9,
+    "e": 3.1
+   },
+   {
+    "text": "les",
+    "s": 3.18,
+    "e": 3.26
+   },
+   {
+    "text": "devis",
+    "s": 3.34,
+    "e": 3.66
+   },
+   {
+    "text": "ligne",
+    "s": 3.78,
+    "e": 3.9
+   },
+   {
+    "text": "à",
+    "s": 3.94,
+    "e": 3.98
+   },
+   {
+    "text": "ligne,",
+    "s": 4.1,
+    "e": 4.38
+   },
+   {
+    "text": "et",
+    "s": 4.46,
+    "e": 4.54
+   },
+   {
+    "text": "tu",
+    "s": 4.58,
+    "e": 4.62
+   },
+   {
+    "text": "suis",
+    "s": 4.7,
+    "e": 4.86
+   },
+   {
+    "text": "ton",
+    "s": 4.94,
+    "e": 5.02
+   },
+   {
+    "text": "budget",
+    "s": 5.1,
+    "e": 5.5
+   },
+   {
+    "text": "et",
+    "s": 5.58,
+    "e": 5.66
+   },
+   {
+    "text": "ton",
+    "s": 5.7,
+    "e": 5.74
+   },
+   {
+    "text": "planning.",
+    "s": 5.82,
+    "e": 6.46
+   }
+  ]
+ },
+ "v6_8": {
+  "src": "Et si tu veux un regard de plus, demande un accompagnement personnalisé. On te répond sous {48|quarante-huit} heures ouvrées.",
+  "dur": 5.48,
+  "words": [
+   {
+    "text": "Et",
+    "s": 0.06,
+    "e": 0.14
+   },
+   {
+    "text": "si",
+    "s": 0.18,
+    "e": 0.22
+   },
+   {
+    "text": "tu",
+    "s": 0.3,
+    "e": 0.38
+   },
+   {
+    "text": "veux",
+    "s": 0.42,
+    "e": 0.54
+   },
+   {
+    "text": "un",
+    "s": 0.58,
+    "e": 0.62
+   },
+   {
+    "text": "regard",
+    "s": 0.7,
+    "e": 0.86
+   },
+   {
+    "text": "de",
+    "s": 0.94,
+    "e": 1.02
+   },
+   {
+    "text": "plus,",
+    "s": 1.18,
+    "e": 1.5
+   },
+   {
+    "text": "demande",
+    "s": 1.58,
+    "e": 1.847
+   },
+   {
+    "text": "un",
+    "s": 1.873,
+    "e": 1.9
+   },
+   {
+    "text": "accompagnement",
+    "s": 1.98,
+    "e": 2.46
+   },
+   {
+    "text": "personnalisé.",
+    "s": 2.54,
+    "e": 3.42
+   },
+   {
+    "text": "On",
+    "s": 3.46,
+    "e": 3.5
+   },
+   {
+    "text": "te",
+    "s": 3.58,
+    "e": 3.66
+   },
+   {
+    "text": "répond",
+    "s": 3.74,
+    "e": 3.98
+   },
+   {
+    "text": "sous",
+    "s": 4.033,
+    "e": 4.14
+   },
+   {
+    "text": "48",
+    "s": 4.22,
+    "e": 4.54
+   },
+   {
+    "text": "heures",
+    "s": 4.62,
+    "e": 4.78
+   },
+   {
+    "text": "ouvrées.",
+    "s": 4.82,
+    "e": 5.42
+   }
+  ]
+ },
+ "v6_9": {
+  "src": "Apprendre. Concevoir. Réaliser.",
+  "dur": 2.547,
+  "words": [
+   {
+    "text": "Apprendre.",
+    "s": 0.06,
+    "e": 0.7
+   },
+   {
+    "text": "Concevoir.",
+    "s": 0.82,
+    "e": 1.74
+   },
+   {
+    "text": "Réaliser.",
+    "s": 1.82,
+    "e": 2.54
+   }
+  ]
+ },
+ "v6_10": {
+  "src": "L'Atelier est gratuit pendant la bêta. Le lien est dans ma bio !",
+  "dur": 2.999,
+  "words": [
+   {
+    "text": "L'Atelier",
+    "s": 0.06,
+    "e": 0.433
+   },
+   {
+    "text": "est",
+    "s": 0.513,
+    "e": 0.593
+   },
+   {
+    "text": "gratuit",
+    "s": 0.673,
+    "e": 0.993
+   },
+   {
+    "text": "pendant",
+    "s": 1.073,
+    "e": 1.233
+   },
+   {
+    "text": "la",
+    "s": 1.273,
+    "e": 1.313
+   },
+   {
+    "text": "bêta.",
+    "s": 1.353,
+    "e": 1.873
+   },
+   {
+    "text": "Le",
+    "s": 1.913,
+    "e": 1.953
+   },
+   {
+    "text": "lien",
+    "s": 2.033,
+    "e": 2.273
+   },
+   {
+    "text": "est",
+    "s": 2.353,
+    "e": 2.433
+   },
+   {
+    "text": "dans",
+    "s": 2.46,
+    "e": 2.513
+   },
+   {
+    "text": "ma",
+    "s": 2.593,
+    "e": 2.673
+   },
+   {
+    "text": "bio",
+    "s": 2.753,
+    "e": 2.833
+   },
+   {
+    "text": "!",
+    "s": 2.913,
+    "e": 3.073
+   }
+  ]
  }
 }

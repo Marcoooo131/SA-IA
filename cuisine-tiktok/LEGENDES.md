@@ -90,3 +90,19 @@ Les 9 erreurs les plus coûteuses et comment les éviter, dans l'ebook 👉 lien
 
 #cuisine #renovationcuisine #erreurs #bricolage #cuisiniste #maison #diy #tuto
 ```
+
+## Pub — Le guide, l'Atelier, l'accompagnement · `06-pub-ma-cuisine-de-a-a-z.mp4` (68 s)
+
+À épingler en haut du profil, ou à publier après la série de tutos.
+
+```
+Refaire sa cuisine, c'est des centaines de décisions. Voilà comment ne pas se tromper 👇
+
+📘 Le guide : 11 parties, 35 chapitres, 21 fiches à imprimer
+📐 L'Atelier : ta pièce au mm, implantation, élévations cotées, 3D, dossier, devis, budget, planning
+🤝 L'accompagnement : un regard en plus sur ton projet, réponse sous 48 h ouvrées
+
+L'Atelier est gratuit pendant la bêta 👉 lien dans la bio
+
+#cuisine #renovationcuisine #amenagementcuisine #cuisiniste #maison #diy #decointerieure #projetcuisine
+```

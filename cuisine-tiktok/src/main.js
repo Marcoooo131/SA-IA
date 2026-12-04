@@ -3,7 +3,7 @@
 import { VIDEOS } from "./videos.js";
 import { KINDS, TR, background, overlay, safeGuides, subtitles } from "./scenes.js";
 import { applyVoice } from "./voice-timing.js";
-import { W, H, easeInOut } from "./engine.js";
+import { W, H, C, easeInOut, easeOut, lerp, clamp } from "./engine.js";
 
 const q = new URLSearchParams(location.search);
 const video = VIDEOS[(Number(q.get("v")) || 1) - 1];
@@ -26,12 +26,32 @@ function draw(t) {
     if (!first && lt < TR) off += W * (1 - easeInOut(lt / TR));
     if (!last && lt > s.dur) off -= W * easeInOut((lt - s.dur) / TR);
     ctx.save();
-    ctx.translate(off, 0);
+    if (video.transition === "punch") {
+      // entrée : léger zoom arrière + fondu ; sortie : recul et fondu (la bande terracotta masque le raccord)
+      let z = 1, a = 1;
+      if (!first && lt < TR) { const k = easeOut(lt / TR); z = lerp(1.14, 1, k); a = k; }
+      if (!last && lt > s.dur) { const k = (lt - s.dur) / TR; z = lerp(1, 0.9, k); a = 1 - k; }
+      ctx.globalAlpha = clamp(a);
+      ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+    } else ctx.translate(off, 0);
     KINDS[s.kind](ctx, Math.min(lt, s.dur + TR), s, video, assets);
     ctx.restore();
   });
-  subtitles(ctx, t, video);
-  overlay(ctx, t, video);
+  if (video.transition === "punch") {
+    // bande terracotta en diagonale qui balaie l'écran à chaque changement de scène
+    for (const s of video.scenes.slice(0, -1)) {
+      const k = (t - s.end + 0.06) / (TR + 0.12);
+      if (k <= 0 || k >= 1) continue;
+      const x = lerp(-W * 1.1, W * 1.6, easeInOut(k));
+      ctx.save(); ctx.fillStyle = C.terra;
+      ctx.beginPath(); ctx.moveTo(x - 260, 0); ctx.lineTo(x + 60, 0); ctx.lineTo(x - 300, H); ctx.lineTo(x - 620, H); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = C.encre; ctx.beginPath(); ctx.moveTo(x + 90, 0); ctx.lineTo(x + 150, 0); ctx.lineTo(x - 210, H); ctx.lineTo(x - 270, H); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  const cur = video.scenes.find((s) => t >= s.start && t < s.end);
+  if (!cur?.noSubs) subtitles(ctx, t, video, cur?.dark);
+  overlay(ctx, t, video, cur?.dark);
   if (q.has("safe")) safeGuides(ctx);
 }
 

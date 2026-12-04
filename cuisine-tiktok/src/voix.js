@@ -44,6 +44,20 @@ export const VOIX = {
       b: "Place-le juste à côté de l'évier." },
     "Le lien est dans ma bio.",
   ],
+  // Vidéo promo : le guide, l'Atelier et l'accompagnement (faits repris du site, sans prix inventé)
+  6: [
+    "Refaire sa cuisine, c'est des centaines de décisions. Et il suffit d'une seule cote fausse pour que rien ne rentre.",
+    "Alors on a tout prévu pour que tu la conçoives comme un pro : Ma cuisine de A à Z.",
+    "D'abord, le guide. {11|Onze} parties, {35|trente-cinq} chapitres, {21|vingt et une} fiches à imprimer. De la prise de mesures au montage, chaque décision est expliquée, avec des schémas et des cas pratiques.",
+    "Un exemple ? Mesure chaque mur à {3|trois} hauteurs, et garde toujours la plus petite cote.",
+    "Ensuite, l'Atelier : ton bureau d'études, sur téléphone comme sur ordinateur. Tu saisis ta pièce au millimètre, et tu choisis ton implantation : en {I,|i,} en L, en U, ou avec un îlot.",
+    "Il place tes meubles et tes fileurs, puis dessine et cote chaque mur automatiquement.",
+    "Et tu découvres ta cuisine en {3D,|trois D,} avant d'avoir dépensé un seul euro.",
+    "Ensuite, tu imprimes ton dossier pour les cuisinistes, tu compares les devis ligne à ligne, et tu suis ton budget et ton planning.",
+    "Et si tu veux un regard de plus, demande un accompagnement personnalisé. On te répond sous {48|quarante-huit} heures ouvrées.",
+    "Apprendre. Concevoir. Réaliser.",
+    "L'Atelier est gratuit pendant la bêta. Le lien est dans ma bio !",
+  ],
 };
 
 // Découpe un texte en mots affichés + texte prononcé, avec la plage de caractères prononcés de chaque mot.

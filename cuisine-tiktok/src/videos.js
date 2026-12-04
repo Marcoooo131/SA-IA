@@ -1,7 +1,9 @@
 // Les 5 vidéos : textes et illustrations animées. Contenus tirés de l'ebook « Ma cuisine de A à Z »
 // (chapitres 4, 7, 25, 31 et les erreurs de la conclusion). Coordonnées des illustrations centrées sur (0, 0),
 // zone utile d'environ ±420 × ±300 px.
-import { C, F, at, swing, arrow, check, clamp, cross, dim, easeIn, easeInOut, easeOut, font, hatch, lerp, level, mm, pill, pointOn, polyline, pop, rr, screw, seg } from "./engine.js";
+import { C, F, at, rich, swing, arrow, planCard, back, check, clamp, cross, dim, easeIn, easeInOut, easeOut, font, hatch, lerp, level, mm, pill, pointOn, polyline, pop, rr, screw, seg } from "./engine.js";
+import { CX, drawBook } from "./scenes.js";
+import { BRAND } from "./config.js";
 
 const txt = (ctx, s, x, y, size = 26, color = C.gris, fam = F.mono, weight = 600, align = "center") => {
   font(ctx, size, weight, fam); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(s, x, y);
@@ -741,7 +743,520 @@ const V5 = {
   ],
 };
 
-export const VIDEOS = [V1, V2, V3, V4, V5];
+// =====================================================================================================
+// VIDÉO 6 — Pub : le guide, l'Atelier et l'accompagnement (faits repris du site, aucun prix inventé)
+// =====================================================================================================
+const PCX = CX;
+const W6 = 1080, H6 = 1920;
+const beat = (sc, lt) => Math.exp(-(((sc.start ?? 0) + lt) % 0.5) * 9); // pulsation sur le tempo (120 BPM)
+
+function darkBg(ctx, lt) {
+  ctx.fillStyle = C.encre; ctx.fillRect(-60, -60, W6 + 120, H6 + 120);
+  ctx.strokeStyle = "rgba(243,238,230,0.05)"; ctx.lineWidth = 1.5; ctx.beginPath();
+  const off = (lt * 20) % 60;
+  for (let x = 0; x <= W6; x += 60) { ctx.moveTo(x, 0); ctx.lineTo(x, H6); }
+  for (let y = -60 + off; y <= H6; y += 60) { ctx.moveTo(0, y); ctx.lineTo(W6, y); }
+  ctx.stroke();
+  const g = ctx.createRadialGradient(W6 / 2, H6 / 2, 200, W6 / 2, H6 / 2, H6 * 0.7);
+  g.addColorStop(0, "rgba(210,96,58,0.10)"); g.addColorStop(1, "rgba(0,0,0,0.35)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W6, H6);
+}
+const shakeAt = (ctx, lt, t0, amp = 18, d = 0.35) => {
+  const k = seg(lt, t0, t0 + d);
+  if (k <= 0 || k >= 1) return;
+  const a = amp * (1 - k);
+  ctx.translate(Math.sin(lt * 90) * a, Math.cos(lt * 70) * a * 0.6);
+};
+const kicker = (ctx, text, y, k, color = C.terra) => pop(ctx, k, PCX, y, () => pill(ctx, 0, 0, text, { size: 30, bg: color, fam: F.mono }));
+const flash = (ctx, lt, t0, color = "rgba(255,255,255,0.5)", d = 0.25) => {
+  const k = seg(lt, t0, t0 + d);
+  if (k <= 0 || k >= 1) return;
+  ctx.save(); ctx.globalAlpha *= 1 - k; ctx.fillStyle = color; ctx.fillRect(-60, -60, W6 + 120, H6 + 120); ctx.restore();
+};
+
+// ---------------------------------------------------------------- 0. accroche
+const CHOIX = ["FAÇADES", "PLAN DE TRAVAIL", "HOTTE", "ÉVIER", "PRISES", "CRÉDENCE", "POIGNÉES", "FILEURS", "PLINTHES", "LAVE-VAISSELLE",
+  "ÉCLAIRAGE", "IMPLANTATION", "BUDGET", "DEVIS", "COLONNE FOUR", "ÎLOT", "SOL", "ROBINET"];
+function hook6(ctx, lt, s) {
+  darkBg(ctx, lt);
+  const tC = at(s, "centaines", 1.5), tCote = at(s, "cote", 4.0), tF = at(s, "fausse", 4.2), tR = at(s, "rien", 5.0), tE = at(s, "et", 2.9);
+  ctx.save();
+  shakeAt(ctx, lt, tR + 0.25, 22);
+  // texte 1
+  fade(ctx, 1 - seg(lt, tE - 0.1, tE + 0.15), () => {
+    rich(ctx, "Refaire sa *cuisine*,", PCX, 380, { size: 96, color: C.sable, t: lt, start: 0.0, stagger: 0.08 });
+    rich(ctx, "c'est des [centaines]\nde décisions.", PCX, 500, { size: 84, color: C.sable, t: lt, start: tC - 0.35, stagger: 0.08 });
+  });
+  // pluie de décisions
+  CHOIX.forEach((c, i) => {
+    const st = tC + i * 0.07;
+    const x = 140 + ((i * 377) % 720), y = 760 + ((i * 211) % 560);
+    const k = seg(lt, st, st + 0.3) * (1 - seg(lt, tCote - 0.3, tCote));
+    pop(ctx, k, x, y + Math.sin(lt * 2 + i) * 8, () => {
+      ctx.rotate(((i % 5) - 2) * 0.05);
+      font(ctx, 26, 600, F.mono); const w = ctx.measureText(c).width + 36;
+      ctx.strokeStyle = i % 4 === 0 ? C.terra : "rgba(243,238,230,0.7)"; ctx.lineWidth = 2.5;
+      rr(ctx, -w / 2, -24, w, 48, 24); ctx.stroke();
+      ctx.fillStyle = i % 4 === 0 ? C.terra : C.sable; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(c, 0, 1);
+    });
+  });
+  // texte 2 : une seule cote fausse
+  fade(ctx, seg(lt, tE, tE + 0.2), () => {
+    rich(ctx, "Une seule [cote fausse]…", PCX, 400, { size: 88, color: C.sable, t: lt, start: tE + 0.1, stagger: 0.08 });
+    rich(ctx, "… et *rien* ne rentre.", PCX, 1360, { size: 80, color: C.sable, t: lt, start: tR - 0.1, stagger: 0.08 });
+  });
+  // la cote, puis le meuble qui bute
+  const kd = seg(lt, tCote - 0.2, tCote + 0.3);
+  if (kd > 0) {
+    const bad = seg(lt, tF, tF + 0.15) > 0;
+    // murs en coupe au trait clair
+    ctx.save(); ctx.globalAlpha *= clamp(kd * 2);
+    ctx.strokeStyle = "rgba(243,238,230,0.85)"; ctx.lineWidth = 4;
+    for (const x0 of [110, 860]) { ctx.strokeRect(x0, 760, 40, 480); for (let y = 760; y < 1240; y += 22) { ctx.beginPath(); ctx.moveTo(x0, y + 22); ctx.lineTo(x0 + 40, y); ctx.stroke(); } }
+    ctx.beginPath(); ctx.moveTo(80, 1240); ctx.lineTo(930, 1240); ctx.stroke();
+    ctx.restore();
+    dim(ctx, 150, 700, 860, 700, bad ? "3 197" : "3 200", kd, { color: bad ? C.rouge : C.sable, size: 40 });
+    // rangée de meubles au trait qui arrive et bute
+    const kr = easeOut(seg(lt, tR - 0.25, tR + 0.25));
+    if (kr > 0) {
+      const x1 = lerp(1100, 150 - 4 + 14, kr), x2 = x1 + 720;
+      ctx.save(); ctx.strokeStyle = C.sable; ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) ctx.strokeRect(x1 + i * 240, 960, 240, 260);
+      ctx.fillStyle = C.terra; ctx.fillRect(x1 - 6, 940, 732, 20);
+      ctx.restore();
+      fade(ctx, seg(lt, tR + 0.2, tR + 0.3), () => { ctx.fillStyle = "rgba(200,55,45,0.55)"; ctx.fillRect(840, 940, x2 - 840 + 6, 280); });
+      cross(ctx, PCX, 1090, 70, seg(lt, tR + 0.3, tR + 0.6));
+    }
+  }
+  ctx.restore();
+  flash(ctx, lt, tR + 0.25, "rgba(200,55,45,0.35)");
+}
+
+// ---------------------------------------------------------------- 1. la promesse
+function logoMark(ctx, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = "#11171a"; rr(ctx, -60, -60, 120, 120, 26); ctx.fill();
+  ctx.strokeStyle = C.terra; ctx.lineWidth = 9; ctx.lineCap = "square";
+  ctx.beginPath(); ctx.moveTo(-34, -16); ctx.lineTo(34, -16); ctx.moveTo(-34, 4); ctx.lineTo(34, 4);
+  ctx.moveTo(-24, -16); ctx.lineTo(-24, 32); ctx.moveTo(24, -16); ctx.lineTo(24, 32); ctx.moveTo(0, -16); ctx.lineTo(0, 4); ctx.stroke();
+  ctx.restore();
+}
+// cuisine en élévation, au trait, qui se dessine (comme l'en-tête du site)
+const ELEV_LINES = [
+  [[-420, 170], [420, 170]],
+  [[-330, 150], [-330, 40], [60, 40], [60, 150]], [[-200, 40], [-200, 150]], [[-70, 40], [-70, 150]],
+  [[-60, 40], [-60, 150]], [[-60, 76], [60, 76]], [[-60, 112], [60, 112]],
+  [[-330, 150], [60, 150]],
+  [[-300, -110], [-300, -40], [-120, -40], [-120, -110], [-300, -110]], [[-210, -110], [-210, -40]],
+  [[-20, -150], [-20, -100]], [[20, -150], [20, -100]], [[-50, -100], [50, -100], [70, -70], [-70, -70], [-50, -100]],
+  [[150, -150], [150, 170]], [[150, -150], [290, -150], [290, 170]], [[170, -40], [270, -40], [270, 40], [170, 40], [170, -40]],
+  [[-250, 40], [-250, 0], [-232, -10], [-222, 0]],
+  [[370, -170], [370, -110]], [[350, -100], [390, -100], [370, -112], [350, -100]],
+];
+function elevArt(ctx, p, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 3.5; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ELEV_LINES.forEach((l, i) => polyline(ctx, l, seg(p, i / ELEV_LINES.length * 0.8, i / ELEV_LINES.length * 0.8 + 0.25)));
+  ctx.fillStyle = C.terra; ctx.globalAlpha *= seg(p, 0.5, 0.7);
+  ctx.fillRect(-342, 28, 414, 12);
+}
+function reveal6(ctx, lt, s) {
+  darkBg(ctx, lt);
+  const tP = at(s, "conçoives*", 1.4), tMa = at(s, "ma", 2.9), tZ = at(s, "z*", 4.2);
+  rich(ctx, "Conçois-la\ncomme un *pro*.", PCX, 300, { size: 92, color: C.sable, t: lt, start: tP - 0.4, stagger: 0.08 });
+  ctx.save(); ctx.translate(PCX, 830); ctx.scale(1.0 + 0.02 * beat(s, lt), 1.0 + 0.02 * beat(s, lt));
+  elevArt(ctx, seg(lt, 0.0, tMa), "rgba(243,238,230,0.9)");
+  ctx.restore();
+  const kl = seg(lt, tMa - 0.15, tMa + 0.25);
+  pop(ctx, kl, PCX, 1110, () => {
+    logoMark(ctx, -330, 0, 0.9);
+    font(ctx, 76, 800, F.titre); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = C.sable; ctx.fillText("Ma cuisine", -255, -4);
+    const w = ctx.measureText("Ma cuisine ").width; ctx.fillStyle = C.terra; ctx.fillText("de A à Z", -255 + w, -4);
+  });
+  // reflet qui balaie le titre
+  const ks = seg(lt, tMa + 0.3, tMa + 1.0);
+  if (ks > 0 && ks < 1) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.25;
+    const x = lerp(-100, 1100, ks); const g = ctx.createLinearGradient(x - 80, 0, x + 80, 0);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 1050, 1080, 120); ctx.restore();
+  }
+  ["LE GUIDE", "L'ATELIER", "L'ACCOMPAGNEMENT"].forEach((t, i) => {
+    const x = [PCX - 300, PCX - 40, PCX + 270][i];
+    pop(ctx, seg(lt, tZ - 0.2 + i * 0.12, tZ + 0.1 + i * 0.12), x, 1230, () => pill(ctx, 0, 0, t, { size: 26, bg: i === 0 ? C.terra : i === 1 ? C.canard : C.sable, fg: i === 2 ? C.encre : C.blanc }));
+  });
+}
+
+// ---------------------------------------------------------------- 2. le guide
+const PARTIES = ["Comprendre son projet", "Mesurer sa pièce", "Concevoir l'implantation", "Meubles et dimensions", "Électroménager",
+  "Matériaux et finitions", "Plans et chantier", "Tutoriel de montage", "Entretien", "Cas pratiques", "Outils du lecteur"];
+function partCard(ctx, x, y, n, title, k, extra) {
+  pop(ctx, k, x, y, () => {
+    ctx.fillStyle = "rgba(30,37,40,0.12)"; rr(ctx, -186, -232, 380, 480, 18); ctx.fill();
+    ctx.fillStyle = C.blanc; rr(ctx, -190, -240, 380, 480, 18); ctx.fill();
+    ctx.fillStyle = n % 2 ? C.canard : C.encre; rr(ctx, -190, -240, 380, 150, [18, 18, 0, 0]); ctx.fill();
+    txt(ctx, `PARTIE ${String(n).padStart(2, "0")}`, -160, -200, 22, C.sable, F.mono, 600, "left");
+    font(ctx, 34, 800, F.titre); ctx.fillStyle = C.blanc; ctx.textAlign = "left";
+    const words = title.split(" "); let line = "", ly = -150;
+    for (const w of words) { if (ctx.measureText(line + w).width > 320) { ctx.fillText(line, -160, ly); line = ""; ly += 38; } line += w + " "; }
+    ctx.fillText(line, -160, ly);
+    if (extra) extra();
+    else {
+      ctx.strokeStyle = C.filet; ctx.lineWidth = 6; ctx.lineCap = "round";
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-160, -50 + i * 34); ctx.lineTo(i % 3 === 2 ? 60 : 150, -50 + i * 34); ctx.stroke(); }
+      ctx.strokeStyle = C.terra; ctx.lineWidth = 3; ctx.strokeRect(-160, 150, 140, 60); ctx.strokeRect(-10, 150, 160, 60);
+    }
+  });
+}
+function ebook6(ctx, lt, s, video, assets) {
+  const t11 = at(s, "11", 1.3), t35 = at(s, "35", 2.1), t21 = at(s, "21", 3.2), tPr = at(s, "prise", 4.6), tSch = at(s, "schemas", 8.2), tCas = at(s, "pratiques*", 8.9);
+  kicker(ctx, "01 · LE GUIDE", 300, seg(lt, 0, 0.3));
+  rich(ctx, "Chaque décision,\n*expliquée*.", PCX, 350, { size: 80, t: lt, start: 0.1, stagger: 0.07 });
+  const kb = easeInOut(seg(lt, tPr - 0.3, tPr + 0.3));
+  const bx = lerp(PCX, 300, kb), bs = lerp(0.66, 0.52, kb);
+  const spin = easeOut(seg(lt, 0, 0.7));
+  ctx.save(); ctx.translate(bx, 830 + Math.sin(lt * 2.4) * 8); ctx.scale(Math.max(0.02, Math.abs(Math.cos((1 - spin) * Math.PI * 1.5))), 1);
+  drawBook(ctx, 0, 0, bs, assets, lerp(-0.04, -0.08, kb));
+  ctx.restore();
+  // cartes des parties qui défilent
+  if (lt > tPr - 0.1) {
+    const cyc = clamp((lt - tPr) / Math.max(0.5, tSch - tPr - 0.2));
+    const n = Math.min(11, 1 + Math.floor(cyc * 11));
+    if (lt < tSch) partCard(ctx, 700, 830, n, PARTIES[n - 1], seg(lt, tPr - 0.1, tPr + 0.2) * 0.999 + 0.001);
+    else if (lt < tCas) partCard(ctx, 700, 830, 7, "Des schémas cotés", 1, () => {
+      ctx.save(); ctx.translate(0, 70); ctx.scale(0.42, 0.42); elevArt(ctx, seg(lt, tSch, tSch + 0.8), C.encre); ctx.restore();
+    });
+    else partCard(ctx, 700, 830, 10, "4 projets commentés", seg(lt, tCas - 0.05, tCas + 0.2), () => {
+      [[-160, -50], [10, -50], [-160, 90], [10, 90]].forEach(([x, y], i) => pop(ctx, seg(lt, tCas + i * 0.1, tCas + 0.3 + i * 0.1), x + 75, y + 55, () => {
+        ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.strokeRect(-75, -55, 150, 110);
+        ctx.fillStyle = C.meuble; ctx.fillRect(-75, -55, 150, 28); ctx.fillRect(-75, -27, 28, 82); ctx.strokeRect(-75, -55, 150, 28);
+        txt(ctx, ["STUDIO", "EN L", "EN U", "ÎLOT"][i], 20, 25, 18, C.terra, F.mono, 700);
+      }));
+    });
+  }
+  // compteurs
+  [[t11, 11, "PARTIES"], [t35, 35, "CHAPITRES"], [t21, 21, "FICHES"]].forEach(([t0, v, l], i) => {
+    const x = PCX + (i - 1) * 290, k = seg(lt, t0 - 0.15, t0 + 0.15);
+    pop(ctx, k, x, 1190, () => {
+      const n = Math.round(lerp(0, v, easeOut(seg(lt, t0 - 0.15, t0 + 0.35))));
+      txt(ctx, String(n), 0, 0, 110, C.terra, F.titre, 800);
+      txt(ctx, l, 0, 72, 26, C.encre, F.mono, 600);
+    });
+  });
+}
+
+// ---------------------------------------------------------------- 3. un exemple (formateur)
+function tip6(ctx, lt, s) {
+  const t3 = at(s, "3", 2.0), tP = at(s, "petite", 4.2);
+  kicker(ctx, "ASTUCE DU GUIDE · PARTIE 2", 300, seg(lt, 0, 0.3), C.canard);
+  rich(ctx, "Mesure à *3 hauteurs*,\ngarde la *plus petite*.", PCX, 350, { size: 70, t: lt, start: 0.1, stagger: 0.06 });
+  const fake = { words: [{ text: "sol", s: t3 + 0.2 }, { text: "mi-hauteur", s: t3 + 0.45 }, { text: "plafond", s: t3 + 0.7 }, { text: "petite", s: tP }, { text: "jamais", s: 99 }] };
+  ctx.save(); ctx.translate(PCX, 930); ctx.scale(0.98, 0.98);
+  planCard(ctx, "ÉLÉVATION · MUR 1", seg(lt, 0, 0.25));
+  wall3(ctx, lt, lt < tP ? "measure" : "pick", fake);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- 4–5. l'Atelier dans un téléphone
+function phone(ctx, x, y, k, tab, screen, sz = 1) {
+  const w = 470, h = 860, e = back(clamp(k));
+  if (k <= 0) return;
+  ctx.save(); ctx.translate(x, y + (1 - clamp(k)) * 700); ctx.scale(lerp(0.8, 1, e) * sz, lerp(0.8, 1, e) * sz);
+  ctx.fillStyle = "rgba(30,37,40,0.22)"; rr(ctx, -w / 2 + 14, -h / 2 + 22, w, h, 62); ctx.fill();
+  ctx.fillStyle = C.encre; rr(ctx, -w / 2, -h / 2, w, h, 62); ctx.fill();
+  const sx = -w / 2 + 16, sy = -h / 2 + 16, sw = w - 32, sh = h - 32;
+  ctx.fillStyle = C.sable; rr(ctx, sx, sy, sw, sh, 48); ctx.fill();
+  ctx.save(); rr(ctx, sx, sy, sw, sh, 48); ctx.clip();
+  ctx.fillStyle = C.encre; rr(ctx, -64, sy + 14, 128, 28, 14); ctx.fill();
+  logoMark(ctx, sx + 52, sy + 90, 0.32);
+  txt(ctx, "L'Atelier", sx + 82, sy + 90, 30, C.encre, F.titre, 800, "left");
+  const tabs = ["Plan 2D", "Élévations", "3D", "Devis"];
+  let tx = sx + 22;
+  font(ctx, 20, 700, F.texte);
+  tabs.forEach((t) => {
+    const tw = ctx.measureText(t).width + 26;
+    ctx.fillStyle = t === tab ? C.encre : "rgba(30,37,40,0.08)"; rr(ctx, tx, sy + 128, tw, 40, 20); ctx.fill();
+    ctx.fillStyle = t === tab ? C.sable : C.gris; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, tx + tw / 2, sy + 149);
+    tx += tw + 8;
+  });
+  ctx.fillStyle = C.blanc; rr(ctx, sx + 16, sy + 186, sw - 32, sh - 210, 26); ctx.fill();
+  ctx.translate(0, sy + 186 + (sh - 210) / 2);
+  screen(sw - 32, sh - 210);
+  ctx.restore(); ctx.restore();
+}
+function roomPlan(ctx, lt, s, o) {
+  const W2 = 180, H2 = 150, d = 62;
+  const kr = o.kRoom;
+  ctx.strokeStyle = C.encre; ctx.lineWidth = 10;
+  polyline(ctx, [[-W2, -H2], [W2, -H2], [W2, H2], [-W2, H2], [-W2, -H2]], kr);
+  const n1 = Math.round(lerp(0, 3500, easeOut(o.kDim))), n2 = Math.round(lerp(0, 2900, easeOut(o.kDim)));
+  dim(ctx, -W2, -H2 - 34, W2, -H2 - 34, mm(n1), o.kDim, { color: C.terra, size: 26, tick: 9 });
+  dim(ctx, -W2 - 30, -H2, -W2 - 30, H2, mm(n2), o.kDim, { color: C.terra, size: 24, tick: 9 });
+  const run = (x, y, w, h, k, vert) => {
+    if (k <= 0) return;
+    ctx.save(); ctx.globalAlpha *= clamp(k * 2);
+    const sc = back(k); ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc); ctx.translate(-w / 2, -h / 2);
+    ctx.fillStyle = C.meuble; ctx.strokeStyle = C.encre; ctx.lineWidth = 2.5; ctx.fillRect(0, 0, w, h); ctx.strokeRect(0, 0, w, h);
+    const L = vert ? h : w; for (let i = 62; i < L - 10; i += 62) { ctx.beginPath(); if (vert) { ctx.moveTo(0, i); ctx.lineTo(w, i); } else { ctx.moveTo(i, 0); ctx.lineTo(i, h); } ctx.stroke(); }
+    ctx.restore();
+  };
+  const [kI, kL, kU, kIl] = o.k;
+  run(-W2 + 5, -H2 + 5, 2 * W2 - 10, d, kI, false);
+  run(-W2 + 5, -H2 + 5 + d, d, 2 * H2 - 10 - d - 40, kL, true);
+  run(W2 - 5 - d, -H2 + 5 + d, d, 2 * H2 - 10 - d - 40, kU, true);
+  run(-62, 30, 124, 62, kIl, false);
+  if (o.door) { ctx.fillStyle = C.blanc; ctx.fillRect(40, H2 - 6, 100, 12); swing(ctx, 140, H2, 100, Math.PI, Math.PI * 1.5); }
+}
+function atelier6(ctx, lt, s) {
+  const tO = at(s, "ordinateur*", 4.0), tPi = at(s, "piece", 5.2), tMm = at(s, "millimetre*", 5.6), tIm = at(s, "implantation", 7.0);
+  const tI = at(s, "i", 8.0), tL = at(s, "l", 8.7), tU = at(s, "u", 9.4), tIl = at(s, "ilot*", 10.2);
+  kicker(ctx, "02 · L'ATELIER", 300, seg(lt, 0, 0.3), C.canard);
+  rich(ctx, "Ton *bureau d'études*", PCX, 345, { size: 76, t: lt, start: 0.1, stagger: 0.07 });
+  // ordinateur derrière le téléphone
+  const ko = seg(lt, tO - 0.3, tO + 0.2) * (1 - seg(lt, tPi - 0.4, tPi));
+  pop(ctx, ko, PCX, 760, () => {
+    ctx.fillStyle = C.encre; rr(ctx, -400, -230, 800, 470, 24); ctx.fill();
+    ctx.fillStyle = C.blanc; rr(ctx, -380, -210, 760, 430, 12); ctx.fill();
+    ctx.save(); ctx.translate(0, 10); ctx.scale(0.9, 0.9); roomPlan(ctx, lt, s, { kRoom: 1, kDim: 1, k: [1, 1, 0, 1], door: true }); ctx.restore();
+    ctx.fillStyle = "#3A4245"; ctx.beginPath(); ctx.moveTo(-470, 250); ctx.lineTo(470, 250); ctx.lineTo(440, 280); ctx.lineTo(-440, 280); ctx.closePath(); ctx.fill();
+  });
+  const kp = seg(lt, 0.1, 0.6) * (1 - ko * 0.0);
+  ctx.save(); if (ko > 0) { ctx.translate(260 * ko, 120 * ko); ctx.scale(1 - 0.35 * ko, 1 - 0.35 * ko); }
+  phone(ctx, PCX, 905, kp, "Plan 2D", (sw, sh) => {
+    roomPlan(ctx, lt, s, { kRoom: seg(lt, tPi - 0.2, tPi + 0.4), kDim: seg(lt, tMm - 0.1, tMm + 0.6), door: lt > tPi + 0.4,
+      k: [seg(lt, tI - 0.1, tI + 0.3), seg(lt, tL - 0.1, tL + 0.3), seg(lt, tU - 0.1, tU + 0.3), seg(lt, tIl - 0.1, tIl + 0.3)] });
+    ["I", "L", "U", "ÎLOT"].forEach((c, i) => {
+      const ti = [tI, tL, tU, tIl][i], on = lt > ti - 0.1;
+      const x = -150 + i * (i === 3 ? 92 : 92);
+      pop(ctx, seg(lt, tIm, tIm + 0.3), x + (i === 3 ? 22 : 0), 250, () => pill(ctx, 0, 0, c, { size: 30, bg: on ? C.terra : "rgba(30,37,40,0.12)", fg: on ? C.blanc : C.gris }));
+    });
+  }, 0.92);
+  ctx.restore();
+}
+function elev6(ctx, lt, s) {
+  const tMe = at(s, "meubles", 0.6), tFi = at(s, "fileurs*", 1.2), tDe = at(s, "dessine", 2.0), tCo = at(s, "cote", 2.7), tAu = at(s, "automatiquement*", 3.4);
+  kicker(ctx, "02 · L'ATELIER", 300, 1, C.canard);
+  rich(ctx, "Chaque mur *coté*\ntout seul", PCX, 345, { size: 72, t: lt, start: 0.05, stagger: 0.06 });
+  phone(ctx, PCX, 930, 1, "Élévations", () => {
+    const floor = 150, top = 30, mods = [[-190, -100], [-100, -10], [-10, 110], [110, 168]];
+    ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-200, floor); ctx.lineTo(200, floor); ctx.stroke();
+    mods.forEach(([x1, x2], i) => {
+      const k = seg(lt, tMe - 0.2 + i * 0.12, tMe + 0.15 + i * 0.12);
+      if (k <= 0) return;
+      ctx.save(); ctx.globalAlpha *= clamp(k * 2); ctx.translate(0, (1 - back(k)) * -160);
+      counter(ctx, x1, x2, top, floor, { n: x2 - x1 > 100 ? 2 : 1 }); ctx.restore();
+    });
+    const kf = easeOut(seg(lt, tFi - 0.1, tFi + 0.3));
+    if (kf > 0) { ctx.save(); ctx.translate(0, (1 - kf) * -200); ctx.fillStyle = C.terraClair; ctx.strokeStyle = C.terra; ctx.lineWidth = 3; ctx.fillRect(170, top + 16, 22, floor - top - 38); ctx.strokeRect(170, top + 16, 22, floor - top - 38); ctx.restore();
+      pop(ctx, seg(lt, tFi, tFi + 0.3), 150, -40, () => pill(ctx, 0, 0, "FILEUR", { size: 20, bg: C.terra })); }
+    // meubles hauts au trait
+    ctx.strokeStyle = C.encre; ctx.lineWidth = 3;
+    [[-190, -70], [-70, 50], [80, 192]].forEach(([x1, x2], i) => { const p = seg(lt, tDe + i * 0.15, tDe + 0.4 + i * 0.15); polyline(ctx, [[x1, -170], [x2, -170], [x2, -80], [x1, -80], [x1, -170]], p); });
+    // cotes en chaîne
+    const kc = seg(lt, tCo - 0.1, tCo + 0.5);
+    [[-190, -100, "600"], [-100, -10, "600"], [-10, 110, "800"], [110, 168, "400"], [170, 192, "150"]].forEach(([a, b, l], i) => dim(ctx, a, 195, b, 195, l, seg(kc, i * 0.12, i * 0.12 + 0.6), { color: C.terra, size: 19, tick: 7 }));
+    dim(ctx, 208, top, 208, floor, "900", kc, { color: C.gris, size: 18, tick: 7 });
+    pop(ctx, seg(lt, tAu, tAu + 0.3), 0, -250, () => pill(ctx, 0, 0, "COTÉ AUTOMATIQUEMENT ✓", { size: 22, bg: C.vert }));
+  }, 0.88);
+}
+
+// ---------------------------------------------------------------- 6. la 3D (isométrique)
+function iso3D(ctx, lt, t0, span) {
+  const S = 0.128, c30 = Math.cos(Math.PI / 6);
+  const P = (x, y, z) => [(x - y - 300) * c30 * S, ((x + y) * 0.5 - z - 900) * S];
+  const face = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((p, i) => { const [a, b] = P(...p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  const box = (x0, y0, z0, dx, dy, dz, cols, k = 1, deco) => {
+    if (k <= 0) return;
+    const x1 = x0 + dx, y1 = y0 + dy, z1 = z0 + dz * back(clamp(k));
+    ctx.save(); ctx.globalAlpha *= clamp(k * 3);
+    face([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], cols[1]);
+    face([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], cols[2]);
+    face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], cols[0]);
+    if (deco && k >= 1) deco(P);
+    ctx.restore();
+  };
+  ctx.strokeStyle = "rgba(30,37,40,0.45)"; ctx.lineWidth = 1.5; ctx.lineJoin = "round";
+  const MEUBLE = ["#FFFFFF", "#F1ECE4", "#DCD5CA"], BOIS = ["#DDB98E", "#C9A27A", "#B08760"], MUR = ["#D9D3C9", "#EEE9E2", "#E3DDD4"], NOIR = ["#4A5357", "#2E3538", "#262C2F"];
+  const k = (i) => seg(lt, t0 + i * span, t0 + i * span + 0.35);
+  // sol + murs
+  ctx.save(); ctx.globalAlpha *= seg(lt, t0 - 0.4, t0);
+  face([[0, 0, 0], [3500, 0, 0], [3500, 2900, 0], [0, 2900, 0]], "#E8D2AE");
+  ctx.strokeStyle = "rgba(150,110,60,0.25)"; for (let y = 200; y < 2900; y += 220) { const [a, b] = P(0, y, 0), [c, d] = P(3500, y, 0); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(30,37,40,0.45)";
+  box(0, -120, 0, 3500, 120, 2400, MUR); box(-120, -120, 0, 120, 3020, 2400, MUR);
+  ctx.restore();
+  const handle = (x, y, z) => (P) => { const [a, b] = P(x, y, z), [c, d] = P(x + 140, y, z); ctx.save(); ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); ctx.restore(); };
+  let i = 0;
+  // meubles bas du mur du fond
+  for (const [x, w] of [[0, 600], [600, 600], [1200, 600], [1800, 600], [2400, 500]]) box(x, 0, 0, w, 580, 860, MEUBLE, k(i++), handle(x + w / 2 - 70, 580, 780));
+  box(0, 600, 0, 580, 600, 860, MEUBLE, k(i++)); box(0, 1200, 0, 580, 600, 860, MEUBLE, k(i++)); box(0, 1800, 0, 580, 500, 860, MEUBLE, k(i++));
+  box(2900, 0, 0, 600, 620, 2200, MEUBLE, k(i++), handle(2950, 620, 1300));
+  // plans de travail
+  box(0, 0, 860, 2900, 620, 40, BOIS, k(i), (P) => { // plaque
+    ctx.fillStyle = "#1E2528"; ctx.beginPath(); [[1250, 80], [1850, 80], [1850, 520], [1250, 520]].forEach(([x, y], j) => { const [a, b] = P(x, y, 900); j ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); ctx.fill(); });
+  box(0, 620, 860, 620, 1700, 40, BOIS, k(i++), (P) => { // évier
+    ctx.fillStyle = "#AEB5B8"; ctx.beginPath(); [[90, 1250], [520, 1250], [520, 1800], [90, 1800]].forEach(([x, y], j) => { const [a, b] = P(x, y, 900); j ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); ctx.fill(); });
+  // meubles hauts + hotte
+  box(0, 0, 1450, 1200, 350, 700, MEUBLE, k(i++)); box(1900, 0, 1450, 1000, 350, 700, MEUBLE, k(i++));
+  box(1400, 0, 1650, 400, 250, 750, NOIR, k(i)); box(1250, 0, 1550, 700, 500, 110, NOIR, k(i++));
+  // îlot
+  box(1400, 1750, 0, 1300, 600, 860, MEUBLE, k(i)); box(1360, 1710, 860, 1380, 680, 40, BOIS, k(i++));
+  return i;
+}
+function d3_6(ctx, lt, s) {
+  const tE = at(s, "euro*", 3.6);
+  kicker(ctx, "02 · L'ATELIER", 300, 1, C.canard);
+  rich(ctx, "Ta cuisine en *3D*,\navant de dépenser", PCX, 345, { size: 72, t: lt, start: 0.05, stagger: 0.06 });
+  const z = 1 + 0.06 * seg(lt, 0, 5);
+  ctx.save(); ctx.translate(PCX, 975); ctx.scale(z * 0.9, z * 0.9);
+  iso3D(ctx, lt, 0.3, 0.16);
+  ctx.restore();
+  pop(ctx, seg(lt, tE - 0.2, tE + 0.15), PCX, 1240, () => { ctx.rotate(-0.04); pill(ctx, 0, 0, "AVANT DE DÉPENSER 1 €", { size: 36, bg: C.terra }); });
+}
+
+// ---------------------------------------------------------------- 7. réaliser : dossier, devis, budget, planning
+function card6(ctx, x, y, rot, k, tag, title, body) {
+  if (k <= 0) return;
+  const e = back(clamp(k));
+  ctx.save(); ctx.translate(lerp(x + 900, x, e), y); ctx.rotate(lerp(0.3, rot, e));
+  ctx.fillStyle = "rgba(30,37,40,0.15)"; rr(ctx, -306, -146, 620, 300, 26); ctx.fill();
+  ctx.fillStyle = C.blanc; rr(ctx, -310, -150, 620, 300, 26); ctx.fill();
+  txt(ctx, tag, -280, -118, 20, C.terra, F.mono, 700, "left");
+  txt(ctx, title, -280, -82, 36, C.encre, F.titre, 800, "left");
+  body();
+  ctx.restore();
+}
+function realiser6(ctx, lt, s) {
+  const tD = at(s, "dossier", 0.8), tDv = at(s, "devis", 2.6), tB = at(s, "budget", 4.2), tPl = at(s, "planning*", 4.9);
+  kicker(ctx, "03 · RÉALISER", 300, seg(lt, 0, 0.3));
+  rich(ctx, "Du plan au *chantier*", PCX, 345, { size: 76, t: lt, start: 0.05, stagger: 0.07 });
+  card6(ctx, PCX - 20, 600, -0.04, seg(lt, tD - 0.3, tD + 0.2), "PDF · À IMPRIMER", "Dossier pour les cuisinistes", () => {
+    ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.strokeRect(-280, -45, 240, 170);
+    ctx.fillStyle = C.meuble; ctx.fillRect(-280, -45, 240, 40); ctx.fillRect(-280, -5, 40, 130); ctx.strokeRect(-280, -45, 240, 40); ctx.strokeRect(-280, -5, 40, 130);
+    ctx.strokeStyle = C.filet; ctx.lineWidth = 8; ctx.lineCap = "round";
+    for (let j = 0; j < 5; j++) { ctx.beginPath(); ctx.moveTo(-10, -40 + j * 38); ctx.lineTo(j % 2 ? 200 : 270, -40 + j * 38); ctx.stroke(); }
+  });
+  card6(ctx, PCX + 10, 890, 0.03, seg(lt, tDv - 0.3, tDv + 0.2), "EXEMPLE", "Devis comparés ligne à ligne", () => {
+    const rows = [["Meubles", "✓", "✓"], ["Plan de travail", "✓", "✓"], ["Pose", "✓", "—"], ["Évacuation", "—", "✓"]];
+    txt(ctx, "A", 110, -82, 24, C.gris, F.mono, 700); txt(ctx, "B", 220, -82, 24, C.gris, F.mono, 700);
+    rows.forEach(([l, a, b], j) => {
+      const y = -18 + j * 36, kk = seg(lt, tDv + 0.2 + j * 0.15, tDv + 0.4 + j * 0.15);
+      fade(ctx, kk, () => {
+        if (a !== b) { ctx.fillStyle = "rgba(210,96,58,0.14)"; ctx.fillRect(-290, y - 18, 580, 36); }
+        txt(ctx, l, -280, y, 24, C.encre, F.texte, 700, "left");
+        txt(ctx, a, 110, y, 26, a === "✓" ? C.vert : C.rouge, F.texte, 800); txt(ctx, b, 220, y, 26, b === "✓" ? C.vert : C.rouge, F.texte, 800);
+      });
+    });
+  });
+  card6(ctx, PCX - 10, 1180, -0.02, seg(lt, tB - 0.3, tB + 0.2), "PRÉVU / RÉEL", "Budget et planning", () => {
+    [[0.7, 0.62], [0.5, 0.58], [0.85, 0.8]].forEach(([p, r], j) => {
+      const y = -40 + j * 46, kk = easeOut(seg(lt, tB + j * 0.1, tB + 0.6 + j * 0.1));
+      ctx.fillStyle = C.filet; rr(ctx, -280, y - 9, 240, 18, 9); ctx.fill();
+      ctx.fillStyle = r > p ? C.terra : C.canard; rr(ctx, -280, y - 9, 240 * r * kk, 18, 9); ctx.fill();
+    });
+    ["Dépose", "Électricité", "Pose", "Finitions"].forEach((l, j) => {
+      const kk = easeOut(seg(lt, tPl - 0.1 + j * 0.1, tPl + 0.4 + j * 0.1));
+      ctx.fillStyle = [C.gris, C.terra, C.canard, C.vert][j]; rr(ctx, 10 + j * 60, -50 + j * 40, 110 * kk, 26, 8); ctx.fill();
+      txt(ctx, l, 0, -37 + j * 40, 18, C.gris, F.mono, 600, "right");
+    });
+  });
+}
+
+// ---------------------------------------------------------------- 8. l'accompagnement
+function accomp6(ctx, lt, s) {
+  const tR = at(s, "regard", 0.6), tA = at(s, "accompagnement", 1.9), t48 = at(s, "48", 4.2);
+  kicker(ctx, "04 · L'ACCOMPAGNEMENT", 300, seg(lt, 0, 0.3), C.encre);
+  rich(ctx, "Un *regard en plus*\nsur ton projet", PCX, 345, { size: 72, t: lt, start: 0.05, stagger: 0.06 });
+  // plan du projet, annoté
+  ctx.save(); ctx.translate(PCX, 780); ctx.scale(0.95, 0.95);
+  pop(ctx, seg(lt, 0, 0.4), 0, 0, () => {
+    ctx.fillStyle = C.blanc; rr(ctx, -300, -210, 600, 420, 26); ctx.fill();
+    roomPlan(ctx, lt, s, { kRoom: 1, kDim: 1, k: [1, 1, 0, 1], door: true });
+  });
+  const kc = seg(lt, tR, tR + 0.4);
+  if (kc > 0) {
+    ctx.save(); ctx.strokeStyle = C.terra; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(-50, 60, 92, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kc); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+  // bulles (exemple d'échange)
+  pop(ctx, seg(lt, tR + 0.2, tR + 0.5), PCX + 130, 1060, () => {
+    font(ctx, 32, 700, F.texte); const t = "Mon îlot passe ?", w = ctx.measureText(t).width + 50;
+    ctx.fillStyle = C.encre; rr(ctx, -w / 2, -36, w, 72, 36); ctx.fill(); ctx.fillStyle = C.sable; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, 0, 2);
+  });
+  pop(ctx, seg(lt, tA, tA + 0.3), PCX - 90, 1160, () => {
+    font(ctx, 30, 700, F.texte); const t = "Garde 900 mm de passage autour.", w = ctx.measureText(t).width + 50;
+    ctx.fillStyle = C.terra; rr(ctx, -w / 2, -36, w, 72, 36); ctx.fill(); ctx.fillStyle = C.blanc; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, 0, 2);
+  });
+  txt(ctx, "EXEMPLE", PCX + 330, 1110, 18, C.gris, F.mono, 600);
+  // horloge 48 h
+  pop(ctx, seg(lt, t48 - 0.2, t48 + 0.2), PCX, 1250, () => {
+    ctx.fillStyle = C.blanc; rr(ctx, -210, -40, 420, 80, 40); ctx.fill();
+    ctx.strokeStyle = C.encre; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(-160, 0, 24, 0, Math.PI * 2); ctx.stroke();
+    const a = lt * 8; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-160 + Math.cos(a) * 16, Math.sin(a) * 16); ctx.moveTo(-160, 0); ctx.lineTo(-160, -12); ctx.stroke();
+    txt(ctx, "Réponse sous 48 h ouvrées", 20, 2, 26, C.encre, F.texte, 700);
+  });
+}
+
+// ---------------------------------------------------------------- 9. récap
+function recap6(ctx, lt, s) {
+  darkBg(ctx, lt);
+  const ts = [at(s, "apprendre*", 0.1), at(s, "concevoir*", 0.8), at(s, "realiser*", 1.6)];
+  const words = ["APPRENDRE", "CONCEVOIR", "RÉALISER"], subs = ["LE GUIDE", "L'ATELIER", "L'ATELIER + L'ACCOMPAGNEMENT"];
+  ctx.save();
+  ts.forEach((t0) => shakeAt(ctx, lt, t0 + 0.08, 16, 0.25));
+  ts.forEach((t0, i) => {
+    const k = seg(lt, t0 - 0.05, t0 + 0.2);
+    if (k <= 0) return;
+    const y = 640 + i * 250, z = lerp(2.4, 1, easeOut(k));
+    ctx.save(); ctx.globalAlpha *= clamp(k * 3); ctx.translate(PCX, y); ctx.scale(z, z);
+    txt(ctx, words[i], 0, 0, 124, i === 1 ? C.terra : C.sable, F.titre, 800);
+    ctx.restore();
+    fade(ctx, seg(lt, t0 + 0.15, t0 + 0.4), () => { ctx.fillStyle = C.terra; ctx.fillRect(PCX - 330 * seg(lt, t0 + 0.15, t0 + 0.45), y + 74, 660 * seg(lt, t0 + 0.15, t0 + 0.45), 6); txt(ctx, subs[i], PCX, y + 112, 26, "rgba(243,238,230,0.75)", F.mono, 600); });
+  });
+  ctx.restore();
+  ts.forEach((t0) => flash(ctx, lt, t0 + 0.05, "rgba(210,96,58,0.25)", 0.2));
+}
+
+// ---------------------------------------------------------------- 10. appel à l'action
+function cta6(ctx, lt, s, video, assets) {
+  darkBg(ctx, lt);
+  const tG = at(s, "gratuit", 0.6), tL = at(s, "lien", 1.9);
+  rich(ctx, "L'Atelier est [gratuit]\npendant la bêta", PCX, 300, { size: 82, color: C.sable, t: lt, start: Math.max(0, tG - 0.5), stagger: 0.07 });
+  ctx.save(); ctx.globalAlpha *= seg(lt, 0, 0.4);
+  drawBook(ctx, 330, 830 + Math.sin(lt * 2.4) * 8, 0.5, assets, -0.08);
+  ctx.restore();
+  ctx.save(); ctx.translate(690, 860); ctx.scale(0.6, 0.6); ctx.rotate(0.05);
+  phone(ctx, 0, 0, seg(lt, 0.1, 0.6), "3D", () => { ctx.scale(0.45, 0.45); iso3D(ctx, 99, 0, 0); });
+  ctx.restore();
+  const k = seg(lt, tL - 0.4, tL - 0.1), pz = 1 + 0.06 * beat(s, lt) * (lt > tL ? 1 : 0);
+  pop(ctx, k, PCX, 1210, () => {
+    ctx.scale(pz, pz); ctx.fillStyle = C.terra; rr(ctx, -310, -72, 620, 144, 72); ctx.fill();
+    font(ctx, 72, 800, F.titre); ctx.fillStyle = C.blanc; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(BRAND.ctaButton, 0, 4);
+  });
+  const b = 10 * Math.sin(lt * 6);
+  arrow(ctx, [[PCX + 330, 1170], [PCX + 410 + b, 1100], [PCX + 440 + b, 1030 - b]], seg(lt, tL, tL + 0.4), C.sable, 10);
+}
+
+const V6 = {
+  id: 6, slug: "06-pub-ma-cuisine-de-a-a-z", title: "Ma cuisine de A à Z : le guide, l'Atelier, l'accompagnement",
+  transition: "punch",
+  scenes: [
+    { kind: "free", dark: true, noSubs: true, dur: 1, lead: 0.15, draw: hook6,
+      sfxAt: [["centaines", "hit"], ["cote", "tick"], ["fausse", "buzz"], ["rien", "whoosh", -0.2], ["rien", "stamp", 0.25]] },
+    { kind: "free", dark: true, noSubs: true, dur: 1, draw: reveal6, sfxAt: [["ma", "hit"], ["z*", "ding"]] },
+    { kind: "free", dur: 1, draw: ebook6, sfxAt: [["11", "pop"], ["35", "pop"], ["21", "pop"], ["prise", "whoosh"], ["schemas", "pop"], ["pratiques*", "pop"]] },
+    { kind: "free", dur: 1, draw: tip6, sfxAt: [["3", "tick", 0.2], ["3", "tick", 0.45], ["3", "tick", 0.7], ["petite", "ding", 0.3]] },
+    { kind: "free", dur: 1, draw: atelier6, sfxAt: [["ordinateur*", "whoosh", -0.3], ["piece", "pop"], ["i", "pop"], ["l", "pop"], ["u", "pop"], ["ilot*", "ding"]] },
+    { kind: "free", dur: 1, draw: elev6, sfxAt: [["meubles", "pop"], ["fileurs*", "pop"], ["cote", "tick"], ["automatiquement*", "ding"]] },
+    { kind: "free", dur: 1, draw: d3_6, sfxAt: [["decouvres*", "whoosh"], ["euro*", "stamp"]] },
+    { kind: "free", dur: 1, draw: realiser6, sfxAt: [["dossier", "whoosh"], ["devis", "whoosh"], ["budget", "whoosh"]] },
+    { kind: "free", dur: 1, draw: accomp6, sfxAt: [["regard", "pop"], ["accompagnement", "pop"], ["48", "ding"]] },
+    { kind: "free", dark: true, noSubs: true, dur: 1, tail: 0.1, draw: recap6, sfxAt: [["apprendre*", "hit"], ["concevoir*", "hit"], ["realiser*", "hit"]] },
+    { kind: "free", dark: true, dur: 2.6, tail: 1.3, draw: cta6, sfxAt: [["gratuit", "stamp"], ["lien", "ding"]] },
+  ],
+};
+
+export const VIDEOS = [V1, V2, V3, V4, V5, V6];
 
 // Calcule les instants de début et la durée totale
 for (const v of VIDEOS) {

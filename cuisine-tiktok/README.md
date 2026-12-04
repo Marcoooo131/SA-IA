@@ -12,6 +12,7 @@ lien en bio »**, avec **voix off française** (ElevenLabs, voix « Hugo – Pun
 | 3 | La bonne hauteur de plan de travail (coudes, 85–95 cm, meubles hauts, pieds réglables) | chapitres 7 et 25 |
 | 4 | Régler une porte de cuisine (profondeur → hauteur → latéral) | chapitre 31 |
 | 5 | 3 erreurs qui ruinent une cuisine neuve (fileur, niveau, lave-vaisselle) | conclusion, chapitres 10, 25, 7 |
+| 6 | **Pub (68 s)** : le guide, l'Atelier (plan, implantations, élévations, 3D, dossier, devis, budget, planning) et l'accompagnement | page d'accueil du site |
 
 - **Vidéos finales** : `deliverables/*.mp4` (+ sous-titres `deliverables/*.srt`)
 - **Légendes, hashtags et conseils de publication** : [`LEGENDES.md`](LEGENDES.md)

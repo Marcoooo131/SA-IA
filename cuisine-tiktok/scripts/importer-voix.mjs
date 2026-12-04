@@ -15,7 +15,7 @@ const { VOIX, parseVoix } = await import(join(ROOT, "src/voix.js"));
 const TIMINGS = join(DIR, "timings.json");
 const timings = existsSync(TIMINGS) ? JSON.parse(readFileSync(TIMINGS, "utf8")) : {};
 
-for (const v of [1, 2, 3, 4, 5]) {
+for (const v of Object.keys(VOIX).map(Number)) {
   const mp3 = join(DIR, "brut", `v${v}.mp3`), tf = join(DIR, "brut", `v${v}.times`);
   if (!existsSync(mp3) || !existsSync(tf)) continue;
   const nums = readFileSync(tf, "utf8").trim().split(/\s+/).map(Number);
