@@ -21,7 +21,7 @@ const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i === -
 const flag = (name) => args.includes(`--${name}`);
 const { VIDEO } = await import(join(ROOT, "src/config.js"));
 const fps = Number(opt("fps", VIDEO.fps));
-const only = opt("only", "1,2,3,4,5").split(",").map(Number);
+const only = opt("only", "1,2,3,4,5,6").split(",").map(Number);
 const parallel = Number(opt("parallel", 2));
 
 async function loadPlaywright() {

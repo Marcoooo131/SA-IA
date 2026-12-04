@@ -786,7 +786,7 @@ function pageCard(ctx, img, x, y, k, tilt = 0, s = 1, tag) {
     ctx.fillStyle = "rgba(30,37,40,0.22)"; rr(ctx, -w / 2 + 12, -h / 2 + 16, w, h, 8); ctx.fill();
     ctx.save(); rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.clip(); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
     ctx.strokeStyle = "rgba(30,37,40,0.15)"; ctx.lineWidth = 2; rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.stroke();
-    if (tag) pill(ctx, 0, -h / 2 - 4, tag, { size: 24, bg: C.encre, fam: F.mono });
+    if (tag) pill(ctx, 0, h / 2 - 34, tag, { size: 24, bg: C.encre, fam: F.mono });
   });
 }
 const shakeAt = (ctx, lt, t0, amp = 18, d = 0.35) => {
