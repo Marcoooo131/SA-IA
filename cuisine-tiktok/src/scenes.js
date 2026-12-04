@@ -73,7 +73,17 @@ export function drawBook(ctx, x, y, s, assets, tilt = 0) {
   rr(ctx, -w / 2 + 10, -h / 2 + 10, w, h, 8); ctx.fill();
   ctx.strokeStyle = C.filet; ctx.lineWidth = 2;
   for (let i = 3; i < 10; i += 3) { ctx.beginPath(); ctx.moveTo(w / 2 + i - 2, -h / 2 + 14); ctx.lineTo(w / 2 + i - 2, h / 2 + 6); ctx.stroke(); }
-  // couverture
+  // couverture : la vraie couverture de l'ebook si elle est chargée
+  if (assets?.cover) {
+    ctx.save(); rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.clip();
+    ctx.drawImage(assets.cover, -w / 2, -h / 2, w, h);
+    const gl = ctx.createLinearGradient(-w / 2, 0, -w / 2 + 40, 0);
+    gl.addColorStop(0, "rgba(0,0,0,0.25)"); gl.addColorStop(0.5, "rgba(255,255,255,0.12)"); gl.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gl; ctx.fillRect(-w / 2, -h / 2, 40, h);
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = C.canard;
   rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.10)";

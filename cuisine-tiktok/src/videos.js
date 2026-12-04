@@ -761,6 +761,34 @@ function darkBg(ctx, lt) {
   g.addColorStop(0, "rgba(210,96,58,0.10)"); g.addColorStop(1, "rgba(0,0,0,0.35)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W6, H6);
 }
+// photo d'ambiance plein cadre, lent zoom (Ken Burns) sous un voile sombre
+function photoBg(ctx, lt, assets, idx, veil = 0.78, dur = 6) {
+  const img = assets?.photos?.[idx % (assets.photos.length || 1)];
+  if (!img) return;
+  const z = 1.0 + 0.08 * clamp(lt / dur), sc = (H6 / img.height) * 1.02 * z;
+  const w = img.width * sc, h = img.height * sc;
+  ctx.save();
+  ctx.filter = "blur(3px)";
+  ctx.drawImage(img, (W6 - w) / 2 - lt * 6, (H6 - h) / 2, w, h);
+  ctx.filter = "none";
+  ctx.fillStyle = `rgba(20,26,29,${veil})`; ctx.fillRect(-60, -60, W6 + 120, H6 + 120);
+  const g = ctx.createLinearGradient(0, 0, 0, H6);
+  g.addColorStop(0, "rgba(20,26,29,0.5)"); g.addColorStop(0.35, "rgba(20,26,29,0)"); g.addColorStop(0.7, "rgba(20,26,29,0)"); g.addColorStop(1, "rgba(20,26,29,0.6)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W6, H6);
+  ctx.restore();
+}
+// vraie page de l'ebook, posée comme une feuille
+function pageCard(ctx, img, x, y, k, tilt = 0, s = 1, tag) {
+  if (!img) return;
+  pop(ctx, k, x, y, () => {
+    ctx.rotate(tilt); ctx.scale(s, s);
+    const w = 380, h = w * img.height / img.width;
+    ctx.fillStyle = "rgba(30,37,40,0.22)"; rr(ctx, -w / 2 + 12, -h / 2 + 16, w, h, 8); ctx.fill();
+    ctx.save(); rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.clip(); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+    ctx.strokeStyle = "rgba(30,37,40,0.15)"; ctx.lineWidth = 2; rr(ctx, -w / 2, -h / 2, w, h, 8); ctx.stroke();
+    if (tag) pill(ctx, 0, -h / 2 - 4, tag, { size: 24, bg: C.encre, fam: F.mono });
+  });
+}
 const shakeAt = (ctx, lt, t0, amp = 18, d = 0.35) => {
   const k = seg(lt, t0, t0 + d);
   if (k <= 0 || k >= 1) return;
@@ -777,9 +805,19 @@ const flash = (ctx, lt, t0, color = "rgba(255,255,255,0.5)", d = 0.25) => {
 // ---------------------------------------------------------------- 0. accroche
 const CHOIX = ["FAÇADES", "PLAN DE TRAVAIL", "HOTTE", "ÉVIER", "PRISES", "CRÉDENCE", "POIGNÉES", "FILEURS", "PLINTHES", "LAVE-VAISSELLE",
   "ÉCLAIRAGE", "IMPLANTATION", "BUDGET", "DEVIS", "COLONNE FOUR", "ÎLOT", "SOL", "ROBINET"];
-function hook6(ctx, lt, s) {
+function hook6(ctx, lt, s, video, assets) {
   darkBg(ctx, lt);
   const tC = at(s, "centaines", 1.5), tCote = at(s, "cote", 4.0), tF = at(s, "fausse", 4.2), tR = at(s, "rien", 5.0), tE = at(s, "et", 2.9);
+  // vraies cuisines qui défilent, de plus en plus vite, puis s'effacent pour la cote
+  {
+    const kOut = seg(lt, tE - 0.2, tE + 0.2);
+    if (kOut < 1) {
+      const step = lt < tC ? 0.55 : 0.28, idx = [0, 4, 1, 7, 2, 5, 8, 3, 9, 6, 10][Math.floor(lt / step) % 11];
+      ctx.save(); ctx.globalAlpha *= 1 - kOut;
+      photoBg(ctx, lt % step, assets, idx, lt < tC ? 0.45 : 0.72, step * 4);
+      ctx.restore();
+    }
+  }
   ctx.save();
   shakeAt(ctx, lt, tR + 0.25, 22);
   // texte 1
@@ -859,8 +897,9 @@ function elevArt(ctx, p, color) {
   ctx.fillStyle = C.terra; ctx.globalAlpha *= seg(p, 0.5, 0.7);
   ctx.fillRect(-342, 28, 414, 12);
 }
-function reveal6(ctx, lt, s) {
+function reveal6(ctx, lt, s, video, assets) {
   darkBg(ctx, lt);
+  photoBg(ctx, lt, assets, 7, 0.8);
   const tP = at(s, "conçoives*", 1.4), tMa = at(s, "ma", 2.9), tZ = at(s, "z*", 4.2);
   rich(ctx, "Conçois-la\ncomme un *pro*.", PCX, 300, { size: 92, color: C.sable, t: lt, start: tP - 0.4, stagger: 0.08 });
   ctx.save(); ctx.translate(PCX, 830); ctx.scale(1.0 + 0.02 * beat(s, lt), 1.0 + 0.02 * beat(s, lt));
@@ -918,21 +957,25 @@ function ebook6(ctx, lt, s, video, assets) {
   ctx.save(); ctx.translate(bx, 830 + Math.sin(lt * 2.4) * 8); ctx.scale(Math.max(0.02, Math.abs(Math.cos((1 - spin) * Math.PI * 1.5))), 1);
   drawBook(ctx, 0, 0, bs, assets, lerp(-0.04, -0.08, kb));
   ctx.restore();
-  // cartes des parties qui défilent
+  // vraies pages de l'ebook qui défilent (une par partie), puis plans et projet commenté
   if (lt > tPr - 0.1) {
+    const PG = [7, 22, 33, 49, 67, 99, 103, 130, 162, 174, 192];
     const cyc = clamp((lt - tPr) / Math.max(0.5, tSch - tPr - 0.2));
     const n = Math.min(11, 1 + Math.floor(cyc * 11));
-    if (lt < tSch) partCard(ctx, 700, 830, n, PARTIES[n - 1], seg(lt, tPr - 0.1, tPr + 0.2) * 0.999 + 0.001);
-    else if (lt < tCas) partCard(ctx, 700, 830, 7, "Des schémas cotés", 1, () => {
-      ctx.save(); ctx.translate(0, 70); ctx.scale(0.42, 0.42); elevArt(ctx, seg(lt, tSch, tSch + 0.8), C.encre); ctx.restore();
-    });
-    else partCard(ctx, 700, 830, 10, "4 projets commentés", seg(lt, tCas - 0.05, tCas + 0.2), () => {
-      [[-160, -50], [10, -50], [-160, 90], [10, 90]].forEach(([x, y], i) => pop(ctx, seg(lt, tCas + i * 0.1, tCas + 0.3 + i * 0.1), x + 75, y + 55, () => {
-        ctx.strokeStyle = C.encre; ctx.lineWidth = 3; ctx.strokeRect(-75, -55, 150, 110);
-        ctx.fillStyle = C.meuble; ctx.fillRect(-75, -55, 150, 28); ctx.fillRect(-75, -27, 28, 82); ctx.strokeRect(-75, -55, 150, 28);
-        txt(ctx, ["STUDIO", "EN L", "EN U", "ÎLOT"][i], 20, 25, 18, C.terra, F.mono, 700);
-      }));
-    });
+    const k0 = seg(lt, tPr - 0.1, tPr + 0.2) * 0.999 + 0.001;
+    if (lt < tSch) {
+      // la page précédente reste dessous, légèrement tournée
+      if (n > 1) pageCard(ctx, assets.pages?.[PG[n - 2]], 712, 838, 1, 0.05, 1);
+      const kf = easeOut(seg(lt, tPr + (n - 1) / 11 * (tSch - tPr - 0.2), tPr + (n - 1) / 11 * (tSch - tPr - 0.2) + 0.15));
+      ctx.save(); ctx.translate(lerp(160, 0, n > 1 ? kf : 1), 0);
+      pageCard(ctx, assets.pages?.[PG[n - 1]], 700, 830, k0, -0.02, 1, `PARTIE ${String(n).padStart(2, "0")}`);
+      ctx.restore();
+    } else if (lt < tCas) {
+      pageCard(ctx, assets.pages?.[103], 700, 830, seg(lt, tSch - 0.05, tSch + 0.2) * 0.999 + 0.001, -0.02, 1, "SCHÉMAS COTÉS");
+    } else {
+      pageCard(ctx, assets.pages?.[103], 712, 838, 1, 0.05, 1);
+      pageCard(ctx, assets.pages?.[174], 700, 830, seg(lt, tCas - 0.05, tCas + 0.2) * 0.999 + 0.001, -0.02, 1, "4 PROJETS COMMENTÉS");
+    }
   }
   // compteurs
   [[t11, 11, "PARTIES"], [t35, 35, "CHAPITRES"], [t21, 21, "FICHES"]].forEach(([t0, v, l], i) => {
@@ -1220,6 +1263,7 @@ function recap6(ctx, lt, s) {
 // ---------------------------------------------------------------- 10. appel à l'action
 function cta6(ctx, lt, s, video, assets) {
   darkBg(ctx, lt);
+  photoBg(ctx, lt, assets, 0, 0.8);
   const tG = at(s, "gratuit", 0.6), tL = at(s, "lien", 1.9);
   rich(ctx, "L'Atelier est [gratuit]\npendant la bêta", PCX, 300, { size: 82, color: C.sable, t: lt, start: Math.max(0, tG - 0.5), stagger: 0.07 });
   ctx.save(); ctx.globalAlpha *= seg(lt, 0, 0.4);

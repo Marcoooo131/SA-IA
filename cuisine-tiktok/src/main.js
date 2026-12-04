@@ -88,6 +88,13 @@ async function init() {
   img.src = "assets/couverture-elevation.svg";
   await img.decode();
   assets.elevation = img;
+  // visuels de l'ebook (libres de droits) : couverture, pages intérieures, photos d'ambiance
+  const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  const PAGE_IDS = [1, 3, 5, 7, 20, 22, 31, 33, 46, 49, 65, 67, 75, 99, 101, 103, 120, 130, 160, 162, 172, 174, 190, 192];
+  const pages = await Promise.all(PAGE_IDS.map((n) => load(`assets/ebook/pages/page-${String(n).padStart(3, "0")}.webp`)));
+  assets.pages = Object.fromEntries(PAGE_IDS.map((n, i) => [n, pages[i]]));
+  assets.cover = assets.pages[1];
+  assets.photos = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => load(`assets/ebook/photo-${String(n).padStart(2, "0")}.webp`)));
 
   window.drawFrame = (t, quality = 0.92) => { draw(t); return canvas.toDataURL("image/jpeg", quality); };
   window.videoInfo = { duration: video.duration, slug: video.slug, title: video.title, cues: cues(), clips: video.clips ?? [], subtitles: video.subtitles ?? [] };

@@ -34,7 +34,7 @@ async function loadPlaywright() {
   }
 }
 
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".json": "application/json", ".mp3": "audio/mpeg" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp" };
 function serve() {
   const server = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");

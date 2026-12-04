@@ -21,8 +21,9 @@ lien en bio »**, avec **voix off française** (ElevenLabs, voix « Hugo – Pun
 
 Tout est dessiné par le code (Canvas 2D), au style des plans de cuisiniste (fiche blanche quadrillée, élévations,
 plans cotés, cotes en millimètres, murs hachurés, arcs d'ouverture), dans la charte de l'ebook (encre, terracotta, bleu canard, sable ;
-polices Bricolage Grotesque, Source Sans 3, IBM Plex Mono sous licence SIL OFL). La couverture est redessinée,
-sans la photo de l'ebook (licence encore « à vérifier »). La musique et les bruitages sont synthétisés
+polices Bricolage Grotesque, Source Sans 3, IBM Plex Mono sous licence SIL OFL). Les visuels de l'ebook
+(`assets/ebook/` : vraie couverture, 24 pages intérieures, 11 photos de cuisines) viennent de la vitrine du
+site et sont libres de droits, confirmé par l'auteur. La musique et les bruitages sont synthétisés
 (`scripts/audio.mjs`) : aucun son externe, aucun droit à payer.
 
 | Fichier | Rôle |
