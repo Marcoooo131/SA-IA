@@ -9,6 +9,8 @@ import { DEMO } from "@/lib/routes";
 export const metadata: Metadata = {
   title: { default: "Venio — Chaque appel, chaque visite, une opportunité de rendez-vous", template: "%s · Venio" },
   description: "Vos clients décrivent leur besoin et réservent en ligne, même quand vous ne pouvez pas décrocher. Vous arrivez préparé.",
+  appleWebApp: { capable: true, title: "Venio", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14213d" };
 
