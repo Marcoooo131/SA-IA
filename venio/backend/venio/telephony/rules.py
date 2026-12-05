@@ -37,6 +37,7 @@ REASONS: dict[str, str] = {
     "called_back": "Rappelé et décroché entre-temps",
     "recent_request": "Demande ou rendez-vous récent pour ce numéro",
     "outside_hours_late": "Hors horaires d'envoi, appel trop ancien",
+    "outside_hours_phone": "Hors horaires d'envoi (le téléphone n'envoie qu'au moment de l'appel)",
     "quota": "Crédits SMS du mois épuisés",
     "daily_safety": "Plafond de sécurité journalier atteint",
     "no_page": "Aucune page de réservation publiée",

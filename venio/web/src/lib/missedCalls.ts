@@ -33,7 +33,8 @@ export type McSettings = {
 
 export type McLine = {
   id: string; label: string; mode: string; provider: string; status: "active" | "paused";
-  business_number: string | null; last_event_at: string | null; is_test: boolean;
+  business_number: string | null; last_event_at: string | null; is_test: boolean; is_phone?: boolean;
+  phone_url?: string;
 };
 
 export type McExclusion = { number: string; display: string; kind: "excluded" | "opt_out"; label: string | null; created_at: string };
@@ -67,6 +68,7 @@ export function smsState(c: McCall): { label: string; tone: "good" | "bad" | "ne
   if (c.decision === null) return { label: "—", tone: "neutral" };
   if (c.decision === "pending") return { label: "En attente de validation", tone: "info" };
   if (c.decision === "not_sent") return { label: "Non envoyé", tone: "neutral" };
+  if (c.sms_status === "sent" && c.sms_provider === "phone") return { label: "Confié à votre téléphone", tone: "good" };
   if (c.sms_status === "sent") return { label: "Envoyé", tone: "good" };
   if (c.sms_status === "failed") return { label: "Échec d'envoi", tone: "bad" };
   if (c.sms_status === "logged" && c.sms_provider === "simulateur") return { label: "Simulé (ligne de test)", tone: "info" };

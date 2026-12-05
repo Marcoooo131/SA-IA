@@ -22,10 +22,11 @@ from ..db import execute, fetch_all, fetch_one, j
 from ..scheduling.holidays import is_holiday
 from . import phone, sms
 from .adapters import CallEvent, CallEventType
-from .rules import Facts, MissedCallConfig, decide
+from .rules import Decision, Facts, MissedCallConfig, decide
 
 log = logging.getLogger("venio.missed_calls")
 DAILY_SAFETY_LIMIT = 200                 # SMS par entreprise et par jour, contre les abus (SMS pumping)
+PHONE_PROVIDER = "phone"                 # ligne suivie par l'application MacroDroid sur le téléphone de l'entreprise
 SIMULATOR_DELAY_S = 3                    # délai de validation raccourci pour les lignes de test (affiché comme tel)
 _ALPHABET = string.ascii_letters + string.digits
 
@@ -221,8 +222,10 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         upcoming_booking = any(m["upcoming"] for m in matches)
     # Durée de sonnerie : seulement quand on voit l'appel du début à la fin. Avec un renvoi sur non-réponse, le
     # téléphone de l'entreprise a déjà sonné avant le renvoi ; la partie vue par Venio peut être très courte.
+    # Le téléphone de l'entreprise (MacroDroid) ne signale que la fin de l'appel manqué : durée inconnue.
+    on_phone = line["provider"] == PHONE_PROVIDER
     ring_seconds = None
-    if line["mode"] != "forward_no_answer" and call["ended_at"] and call["started_at"]:
+    if line["mode"] not in ("forward_no_answer", "phone") and call["ended_at"] and call["started_at"]:
         ring_seconds = (call["ended_at"] - call["started_at"]).total_seconds()
     from ..modules.booking_core import load_default_flow
     has_page = tenant["status"] == "active" and (await load_default_flow(conn)) is not None
@@ -241,7 +244,9 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         sent_30d=await count_sent(now - timedelta(days=30)) if number else 0,
         called_back=called_back, recent_request=recent_request, has_page=has_page,
         local_now=now.astimezone(tz), call_ended_local=ended.astimezone(tz),
-        credits_needed=credits_needed, credits_left=sum(await _credit_balances(conn, month_start)),
+        # Envoyé par le téléphone de l'entreprise, avec son forfait : aucun crédit SMS Venio consommé.
+        credits_needed=0 if on_phone else credits_needed,
+        credits_left=None if on_phone else sum(await _credit_balances(conn, month_start)),
         sent_today=sent_today, daily_limit=DAILY_SAFETY_LIMIT, config=cfg, ignore_hours=bool(tenant["is_demo"]),
         telemarketing=phone.is_telemarketing(number), ring_seconds=ring_seconds,
         upcoming_booking=upcoming_booking, known_contact=known_contact,
@@ -249,6 +254,9 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     country = tenant["holidays_country"]
     d = decide(facts, lambda day: bool(country) and is_holiday(country, day))
 
+    if on_phone and d.reason in ("outside_hours", "outside_hours_late"):
+        # Le téléphone envoie le SMS juste après l'appel : un envoi différé est impossible.
+        d = Decision("skip", "outside_hours_phone")
     if d.action == "defer":
         await execute(
             conn, "INSERT INTO job (tenant_id, kind, ref_id, run_at) VALUES (:t, 'missed_call_evaluate', :r, :w)",
@@ -265,6 +273,20 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     seg = sms.segments(body)["segments"]
     await execute(conn, "INSERT INTO recovery_link (code, tenant_id, recovery_id) VALUES (:c, :t, :r)",
                   c=code, t=tenant["id"], r=recovery_id)
+    if on_phone:
+        # Le texte est renvoyé au téléphone, qui l'envoie lui-même : rien à programmer, aucun crédit décompté.
+        notif = await fetch_one(
+            conn,
+            "INSERT INTO notification (tenant_id, channel, template_key, to_address, scheduled_for, body, segments,"
+            " extra_segments, status, provider, sent_at, attempts)"
+            " VALUES (:t, 'sms', 'missed_call_sms', :to, now(), :b, :s, 0, 'sent', :p, now(), 1) RETURNING id",
+            t=tenant["id"], to=number, b=body, s=seg, p=PHONE_PROVIDER)
+        await execute(
+            conn,
+            "UPDATE missed_call_recovery SET decision = 'sent', reason = 'sent', decided_at = now(), link_code = :c,"
+            " notification_id = :n, credits = 0 WHERE id = :r",
+            c=code, n=notif["id"], r=recovery_id)
+        return "sent"
     # Le forfait mensuel d'abord, puis les crédits achetés.
     monthly_left, _ = await _credit_balances(conn, month_start)
     from_monthly = min(seg, monthly_left)

@@ -57,10 +57,17 @@ export function MissedCallSettings() {
 
   return (
     <div className="space-y-5">
-      <Alert kind="info" title="Aucun SMS ne part pour l'instant">
-        Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}.
-        Avant les envois réels : choix du fournisseur de téléphonie, nom d&apos;expéditeur enregistré chez Brevo, et validation juridique du message (mention STOP).
-      </Alert>
+      {lines.some((l) => l.is_phone) ? (
+        <Alert kind="success" title="Les SMS partent depuis votre téléphone Android">
+          Quand MacroDroid signale un appel manqué, Venio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
+          Aucun envoi payant depuis Venio : les lignes de test restent simulées.
+        </Alert>
+      ) : (
+        <Alert kind="info" title="Aucun SMS ne part pour l'instant">
+          Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}.
+          Pour envoyer de vrais SMS gratuitement, connectez votre téléphone Android (Lignes suivies, plus bas).
+        </Alert>
+      )}
 
       <Card>
         <Switch checked={enabled} onChange={setEnabled} label="Récupération des appels manqués"
@@ -170,42 +177,83 @@ export function MissedCallSettings() {
 
 function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void> }) {
   const toast = useToast();
-  const [label, setLabel] = useState("Ligne de test");
   const [num, setNum] = useState("");
-  const [busy, setBusy] = useState(false);
-  const add = async () => {
-    setBusy(true);
-    try { await api("/missed-calls/lines", { method: "POST", body: { label, business_number: num || null } }); toast("Ligne de test ajoutée"); await reload(); }
-    catch (e) { toast(errorMessage(e), "error"); }
-    setBusy(false);
+  const [busy, setBusy] = useState<"" | "phone" | "test">("");
+  const [phoneUrl, setPhoneUrl] = useState("");
+  const hasPhone = lines.some((l) => l.is_phone);
+  const hasTest = lines.some((l) => l.is_test);
+  const add = async (mode: "phone" | "test") => {
+    setBusy(mode);
+    try {
+      const created = await api<McLine>("/missed-calls/lines", {
+        method: "POST",
+        body: mode === "phone"
+          ? { label: "Mon téléphone", mode: "phone", business_number: num || null }
+          : { label: "Ligne de test", business_number: num || null },
+      });
+      if (created.phone_url) setPhoneUrl(created.phone_url);
+      toast(mode === "phone" ? "Téléphone ajouté : il reste à configurer MacroDroid" : "Ligne de test ajoutée");
+      await reload();
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy("");
   };
   const toggle = async (l: McLine) => {
     try { await api(`/missed-calls/lines/${l.id}`, { method: "PATCH", body: { status: l.status === "active" ? "paused" : "active" } }); await reload(); }
     catch (e) { toast(errorMessage(e), "error"); }
   };
+  const rotate = async (l: McLine) => {
+    if (phoneUrl === "" && !window.confirm("Une nouvelle adresse va être créée : l'ancienne cessera de fonctionner. Il faudra la recoller dans MacroDroid. Continuer ?")) return;
+    try { const r = await api<McLine>(`/missed-calls/lines/${l.id}/token`, { method: "POST" }); setPhoneUrl(r.phone_url ?? ""); }
+    catch (e) { toast(errorMessage(e), "error"); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(phoneUrl); toast("Adresse copiée"); }
+    catch { toast("Copie impossible : sélectionnez l'adresse et copiez-la à la main.", "error"); }
+  };
   return (
     <Card>
-      <CardHeader title="Lignes suivies" description="Les lignes réelles (renvoi d'appel depuis votre numéro) arriveront avec le choix du fournisseur de téléphonie. En attendant, une ligne de test permet d'essayer tout le module." />
+      <CardHeader title="Lignes suivies" description="Votre téléphone Android peut envoyer lui-même le SMS après un appel manqué, gratuitement, avec votre forfait. Les lignes avec renvoi d'appel arriveront avec le choix d'un fournisseur de téléphonie." />
       {lines.length > 0 && (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.map((l) => (
-            <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
-                <p className="font-medium">{l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.status === "paused" && <Badge tone="warning">En pause</Badge>}</p>
-                <p className="text-sm text-ink-muted">{l.business_number ? `Votre numéro : ${l.business_number}` : "Numéro de l'entreprise non renseigné"}</p>
+                <p className="font-medium">
+                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{" "}
+                  {l.status === "paused" && <Badge tone="warning">En pause</Badge>}
+                </p>
+                <p className="text-sm text-ink-muted">
+                  {l.business_number ? `Votre numéro : ${l.business_number}` : "Numéro de l'entreprise non renseigné"}
+                  {l.is_phone && (l.last_event_at
+                    ? ` · Dernier signal du téléphone : ${new Date(l.last_event_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
+                    : " · Aucun signal reçu pour l'instant")}
+                </p>
               </div>
-              <IconButton label={l.status === "active" ? "Mettre en pause" : "Réactiver"} onClick={() => toggle(l)}>
-                {l.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </IconButton>
+              <div className="flex items-center gap-2">
+                {l.is_phone && <Button size="sm" variant="secondary" onClick={() => rotate(l)}>Adresse MacroDroid</Button>}
+                <IconButton label={l.status === "active" ? "Mettre en pause" : "Réactiver"} onClick={() => toggle(l)}>
+                  {l.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                </IconButton>
+              </div>
             </li>
           ))}
         </ul>
       )}
-      {lines.length === 0 && (
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <Field label="Nom de la ligne"><Input value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
-          <Field label="Votre numéro" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="01 23 45 67 89" /></Field>
-          <Button onClick={add} loading={busy} icon={<Plus aria-hidden className="h-4 w-4" />}>Ajouter une ligne de test</Button>
+      {phoneUrl && (
+        <Alert kind="info" title="Adresse à coller dans MacroDroid" className="mb-4">
+          <p className="mb-2">Copiez cette adresse dans l&apos;action « Requête HTTP » de MacroDroid, puis ajoutez juste après le texte magique « Numéro de l&apos;appel ». Gardez-la pour vous : elle permet de déclencher vos SMS.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="break-all rounded bg-surface px-2 py-1 text-xs text-ink" data-testid="phone-url">{phoneUrl}</code>
+            <Button size="sm" onClick={copy}>Copier</Button>
+          </div>
+          <p className="mt-2"><Link href="/aide#macrodroid" className="underline">Suivre le pas-à-pas MacroDroid (5 minutes)</Link></p>
+        </Alert>
+      )}
+      {(!hasPhone || !hasTest) && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+          <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
+          {!hasPhone && <Button onClick={() => add("phone")} loading={busy === "phone"} icon={<Plus aria-hidden className="h-4 w-4" />}>Connecter mon téléphone Android</Button>}
+          {!hasTest && <Button variant="secondary" onClick={() => add("test")} loading={busy === "test"}>Ajouter une ligne de test</Button>}
         </div>
       )}
     </Card>
