@@ -1,10 +1,13 @@
 "use client";
-import { CalendarCheck, Hammer, PhoneCall } from "lucide-react";
+import { CalendarCheck, CalendarPlus, Hammer, PhoneCall } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Button, Field, Input, LogoMark, Spinner, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 
-type Link = { slug: string; ref: string; name: string };
+type Link = { slug: string; ref: string; name: string; vertical?: string };
+
+// Salons : le client vient pour une prestation, pas pour un projet ou un devis.
+const SALONS = new Set(["coiffure", "ongles"]);
 type View = "choose" | "existing" | "callback" | "sent";
 
 /**
@@ -63,7 +66,9 @@ export function OpenRecoveryLink({ code }: { code: string }) {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Merci pour votre appel</h1>
           <p className="mt-2 text-ink-muted">Nous n&apos;avons pas pu répondre. Votre appel concernait :</p>
           <div className="mt-6 space-y-3">
-            <Choice Icon={Hammer} title="Un nouveau projet ou un devis" text="Décrivez votre besoin et choisissez un créneau." onClick={book} />
+            {SALONS.has(link.vertical ?? "")
+              ? <Choice Icon={CalendarPlus} title="Prendre un rendez-vous" text="Choisissez votre prestation et votre créneau." onClick={book} />
+              : <Choice Icon={Hammer} title="Un nouveau projet ou un devis" text="Décrivez votre besoin et choisissez un créneau." onClick={book} />}
             <Choice Icon={CalendarCheck} title="Un rendez-vous déjà pris" text="Pour le déplacer ou l'annuler." onClick={() => { intent("existing"); setView("existing"); }} />
             <Choice Icon={PhoneCall} title="Autre chose" text="Laissez votre prénom : nous vous rappelons." onClick={() => { intent("callback"); setView("callback"); }} />
           </div>

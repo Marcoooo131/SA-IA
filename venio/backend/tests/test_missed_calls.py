@@ -71,7 +71,7 @@ async def test_missed_call_to_booking_full_journey(client_factory, no_network):
     code = row["sms_body"].split("/c/")[1].split()[0]
     visitor = client_factory()
     link = (await visitor.get(f"/api/public/links/{code}")).json()
-    assert link == {"slug": tenant["slug"], "ref": code, "name": tenant["name"]}
+    assert link == {"slug": tenant["slug"], "ref": code, "name": tenant["name"], "vertical": "generique"}
     slug = link["slug"]
     s = (await visitor.post(f"/api/public/{slug}/sessions", json={"source": {"mc": code}})).json()
     h = {"X-Resume-Token": s["resume_token"]}

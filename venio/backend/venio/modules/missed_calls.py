@@ -400,8 +400,8 @@ async def open_link(code: str) -> dict:
         await execute(
             conn, "UPDATE missed_call_recovery SET clicked_at = COALESCE(clicked_at, now()), click_count = click_count + 1"
             " WHERE id = :r", r=link["recovery_id"])
-        tenant = await fetch_one(conn, "SELECT slug, name FROM tenant")
-    return {"slug": tenant["slug"], "ref": code, "name": tenant["name"]}
+        tenant = await fetch_one(conn, "SELECT slug, name, vertical FROM tenant")
+    return {"slug": tenant["slug"], "ref": code, "name": tenant["name"], "vertical": tenant["vertical"]}
 
 
 class IntentIn(BaseModel):
