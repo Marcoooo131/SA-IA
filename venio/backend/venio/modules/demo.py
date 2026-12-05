@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Body, Depends, Response
 
 from ..db import execute, fetch_one, j, tx
 from ..errors import api_error
@@ -24,6 +24,12 @@ router = APIRouter(prefix="/api/demo", tags=["démonstration"])
 MAX_ACTIVE = 300
 DEMO_DOMAIN = "demo.venio.invalid"   # domaine réservé (RFC 2606) : aucun email ne peut y être livré
 DEMO_NAME = "Rénovation Exemple"
+# Démonstration par métier : nom fictif, expéditeur SMS (11 caractères max) et mention rassurante.
+DEMOS = {
+    "renovation": (DEMO_NAME, "RENOEXEMPLE", "Devis gratuit"),
+    "coiffure": ("Salon Exemple", "SALONEXEMPL", "Au salon"),
+    "ongles": ("Ongles Exemple", "ONGLEXEMPLE", "Au salon"),
+}
 
 
 async def purge(conn) -> int:
@@ -31,7 +37,9 @@ async def purge(conn) -> int:
 
 
 @router.post("/start", status_code=201, dependencies=[Depends(limit("demo_start", 6, 600))])
-async def start(response: Response) -> dict:
+async def start(response: Response, vertical: str = Body("renovation", embed=True)) -> dict:
+    vertical = vertical if vertical in DEMOS else "renovation"
+    name, sender, badge = DEMOS[vertical]
     async with tx() as conn:
         await purge(conn)
         active = (await fetch_one(conn, "SELECT count(*) AS n FROM tenant WHERE is_demo"))
@@ -43,20 +51,20 @@ async def start(response: Response) -> dict:
             conn, "INSERT INTO app_user (email, full_name, password_hash) VALUES (:e, :n, :p) RETURNING id",
             e=email, n="Visiteur de la démo", p=hash_password(new_token()))
         tenant_id, slug = await create_tenant(
-            conn, name=DEMO_NAME, vertical="renovation", owner_id=user["id"],
+            conn, name=name, vertical=vertical, owner_id=user["id"],
             owner_name="Camille (démo)", owner_email=email)
         profile = {"tagline": "Entreprise fictive de démonstration : aucune donnée réelle, aucun envoi.",
-                   "reassurance": ["Devis gratuit", "Données fictives"], "service_area": "Démonstration"}
+                   "reassurance": [badge, "Données fictives"], "service_area": "Démonstration"}
         await execute(
             conn, "UPDATE tenant SET is_demo = true, public_profile = public_profile || CAST(:p AS jsonb) WHERE id = :t",
             p=j(profile), t=tenant_id)
         await execute(
             conn, "INSERT INTO missed_call_settings (tenant_id, enabled, config) VALUES (:t, true, CAST(:c AS jsonb))",
-            t=tenant_id, c=j({"sender": "RENOEXEMPLE"}))
+            t=tenant_id, c=j({"sender": sender}))
         line = await fetch_one(
             conn, "INSERT INTO telephony_line (tenant_id, label, business_number, mode, provider)"
                   " VALUES (:t, 'Ligne de démonstration', '+33100000000', 'simulator', 'simulator') RETURNING id", t=tenant_id)
         await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
                       h=token_hash(new_token()), t=tenant_id, l=line["id"])
     await _open_session(response, user["id"], tenant_id)
-    return {"slug": slug, "name": DEMO_NAME}
+    return {"slug": slug, "name": name}

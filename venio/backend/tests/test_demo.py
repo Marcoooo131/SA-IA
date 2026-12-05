@@ -103,3 +103,14 @@ async def test_purge_removes_only_expired_demo_workspaces(client_factory, databa
         assert await conn.fetchval("SELECT count(*) FROM tenant WHERE id = $1::uuid", t["tenant_id"]) == 1
     finally:
         await conn.close()
+
+
+async def test_demo_by_trade(client_factory):
+    visitor = client_factory()
+    r = await visitor.post("/api/demo/start", json={"vertical": "coiffure"})
+    assert r.status_code == 201 and r.json()["name"] == "Salon Exemple"
+    names = [s["name"] for s in (await visitor.get("/api/settings/services")).json()]
+    assert "Mèches ou balayage" in names
+    other = client_factory()
+    r = await other.post("/api/demo/start", json={"vertical": "inconnu"})
+    assert r.status_code == 201 and r.json()["name"] == "Rénovation Exemple"
