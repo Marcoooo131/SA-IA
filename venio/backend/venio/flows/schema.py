@@ -3,6 +3,9 @@
 Un parcours est une suite d'étapes (une question par écran). Chaque étape peut rediriger
 vers une autre selon les réponses déjà données (`routes`). Les règles de prestation
 (`service_rules`) choisissent la prestation réservée en fonction des réponses.
+Une étape « service » laisse le client choisir lui-même la prestation (coiffure, ongles…) : ses choix
+ne sont pas stockés, ils sont remplis à l'affichage avec les prestations actives, leur durée et leur prix,
+et la prestation choisie l'emporte sur les règles.
 La fin du parcours (adresse, créneau, coordonnées, récapitulatif) est gérée par la plateforme.
 """
 from __future__ import annotations
@@ -25,6 +28,7 @@ StepType = Literal[
     "slider",
     "date",
     "photos",  # fichiers déposés (ids)
+    "service",  # choix de la prestation : les choix sont les prestations actives (nom, durée, prix)
 ]
 CHOICE_TYPES = {"single_choice", "multi_choice"}
 
@@ -124,6 +128,8 @@ class FlowDefinition(_Strict):
         ids = [s.id for s in steps]
         if len(set(ids)) != len(ids):
             raise ValueError("identifiants d'étape en double")
+        if sum(1 for s in steps if s.type == "service") > 1:
+            raise ValueError("une seule question « choix de la prestation » par parcours")
         return steps
 
     @model_validator(mode="after")
@@ -151,6 +157,9 @@ class FlowDefinition(_Strict):
 
     def service_keys(self) -> set[str]:
         return {r.service for r in self.service_rules}
+
+    def service_step(self) -> Step | None:
+        return next((s for s in self.steps if s.type == "service"), None)
 
 
 def _check_fields(cond: Condition, ids: set[str]) -> None:

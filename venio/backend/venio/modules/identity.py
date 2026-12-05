@@ -18,7 +18,7 @@ from .provisioning import create_tenant
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-Vertical = Literal["renovation", "demenagement", "garage", "immobilier", "generique"]
+Vertical = Literal["renovation", "demenagement", "garage", "immobilier", "coiffure", "ongles", "generique"]
 
 
 class SignupIn(BaseModel):

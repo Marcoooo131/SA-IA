@@ -78,6 +78,8 @@ export function state(d: FlowDefinition, a: Answers) {
 }
 
 export function resolveService(d: FlowDefinition, a: Answers): string {
+  const chosen = d.steps.find((s) => s.type === "service");
+  if (chosen && isAnswered(a[chosen.id]) && walk(d, a).visited.includes(chosen.id)) return String(a[chosen.id]);
   const rules = d.service_rules as Rule[];
   for (const r of rules) if (!r.when || evaluate(r.when, a)) return r.service;
   return rules[rules.length - 1].service;
@@ -89,7 +91,7 @@ export function validateAnswer(s: Step, v: unknown): unknown {
     return null;
   }
   switch (s.type) {
-    case "single_choice":
+    case "single_choice": case "service":
       if (!s.options.some((o) => o.value === v)) throw new AnswerError(s.id, "Choix invalide.");
       return v;
     case "multi_choice": {

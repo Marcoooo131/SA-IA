@@ -52,6 +52,203 @@
   ]
  ],
  "templates": {
+  "coiffure": {
+   "code": "coiffure",
+   "flow": {
+    "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "coupe_femme"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "longueur",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle prestation souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "longueur",
+      "max_files": 5,
+      "next": "premiere_visite",
+      "options": [
+       {
+        "icon": "scissors",
+        "label": "Courts",
+        "value": "courts"
+       },
+       {
+        "icon": "scissors",
+        "label": "Mi-longs",
+        "value": "mi_longs"
+       },
+       {
+        "icon": "scissors",
+        "label": "Longs",
+        "value": "longs"
+       },
+       {
+        "icon": "scissors",
+        "label": "Très longs",
+        "value": "tres_longs"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quelle est la longueur de vos cheveux ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "premiere_visite",
+      "max_files": 5,
+      "next": "inspiration",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Est-ce votre première visite au salon ?",
+      "type": "yes_no"
+     },
+     {
+      "help": "Facultatif : la coupe ou la couleur que vous aimeriez.",
+      "id": "inspiration",
+      "max_files": 3,
+      "next": "precisions",
+      "options": [],
+      "required": false,
+      "routes": [],
+      "title": "Une photo d'inspiration ?",
+      "type": "photos"
+     },
+     {
+      "id": "precisions",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Allergie, cheveux abîmés, coiffeur ou coiffeuse préféré(e)…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     2,
+     "09:00",
+     "19:00"
+    ],
+    [
+     3,
+     "09:00",
+     "19:00"
+    ],
+    [
+     4,
+     "09:00",
+     "19:00"
+    ],
+    [
+     5,
+     "09:00",
+     "19:00"
+    ],
+    [
+     6,
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "label": "Salon de coiffure",
+   "services": [
+    {
+     "description": "Shampoing, coupe et coiffage.",
+     "duration_min": 45,
+     "key": "coupe_femme",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Coupe femme (shampoing, coupe, brushing)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Shampoing, coupe et coiffage.",
+     "duration_min": 30,
+     "key": "coupe_homme",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Coupe homme",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Coupe adaptée aux plus jeunes.",
+     "duration_min": 20,
+     "key": "coupe_enfant",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Coupe enfant (moins de 12 ans)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Mise en forme sans coupe.",
+     "duration_min": 30,
+     "key": "brushing",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Shampoing et brushing",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Coloration avec shampoing et coiffage.",
+     "duration_min": 90,
+     "key": "couleur",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Couleur racines ou complète",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Éclaircissement par mèches ou balayage.",
+     "duration_min": 120,
+     "key": "meches",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Mèches ou balayage",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Soin nourrissant ou réparateur.",
+     "duration_min": 30,
+     "key": "soin",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Soin profond",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Coiffure pour un mariage ou un événement.",
+     "duration_min": 60,
+     "key": "chignon",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Chignon et coiffure de soirée",
+     "slot_interval_min": 15
+    }
+   ]
+  },
   "demenagement": {
    "code": "demenagement",
    "flow": {
@@ -303,6 +500,58 @@
     ],
     "version": 1
    },
+   "hours": [
+    [
+     1,
+     "08:30",
+     "12:00"
+    ],
+    [
+     2,
+     "08:30",
+     "12:00"
+    ],
+    [
+     3,
+     "08:30",
+     "12:00"
+    ],
+    [
+     4,
+     "08:30",
+     "12:00"
+    ],
+    [
+     5,
+     "08:30",
+     "12:00"
+    ],
+    [
+     1,
+     "13:30",
+     "18:00"
+    ],
+    [
+     2,
+     "13:30",
+     "18:00"
+    ],
+    [
+     3,
+     "13:30",
+     "18:00"
+    ],
+    [
+     4,
+     "13:30",
+     "18:00"
+    ],
+    [
+     5,
+     "13:30",
+     "18:00"
+    ]
+   ],
    "label": "Déménagement",
    "services": [
     {
@@ -503,6 +752,58 @@
     ],
     "version": 1
    },
+   "hours": [
+    [
+     1,
+     "08:30",
+     "12:00"
+    ],
+    [
+     2,
+     "08:30",
+     "12:00"
+    ],
+    [
+     3,
+     "08:30",
+     "12:00"
+    ],
+    [
+     4,
+     "08:30",
+     "12:00"
+    ],
+    [
+     5,
+     "08:30",
+     "12:00"
+    ],
+    [
+     1,
+     "13:30",
+     "18:00"
+    ],
+    [
+     2,
+     "13:30",
+     "18:00"
+    ],
+    [
+     3,
+     "13:30",
+     "18:00"
+    ],
+    [
+     4,
+     "13:30",
+     "18:00"
+    ],
+    [
+     5,
+     "13:30",
+     "18:00"
+    ]
+   ],
    "label": "Garage et atelier automobile",
    "services": [
     {
@@ -653,6 +954,58 @@
     ],
     "version": 1
    },
+   "hours": [
+    [
+     1,
+     "08:30",
+     "12:00"
+    ],
+    [
+     2,
+     "08:30",
+     "12:00"
+    ],
+    [
+     3,
+     "08:30",
+     "12:00"
+    ],
+    [
+     4,
+     "08:30",
+     "12:00"
+    ],
+    [
+     5,
+     "08:30",
+     "12:00"
+    ],
+    [
+     1,
+     "13:30",
+     "18:00"
+    ],
+    [
+     2,
+     "13:30",
+     "18:00"
+    ],
+    [
+     3,
+     "13:30",
+     "18:00"
+    ],
+    [
+     4,
+     "13:30",
+     "18:00"
+    ],
+    [
+     5,
+     "13:30",
+     "18:00"
+    ]
+   ],
    "label": "Autre activité",
    "services": [
     {
@@ -875,6 +1228,58 @@
     ],
     "version": 1
    },
+   "hours": [
+    [
+     1,
+     "08:30",
+     "12:00"
+    ],
+    [
+     2,
+     "08:30",
+     "12:00"
+    ],
+    [
+     3,
+     "08:30",
+     "12:00"
+    ],
+    [
+     4,
+     "08:30",
+     "12:00"
+    ],
+    [
+     5,
+     "08:30",
+     "12:00"
+    ],
+    [
+     1,
+     "13:30",
+     "18:00"
+    ],
+    [
+     2,
+     "13:30",
+     "18:00"
+    ],
+    [
+     3,
+     "13:30",
+     "18:00"
+    ],
+    [
+     4,
+     "13:30",
+     "18:00"
+    ],
+    [
+     5,
+     "13:30",
+     "18:00"
+    ]
+   ],
    "label": "Agence immobilière",
    "services": [
     {
@@ -904,6 +1309,195 @@
      "meeting_type": "phone",
      "min_notice_min": 120,
      "name": "Appel avec un conseiller"
+    }
+   ]
+  },
+  "ongles": {
+   "code": "ongles",
+   "flow": {
+    "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "semi_permanent"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "ongles_actuels",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle prestation souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "help": "Une dépose peut demander un peu plus de temps.",
+      "id": "ongles_actuels",
+      "max_files": 5,
+      "next": "decoration",
+      "options": [
+       {
+        "icon": "hand",
+        "label": "Rien, ongles naturels",
+        "value": "rien"
+       },
+       {
+        "icon": "droplet",
+        "label": "Du vernis semi-permanent",
+        "value": "semi_permanent"
+       },
+       {
+        "icon": "gem",
+        "label": "Du gel ou des capsules",
+        "value": "gel_capsules"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Qu'avez-vous actuellement sur les ongles ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "decoration",
+      "max_files": 5,
+      "next": "inspiration",
+      "options": [
+       {
+        "icon": "palette",
+        "label": "Non, une couleur unie",
+        "value": "aucune"
+       },
+       {
+        "icon": "sparkles",
+        "label": "French",
+        "value": "french"
+       },
+       {
+        "icon": "brush",
+        "label": "Nail art",
+        "value": "nail_art"
+       }
+      ],
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous une décoration ?",
+      "type": "single_choice"
+     },
+     {
+      "help": "Facultatif : la forme, la couleur ou le décor que vous aimeriez.",
+      "id": "inspiration",
+      "max_files": 3,
+      "next": "precisions",
+      "options": [],
+      "required": false,
+      "routes": [],
+      "title": "Une photo d'inspiration ?",
+      "type": "photos"
+     },
+     {
+      "id": "precisions",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Forme souhaitée, longueur, allergie…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     2,
+     "09:00",
+     "19:00"
+    ],
+    [
+     3,
+     "09:00",
+     "19:00"
+    ],
+    [
+     4,
+     "09:00",
+     "19:00"
+    ],
+    [
+     5,
+     "09:00",
+     "19:00"
+    ],
+    [
+     6,
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "label": "Prothésiste ongulaire",
+   "services": [
+    {
+     "description": "Pose de gel ou de capsules avec mise en forme.",
+     "duration_min": 120,
+     "key": "pose_gel",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Pose complète gel ou capsules (mains)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Entretien d'une pose existante (3 à 4 semaines).",
+     "duration_min": 90,
+     "key": "remplissage",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Remplissage gel",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Préparation des ongles et pose de vernis semi-permanent.",
+     "duration_min": 45,
+     "key": "semi_permanent",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Vernis semi-permanent (mains)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Préparation des ongles des pieds et pose.",
+     "duration_min": 45,
+     "key": "semi_permanent_pieds",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Vernis semi-permanent (pieds)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Retrait du gel, des capsules ou du semi-permanent.",
+     "duration_min": 30,
+     "key": "depose",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Dépose seule",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Soin des ongles et des cuticules.",
+     "duration_min": 30,
+     "key": "manucure",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Manucure (sans vernis)",
+     "slot_interval_min": 15
     }
    ]
   },
@@ -1291,6 +1885,58 @@
     ],
     "version": 1
    },
+   "hours": [
+    [
+     1,
+     "08:30",
+     "12:00"
+    ],
+    [
+     2,
+     "08:30",
+     "12:00"
+    ],
+    [
+     3,
+     "08:30",
+     "12:00"
+    ],
+    [
+     4,
+     "08:30",
+     "12:00"
+    ],
+    [
+     5,
+     "08:30",
+     "12:00"
+    ],
+    [
+     1,
+     "13:30",
+     "18:00"
+    ],
+    [
+     2,
+     "13:30",
+     "18:00"
+    ],
+    [
+     3,
+     "13:30",
+     "18:00"
+    ],
+    [
+     4,
+     "13:30",
+     "18:00"
+    ],
+    [
+     5,
+     "13:30",
+     "18:00"
+    ]
+   ],
    "label": "Rénovation de l'habitat",
    "services": [
     {

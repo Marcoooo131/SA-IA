@@ -23,6 +23,7 @@ from ..flows.engine import (
     AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
 )
 from ..flows.schema import FlowDefinition
+from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
 from . import notifications
@@ -102,7 +103,10 @@ async def _track(conn, tenant_id, session_id, flow_version_id, type_: str, step:
 
 
 def _public_service(s: dict[str, Any]) -> dict[str, Any]:
-    return {k: s[k] for k in ("key", "name", "description", "meeting_type", "duration_min", "price_display")}
+    out = {k: s.get(k) for k in ("key", "name", "description", "meeting_type", "duration_min", "price_display",
+                                  "price_cents", "price_from")}
+    out["price_label"] = price_label(s)
+    return out
 
 
 # ----------------------------------------------------------------------------- page publique
@@ -113,11 +117,11 @@ async def public_page(slug: str) -> dict:
         tenant = await _tenant_or_404(conn, slug)
     async with tx(tenant_id=tenant["id"]) as conn:
         flow = await load_default_flow(conn)
-        services = await fetch_all(
+        services = [_public_service(r) for r in await fetch_all(
             conn,
-            "SELECT key, name, description, meeting_type, duration_min, price_display FROM service"
-            " WHERE is_active ORDER BY created_at",
-        )
+            "SELECT key, name, description, meeting_type, duration_min, price_display, price_cents, price_from"
+            " FROM service WHERE is_active ORDER BY created_at",
+        )]
         await _track(conn, tenant["id"], None, flow[0] if flow else None, "page_view")
         billing_blocked = await billing_service.public_blocked(conn)
     return {
@@ -126,7 +130,9 @@ async def public_page(slug: str) -> dict:
         # Abonnement suspendu (essai terminé sans offre, impayé après le délai de grâce, résiliation) :
         # la page reste visible avec les coordonnées, mais n'accepte plus de nouvelle réservation.
         "accepting_bookings": tenant["status"] == "active" and flow is not None and not billing_blocked,
-        "services": services,
+        # Prix masqués si l'entreprise l'a choisi (Paramètres › Page publique).
+        "services": services if (tenant["branding"] or {}).get("show_prices", True) is not False
+        else [{**x, "price_label": None, "price_cents": None, "price_display": None} for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
     }
 

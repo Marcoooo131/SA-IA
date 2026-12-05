@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Spinner } f
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { pct } from "@/lib/format";
 import type { FlowDefinition } from "@/lib/flow";
+import { withBase } from "@/lib/routes";
 
 type FlowInfo = {
   name: string;
@@ -19,7 +20,7 @@ type Funnel = {
 
 const TYPE_LABELS: Record<string, string> = {
   single_choice: "Choix unique", multi_choice: "Choix multiples", yes_no: "Oui / non", text: "Texte court", long_text: "Texte libre",
-  number: "Nombre", slider: "Curseur", date: "Date", photos: "Photos / documents",
+  number: "Nombre", slider: "Curseur", date: "Date", photos: "Photos / documents", service: "Choix de la prestation",
 };
 
 const ICON_CHOICES = Object.entries(ICONS).map(([k, v]) => [k, v.label] as const).sort((a, b) => a[1].localeCompare(b[1], "fr"));
@@ -110,7 +111,10 @@ export default function FlowPage() {
             </div>
             <Field label="Question"><Input disabled={!canEdit} maxLength={160} value={step.title} onChange={(e) => edit((d) => { d.steps[i].title = e.target.value; })} /></Field>
             <Field label="Aide (facultatif)"><Input disabled={!canEdit} maxLength={300} value={step.help ?? ""} onChange={(e) => edit((d) => { d.steps[i].help = e.target.value || undefined; })} /></Field>
-            {step.options.length > 0 && (
+            {step.type === "service" && (
+              <p className="rounded-control bg-sunken p-3 text-sm text-ink-muted">Les choix sont vos prestations actives, avec leur durée et leur prix : modifiez-les dans <a className="underline" href={withBase("/app/parametres/?onglet=prestations")}>Paramètres › Prestations</a>.</p>
+            )}
+            {step.type !== "service" && step.options.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {step.options.map((o, j) => (
                   <div key={o.value} className="flex items-center gap-2">

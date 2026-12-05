@@ -1,4 +1,4 @@
-import { ArrowRight, BellRing, CalendarCheck, Car, Hammer, KeyRound, MessageSquareText, PhoneMissed, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, BellRing, CalendarCheck, Car, Gem, Hammer, KeyRound, MessageSquareText, PhoneMissed, Scissors, Sparkles, Truck } from "lucide-react";
 import Link from "next/link";
 import { Capture, Section } from "@/components/site/SiteChrome";
 import { Badge, BrowserFrame, PhoneFrame, buttonClass } from "@/components/ui";
@@ -12,6 +12,8 @@ const PILLARS = [
 const SECTORS = [
   { Icon: Hammer, label: "Artisans du bâtiment", href: "/secteurs#artisans" },
   { Icon: Car, label: "Garages", href: "/secteurs#garages" },
+  { Icon: Scissors, label: "Coiffeurs", href: "/secteurs#coiffure" },
+  { Icon: Gem, label: "Prothésistes ongulaires", href: "/secteurs#ongles" },
   { Icon: KeyRound, label: "Immobilier", href: "/secteurs#immobilier" },
   { Icon: Truck, label: "Déménagement", href: "/secteurs#demenagement" },
   { Icon: Sparkles, label: "Indépendants et services", href: "/secteurs#independants" },

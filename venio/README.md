@@ -19,7 +19,10 @@ peut réserver. Pour montrer le produit, pas pour de vrais clients. Construction
 |---|---|
 | Inscription, connexion, sessions (cookie HttpOnly), plusieurs espaces par utilisateur | ✅ Opérationnel, testé |
 | Isolation des entreprises : RLS PostgreSQL (rôle applicatif sans BYPASSRLS) + contrôles API | ✅ Testé (API et SQL direct) |
-| Modèles métier : rénovation, déménagement, garage, immobilier, générique (adaptable à toute activité) | ✅ |
+| Modèles métier : rénovation, déménagement, garage, immobilier, **coiffure, prothésiste ongulaire**, générique (adaptable à toute activité) | ✅ |
+| Choix de la prestation par le client (coiffure, ongles) : liste des prestations actives avec durée et prix, créneau de la durée exacte, pas de 15 min, salon ouvert du mardi au samedi par défaut | ✅ Testé |
+| Prix des prestations (montant, « à partir de », ou mention libre), ajout de prestations depuis les paramètres, prix masquables | ✅ Testé |
+| Personnalisation de la page publique : logo et photo de couverture déposés depuis le téléphone (ré-encodés côté serveur, aucune métadonnée), couleurs, horaires affichés | ✅ Testé |
 | Parcours conditionnel (choix, multi-choix, oui/non, texte, nombre, curseur, date, photos), validation serveur, reprise après fermeture, retour arrière, modification depuis le récapitulatif | ✅ |
 | Prestation choisie selon les réponses (ex. « je me renseigne » → appel au lieu d'une visite) | ✅ |
 | Créneaux : horaires par collaborateur, pauses, jours fériés FR, délai minimum, horizon, battement (trajet), absences, changement d'heure | ✅ Testé |
@@ -28,7 +31,7 @@ peut réserver. Pour montrer le produit, pas pour de vrais clients. Construction
 | Photos/PDF : 10 Mo max, ré-encodage des images (suppression EXIF/GPS), accès réservé à l'entreprise | ✅ Stockage disque local ou bucket privé Supabase Storage (`VENIO_STORAGE_BACKEND=supabase`) |
 | Confirmation, lien de gestion signé (report, annulation, délai configurable), fichier agenda .ics | ✅ |
 | Espace entreprise : tableau de bord, demandes, dossier complet, notes, statuts, agenda semaine, terminé/absent/annulé, report | ✅ |
-| Paramètres : page publique, couleurs, points forts, horaires, prestations, absences | ✅ |
+| Paramètres : page publique (logo, couverture, couleurs), points forts, horaires, prestations et prix, absences | ✅ |
 | Parcours : édition des textes, icônes et caractère obligatoire, brouillon, publication versionnée (les demandes en cours restent sur leur version) | ✅ — l'ajout de questions/conditions dans l'interface n'est **pas encore** disponible (modification par nous en attendant) |
 | Statistiques : entonnoir par question, conversion, abandons, absences, avec avertissement de faible volume | ✅ |
 | Emails (confirmation, rappel J-1, report, annulation, alertes entreprise) via file de tâches + worker | ✅ Fournisseur `log` par défaut : **rien n'est envoyé**, le statut affiché est « Non envoyé (mode test) ». Envoi réel avec `VENIO_EMAIL_PROVIDER=brevo` (API web Brevo, **vérifié en production le 18/11/2026**) ou `smtp` (bloqué sur l'offre gratuite de Render) |

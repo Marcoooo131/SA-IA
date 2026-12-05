@@ -2,7 +2,7 @@
 import asyncpg
 import pytest
 
-from conftest import GENERIC_ANSWERS, next_open_day, signup
+from conftest import next_open_day, signup
 
 
 @pytest.fixture

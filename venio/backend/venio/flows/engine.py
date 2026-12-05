@@ -123,7 +123,7 @@ def validate_answer(step: Step, value: Any) -> Any:
             raise AnswerError(step.id, "Cette réponse est nécessaire.")
         return None
     t = step.type
-    if t == "single_choice":
+    if t in ("single_choice", "service"):
         if value not in {o.value for o in step.options}:
             raise AnswerError(step.id, "Choix invalide.")
         return value
@@ -175,6 +175,9 @@ def validate_answer(step: Step, value: Any) -> Any:
 
 
 def resolve_service_key(defn: FlowDefinition, answers: dict[str, Any]) -> str:
+    chosen = defn.service_step()
+    if chosen is not None and is_answered(answers.get(chosen.id)) and chosen.id in walk(defn, answers).visited:
+        return str(answers[chosen.id])  # le client a choisi sa prestation lui-même
     for rule in defn.service_rules:
         if rule.when is None or evaluate(rule.when, answers):
             return rule.service
@@ -184,7 +187,7 @@ def resolve_service_key(defn: FlowDefinition, answers: dict[str, Any]) -> str:
 def display_value(step: Step, value: Any) -> str:
     if not is_answered(value):
         return "—"
-    if step.type == "single_choice":
+    if step.type in ("single_choice", "service"):
         return next((o.label for o in step.options if o.value == value), str(value))
     if step.type == "multi_choice":
         labels = {o.value: o.label for o in step.options}

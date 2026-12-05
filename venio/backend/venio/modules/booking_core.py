@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, is_sqlstate, j
-from ..flows.schema import FlowDefinition
+from ..flows.schema import FlowDefinition, Option
+from ..pricing import service_line
 from ..scheduling.slots import ResourceSchedule, ServiceSpec, Slot, compute_slots
 
 MAX_DAYS_PER_QUERY = 31
@@ -42,17 +43,38 @@ async def load_default_flow(conn: AsyncConnection) -> tuple[UUID, FlowDefinition
     )
     if not row:
         return None
-    return row["id"], FlowDefinition.model_validate(row["definition"])
+    return row["id"], await with_service_choices(conn, FlowDefinition.model_validate(row["definition"]))
 
 
 async def load_flow_version(conn: AsyncConnection, version_id: UUID) -> FlowDefinition:
     row = await fetch_one(conn, "SELECT definition FROM flow_version WHERE id = :v", v=version_id)
-    return FlowDefinition.model_validate(row["definition"])
+    return await with_service_choices(conn, FlowDefinition.model_validate(row["definition"]))
+
+
+async def with_service_choices(conn: AsyncConnection, defn: FlowDefinition) -> FlowDefinition:
+    """Remplit la question « choix de la prestation » avec les prestations actives, leur durée et leur prix.
+
+    Les choix ne sont jamais stockés dans le parcours : un prix ou une prestation modifiés dans les
+    paramètres sont visibles immédiatement, sans republier le parcours.
+    """
+    step = defn.service_step()
+    if step is None:
+        return defn
+    rows = await fetch_all(
+        conn, "SELECT key, name, duration_min, price_cents, price_from, price_display FROM service"
+        " WHERE is_active ORDER BY created_at",
+    )
+    tenant = await fetch_one(conn, "SELECT branding FROM tenant")
+    show_prices = ((tenant or {}).get("branding") or {}).get("show_prices", True) is not False
+    options = [Option.model_construct(value=r["key"], label=r["name"][:80], icon=None,
+                                      description=service_line(r, with_price=show_prices)) for r in rows]
+    steps = [s.model_copy(update={"options": options}) if s.id == step.id else s for s in defn.steps]
+    return defn.model_copy(update={"steps": steps})
 
 
 SERVICE_COLUMNS = (
     "id, key, name, description, meeting_type, duration_min, buffer_before_min, buffer_after_min,"
-    " slot_interval_min, min_notice_min, max_horizon_days, price_display, is_active"
+    " slot_interval_min, min_notice_min, max_horizon_days, price_display, price_cents, price_from, is_active"
 )
 
 

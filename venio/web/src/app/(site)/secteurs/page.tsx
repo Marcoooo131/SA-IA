@@ -1,4 +1,4 @@
-import { Car, Hammer, KeyRound, Sparkles, Truck, type LucideIcon } from "lucide-react";
+import { Car, Gem, Hammer, KeyRound, Scissors, Sparkles, Truck, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/site/SiteChrome";
@@ -6,7 +6,7 @@ import { buttonClass, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Secteurs d'activité",
-  description: "Des parcours de réservation prêts à l'emploi pour les artisans, garages, agences immobilières, déménageurs, indépendants et entreprises de services.",
+  description: "Des parcours de réservation prêts à l'emploi pour les artisans, garages, salons de coiffure, prothésistes ongulaires, agences immobilières, déménageurs et indépendants.",
 };
 
 // Les questions et prestations ci-dessous sont celles des modèles métier réellement livrés
@@ -27,6 +27,20 @@ const SECTORS: Sector[] = [
     questions: ["De quoi votre véhicule a-t-il besoin ?", "Décrivez ce que vous constatez (en cas de panne)", "Le véhicule peut-il rouler jusqu'au garage ?", "Quel est votre véhicule ?", "Kilométrage approximatif", "Pour quand ?"],
     appointments: "Rendez-vous atelier ; diagnostic en cas de panne ; appel conseil si le véhicule ne roule pas.",
     case: "L'atelier sait avant l'arrivée du véhicule s'il faut prévoir un diagnostic, et les véhicules immobilisés sont traités par téléphone.",
+  },
+  {
+    id: "coiffure", Icon: Scissors, name: "Salons de coiffure",
+    who: "Coiffure femme, homme et enfant, couleur, mèches, coiffures de soirée.",
+    questions: ["Quelle prestation souhaitez-vous ? (avec la durée et le prix de chacune)", "Quelle est la longueur de vos cheveux ?", "Est-ce votre première visite au salon ?", "Une photo d'inspiration ? (facultatif)", "Une précision ? (allergie, coiffeur préféré…)"],
+    appointments: "Le client choisit lui-même sa prestation : le créneau proposé dure exactement le temps de la prestation, par pas de 15 minutes.",
+    case: "Vos tarifs et durées sont affichés sur votre page, à vos couleurs, avec votre logo et une photo du salon.",
+  },
+  {
+    id: "ongles", Icon: Gem, name: "Prothésistes ongulaires",
+    who: "Pose gel ou capsules, remplissage, vernis semi-permanent, dépose, manucure.",
+    questions: ["Quelle prestation souhaitez-vous ? (avec la durée et le prix de chacune)", "Qu'avez-vous actuellement sur les ongles ?", "Souhaitez-vous une décoration ? (french, nail art)", "Une photo d'inspiration ? (facultatif)"],
+    appointments: "Chaque prestation a sa durée : une pose complète bloque 2 h, un semi-permanent 45 min.",
+    case: "Vous savez avant le rendez-vous s'il faut prévoir une dépose ou du nail art, photo d'inspiration à l'appui.",
   },
   {
     id: "immobilier", Icon: KeyRound, name: "Agences immobilières",

@@ -1,7 +1,7 @@
 // Catalogue d'icônes au trait (Lucide) utilisables dans les parcours. Les modèles et l'éditeur ne
 // stockent que le nom (ex. "bath") ; les emojis des anciennes versions sont convertis à l'affichage.
 import {
-  Accessibility, AppWindow, Armchair, Bath, BedDouble, Blinds, Box, BrickWall, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Check, CircleHelp, Clock, CookingPot, DoorOpen, Droplet, Euro, Fence, Flame, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, Phone, Piano, Pin, Plug, RectangleHorizontal, Repeat, Route, Ruler, ShieldCheck, ShowerHead, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
+  Accessibility, AppWindow, Armchair, Bath, BedDouble, Blinds, Box, BrickWall, Brush, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Check, CircleHelp, Clock, CookingPot, DoorOpen, Droplet, Euro, Fence, Flame, Gem, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, Palette, Phone, Piano, Pin, Plug, RectangleHorizontal, Repeat, Route, Ruler, Scissors, ShieldCheck, ShowerHead, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -14,6 +14,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "blinds": { Icon: Blinds, label: "Volets" },
   "box": { Icon: Box, label: "Boîte" },
   "brick-wall": { Icon: BrickWall, label: "Mur" },
+  "brush": { Icon: Brush, label: "Pinceau" },
   "building": { Icon: Building, label: "Immeuble" },
   "building-2": { Icon: Building2, label: "Bureaux" },
   "calendar": { Icon: Calendar, label: "Calendrier" },
@@ -29,6 +30,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "euro": { Icon: Euro, label: "Budget" },
   "fence": { Icon: Fence, label: "Extérieur" },
   "flame": { Icon: Flame, label: "Chauffage" },
+  "gem": { Icon: Gem, label: "Bijou / gel" },
   "globe": { Icon: Globe, label: "International" },
   "grid-3x3": { Icon: Grid3x3, label: "Carrelage" },
   "hammer": { Icon: Hammer, label: "Marteau" },
@@ -47,6 +49,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "notebook-pen": { Icon: NotebookPen, label: "Devis" },
   "nut": { Icon: Nut, label: "Montage" },
   "package": { Icon: Package, label: "Carton" },
+  "palette": { Icon: Palette, label: "Couleurs" },
   "paint-roller": { Icon: PaintRoller, label: "Peinture" },
   "phone": { Icon: Phone, label: "Téléphone" },
   "piano": { Icon: Piano, label: "Piano" },
@@ -56,6 +59,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "repeat": { Icon: Repeat, label: "Suivi" },
   "route": { Icon: Route, label: "Route" },
   "ruler": { Icon: Ruler, label: "Mesure" },
+  "scissors": { Icon: Scissors, label: "Ciseaux / coiffure" },
   "shield-check": { Icon: ShieldCheck, label: "Garantie" },
   "shower-head": { Icon: ShowerHead, label: "Douche" },
   "snowflake": { Icon: Snowflake, label: "Climatisation" },

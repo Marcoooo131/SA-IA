@@ -15,6 +15,7 @@ def export() -> dict:
         "templates": {
             code: {
                 "code": code, "label": t["label"], "services": t["services"],
+                "hours": [list(h) for h in t.get("hours", DEFAULT_HOURS)],
                 "flow": template_flow(code).model_dump(by_alias=True, exclude_none=True),
             }
             for code, t in TEMPLATES.items()

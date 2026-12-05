@@ -4,7 +4,6 @@ import re
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qsl
 
 import asyncpg
 import httpx

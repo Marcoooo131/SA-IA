@@ -2,6 +2,7 @@
 // Elle reproduit les réponses de l'API réelle (backend/venio/modules/*.py) pour que l'interface soit identique.
 // Limites assumées : un seul navigateur, aucun email envoyé, aucune donnée partagée entre appareils.
 import { ApiError } from "@/lib/api";
+import { priceLabel, serviceLine } from "@/lib/format";
 import type { Answers, FlowDefinition } from "@/lib/flow";
 import { AnswerError, checkDefinition, isAnswered, resolveService, state, summarize, summaryText, validateAnswer, walk } from "./engine";
 import { computeSlots, localDate, localTime, plusDays, type Rule } from "./slots";
@@ -14,7 +15,7 @@ export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type Service = { id: string; key: string; name: string; description: string | null; meeting_type: string; duration_min: number;
   buffer_before_min: number; buffer_after_min: number; slot_interval_min: number; min_notice_min: number; max_horizon_days: number;
-  price_display: string | null; is_active: boolean; resource_ids: string[] };
+  price_display: string | null; price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[] };
 type Booking = { id: string; session_id: string | null; case_file_id: string | null; service_id: string; resource_id: string;
   starts_at: number; ends_at: number; block: [number, number]; status: string; hold_expires_at: number | null;
   location: unknown; token: string; events: { at: number; actor: string; action: string }[] };
@@ -65,21 +66,21 @@ function slugify(name: string) {
 
 // ------------------------------------------------------------------------------------------- création d'un espace
 function createTenant(db: DB, owner: { id: string; full_name: string; email: string }, name: string, vertical: string): Tenant {
-  const tpl = (data.templates as Record<string, { label: string; services: Record<string, unknown>[]; flow: unknown }>)[vertical] ?? data.templates.generique;
+  const tpl = (data.templates as Record<string, { label: string; services: Record<string, unknown>[]; flow: unknown; hours?: unknown[] }>)[vertical] ?? data.templates.generique;
   let slug = slugify(name);
   for (let i = 2; db.tenants.some((t) => t.slug === slug); i++) slug = `${slugify(name)}-${i}`;
   const resource = { id: uuid(), name: owner.full_name, is_active: true,
-    rules: (data.default_hours as [number, string, string][]).map(([weekday, start_time, end_time]) => ({ weekday, start_time, end_time })) };
+    rules: ((tpl.hours ?? data.default_hours) as [number, string, string][]).map(([weekday, start_time, end_time]) => ({ weekday, start_time, end_time })) };
   const services: Service[] = tpl.services.map((s) => ({
     id: uuid(), key: s.key as string, name: s.name as string, description: (s.description as string) ?? null, meeting_type: s.meeting_type as string,
     duration_min: s.duration_min as number, buffer_before_min: (s.buffer_before_min as number) ?? 0, buffer_after_min: (s.buffer_after_min as number) ?? 0,
-    slot_interval_min: 30, min_notice_min: (s.min_notice_min as number) ?? 120, max_horizon_days: (s.max_horizon_days as number) ?? 60,
-    price_display: null, is_active: true, resource_ids: [resource.id],
+    slot_interval_min: (s.slot_interval_min as number) ?? 30, min_notice_min: (s.min_notice_min as number) ?? 120, max_horizon_days: (s.max_horizon_days as number) ?? 60,
+    price_display: null, price_cents: null, price_from: false, is_active: true, resource_ids: [resource.id],
   }));
   const v1 = { id: uuid(), version: 1, definition: tpl.flow as FlowDefinition, published_at: now() };
   const t: Tenant = {
     id: uuid(), slug, name, vertical, timezone: "Europe/Paris", holidays_country: "FR",
-    branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null },
+    branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null, cover_url: null, show_prices: true },
     public_profile: { tagline: "", description: "", phone: "", email: "", address: "", service_area: "", opening_hours: "", reassurance: [] },
     settings: { postal_prefixes: [], cancel_notice_min: 120 }, notification_email: owner.email,
     trial_ends_at: now() + 14 * 1440 * MIN, owner_id: owner.id, resources: [resource], services,
@@ -91,8 +92,16 @@ function createTenant(db: DB, owner: { id: string; full_name: string; email: str
 }
 
 // ------------------------------------------------------------------------------------------- utilitaires métier
-const svcPublic = (s: Service) => ({ key: s.key, name: s.name, description: s.description, meeting_type: s.meeting_type, duration_min: s.duration_min, price_display: s.price_display });
-const defOf = (t: Tenant, versionId: string) => t.flow.versions.find((v) => v.id === versionId)!.definition;
+const svcPublic = (s: Service) => ({ key: s.key, name: s.name, description: s.description, meeting_type: s.meeting_type, duration_min: s.duration_min,
+  price_display: s.price_display, price_cents: s.price_cents ?? null, price_from: !!s.price_from, price_label: priceLabel(s) });
+// Comme with_service_choices côté serveur : la question « choix de la prestation » reçoit les prestations actives.
+const defOf = (t: Tenant, versionId: string): FlowDefinition => {
+  const d = t.flow.versions.find((v) => v.id === versionId)!.definition;
+  if (!d.steps.some((x) => x.type === "service")) return d;
+  const withPrice = t.branding.show_prices !== false;
+  const options = t.services.filter((x) => x.is_active).map((x) => ({ value: x.key, label: x.name.slice(0, 80), description: serviceLine(x, withPrice) }));
+  return { ...d, steps: d.steps.map((x) => (x.type === "service" ? { ...x, options } : x)) };
+};
 const published = (t: Tenant) => t.flow.versions.find((v) => v.id === t.flow.published_version_id)!;
 export const manageUrl = (t: Tenant, b: Booking) => `${location.origin}${BASE_PATH}/rdv/?slug=${encodeURIComponent(t.slug)}&token=${b.token}`;
 const blocking = (b: Booking, ignore?: string) =>
@@ -388,10 +397,28 @@ on("PUT", "/settings/services/:id", (db, req, [id]) => {
   const s = t.services.find((x) => x.id === id);
   if (!s) throw err(404, "not_found", "Prestation introuvable.");
   const b = req.body as Service;
-  if (b.duration_min < 5 || b.duration_min > 600) throw err(422, "validation", "Durée entre 5 et 600 minutes.");
+  checkService(b);
   Object.assign(s, { ...b, id: s.id, key: s.key });
   return { ok: true };
 });
+on("POST", "/settings/services", (db, req) => {
+  const { t } = auth(db);
+  const b = req.body as Partial<Service> & { key: string; name: string; duration_min: number; meeting_type: string };
+  if (!/^[a-z][a-z0-9_]{0,39}$/.test(b.key ?? "")) throw err(422, "validation", "Identifiant de prestation invalide.");
+  if (t.services.some((x) => x.key === b.key)) throw err(409, "key_taken", "Cet identifiant de prestation existe déjà.");
+  checkService(b as Service);
+  const id = uuid();
+  t.services.push({ buffer_before_min: 0, buffer_after_min: 0, slot_interval_min: 30, min_notice_min: 120, max_horizon_days: 60,
+    price_display: null, price_cents: null, price_from: false, description: null, ...b, id, is_active: b.is_active ?? true,
+    resource_ids: b.resource_ids?.length ? b.resource_ids : t.resources.map((r) => r.id) });
+  return { id };
+});
+function checkService(b: Service) {
+  if (!b.name || b.name.trim().length < 2) throw err(422, "validation", "Le nom de la prestation est trop court.");
+  if (b.duration_min < 5 || b.duration_min > 600) throw err(422, "validation", "Durée entre 5 et 600 minutes.");
+  if (b.price_cents !== null && b.price_cents !== undefined && (b.price_cents < 0 || !Number.isInteger(b.price_cents)))
+    throw err(422, "validation", "Prix invalide.");
+}
 on("GET", "/settings/resources", (db) => auth(db).t.resources.map((r) => ({ ...r, user_id: null })));
 on("PUT", "/settings/resources/:id/availability", (db, req, [id]) => {
   const { t } = auth(db);
@@ -451,7 +478,8 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   const pub = published(t);
   track(t, "page_view");
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
-    accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic), flow: { version_id: pub.id, intro: pub.definition.intro } };
+    accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic)
+      .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });
 on("POST", "/public/:slug/sessions", (db, req, [slug]) => {
   const t = publicTenant(db, slug);
@@ -460,7 +488,8 @@ on("POST", "/public/:slug/sessions", (db, req, [slug]) => {
     source: ((req.body as { source?: Record<string, string> })?.source) ?? {}, case_file_id: null };
   t.sessions.push(s);
   track(t, "flow_start", s.id);
-  return { session_id: s.id, resume_token: s.token, definition: pub.definition, state: state(pub.definition, {}), answers: {} };
+  const def = defOf(t, pub.id);
+  return { session_id: s.id, resume_token: s.token, definition: def, state: state(def, {}), answers: {} };
 });
 on("GET", "/public/:slug/sessions/:id", (db, req, [slug, id]) => {
   const t = publicTenant(db, slug);
