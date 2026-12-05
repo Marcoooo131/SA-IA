@@ -14,6 +14,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
+from .booking_core import price_columns
 from .business import _sid
 
 router = APIRouter(prefix="/api/settings", tags=["paramètres"])
@@ -146,6 +147,13 @@ async def _set_service_resources(conn, tenant_id, service_id, resource_ids: list
                       t=tenant_id, s=service_id, r=rid)
 
 
+async def _fields(conn) -> list[str]:
+    """Champs enregistrés : sans les prix tant que la migration 0013 n'est pas appliquée."""
+    if (await price_columns(conn)).startswith("NULL"):
+        return [f for f in SERVICE_FIELDS if f not in ("price_cents", "price_from")]
+    return SERVICE_FIELDS
+
+
 SERVICE_FIELDS = ["name", "description", "meeting_type", "duration_min", "buffer_before_min", "buffer_after_min",
                   "slot_interval_min", "min_notice_min", "max_horizon_days", "price_display", "price_cents", "price_from",
                   "is_active"]
@@ -167,11 +175,12 @@ async def create_service(body: ServiceCreate, auth: Auth = Depends(admin)) -> di
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         if await fetch_one(conn, "SELECT 1 FROM service WHERE key = :k", k=body.key):
             raise api_error(409, "key_taken", "Cet identifiant de prestation existe déjà.")
-        cols = ", ".join(SERVICE_FIELDS)
-        vals = ", ".join(f":{f}" for f in SERVICE_FIELDS)
+        fields = await _fields(conn)
+        cols = ", ".join(fields)
+        vals = ", ".join(f":{f}" for f in fields)
         row = await fetch_one(
             conn, f"INSERT INTO service (tenant_id, key, {cols}) VALUES (:t, :key, {vals}) RETURNING id",
-            t=auth.tenant_id, key=body.key, **body.model_dump(include=set(SERVICE_FIELDS)),
+            t=auth.tenant_id, key=body.key, **body.model_dump(include=set(fields)),
         )
         await _set_service_resources(conn, auth.tenant_id, row["id"], body.resource_ids)
     return {"id": str(row["id"])}
@@ -180,10 +189,11 @@ async def create_service(body: ServiceCreate, auth: Auth = Depends(admin)) -> di
 @router.put("/services/{service_id}")
 async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends(admin)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        sets = ", ".join(f"{f} = :{f}" for f in SERVICE_FIELDS)
+        fields = await _fields(conn)
+        sets = ", ".join(f"{f} = :{f}" for f in fields)
         row = await fetch_one(
             conn, f"UPDATE service SET {sets} WHERE id = :id RETURNING id",
-            id=service_id, **body.model_dump(include=set(SERVICE_FIELDS)),
+            id=service_id, **body.model_dump(include=set(fields)),
         )
         if not row:
             raise api_error(404, "not_found", "Prestation introuvable.")

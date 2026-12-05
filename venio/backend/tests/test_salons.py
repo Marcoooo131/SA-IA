@@ -128,3 +128,19 @@ async def test_logo_and_cover_are_reencoded(client_factory):
         assert r.status_code == 422, bad
     url = await pro.put("/api/settings/profile", json={**body, "branding": {"logo_url": "https://exemple.fr/logo.png"}})
     assert url.status_code == 200
+
+
+async def test_works_before_price_migration(client_factory, monkeypatch):
+    """Code déployé avant la migration 0013 : pas de prix, mais la page et la réservation fonctionnent."""
+    import time
+    from venio.modules import booking_core
+    monkeypatch.setitem(booking_core._price_columns, "ok", False)
+    monkeypatch.setitem(booking_core._price_columns, "checked", time.monotonic() + 3600)
+    pro, visitor = client_factory(), client_factory()
+    tenant = await signup(pro, "coiffure")
+    svc = (await pro.get("/api/settings/services")).json()[0]
+    assert (await pro.put(f"/api/settings/services/{svc['id']}", json={**svc, "price_cents": 3000})).status_code == 200
+    page = (await visitor.get(f"/api/public/{tenant['slug']}")).json()
+    assert page["services"][0]["price_label"] is None
+    s = (await visitor.post(f"/api/public/{tenant['slug']}/sessions", json={})).json()
+    assert s["definition"]["steps"][0]["options"][0]["description"] == "45 min"
