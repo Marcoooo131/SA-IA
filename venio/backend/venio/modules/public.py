@@ -12,7 +12,7 @@ from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Header, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, Response, UploadFile
 from pydantic import BaseModel, EmailStr, Field
 
 from .. import storage
@@ -523,6 +523,40 @@ async def cancel(slug: str, token: str) -> dict:
         await log_booking_event(conn, tenant["id"], booking["id"], "client", "cancelled")
         await notifications.on_booking_cancelled(conn, tenant, booking, await _contact_of(conn, booking), by="client")
         return await _booking_view(conn, tenant, booking["id"])
+
+
+class LookupIn(BaseModel):
+    email: EmailStr
+
+
+@router.post("/{slug}/manage/lookup", dependencies=[Depends(limit("manage_lookup", 5, 600))])
+async def manage_lookup(slug: str, body: LookupIn, background: BackgroundTasks) -> dict:
+    """« Retrouver mon rendez-vous » : renvoie par email les liens de gestion des rendez-vous à venir.
+
+    La réponse est toujours la même, qu'un rendez-vous existe ou non (pas de divulgation)."""
+    async with tx(public_slug=slug) as conn:
+        tenant = await _tenant_or_404(conn, slug)
+    async with tx(tenant_id=tenant["id"]) as conn:
+        is_demo = (await fetch_one(conn, "SELECT is_demo FROM tenant"))["is_demo"]
+        rows = await fetch_all(
+            conn,
+            "SELECT b.id, b.starts_at, s.name AS service FROM booking b JOIN service s ON s.id = b.service_id"
+            " JOIN case_file cf ON cf.id = b.case_file_id JOIN contact c ON c.id = cf.contact_id"
+            " WHERE c.email = :e AND b.status = 'confirmed' AND b.starts_at > now() ORDER BY b.starts_at LIMIT 10",
+            e=body.email,
+        )
+    if rows and not is_demo:
+        lines = "\n\n".join(
+            f"{notifications.fr_datetime(r['starts_at'], tenant['timezone'])} — {r['service']}\n"
+            f"Déplacer ou annuler : {notifications.manage_url(tenant['slug'], r['id'])}" for r in rows
+        )
+        from . import account_mail
+        background.add_task(
+            account_mail.send, body.email, f"Vos rendez-vous chez {tenant['name']}",
+            f"Bonjour,\n\nVoici vos rendez-vous à venir chez {tenant['name']} :\n\n{lines}\n\n"
+            "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.",
+        )
+    return {"ok": True}
 
 
 @router.get("/{slug}/manage/{token}/slots", dependencies=[Depends(limit("slots", 120, 600))])

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
 from ..billing.service import access_state
@@ -240,10 +240,13 @@ async def revoke_other_sessions(auth: Auth = Depends(current_auth)) -> dict:
 
 
 @router.post("/logout")
-async def logout(response: Response, auth: Auth = Depends(current_auth)) -> dict:
-    async with tx() as conn:
-        await execute(conn, "DELETE FROM user_session WHERE token_hash = :h", h=auth.token_hash)
-    response.delete_cookie(COOKIE, path="/")
+async def logout(request: Request, response: Response) -> dict:
+    # Toujours possible, même avec une session expirée ou invalide : on efface ce qui existe.
+    token = request.cookies.get(COOKIE)
+    if token:
+        async with tx() as conn:
+            await execute(conn, "DELETE FROM user_session WHERE token_hash = :h", h=token_hash(token))
+    response.delete_cookie(COOKIE, path="/", httponly=True, secure=get_settings().cookie_secure, samesite="lax")
     return {"ok": True}
 
 

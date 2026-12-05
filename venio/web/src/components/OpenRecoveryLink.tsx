@@ -4,6 +4,36 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Field, Input, LogoMark, Spinner, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 
+/** Renvoi du lien de gestion par email (même service que sur la page de réservation). */
+function FindBookingInline({ slug }: { slug: string }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
+  const [error, setError] = useState("");
+  const [links, setLinks] = useState<{ manage_url: string; starts_at: string; service_name: string }[] | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setState("busy"); setError("");
+    try {
+      const r = await api<{ demo_links?: { manage_url: string; starts_at: string; service_name: string }[] }>(
+        `/public/${encodeURIComponent(slug)}/manage/lookup`, { method: "POST", body: { email } });
+      setLinks(r.demo_links ?? null); setState("sent");
+    } catch (err) { setError(errorMessage(err)); setState("idle"); }
+  }
+  if (state === "sent") {
+    if (links) return links.length
+      ? <ul className="space-y-1 text-sm">{links.map((l) => <li key={l.manage_url}><a className="underline" href={l.manage_url}>{l.service_name} · {new Date(l.starts_at).toLocaleString("fr-FR")}</a></li>)}</ul>
+      : <Alert kind="info">Aucun rendez-vous à venir pour cette adresse.</Alert>;
+    return <Alert kind="success">Si un rendez-vous à venir correspond à cette adresse, le lien vient de vous être envoyé par email.</Alert>;
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <Field label="Email utilisé lors de la réservation"><Input type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+      {error && <Alert>{error}</Alert>}
+      <Button type="submit" loading={state === "busy"} className="w-full">Recevoir le lien</Button>
+    </form>
+  );
+}
+
 type Link = { slug: string; ref: string; name: string; vertical?: string };
 
 // Salons : le client vient pour une prestation, pas pour un projet ou un devis.
@@ -77,7 +107,8 @@ export function OpenRecoveryLink({ code }: { code: string }) {
       {view === "existing" && (
         <div className="mt-4 space-y-4">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Votre rendez-vous</h1>
-          <p className="text-ink">Pour le déplacer ou l&apos;annuler, utilisez le lien « Reporter ou annuler » de l&apos;email de confirmation que vous avez reçu.</p>
+          <p className="text-ink">Pour le déplacer ou l&apos;annuler, utilisez le lien « Reporter ou annuler » de l&apos;email de confirmation, ou recevez-le de nouveau :</p>
+          <FindBookingInline slug={link.slug} />
           <Button variant="secondary" onClick={() => setView("callback")}>Je préfère être rappelé</Button>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { BookingFlow } from "@/components/BookingFlow";
+import { PublicHelp } from "@/components/PublicHelp";
 import { Check, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { LogoMark } from "@/components/ui";
 import { brandStyle } from "@/lib/color";
@@ -39,11 +40,14 @@ export function PublicPage({ page }: { page: PublicPageData }) {
       </header>
 
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[1fr_320px]">
+        <div className="min-w-0 space-y-6">
         <section className="rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
           {page.accepting_bookings
             ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} />
             : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
         </section>
+        <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} />
+        </div>
 
         <aside className="space-y-6 text-sm">
           {p.description && <section><h2 className="mb-2 font-semibold">À propos</h2><p className="whitespace-pre-line text-ink-muted">{p.description}</p></section>}

@@ -37,6 +37,8 @@ type Tenant = {
     provider: string; scheduled_for: number; sent_at: number | null; attempts: number; last_error: string | null }[];
   analytics: { type: string; session_id: string | null; step: string | null; at: number }[];
   time_off: { id: string; resource_id: string | null; starts_at: number; ends_at: number; reason: string | null }[];
+  requests?: { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string;
+    status: string; created_at: number; handled_at: number | null }[];
 };
 type DB = { users: { id: string; email: string; full_name: string; password_hash: string }[]; session: { user_id: string; tenant_id: string } | null; tenants: Tenant[] };
 
@@ -624,6 +626,48 @@ on("POST", "/public/:slug/manage/:token/cancel", (db, _r, [slug, token]) => {
   notify(t, b, "business_cancellation", t.notification_email);
   return bookingView(t, b);
 });
+// « Retrouver mon rendez-vous » : la démonstration n'envoie pas d'email, elle affiche directement les liens.
+on("POST", "/public/:slug/manage/lookup", (db, req, [slug]) => {
+  const t = publicTenant(db, slug);
+  const email = String((req.body as { email: string }).email ?? "").trim().toLowerCase();
+  const links = t.bookings
+    .filter((b) => b.status === "confirmed" && b.starts_at > now() && contactOf(t, b)?.email.toLowerCase() === email)
+    .sort((a, b) => a.starts_at - b.starts_at)
+    .map((b) => ({ starts_at: isoOf(b.starts_at), service_name: t.services.find((x) => x.id === b.service_id)?.name ?? "", manage_url: manageUrl(t, b) }));
+  return { ok: true, demo_links: links };
+});
+
+// Demandes hors réservation (SAV, question, autre) et boîte Messages
+on("POST", "/public/:slug/requests", (db, req, [slug]) => {
+  const t = publicTenant(db, slug);
+  const b = req.body as { kind: string; name: string; email: string | null; phone: string; message: string; accept_privacy: boolean };
+  if (!b.accept_privacy) throw err(422, "privacy_required", "Merci d'accepter le traitement de vos données pour cette demande.");
+  if (!b.email && !b.phone?.trim()) throw err(422, "contact_required", "Indiquez un email ou un téléphone pour être recontacté.");
+  const r = { id: uuid(), kind: b.kind, name: b.name.trim(), email: b.email || null, phone: b.phone?.trim() || null,
+    message: b.message.trim(), status: "new", created_at: now(), handled_at: null };
+  (t.requests ??= []).unshift(r);
+  return { id: r.id, ok: true };
+});
+const requestView = (r: NonNullable<Tenant["requests"]>[number]) => ({ ...r, created_at: isoOf(r.created_at), handled_at: r.handled_at ? isoOf(r.handled_at) : null });
+on("GET", "/requests", (db) => {
+  const { t } = auth(db);
+  const items = t.requests ?? [];
+  return { items: items.map(requestView), unread: items.filter((r) => r.status === "new").length };
+});
+on("PATCH", "/requests/:id", (db, req, [id]) => {
+  const { t } = auth(db);
+  const r = (t.requests ?? []).find((x) => x.id === id);
+  if (!r) throw err(404, "not_found", "Demande introuvable.");
+  r.status = (req.body as { status: string }).status;
+  r.handled_at = r.status === "handled" ? now() : null;
+  return requestView(r);
+});
+on("DELETE", "/requests/:id", (db, _r, [id]) => {
+  const { t } = auth(db);
+  if (!(t.requests ?? []).some((x) => x.id === id)) throw err(404, "not_found", "Demande introuvable.");
+  t.requests = (t.requests ?? []).filter((x) => x.id !== id);
+});
+
 on("GET", "/public/:slug/manage/:token/slots", (db, req, [slug, token]) => {
   const { t, b } = managed(db, slug, token);
   return slotsResponse(t, t.services.find((x) => x.id === b.service_id)!, req.query.get("from"), Number(req.query.get("days") ?? 7), b.id);

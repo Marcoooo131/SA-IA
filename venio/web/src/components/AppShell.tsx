@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, PhoneMissed, RotateCcw, Send, Settings, Workflow } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, RotateCcw, Send, Settings, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -24,6 +24,7 @@ const NAV = [
   { href: "/app", label: "Tableau de bord", Icon: LayoutDashboard },
   { href: "/app/dossiers", label: "Demandes", Icon: Inbox },
   { href: "/app/appels", label: "Appels manqués", Icon: PhoneMissed },
+  { href: "/app/messages", label: "Messages", Icon: MessageSquare },
   { href: "/app/agenda", label: "Agenda", Icon: CalendarDays },
   { href: "/app/parcours", label: "Parcours", Icon: Workflow },
   { href: "/app/envois", label: "Envois", Icon: Send },
@@ -44,6 +45,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!me) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement de votre espace…" /></div>;
   const trialDays = me.subscription?.status === "trialing" && me.subscription.trial_ends_at
     ? Math.max(0, Math.ceil((new Date(me.subscription.trial_ends_at).getTime() - Date.now()) / 86400000)) : null;
+  // La déconnexion aboutit toujours, même si le réseau ou la session posent problème.
+  const logout = async () => {
+    try { await api("/auth/logout", { method: "POST" }); } catch { /* on redirige quand même */ }
+    if (DEMO) router.replace("/connexion"); else window.location.assign("/connexion");
+  };
   const linkClass = "flex items-center gap-2 rounded-control px-2.5 py-1.5 text-sm text-ink-muted hover:bg-sunken hover:text-ink";
 
   return (
@@ -68,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-auto hidden space-y-0.5 border-t border-line p-3 md:block">
+            <div className="mt-auto flex flex-wrap gap-0.5 border-t border-line px-3 py-2 md:block md:space-y-0.5 md:p-3">
               <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
                 <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement
               </Link>
@@ -79,14 +85,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <LifeBuoy aria-hidden className="h-4 w-4" strokeWidth={1.75} />Aide
               </a>
               {DEMO && (
-                <button type="button" className={cx(linkClass, "w-full")} onClick={async () => {
+                <button type="button" className={cx(linkClass, "md:w-full")} onClick={async () => {
                   if (confirm("Effacer toutes les données de démonstration de ce navigateur ?")) { const { resetDemo } = await import("@/lib/demo/server"); resetDemo(); router.replace("/"); }
                 }}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.75} />Réinitialiser la démo</button>
               )}
-              <button type="button" className={cx(linkClass, "w-full")} onClick={async () => { await api("/auth/logout", { method: "POST" }); router.replace("/connexion"); }}>
+              <button type="button" className={cx(linkClass, "md:w-full")} onClick={logout}>
                 <LogOut aria-hidden className="h-4 w-4" strokeWidth={1.75} />Se déconnecter
               </button>
-              <p className="truncate px-2.5 pt-2 text-xs text-ink-subtle">{me.user.email}</p>
+              <p className="hidden truncate px-2.5 pt-2 text-xs text-ink-subtle md:block">{me.user.email}</p>
             </div>
           </aside>
           <main className="min-w-0 px-4 py-6 md:px-10 md:py-8">

@@ -80,7 +80,7 @@ async def delete_contact(contact_id: UUID, auth: Auth = Depends(admin)) -> dict:
 # Tables exportées (toutes celles de l'entreprise courante, la RLS limitant la lecture à celle-ci).
 EXPORT_TABLES = ["tenant", "service", "resource", "availability_rule", "time_off", "flow", "flow_version", "contact",
                  "case_file", "intake_session", "booking", "booking_event", "note", "consent", "notification", "file_object",
-                 "call", "missed_call_settings", "phone_exclusion", "subscription", "sms_credit_grant", "audit_log"]
+                 "call", "missed_call_settings", "phone_exclusion", "subscription", "sms_credit_grant", "audit_log", "contact_request"]
 SECRET_COLUMNS = {"resume_token_hash", "token_hash", "stripe_customer_id", "stripe_subscription_id"}
 
 
@@ -125,6 +125,7 @@ async def audit_log(limit: int = Query(default=200, ge=1, le=500), auth: Auth = 
 async def purge(conn) -> int:
     """Durées de conservation : appelé chaque jour par le worker."""
     keys = [r["purge_retention"] for r in await fetch_all(conn, "SELECT purge_retention()")]
+    await fetch_all(conn, "SELECT purge_contact_requests()")
     if keys:
         await asyncio.to_thread(_delete_files, keys)
     return len(keys)
