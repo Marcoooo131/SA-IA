@@ -23,14 +23,14 @@ export default function Home() {
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:pt-20 lg:grid-cols-[1fr_1.15fr]">
         <div>
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink-muted">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-signal" />Prise de rendez-vous qualifiés pour les entreprises de terrain
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-signal" />Pour les artisans et entreprises de terrain
           </p>
           <h1 className="font-display text-5xl font-semibold leading-[1.04] text-ink md:text-6xl">
-            Chaque appel, chaque visite, une opportunité de rendez-vous.
+            Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">
-            Vos clients décrivent leur besoin et réservent en ligne, même quand vous ne pouvez pas décrocher.
-            Vous arrivez au rendez-vous avec un dossier complet.
+            Vous êtes sur le chantier et le téléphone sonne. Venio envoie le lien de réservation à l&apos;appelant,
+            prend le rendez-vous, le confirme et le rappelle la veille. Vous arrivez avec un dossier complet.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link href="/demo" className={buttonClass("primary", "lg")}>Essayer la démo<ArrowRight aria-hidden className="h-4 w-4" /></Link>
@@ -64,6 +64,37 @@ export default function Home() {
             </li>
           ))}
         </ol>
+      </Section>
+
+      <Section eyebrow="Votre secrétaire pour les rendez-vous" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Venio le fait seul."
+        intro="Pour un artisan, les rendez-vous se perdent surtout quand personne ne peut décrocher. Venio s'occupe de cette partie pour 39 € par mois, et votre page de réservation reste ouverte jour et nuit.">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="rounded-card border border-line bg-surface p-6">
+            <p className="font-semibold text-ink">Ce que Venio fait à votre place</p>
+            <ul className="mt-4 space-y-3 text-ink-muted">
+              {[
+                "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
+                "Poser les questions du métier et récupérer photos et adresse",
+                "Proposer uniquement des créneaux libres dans votre agenda",
+                "Confirmer le rendez-vous et le rappeler la veille",
+                "Gérer les reports et les annulations sans vous déranger",
+              ].map((t) => <li key={t} className="flex gap-3"><CalendarCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-signal-strong" strokeWidth={1.75} />{t}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-card border border-line p-6">
+            <p className="font-semibold text-ink">Ce qu&apos;il ne fait pas, pour être clair</p>
+            <ul className="mt-4 space-y-3 text-ink-muted">
+              {[
+                "Il ne répond pas au téléphone de vive voix : il recontacte par SMS",
+                "Il ne rédige ni vos devis ni vos factures",
+                "Il ne remplace pas votre relation avec le client : vous décidez de tout",
+              ].map((t) => <li key={t} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-subtle" />{t}</li>)}
+            </ul>
+            <p className="mt-6 text-sm text-ink-subtle">
+              À titre de repère, une secrétaire à mi-temps payée au SMIC coûte près de 1 000 € par mois à l&apos;employeur.
+            </p>
+          </div>
+        </div>
       </Section>
 
       <Section eyebrow="Récupération des appels manqués" title="Vous êtes sur un chantier, le téléphone sonne. Le prospect, lui, ne rappellera peut-être pas."

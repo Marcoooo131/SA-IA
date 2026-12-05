@@ -7,8 +7,8 @@ import "./globals.css";
 import { DEMO } from "@/lib/routes";
 
 export const metadata: Metadata = {
-  title: { default: "Venio — Chaque appel, chaque visite, une opportunité de rendez-vous", template: "%s · Venio" },
-  description: "Vos clients décrivent leur besoin et réservent en ligne, même quand vous ne pouvez pas décrocher. Vous arrivez préparé.",
+  title: { default: "Venio — Le secrétariat de vos rendez-vous, sans secrétaire", template: "%s · Venio" },
+  description: "Appel manqué sur le chantier ? Venio envoie le lien de réservation, prend le rendez-vous, le confirme et le rappelle. 39 € par mois.",
   appleWebApp: { capable: true, title: "Venio", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };

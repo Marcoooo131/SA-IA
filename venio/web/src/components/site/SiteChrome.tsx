@@ -58,7 +58,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo className="text-lg" />
-          <p className="mt-3 max-w-xs text-sm text-ink-muted">Chaque appel, chaque visite, une opportunité de rendez-vous.</p>
+          <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
         </div>
         <nav aria-label="Produit" className="text-sm">
