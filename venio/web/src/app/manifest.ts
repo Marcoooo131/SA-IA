@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static"; // requis pour la démonstration statique (output: export)
+
 // Installation sur l'écran d'accueil (Android : Chrome → « Installer l'application » ; iPhone : Partager →
 // « Sur l'écran d'accueil ») : l'espace professionnel s'ouvre comme une application, sans barre du navigateur.
 export default function manifest(): MetadataRoute.Manifest {

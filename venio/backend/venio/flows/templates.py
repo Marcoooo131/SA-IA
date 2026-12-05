@@ -1,7 +1,8 @@
 """Modèles métier prêts à l'emploi : prestations, parcours et horaires par défaut.
 
 Le moteur est générique ; ces modèles servent de point de départ et restent entièrement
-modifiables par l'entreprise. Aucun contenu commercial (avis, labels, prix) n'est inventé :
+modifiables par l'entreprise. Un modèle peut fixer ses propres horaires (clé « hours »).
+Aucun contenu commercial (avis, labels, prix) n'est inventé :
 ces éléments sont saisis par l'entreprise elle-même.
 """
 from __future__ import annotations
@@ -338,7 +339,104 @@ IMMOBILIER: dict[str, Any] = {
     },
 }
 
-TEMPLATES: dict[str, dict[str, Any]] = {t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, GENERIQUE)}
+SALON_HOURS = [  # mardi au samedi, journée continue
+    *[(d, "09:00", "19:00") for d in range(2, 7)],
+]
+
+
+def _salon(key: str, name: str, duration: int, description: str) -> dict[str, Any]:
+    # Prix laissés vides : chaque salon saisit ses propres tarifs dans Paramètres › Prestations.
+    return {"key": key, "name": name, "meeting_type": "at_location", "duration_min": duration,
+            "slot_interval_min": 15, "min_notice_min": 60, "max_horizon_days": 60, "description": description}
+
+
+def _choix_prestation(title: str, next_step: str) -> dict[str, Any]:
+    return {"id": "prestation", "type": "service", "title": title,
+            "help": "Durée et prix indiqués par le salon.", "next": next_step}
+
+
+COIFFURE: dict[str, Any] = {
+    "code": "coiffure",
+    "label": "Salon de coiffure",
+    "hours": SALON_HOURS,
+    "services": [
+        _salon("coupe_femme", "Coupe femme (shampoing, coupe, brushing)", 45, "Shampoing, coupe et coiffage."),
+        _salon("coupe_homme", "Coupe homme", 30, "Shampoing, coupe et coiffage."),
+        _salon("coupe_enfant", "Coupe enfant (moins de 12 ans)", 20, "Coupe adaptée aux plus jeunes."),
+        _salon("brushing", "Shampoing et brushing", 30, "Mise en forme sans coupe."),
+        _salon("couleur", "Couleur racines ou complète", 90, "Coloration avec shampoing et coiffage."),
+        _salon("meches", "Mèches ou balayage", 120, "Éclaircissement par mèches ou balayage."),
+        _salon("soin", "Soin profond", 30, "Soin nourrissant ou réparateur."),
+        _salon("chignon", "Chignon et coiffure de soirée", 60, "Coiffure pour un mariage ou un événement."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle prestation souhaitez-vous ?", "longueur"),
+            {"id": "longueur", "type": "single_choice", "title": "Quelle est la longueur de vos cheveux ?",
+             "options": [
+                 {"value": "courts", "label": "Courts", "icon": "scissors"},
+                 {"value": "mi_longs", "label": "Mi-longs", "icon": "scissors"},
+                 {"value": "longs", "label": "Longs", "icon": "scissors"},
+                 {"value": "tres_longs", "label": "Très longs", "icon": "scissors"}],
+             "next": "premiere_visite"},
+            {"id": "premiere_visite", "type": "yes_no", "title": "Est-ce votre première visite au salon ?",
+             "next": "inspiration"},
+            {"id": "inspiration", "type": "photos", "required": False, "max_files": 3,
+             "title": "Une photo d'inspiration ?",
+             "help": "Facultatif : la coupe ou la couleur que vous aimeriez.", "next": "precisions"},
+            {"id": "precisions", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "placeholder": "Allergie, cheveux abîmés, coiffeur ou coiffeuse préféré(e)…"},
+        ],
+        "service_rules": [{"service": "coupe_femme"}],
+    },
+}
+
+ONGLES: dict[str, Any] = {
+    "code": "ongles",
+    "label": "Prothésiste ongulaire",
+    "hours": SALON_HOURS,
+    "services": [
+        _salon("pose_gel", "Pose complète gel ou capsules (mains)", 120, "Pose de gel ou de capsules avec mise en forme."),
+        _salon("remplissage", "Remplissage gel", 90, "Entretien d'une pose existante (3 à 4 semaines)."),
+        _salon("semi_permanent", "Vernis semi-permanent (mains)", 45, "Préparation des ongles et pose de vernis semi-permanent."),
+        _salon("semi_permanent_pieds", "Vernis semi-permanent (pieds)", 45, "Préparation des ongles des pieds et pose."),
+        _salon("depose", "Dépose seule", 30, "Retrait du gel, des capsules ou du semi-permanent."),
+        _salon("manucure", "Manucure (sans vernis)", 30, "Soin des ongles et des cuticules."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle prestation souhaitez-vous ?", "ongles_actuels"),
+            {"id": "ongles_actuels", "type": "single_choice", "title": "Qu'avez-vous actuellement sur les ongles ?",
+             "help": "Une dépose peut demander un peu plus de temps.",
+             "options": [
+                 {"value": "rien", "label": "Rien, ongles naturels", "icon": "hand"},
+                 {"value": "semi_permanent", "label": "Du vernis semi-permanent", "icon": "droplet"},
+                 {"value": "gel_capsules", "label": "Du gel ou des capsules", "icon": "gem"}],
+             "next": "decoration"},
+            {"id": "decoration", "type": "single_choice", "required": False,
+             "title": "Souhaitez-vous une décoration ?",
+             "options": [
+                 {"value": "aucune", "label": "Non, une couleur unie", "icon": "palette"},
+                 {"value": "french", "label": "French", "icon": "sparkles"},
+                 {"value": "nail_art", "label": "Nail art", "icon": "brush"}],
+             "next": "inspiration"},
+            {"id": "inspiration", "type": "photos", "required": False, "max_files": 3,
+             "title": "Une photo d'inspiration ?",
+             "help": "Facultatif : la forme, la couleur ou le décor que vous aimeriez.", "next": "precisions"},
+            {"id": "precisions", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "placeholder": "Forme souhaitée, longueur, allergie…"},
+        ],
+        "service_rules": [{"service": "semi_permanent"}],
+    },
+}
+
+TEMPLATES: dict[str, dict[str, Any]] = {
+    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, GENERIQUE)
+}
 
 
 def get_template(code: str) -> dict[str, Any]:

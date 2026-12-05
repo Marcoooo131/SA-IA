@@ -5,7 +5,7 @@ import { FlowIcon } from "@/lib/icons";
 import { Alert, Button, Checkbox, buttonClass, Field, Input, Spinner, Textarea, ThreadProgress, cx } from "@/components/ui";
 import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { MEETING_LABELS, fmtDateTime } from "@/lib/format";
+import { MEETING_LABELS, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
 
@@ -13,7 +13,7 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 const SMS_REMINDERS_AVAILABLE = false;
 
 type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string } | null;
-type Service = { key: string; name: string; meeting_type: string; duration_min: number };
+type Service = Priced & { key: string; name: string; meeting_type: string };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
   first_name: string; last_name: string; email: string; phone: string;
@@ -231,7 +231,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
       {phase === "slots" && (
         <div className="fade-in space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
-          {service && <p className="text-ink-muted">{service.name} · {service.duration_min} min · {MEETING_LABELS[service.meeting_type]}</p>}
+          {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
           <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
         </div>
@@ -247,7 +247,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
           <h2 className="text-2xl font-semibold tracking-tight">Vérifiez votre demande</h2>
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
             <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}</p>
-            {service && <p className="text-sm text-ink-muted">{service.name} · {service.duration_min} min · {MEETING_LABELS[service.meeting_type]}</p>}
+            {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           </RecapBlock>
           <RecapBlock title="Votre projet">
             <dl className="divide-y divide-line">
@@ -321,6 +321,27 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
               </button>
             ))}
           </div>
+        )}
+        {step.type === "service" && (
+          <ul className="space-y-2">
+            {step.options.map((o) => {
+              const [duration, price] = (o.description ?? "").split(" · ");
+              return (
+                <li key={o.value}>
+                  <button disabled={busy} onClick={() => onAnswer(o.value)}
+                    className={cx("flex w-full items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 text-left transition hover:border-[var(--brand)]",
+                      value === o.value ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
+                    <span>
+                      <span className="block font-medium leading-snug">{o.label}</span>
+                      {duration && <span className="text-sm text-ink-muted">{duration}</span>}
+                    </span>
+                    {price && <span className="shrink-0 font-semibold tabular-nums">{price}</span>}
+                  </button>
+                </li>
+              );
+            })}
+            {step.options.length === 0 && <li className="text-ink-muted">Aucune prestation n&apos;est réservable en ligne pour le moment.</li>}
+          </ul>
         )}
         {step.type === "multi_choice" && (
           <>

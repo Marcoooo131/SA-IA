@@ -13,6 +13,8 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
+from ..images import ImageError, normalize_data_url
+from .booking_core import price_columns
 from .business import _sid
 
 router = APIRouter(prefix="/api/settings", tags=["paramètres"])
@@ -22,16 +24,37 @@ COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 # ----------------------------------------------------------------------------- page publique
 
+URL_RE = re.compile(r"^https://[^\s\"'<>]{4,490}$")
+
+
+def _image(value: str | None, max_w: int, max_h: int) -> str | None:
+    """Image de la page publique : adresse https:// ou image déposée (data URL ré-encodée côté serveur)."""
+    if not value:
+        return None
+    if value.startswith("data:"):
+        try:
+            return normalize_data_url(value, max_w, max_h)
+        except ImageError as exc:
+            raise ValueError(str(exc)) from None
+    if not URL_RE.match(value):
+        raise ValueError("adresse d'image invalide (https:// attendu)")
+    return value
+
+
 class Branding(BaseModel):
     primary_color: str = "#14213D"
     accent_color: str = "#F28C28"
-    logo_url: str | None = Field(default=None, max_length=500)
+    logo_url: str | None = Field(default=None, max_length=4_000_000)
+    cover_url: str | None = Field(default=None, max_length=4_000_000)  # photo de couverture (bandeau)
+    show_prices: bool = True  # afficher les prix des prestations sur la page publique
 
     @model_validator(mode="after")
-    def _colors(self) -> "Branding":
+    def _check(self) -> "Branding":
         for c in (self.primary_color, self.accent_color):
             if not COLOR_RE.match(c):
                 raise ValueError("couleur attendue au format #RRGGBB")
+        self.logo_url = _image(self.logo_url, 320, 320)
+        self.cover_url = _image(self.cover_url, 1600, 640)
         return self
 
 
@@ -104,6 +127,8 @@ class ServiceIn(BaseModel):
     min_notice_min: int = Field(default=120, ge=0, le=43200)
     max_horizon_days: int = Field(default=60, ge=1, le=365)
     price_display: str | None = Field(default=None, max_length=80)
+    price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    price_from: bool = False
     is_active: bool = True
     resource_ids: list[UUID] = Field(min_length=1)
 
@@ -122,8 +147,16 @@ async def _set_service_resources(conn, tenant_id, service_id, resource_ids: list
                       t=tenant_id, s=service_id, r=rid)
 
 
+async def _fields(conn) -> list[str]:
+    """Champs enregistrés : sans les prix tant que la migration 0013 n'est pas appliquée."""
+    if (await price_columns(conn)).startswith("NULL"):
+        return [f for f in SERVICE_FIELDS if f not in ("price_cents", "price_from")]
+    return SERVICE_FIELDS
+
+
 SERVICE_FIELDS = ["name", "description", "meeting_type", "duration_min", "buffer_before_min", "buffer_after_min",
-                  "slot_interval_min", "min_notice_min", "max_horizon_days", "price_display", "is_active"]
+                  "slot_interval_min", "min_notice_min", "max_horizon_days", "price_display", "price_cents", "price_from",
+                  "is_active"]
 
 
 @router.get("/services")
@@ -142,11 +175,12 @@ async def create_service(body: ServiceCreate, auth: Auth = Depends(admin)) -> di
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         if await fetch_one(conn, "SELECT 1 FROM service WHERE key = :k", k=body.key):
             raise api_error(409, "key_taken", "Cet identifiant de prestation existe déjà.")
-        cols = ", ".join(SERVICE_FIELDS)
-        vals = ", ".join(f":{f}" for f in SERVICE_FIELDS)
+        fields = await _fields(conn)
+        cols = ", ".join(fields)
+        vals = ", ".join(f":{f}" for f in fields)
         row = await fetch_one(
             conn, f"INSERT INTO service (tenant_id, key, {cols}) VALUES (:t, :key, {vals}) RETURNING id",
-            t=auth.tenant_id, key=body.key, **body.model_dump(include=set(SERVICE_FIELDS)),
+            t=auth.tenant_id, key=body.key, **body.model_dump(include=set(fields)),
         )
         await _set_service_resources(conn, auth.tenant_id, row["id"], body.resource_ids)
     return {"id": str(row["id"])}
@@ -155,10 +189,11 @@ async def create_service(body: ServiceCreate, auth: Auth = Depends(admin)) -> di
 @router.put("/services/{service_id}")
 async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends(admin)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        sets = ", ".join(f"{f} = :{f}" for f in SERVICE_FIELDS)
+        fields = await _fields(conn)
+        sets = ", ".join(f"{f} = :{f}" for f in fields)
         row = await fetch_one(
             conn, f"UPDATE service SET {sets} WHERE id = :id RETURNING id",
-            id=service_id, **body.model_dump(include=set(SERVICE_FIELDS)),
+            id=service_id, **body.model_dump(include=set(fields)),
         )
         if not row:
             raise api_error(404, "not_found", "Prestation introuvable.")
@@ -333,6 +368,8 @@ async def _validate_definition(conn, raw: dict[str, Any]) -> FlowDefinition:
     missing = defn.service_keys() - keys
     if missing:
         raise api_error(422, "invalid_flow", f"Prestation inconnue ou désactivée : {', '.join(sorted(missing))}.")
+    if defn.service_step() is not None and not keys:
+        raise api_error(422, "invalid_flow", "Activez au moins une prestation pour la question « choix de la prestation ».")
     return defn
 
 

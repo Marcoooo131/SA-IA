@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, is_sqlstate, j
-from ..flows.schema import FlowDefinition
+from ..flows.schema import FlowDefinition, Option
+from ..pricing import service_line
 from ..scheduling.slots import ResourceSchedule, ServiceSpec, Slot, compute_slots
 
 MAX_DAYS_PER_QUERY = 31
@@ -42,12 +43,49 @@ async def load_default_flow(conn: AsyncConnection) -> tuple[UUID, FlowDefinition
     )
     if not row:
         return None
-    return row["id"], FlowDefinition.model_validate(row["definition"])
+    return row["id"], await with_service_choices(conn, FlowDefinition.model_validate(row["definition"]))
 
 
 async def load_flow_version(conn: AsyncConnection, version_id: UUID) -> FlowDefinition:
     row = await fetch_one(conn, "SELECT definition FROM flow_version WHERE id = :v", v=version_id)
-    return FlowDefinition.model_validate(row["definition"])
+    return await with_service_choices(conn, FlowDefinition.model_validate(row["definition"]))
+
+
+_price_columns: dict[str, float | bool] = {"ok": False, "checked": 0.0}
+
+
+async def price_columns(conn: AsyncConnection) -> str:
+    """Colonnes de prix (migration 0013), ou leur valeur par défaut si la migration n'est pas encore appliquée.
+
+    Permet de déployer le code avant la migration sans casser la page publique ; revérifié chaque minute.
+    """
+    import time as _time
+    if not _price_columns["ok"] and _time.monotonic() - float(_price_columns["checked"]) > 60:
+        row = await fetch_one(conn, "SELECT 1 AS ok FROM information_schema.columns"
+                                    " WHERE table_name = 'service' AND column_name = 'price_from'")
+        _price_columns.update(ok=bool(row), checked=_time.monotonic())
+    return "price_cents, price_from" if _price_columns["ok"] else "NULL::integer AS price_cents, false AS price_from"
+
+
+async def with_service_choices(conn: AsyncConnection, defn: FlowDefinition) -> FlowDefinition:
+    """Remplit la question « choix de la prestation » avec les prestations actives, leur durée et leur prix.
+
+    Les choix ne sont jamais stockés dans le parcours : un prix ou une prestation modifiés dans les
+    paramètres sont visibles immédiatement, sans republier le parcours.
+    """
+    step = defn.service_step()
+    if step is None:
+        return defn
+    rows = await fetch_all(
+        conn, f"SELECT key, name, duration_min, {await price_columns(conn)}, price_display FROM service"
+        " WHERE is_active ORDER BY created_at",
+    )
+    tenant = await fetch_one(conn, "SELECT branding FROM tenant")
+    show_prices = ((tenant or {}).get("branding") or {}).get("show_prices", True) is not False
+    options = [Option.model_construct(value=r["key"], label=r["name"][:80], icon=None,
+                                      description=service_line(r, with_price=show_prices)) for r in rows]
+    steps = [s.model_copy(update={"options": options}) if s.id == step.id else s for s in defn.steps]
+    return defn.model_copy(update={"steps": steps})
 
 
 SERVICE_COLUMNS = (
@@ -57,11 +95,11 @@ SERVICE_COLUMNS = (
 
 
 async def service_by_key(conn: AsyncConnection, key: str) -> dict[str, Any] | None:
-    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS} FROM service WHERE key = :k AND is_active", k=key)
+    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE key = :k AND is_active", k=key)
 
 
 async def service_by_id(conn: AsyncConnection, service_id: UUID) -> dict[str, Any] | None:
-    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS} FROM service WHERE id = :i", i=service_id)
+    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE id = :i", i=service_id)
 
 
 def spec_of(service: dict[str, Any]) -> ServiceSpec:

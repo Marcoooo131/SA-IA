@@ -49,3 +49,24 @@ export const TEMPLATE_LABELS: Record<string, string> = {
   client_rescheduled: "Report au client", business_new_booking: "Alerte nouvelle demande", business_cancellation: "Alerte annulation", business_rescheduled: "Alerte report",
   missed_call_sms: "SMS après appel manqué",
 };
+
+// Prix et durée des prestations : même règle que backend/venio/pricing.py.
+export type Priced = { duration_min: number; price_cents?: number | null; price_from?: boolean; price_display?: string | null };
+export function euros(cents: number): string {
+  const whole = Math.floor(cents / 100), rest = cents % 100;
+  const text = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  return rest ? `${text},${String(rest).padStart(2, "0")} €` : `${text} €`;
+}
+export function priceLabel(s: Priced): string | null {
+  if (s.price_cents !== null && s.price_cents !== undefined) return `${s.price_from ? "dès " : ""}${euros(s.price_cents)}`;
+  return s.price_display || null;
+}
+export function durationLabel(min: number): string {
+  const h = Math.floor(min / 60), m = min % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+export function serviceLine(s: Priced, withPrice = true): string {
+  const price = withPrice ? priceLabel(s) : null;
+  return price ? `${durationLabel(s.duration_min)} · ${price}` : durationLabel(s.duration_min);
+}
