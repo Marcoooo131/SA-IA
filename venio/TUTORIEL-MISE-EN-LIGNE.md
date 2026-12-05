@@ -1,5 +1,9 @@
 # Tutoriel : mettre Venio en ligne gratuitement, pas à pas
 
+> **Mise à jour du 05/12/2026 :** l'interface est désormais hébergée sur Render (service `venio-web`, voir
+> `DEPLOIEMENT-GRATUIT.md` §4) au lieu de Netlify. Les étapes Netlify ci-dessous restent valables comme solution de repli ;
+> partout où il est question de l'adresse Netlify (**I**), utilisez l'adresse `https://venio-web-XXXX.onrender.com`.
+
 Durée : environ **45 minutes**. Coût : **0 €**, sans carte bancaire.
 Vous allez utiliser quatre services. La base de données Supabase est **déjà prête** (projet `venio`).
 

@@ -59,17 +59,19 @@ affiche « Non envoyé (mode test) ».
 3. Renseigner les valeurs demandées :
    - `VENIO_DATABASE_URL` : l'URL de l'étape 1.2 ;
    - `VENIO_SUPABASE_SERVICE_KEY` : la clé de l'étape 1.3 ;
-   - `VENIO_PUBLIC_BASE_URL` : l'adresse Netlify (étape 4 ; mettez provisoirement `https://exemple.netlify.app`) ;
+   - `VENIO_PUBLIC_BASE_URL` : l'adresse du service `venio-web` (`https://venio-web-XXXX.onrender.com`, visible après le premier déploiement) ;
    - `VENIO_BREVO_API_KEY`, `VENIO_EMAIL_FROM` : Brevo (étape 2), puis passer `VENIO_EMAIL_PROVIDER` à `brevo`.
 4. Déployer. Vérifier : `https://venio-api-XXXX.onrender.com/api/health` doit répondre `{"status":"ok"}`.
 
-## 4. Netlify — interface (10 min)
+## 4. Interface (Render, service `venio-web`)
 
-1. Créer un compte sur netlify.com **avec GitHub**.
-2. *Add new site → Import from Git* → dépôt `SA-IA`, même branche.
-   - *Base directory* : `venio/web` (le reste est lu dans `venio/web/netlify.toml`).
-   - Variable d'environnement : `VENIO_API_URL` = l'adresse Render de l'étape 3.
-3. Déployer, puis reporter l'adresse Netlify dans `VENIO_PUBLIC_BASE_URL` sur Render (liens des emails).
+Le Blueprint crée aussi le service `venio-web` (Next.js) : il sert les pages et relaie `/api` vers `venio-api`.
+1. Vérifier dans `render.yaml` que `VENIO_API_URL` pointe sur l'adresse de `venio-api` (étape 3), sinon la corriger
+   dans le tableau de bord du service `venio-web` puis relancer un déploiement.
+2. Reporter l'adresse de `venio-web` dans `VENIO_PUBLIC_BASE_URL` sur `venio-api` (liens des emails et SMS).
+
+Ancienne option : Netlify (`venio/web/netlify.toml`, dossier de base `venio/web`, variable `VENIO_API_URL`).
+Elle n'est plus utilisée depuis le 05/12/2026.
 
 ## 5. Réveil automatique de l'API (Claude peut le faire via Supabase)
 
@@ -95,7 +97,7 @@ Le paiement reste **en mode test** : l'API refuse de démarrer avec une clé ré
    Business (mensuel et annuel), les packs de 100 et 500 crédits SMS et la configuration du portail client
    (retrouvés ensuite par leur « lookup key » : jamais de doublon). La commande
    `python -m venio.billing.catalog` reste disponible pour préparer un compte à l'avance.
-3. *Développeurs → Webhooks → Ajouter un endpoint* : `https://<site>.netlify.app/api/billing/webhook`, événements
+3. *Développeurs → Webhooks → Ajouter un endpoint* : `https://venio-web-XXXX.onrender.com/api/billing/webhook`, événements
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.paid`, `invoice.payment_failed`,
    `invoice.payment_action_required`. Copier le secret de signature `whsec_…`.

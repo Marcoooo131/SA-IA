@@ -1,4 +1,4 @@
-# Render — API Venio (offre gratuite). Créer via « New > Blueprint » en pointant sur ce dépôt.
+# Render — API et interface Venio (offre gratuite). Créer via « New > Blueprint » en pointant sur ce dépôt.
 # Les valeurs marquées sync: false sont saisies dans le tableau de bord Render (jamais dans Git).
 services:
   - type: web
@@ -45,3 +45,22 @@ services:
         sync: false
       - key: VENIO_EMAIL_FROM            # ex. "Venio <rdv@votre-domaine.fr>" (adresse validée dans Brevo)
         sync: false
+
+  # Interface (Next.js) : pages du site et de l'application ; /api est relayé vers venio-api.
+  - type: web
+    name: venio-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: cd venio/web && npm ci && npm run build
+    startCommand: cd venio/web && npx next start -p $PORT
+    autoDeploy: true
+    buildFilter:
+      paths: ["venio/web/**"]
+    envVars:
+      - key: VENIO_API_URL               # adresse de venio-api, lue à la construction (réécriture /api)
+        value: https://venio-api-ife2.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
