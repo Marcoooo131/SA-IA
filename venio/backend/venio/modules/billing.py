@@ -218,7 +218,7 @@ async def onboarding(auth: Auth = Depends(current_auth)) -> dict:
     steps = [
         {"key": "modele", "label": "Choisir votre modèle métier", "done": bool(t["vertical"]), "href": "/app/parcours"},
         {"key": "horaires", "label": "Vérifier vos horaires et prestations", "done": services > 0 and rules > 0 and "horaires" in set(settings.get("onboarding_seen", [])), "href": "/app/parametres?onglet=horaires"},
-        {"key": "page", "label": "Personnaliser votre page (accroche, coordonnées, logo)", "done": bool(prof.get("tagline") or prof.get("phone") or brand.get("logo_url")), "href": "/app/parametres"},
+        {"key": "page", "label": "Personnaliser votre page (accroche, coordonnées, logo)", "done": bool(prof.get("tagline") or prof.get("phone") or brand.get("logo_url")), "href": "/app/ma-page"},
         {"key": "appels", "label": "Récupération des appels manqués (facultatif)", "done": bool(mc and mc["enabled"]) or "appels" in skipped, "href": "/app/parametres?onglet=appels", "optional": True},
         {"key": "publier", "label": "Partager votre lien et recevoir une première réservation", "done": bookings > 0, "href": "/app"},
     ]

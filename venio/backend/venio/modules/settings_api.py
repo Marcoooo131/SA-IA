@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, EmailStr, Field, ValidationError, model_validator
 
-from ..db import execute, fetch_all, fetch_one, tx
+from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
@@ -82,6 +82,10 @@ class ProfileIn(BaseModel):
     branding: Branding
     public_profile: PublicProfile
     settings: TenantSettings
+    # Annuaire : None = inchangé (les anciens écrans n'envoient pas ces champs).
+    directory_listed: bool | None = None
+    city: str | None = Field(default=None, max_length=80)
+    postal_code: str | None = Field(default=None, max_length=10, pattern=r"^([0-9A-Za-z -]{3,10})?$")
 
 
 @router.get("/profile")
@@ -89,8 +93,8 @@ async def get_profile(auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         row = await fetch_one(
             conn,
-            "SELECT name, slug, vertical, notification_email, timezone, holidays_country, branding, public_profile, settings"
-            " FROM tenant WHERE id = :t", t=auth.tenant_id,
+            "SELECT name, slug, vertical, notification_email, timezone, holidays_country, branding, public_profile, settings,"
+            " directory_listed, city, postal_code FROM tenant WHERE id = :t", t=auth.tenant_id,
         )
     return row
 
@@ -103,13 +107,23 @@ async def put_profile(body: ProfileIn, auth: Auth = Depends(admin)) -> dict:
     except Exception:  # noqa: BLE001
         raise api_error(422, "invalid_timezone", "Fuseau horaire inconnu.") from None
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        current = await fetch_one(conn, "SELECT settings, directory_listed, city, postal_code FROM tenant WHERE id = :t",
+                                  t=auth.tenant_id)
+        # Les réglages internes (assistant de démarrage…) ne sont pas dans le formulaire : on les conserve.
+        settings = {**(current["settings"] or {}), **body.settings.model_dump()}
+        listed = current["directory_listed"] if body.directory_listed is None else body.directory_listed
+        city = current["city"] if body.city is None else (body.city.strip() or None)
+        postal = current["postal_code"] if body.postal_code is None else (body.postal_code.strip() or None)
+        if listed and not city:
+            raise api_error(422, "city_required", "Indiquez votre ville pour apparaître dans l'annuaire.")
         await execute(
             conn,
             "UPDATE tenant SET name = :n, notification_email = :e, timezone = :tz, holidays_country = :h,"
-            " branding = CAST(:b AS jsonb), public_profile = CAST(:p AS jsonb), settings = CAST(:s AS jsonb) WHERE id = :t",
+            " branding = CAST(:b AS jsonb), public_profile = CAST(:p AS jsonb), settings = CAST(:s AS jsonb),"
+            " directory_listed = :dl, city = :c, postal_code = :pc WHERE id = :t",
             n=body.name, e=body.notification_email, tz=body.timezone, h=body.holidays_country,
             b=body.branding.model_dump_json(), p=body.public_profile.model_dump_json(),
-            s=body.settings.model_dump_json(), t=auth.tenant_id,
+            s=j(settings), dl=listed, c=city, pc=postal, t=auth.tenant_id,
         )
     return {"ok": True}
 

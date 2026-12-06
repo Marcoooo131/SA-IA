@@ -37,6 +37,7 @@ type Tenant = {
     provider: string; scheduled_for: number; sent_at: number | null; attempts: number; last_error: string | null }[];
   analytics: { type: string; session_id: string | null; step: string | null; at: number }[];
   time_off: { id: string; resource_id: string | null; starts_at: number; ends_at: number; reason: string | null }[];
+  directory_listed?: boolean; city?: string | null; postal_code?: string | null;
   requests?: { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string;
     status: string; created_at: number; handled_at: number | null }[];
 };
@@ -383,14 +384,19 @@ on("GET", "/notifications", (db) => {
 on("GET", "/settings/profile", (db) => {
   const { t } = auth(db);
   return { name: t.name, slug: t.slug, vertical: t.vertical, notification_email: t.notification_email, timezone: t.timezone,
-    holidays_country: t.holidays_country, branding: t.branding, public_profile: t.public_profile, settings: t.settings };
+    holidays_country: t.holidays_country, branding: t.branding, public_profile: t.public_profile, settings: t.settings,
+    directory_listed: !!t.directory_listed, city: t.city ?? null, postal_code: t.postal_code ?? null };
 });
 on("PUT", "/settings/profile", (db, req) => {
   const { t } = auth(db);
   const b = req.body as Tenant & { name: string };
   if (!b.name || b.name.trim().length < 2) throw err(422, "validation", "Le nom est trop court.");
+  const listed = b.directory_listed ?? t.directory_listed ?? false;
+  const city = b.city === undefined || b.city === null ? t.city ?? null : b.city.trim() || null;
+  if (listed && !city) throw err(422, "city_required", "Indiquez votre ville pour apparaître dans l'annuaire.");
   Object.assign(t, { name: b.name.trim(), notification_email: b.notification_email, timezone: b.timezone, holidays_country: b.holidays_country,
-    branding: b.branding, public_profile: b.public_profile, settings: b.settings });
+    branding: b.branding, public_profile: b.public_profile, settings: { ...t.settings, ...b.settings },
+    directory_listed: listed, city, postal_code: b.postal_code === undefined || b.postal_code === null ? t.postal_code ?? null : b.postal_code.trim() || null });
   return { ok: true };
 });
 on("GET", "/settings/services", (db) => auth(db).t.services);
@@ -626,6 +632,28 @@ on("POST", "/public/:slug/manage/:token/cancel", (db, _r, [slug, token]) => {
   notify(t, b, "business_cancellation", t.notification_email);
   return bookingView(t, b);
 });
+// Annuaire (démonstration : uniquement les espaces créés dans ce navigateur)
+const TRADES: Record<string, string> = { renovation: "Rénovation de l'habitat", demenagement: "Déménagement", garage: "Garage et atelier automobile",
+  immobilier: "Agence immobilière", coiffure: "Salon de coiffure", ongles: "Prothésiste ongulaire" };
+const norm = (v: string) => v.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[-']/g, " ").toLowerCase().trim();
+on("GET", "/directory/trades", () => Object.entries(TRADES).map(([key, label]) => ({ key, label })));
+on("GET", "/directory/search", (db, req) => {
+  const metier = req.query.get("metier"), place = (req.query.get("ville") ?? "").trim();
+  if (metier && !TRADES[metier]) throw err(422, "unknown_trade", "Métier inconnu.");
+  const items = db.tenants.filter((t) => t.directory_listed && t.city && (!metier || t.vertical === metier)
+    && (!place || norm(t.city).startsWith(norm(place)) || (t.postal_code ?? "").replace(/ /g, "").startsWith(place.replace(/ /g, ""))))
+    .map((t) => {
+      const prices = t.services.filter((s) => s.is_active && s.price_cents !== null).map((s) => s.price_cents as number);
+      const showPrices = (t.branding as { show_prices?: boolean }).show_prices !== false;
+      return { slug: t.slug, name: t.name, vertical: t.vertical, trade: TRADES[t.vertical] ?? "Autre activité", city: t.city, postal_code: t.postal_code ?? null,
+        tagline: String((t.public_profile as { tagline?: string }).tagline ?? ""), has_logo: !!(t.branding as { logo_url?: string }).logo_url,
+        has_cover: !!(t.branding as { cover_url?: string }).cover_url, services: t.services.filter((s) => s.is_active).length,
+        price_from: showPrices && prices.length ? `dès ${(Math.min(...prices) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" }).replace(",00", "")}` : null,
+        logo_url: (t.branding as { logo_url?: string }).logo_url ?? null, cover_url: (t.branding as { cover_url?: string }).cover_url ?? null };
+    });
+  return { items, page: 1, has_more: false, trade: metier ? TRADES[metier] : null, place: place || null };
+});
+
 // « Retrouver mon rendez-vous » : la démonstration n'envoie pas d'email, elle affiche directement les liens.
 on("POST", "/public/:slug/manage/lookup", (db, req, [slug]) => {
   const t = publicTenant(db, slug);

@@ -25,3 +25,14 @@ export async function getPublicPlans(): Promise<PublicPlans | null> {
     return null;
   }
 }
+
+/** Annuaire public : résultats à jour à chaque visite (nouvelles inscriptions, abonnements). */
+export async function searchDirectory(metier: string, ville: string, page: number): Promise<import("./directory").DirectoryResult> {
+  const q = new URLSearchParams({ page: String(page) });
+  if (metier) q.set("metier", metier);
+  if (ville) q.set("ville", ville);
+  const res = await fetch(`${API_URL}/api/directory/search?${q}`, { cache: "no-store" });
+  if (res.status === 422) return { items: [], page, has_more: false, trade: null, place: ville || null };
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return res.json();
+}

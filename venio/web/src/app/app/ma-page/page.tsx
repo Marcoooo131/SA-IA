@@ -1,0 +1,238 @@
+"use client";
+import { Check, Copy, Download, ExternalLink, RefreshCw, Search } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { useMe } from "@/components/AppShell";
+import { ImageField, PriceInput } from "@/components/SettingsFields";
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { durationLabel, priceLabel } from "@/lib/format";
+import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+
+type Profile = {
+  name: string; slug: string; vertical: string; notification_email: string; timezone: string; holidays_country: string | null;
+  branding: { primary_color: string; accent_color: string; logo_url: string | null; cover_url: string | null; show_prices: boolean };
+  public_profile: { tagline: string; description: string; phone: string; email: string; address: string; service_area: string; opening_hours: string; reassurance: string[] };
+  settings: Record<string, unknown> & { postal_prefixes: string[]; cancel_notice_min: number };
+  directory_listed: boolean; city: string | null; postal_code: string | null;
+};
+type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
+  branding: Partial<Profile["branding"]>; public_profile: Partial<Profile["public_profile"]>; settings: Partial<Profile["settings"]>;
+};
+type Service = { id: string; name: string; duration_min: number; price_cents: number | null; price_from: boolean; price_display: string | null; is_active: boolean } & Record<string, unknown>;
+
+const STEPS = [
+  { key: "vitrine", title: "Votre vitrine", text: "Nom, accroche, logo et photo" },
+  { key: "infos", title: "Infos pratiques", text: "Adresse, ville, téléphone, horaires" },
+  { key: "prestations", title: "Prestations et prix", text: "Ce que vos clients peuvent réserver" },
+  { key: "partager", title: "Partager", text: "Lien, QR code et annuaire" },
+] as const;
+type StepKey = (typeof STEPS)[number]["key"];
+
+/** Assistant « Ma page » : créer sa page de réservation pas à pas, avec aperçu, puis la partager. */
+export default function MyPage() {
+  const me = useMe();
+  const toast = useToast();
+  const [p, setP] = useState<Profile | null>(null);
+  const [services, setServices] = useState<Service[] | null>(null);
+  const [step, setStep] = useState<StepKey>("vitrine");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [previewKey, setPreviewKey] = useState(0);
+
+  const load = useCallback(async () => {
+    const [r, s] = await Promise.all([api<RawProfile>("/settings/profile"), api<Service[]>("/settings/services")]);
+    setP({
+      ...r,
+      branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null, cover_url: null, show_prices: true, ...r.branding },
+      public_profile: { tagline: "", description: "", phone: "", email: "", address: "", service_area: "", opening_hours: "", reassurance: [], ...r.public_profile },
+      settings: { postal_prefixes: [], cancel_notice_min: 120, ...r.settings },
+      directory_listed: !!r.directory_listed, city: r.city ?? "", postal_code: r.postal_code ?? "",
+    });
+    setServices(s);
+  }, []);
+  useEffect(() => { load().catch((e) => setError(errorMessage(e))); }, [load]);
+
+  if (!p || !services) return error ? <Alert>{error}</Alert> : <Spinner label="Chargement de votre page…" />;
+  const pp = p.public_profile;
+  const setPP = (k: keyof Profile["public_profile"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
+
+  const done: Record<StepKey, boolean> = {
+    vitrine: !!(pp.tagline && (p.branding.logo_url || p.branding.cover_url)),
+    infos: !!((pp.address || p.city) && pp.phone),
+    prestations: services.some((s) => s.is_active && priceLabel(s)),
+    partager: p.directory_listed,
+  };
+  const index = STEPS.findIndex((s) => s.key === step);
+  const pageUrl = typeof window !== "undefined" ? `${window.location.origin}${withBase(publicPagePath(p.slug))}` : me.public_url;
+
+  async function saveProfile(next?: StepKey, patch: Partial<Profile> = {}) {
+    if (!p) return;
+    const body = { ...p, ...patch };
+    setBusy(true); setError("");
+    try {
+      await api("/settings/profile", { method: "PUT", body });
+      setP(body); setPreviewKey((k) => k + 1);
+      if (next) setStep(next); else toast("Page enregistrée.");
+    } catch (e) { setError(errorMessage(e)); }
+    setBusy(false);
+  }
+  async function saveServices(next?: StepKey) {
+    setBusy(true); setError("");
+    try {
+      for (const s of services!) await api(`/settings/services/${s.id}`, { method: "PUT", body: s });
+      setPreviewKey((k) => k + 1);
+      if (next) setStep(next); else toast("Prestations enregistrées.");
+    } catch (e) { setError(errorMessage(e)); }
+    setBusy(false);
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(pageUrl); toast("Lien copié."); } catch { toast("Copie impossible : sélectionnez le lien.", "error"); } };
+  const next = STEPS[index + 1]?.key;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Ma page de réservation</h1>
+          <p className="mt-1 text-ink-muted">Vos clients réservent directement en ligne, 24 h/24. Quatre étapes, quelques minutes.</p>
+        </div>
+        <a className="inline-flex items-center gap-1.5 text-sm font-medium underline" href={withBase(publicPagePath(p.slug))} target="_blank" rel="noreferrer">
+          Voir ma page<ExternalLink aria-hidden className="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      <ol className="grid gap-2 sm:grid-cols-4" aria-label="Étapes">
+        {STEPS.map((s, i) => (
+          <li key={s.key}>
+            <button type="button" onClick={() => setStep(s.key)} aria-current={step === s.key ? "step" : undefined}
+              className={cx("flex w-full items-start gap-3 rounded-card border p-3 text-left transition-colors",
+                step === s.key ? "border-ink bg-surface" : "border-line hover:border-ink/40")}>
+              <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold",
+                done[s.key] ? "bg-success text-white" : step === s.key ? "bg-ink text-white" : "bg-sunken text-ink-muted")}>
+                {done[s.key] ? <Check aria-hidden className="h-3.5 w-3.5" /> : i + 1}
+              </span>
+              <span><span className="block text-sm font-semibold">{s.title}</span><span className="block text-xs text-ink-muted">{s.text}</span></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+        <div className="space-y-4">
+          {step === "vitrine" && (
+            <Card className="space-y-4">
+              <Field label="Nom affiché"><Input required value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></Field>
+              <Field label="Accroche" hint="Une phrase sous votre nom, ex. « Coiffure femme, homme et enfant à Boulogne »."><Input maxLength={120} value={pp.tagline} onChange={setPP("tagline")} /></Field>
+              <div className="grid gap-5 md:grid-cols-[200px_1fr]">
+                <ImageField label="Logo" hint="Carré de préférence." value={p.branding.logo_url} maxW={320} maxH={320} square
+                  onChange={(v) => setP({ ...p, branding: { ...p.branding, logo_url: v } })} />
+                <ImageField label="Photo de couverture" hint="Votre salon, votre atelier, une réalisation : c'est la première chose que voient vos clients." value={p.branding.cover_url}
+                  maxW={1600} maxH={640} onChange={(v) => setP({ ...p, branding: { ...p.branding, cover_url: v } })} />
+              </div>
+              <Field label="Couleur de votre marque" className="max-w-xs"><Input type="color" className="h-11 p-1" value={p.branding.primary_color} onChange={(e) => setP({ ...p, branding: { ...p.branding, primary_color: e.target.value } })} /></Field>
+            </Card>
+          )}
+          {step === "infos" && (
+            <Card className="space-y-4">
+              <Field label="Adresse"><Input value={pp.address} onChange={setPP("address")} placeholder="12 rue de la République" autoComplete="street-address" /></Field>
+              <div className="grid grid-cols-[140px_1fr] gap-3">
+                <Field label="Code postal"><Input inputMode="numeric" maxLength={10} value={p.postal_code ?? ""} onChange={(e) => setP({ ...p, postal_code: e.target.value })} /></Field>
+                <Field label="Ville" hint="Utilisée par l'annuaire Venio."><Input maxLength={80} value={p.city ?? ""} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Téléphone"><Input type="tel" value={pp.phone} onChange={setPP("phone")} /></Field>
+                <Field label="Email public" optional><Input type="email" value={pp.email} onChange={setPP("email")} /></Field>
+              </div>
+              <Field label="Horaires affichés" hint="Ex. « Du mardi au samedi, 9 h – 19 h ». Les créneaux réservables se règlent dans Paramètres › Horaires.">
+                <Textarea rows={2} maxLength={300} value={pp.opening_hours} onChange={setPP("opening_hours")} />
+              </Field>
+              <Field label="Présentation" optional><Textarea rows={4} maxLength={1500} value={pp.description} onChange={setPP("description")} /></Field>
+            </Card>
+          )}
+          {step === "prestations" && (
+            <Card className="space-y-3">
+              <p className="text-sm text-ink-muted">Indiquez la durée et le prix de chaque prestation. Décochez celles que vous ne voulez pas proposer en ligne.</p>
+              <ul className="divide-y divide-line">
+                {services.map((s) => {
+                  const set = (patch: Partial<Service>) => setServices(services.map((x) => (x.id === s.id ? { ...x, ...patch } : x)));
+                  return (
+                    <li key={s.id} className="grid items-end gap-3 py-3 sm:grid-cols-[1fr_100px_110px_auto]">
+                      <Field label="Prestation"><Input value={s.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+                      <Field label="Durée (min)"><Input type="number" min={5} max={600} step={5} value={s.duration_min} onChange={(e) => set({ duration_min: Number(e.target.value) })} /></Field>
+                      <Field label="Prix (€)"><PriceInput cents={s.price_cents} onChange={(c) => set({ price_cents: c })} /></Field>
+                      <div className="flex flex-col gap-1 pb-1">
+                        <Checkbox checked={s.price_from} onChange={(e) => set({ price_from: e.target.checked })} label="« dès »" />
+                        <Checkbox checked={s.is_active} onChange={(e) => set({ is_active: e.target.checked })} label="En ligne" />
+                      </div>
+                      <p className="text-xs text-ink-subtle sm:col-span-4">Vu par le client : {durationLabel(s.duration_min)}{priceLabel(s) ? ` · ${priceLabel(s)}` : " · prix non affiché"}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-sm"><Link className="underline" href="/app/parametres?onglet=prestations">Ajouter une prestation ou réglages avancés</Link></p>
+            </Card>
+          )}
+          {step === "partager" && (
+            <>
+              <Card className="space-y-3">
+                <h2 className="font-semibold">Votre lien</h2>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input readOnly value={pageUrl} onFocus={(e) => e.target.select()} aria-label="Lien de votre page" />
+                  <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Copier</Button>
+                </div>
+                <p className="text-sm text-ink-muted">À mettre sur Instagram, Facebook, Google (fiche établissement), votre site, vos SMS et emails.</p>
+              </Card>
+              {!DEMO && (
+                <Card className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/public/${encodeURIComponent(p.slug)}/qr.svg`} alt="QR code de votre page" className="h-36 w-36 rounded-control border border-line bg-white" />
+                  <div className="space-y-2">
+                    <h2 className="font-semibold">QR code</h2>
+                    <p className="text-sm text-ink-muted">À imprimer : vitrine, comptoir, cartes de visite, devis, véhicule. Vos clients le scannent et réservent.</p>
+                    <a className="inline-flex items-center gap-1.5 text-sm font-medium underline" href={`/api/public/${encodeURIComponent(p.slug)}/qr.svg?download=1`}>
+                      <Download aria-hidden className="h-4 w-4" />Télécharger (SVG, imprimable)
+                    </a>
+                  </div>
+                </Card>
+              )}
+              <Card className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-2 font-semibold">Annuaire Venio {p.directory_listed && <Badge tone="good">Visible</Badge>}</h2>
+                    <p className="mt-1 text-sm text-ink-muted">Les particuliers qui cherchent un professionnel de votre métier dans votre ville vous trouvent et réservent directement.</p>
+                  </div>
+                </div>
+                <Switch checked={p.directory_listed} disabled={busy}
+                  onChange={(v) => saveProfile(undefined, { directory_listed: v })}
+                  label="Apparaître dans l'annuaire" description={p.city ? `Ville : ${p.city}${p.postal_code ? ` (${p.postal_code})` : ""}` : "Renseignez d'abord votre ville à l'étape « Infos pratiques »."} />
+                <Link className="inline-flex items-center gap-1.5 text-sm font-medium underline" href="/trouver" target="_blank">
+                  <Search aria-hidden className="h-4 w-4" />Voir l&apos;annuaire
+                </Link>
+              </Card>
+            </>
+          )}
+          {error && <Alert>{error}</Alert>}
+          {step !== "partager" && (
+            <div className="flex flex-wrap gap-2">
+              <Button loading={busy} onClick={() => (step === "prestations" ? saveServices(next) : saveProfile(next))}>Enregistrer et continuer</Button>
+              {index > 0 && <Button variant="ghost" onClick={() => setStep(STEPS[index - 1].key)}>Retour</Button>}
+            </div>
+          )}
+        </div>
+
+        <aside className="hidden xl:block" aria-label="Aperçu de votre page">
+          <div className="sticky top-6 space-y-2">
+            <div className="flex items-center justify-between text-sm text-ink-muted">
+              <span>Aperçu (après enregistrement)</span>
+              <button type="button" className="inline-flex items-center gap-1 underline" onClick={() => setPreviewKey((k) => k + 1)}><RefreshCw aria-hidden className="h-3.5 w-3.5" />Actualiser</button>
+            </div>
+            <div className="h-[720px] overflow-hidden rounded-frame border border-line bg-surface shadow-float">
+              <iframe key={previewKey} title="Aperçu de votre page" src={withBase(publicPagePath(p.slug))} className="h-[1080px] w-[630px] origin-top-left scale-[0.6667] border-0" />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

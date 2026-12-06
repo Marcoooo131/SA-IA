@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, RotateCcw, Send, Settings, Workflow } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ export const useMe = () => useContext(MeContext)!;
 const NAV = [
   { href: "/app", label: "Tableau de bord", Icon: LayoutDashboard },
   { href: "/app/dossiers", label: "Demandes", Icon: Inbox },
+  { href: "/app/ma-page", label: "Ma page", Icon: Store },
   { href: "/app/appels", label: "Appels manqués", Icon: PhoneMissed },
   { href: "/app/messages", label: "Messages", Icon: MessageSquare },
   { href: "/app/agenda", label: "Agenda", Icon: CalendarDays },
