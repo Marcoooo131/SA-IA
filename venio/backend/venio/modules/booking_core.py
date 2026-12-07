@@ -30,7 +30,7 @@ async def load_public_tenant(conn: AsyncConnection, slug: str) -> dict[str, Any]
     return await fetch_one(
         conn,
         "SELECT id, slug, name, vertical, timezone, holidays_country, branding, public_profile, settings,"
-        " notification_email, status FROM tenant WHERE slug = :s",
+        " notification_email, status, is_demo, directory_listed, postal_code, city FROM tenant WHERE slug = :s",
         s=slug,
     )
 

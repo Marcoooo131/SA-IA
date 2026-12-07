@@ -1,16 +1,20 @@
 "use client";
-import { CalendarCheck, MessageSquare } from "lucide-react";
+import { CalendarCheck, MapPin, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
+import { TRADES } from "@/lib/directory";
+import { DEMO, withBase } from "@/lib/routes";
 
-type Tab = "booking" | "request";
+type Tab = "booking" | "request" | "nearby";
 const SALONS = new Set(["coiffure", "ongles"]);
 const brandCheck = { "--check": "var(--brand)" } as React.CSSProperties;
 
 /** Sous le parcours de réservation : retrouver un rendez-vous déjà pris, ou envoyer une demande SAV / autre. */
-export function PublicHelp({ slug, tenantName, vertical, timezone }: { slug: string; tenantName: string; vertical: string; timezone: string }) {
+export function PublicHelp({ slug, tenantName, vertical, timezone, directory }: {
+  slug: string; tenantName: string; vertical: string; timezone: string; directory?: { postal_code: string | null; city: string | null } | null;
+}) {
   const [open, setOpen] = useState<Tab | null>(null);
   const tab = (t: Tab, Icon: typeof CalendarCheck, title: string, text: string) => (
     <button type="button" aria-expanded={open === t} onClick={() => setOpen(open === t ? null : t)}
@@ -27,6 +31,12 @@ export function PublicHelp({ slug, tenantName, vertical, timezone }: { slug: str
         {tab("request", MessageSquare, SALONS.has(vertical) ? "Une question, une réclamation" : "SAV ou autre demande",
           SALONS.has(vertical) ? "Écrivez-nous, nous vous répondons." : "Après-vente, question, demande particulière.")}
       </div>
+      {directory && (
+        <div className="flex">
+          {tab("nearby", MapPin, "Pas de créneau qui vous convient ?", `Trouvez un autre ${(TRADES.find((t) => t.key === vertical)?.label ?? "professionnel").toLowerCase()} disponible près de chez vous.`)}
+        </div>
+      )}
+      {open === "nearby" && directory && <Nearby slug={slug} vertical={vertical} postal={directory.postal_code ?? directory.city ?? ""} />}
       {open === "booking" && <FindBooking slug={slug} timezone={timezone} />}
       {open === "request" && <RequestForm slug={slug} tenantName={tenantName} vertical={vertical} />}
     </section>
@@ -117,6 +127,19 @@ function RequestForm({ slug, tenantName, vertical }: { slug: string; tenantName:
         label={<>J&apos;accepte que {tenantName} utilise ces informations pour traiter ma demande et me recontacter. Elles ne sont ni revendues ni partagées.</>} />
       {error && <Alert>{error}</Alert>}
       <Button type="submit" variant="brand" loading={busy}>Envoyer ma demande</Button>
+    </form>
+  );
+}
+
+/** Renvoie vers l'annuaire : professionnels du même métier, disponibles cette semaine, près du code postal saisi. */
+function Nearby({ slug, vertical, postal }: { slug: string; vertical: string; postal: string }) {
+  return (
+    <form method="get" action={DEMO ? withBase("/trouver/") : "/trouver"} className="space-y-3 rounded-card border border-line bg-surface p-4">
+      <input type="hidden" name="metier" value={TRADES.some((t) => t.key === vertical) ? vertical : ""} />
+      <input type="hidden" name="dispo" value="7j" />
+      <input type="hidden" name="exclure" value={slug} />
+      <Field label="Votre code postal ou votre ville"><Input name="ville" required maxLength={80} defaultValue={postal} autoComplete="postal-code" /></Field>
+      <Button type="submit" variant="brand">Voir les disponibilités à proximité</Button>
     </form>
   );
 }

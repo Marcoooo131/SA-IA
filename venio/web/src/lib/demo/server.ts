@@ -486,6 +486,7 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   const pub = published(t);
   track(t, "page_view");
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
+    directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null } : null,
     accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic)
       .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });
@@ -636,11 +637,20 @@ on("POST", "/public/:slug/manage/:token/cancel", (db, _r, [slug, token]) => {
 const TRADES: Record<string, string> = { renovation: "Rénovation de l'habitat", demenagement: "Déménagement", garage: "Garage et atelier automobile",
   immobilier: "Agence immobilière", coiffure: "Salon de coiffure", ongles: "Prothésiste ongulaire" };
 const norm = (v: string) => v.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[-']/g, " ").toLowerCase().trim();
+function nextSlot(t: Tenant) {
+  const s = [...t.services].filter((x) => x.is_active).sort((a, b) => a.duration_min - b.duration_min)[0];
+  if (!s) return { next_slot: null, next_service: null };
+  const today = localDate(now(), t.timezone);
+  const first = slotsFor(t, s, today, plusDays(today, 13))[0];
+  return { next_slot: first ? isoOf(first.start) : null, next_service: first ? s.name : null };
+}
 on("GET", "/directory/trades", () => Object.entries(TRADES).map(([key, label]) => ({ key, label })));
 on("GET", "/directory/search", (db, req) => {
   const metier = req.query.get("metier"), place = (req.query.get("ville") ?? "").trim();
+  const nom = norm(req.query.get("nom") ?? ""), exclure = req.query.get("exclure");
   if (metier && !TRADES[metier]) throw err(422, "unknown_trade", "Métier inconnu.");
   const items = db.tenants.filter((t) => t.directory_listed && t.city && (!metier || t.vertical === metier)
+    && t.slug !== exclure && (!nom || norm(t.name).includes(nom))
     && (!place || norm(t.city).startsWith(norm(place)) || (t.postal_code ?? "").replace(/ /g, "").startsWith(place.replace(/ /g, ""))))
     .map((t) => {
       const prices = t.services.filter((s) => s.is_active && s.price_cents !== null).map((s) => s.price_cents as number);
@@ -649,7 +659,8 @@ on("GET", "/directory/search", (db, req) => {
         tagline: String((t.public_profile as { tagline?: string }).tagline ?? ""), has_logo: !!(t.branding as { logo_url?: string }).logo_url,
         has_cover: !!(t.branding as { cover_url?: string }).cover_url, services: t.services.filter((s) => s.is_active).length,
         price_from: showPrices && prices.length ? `dès ${(Math.min(...prices) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" }).replace(",00", "")}` : null,
-        logo_url: (t.branding as { logo_url?: string }).logo_url ?? null, cover_url: (t.branding as { cover_url?: string }).cover_url ?? null };
+        logo_url: (t.branding as { logo_url?: string }).logo_url ?? null, cover_url: (t.branding as { cover_url?: string }).cover_url ?? null,
+        ...nextSlot(t) };
     });
   return { items, page: 1, has_more: false, trade: metier ? TRADES[metier] : null, place: place || null };
 });

@@ -8,18 +8,22 @@ from __future__ import annotations
 import base64
 import io
 import re
+from datetime import datetime, timedelta
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 import segno
 from fastapi import APIRouter, Depends, Query, Response
 
 from ..billing import service as billing_service
 from ..config import get_settings
-from ..db import fetch_all, tx
+from ..db import fetch_all, fetch_one, tx
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..images import DATA_URL_RE
 from ..pricing import euros
 from ..ratelimit import limit
+from .booking_core import SERVICE_COLUMNS, price_columns, service_slots
 from .public import _tenant_or_404
 
 router = APIRouter(prefix="/api/directory", tags=["annuaire"])
@@ -43,23 +47,51 @@ async def trades() -> list[dict]:
     return [{"key": k, "label": v} for k, v in TRADES.items()]
 
 
+AVAILABILITY_DAYS = 14
+DISPO_DAYS = {"48h": 2, "7j": 7}
+
+
+async def _next_slot(conn, tenant: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Premier créneau libre (prestation la plus courte) dans les 14 prochains jours : heure UTC ISO et prestation."""
+    service = await fetch_one(
+        conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE is_active ORDER BY duration_min, created_at LIMIT 1")
+    if not service:
+        return None, None
+    today = datetime.now(ZoneInfo(tenant["timezone"])).date()
+    # Par tranches de 7 jours : la plupart des pros ont un créneau dans la première semaine.
+    for offset in (0, 7):
+        start = today + timedelta(days=offset)
+        slots = await service_slots(conn, tenant, service, start, start + timedelta(days=6))
+        if slots:
+            return slots[0].start.isoformat(), service["name"]
+        if offset + 7 >= AVAILABILITY_DAYS:
+            break
+    return None, None
+
+
 @router.get("/search", dependencies=[Depends(limit("directory", 120, 60))])
 async def search(metier: str | None = Query(default=None, max_length=40), ville: str | None = Query(default=None, max_length=80),
-                 page: int = Query(default=1, ge=1, le=50)) -> dict:
+                 nom: str | None = Query(default=None, max_length=80), exclure: str | None = Query(default=None, max_length=60),
+                 dispo: Literal["", "48h", "7j"] = "", page: int = Query(default=1, ge=1, le=50)) -> dict:
     vertical = metier if metier in TEMPLATES else None
     if metier and not vertical:
         raise api_error(422, "unknown_trade", "Métier inconnu.")
     place = (ville or "").strip() or None
-    # Une page de plus que demandé pour savoir s'il y a une suite après le filtre d'abonnement.
+    query = (nom or "").strip() or None
+    # Une ligne de plus que la page pour savoir s'il y a une suite.
     async with tx() as conn:
-        rows = await fetch_all(conn, "SELECT * FROM directory_search(:v, :p, :l, :o)",
-                               v=vertical, p=place, l=PAGE + 1, o=(page - 1) * PAGE)
+        rows = await fetch_all(conn, "SELECT * FROM directory_find(:v, :p, :q, :x, :l, :o)",
+                               v=vertical, p=place, q=query, x=exclure or None, l=PAGE + 1, o=(page - 1) * PAGE)
     items = []
+    now = datetime.now(ZoneInfo("Europe/Paris"))
     for r in rows[:PAGE]:
         async with tx(tenant_id=r["id"]) as conn:
             if await billing_service.public_blocked(conn):
                 continue
-        items.append(_item(r))
+            next_at, next_service = await _next_slot(conn, r)
+        if dispo and (not next_at or datetime.fromisoformat(next_at) > now + timedelta(days=DISPO_DAYS[dispo])):
+            continue
+        items.append({**_item(r), "next_slot": next_at, "next_service": next_service})
     return {"items": items, "page": page, "has_more": len(rows) > PAGE,
             "trade": TRADES.get(vertical) if vertical else None, "place": place}
 

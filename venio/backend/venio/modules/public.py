@@ -127,6 +127,9 @@ async def public_page(slug: str) -> dict:
     return {
         "slug": tenant["slug"], "name": tenant["name"], "vertical": tenant["vertical"],
         "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": tenant["public_profile"],
+        # Membre de l'annuaire : la page propose de trouver un autre professionnel disponible à proximité.
+        "directory": {"listed": True, "postal_code": tenant.get("postal_code"), "city": tenant.get("city")}
+        if tenant.get("directory_listed") and not tenant.get("is_demo") else None,
         # Abonnement suspendu (essai terminé sans offre, impayé après le délai de grâce, résiliation) :
         # la page reste visible avec les coordonnées, mais n'accepte plus de nouvelle réservation.
         "accepting_bookings": tenant["status"] == "active" and flow is not None and not billing_blocked,

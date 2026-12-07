@@ -1,7 +1,23 @@
 export type DirectoryItem = {
   slug: string; name: string; vertical: string; trade: string; city: string | null; postal_code: string | null; tagline: string;
   has_logo: boolean; has_cover: boolean; services: number; price_from: string | null; logo_url?: string | null; cover_url?: string | null;
+  next_slot?: string | null; next_service?: string | null;
 };
+export type DirectoryQuery = { metier: string; ville: string; nom: string; dispo: string; exclure: string };
+
+/** « Aujourd'hui 14:30 », « Demain 9:00 », « Jeudi 12 déc. 10:15 » (heure de Paris). */
+export function slotLabel(iso: string): string {
+  const tz = "Europe/Paris";
+  const d = new Date(iso);
+  const day = (x: Date) => new Intl.DateTimeFormat("fr-CA", { timeZone: tz }).format(x);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(d);
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 86400000);
+  if (day(d) === day(today)) return `Aujourd'hui ${time}`;
+  if (day(d) === day(tomorrow)) return `Demain ${time}`;
+  const date = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "long", day: "numeric", month: "short" }).format(d);
+  return `${date.charAt(0).toUpperCase()}${date.slice(1)} ${time}`;
+}
 export type DirectoryResult = { items: DirectoryItem[]; page: number; has_more: boolean; trade: string | null; place: string | null };
 
 /** Métiers tels que les cherchent les particuliers. */
@@ -14,7 +30,8 @@ export const TRADES: { key: string; label: string; plural: string }[] = [
   { key: "immobilier", label: "Agence immobilière", plural: "Agences immobilières" },
 ];
 
-export function directoryTitle(metier?: string | null, ville?: string | null) {
+export function directoryTitle(metier?: string | null, ville?: string | null, nom?: string | null) {
+  if (nom) return `Résultats pour « ${nom} »`;
   const t = TRADES.find((x) => x.key === metier);
   const what = t ? t.plural : "Professionnels";
   const place = ville ? ville.charAt(0).toUpperCase() + ville.slice(1) : "";

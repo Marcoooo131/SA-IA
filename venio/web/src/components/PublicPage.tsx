@@ -46,7 +46,7 @@ export function PublicPage({ page }: { page: PublicPageData }) {
             ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} />
             : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
         </section>
-        <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} />
+        <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />
         </div>
 
         <aside className="space-y-6 text-sm">

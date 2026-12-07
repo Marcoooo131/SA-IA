@@ -65,3 +65,42 @@ async def test_qr_and_images(client_factory):
     assert "attachment" in (await anon.get(f"/api/public/{t['slug']}/qr.svg?download=1")).headers["content-disposition"]
     assert (await anon.get("/api/public/n-existe-pas/qr.svg")).status_code == 404
     assert (await anon.get(f"/api/public/{t['slug']}/logo")).status_code == 404
+
+
+async def test_nearby_by_postal_code_name_and_availability(client_factory):
+    a, b, far = client_factory(), client_factory(), client_factory()
+    ta = await signup(a, "coiffure", company="Coiffure Mercière")
+    tb = await signup(b, "coiffure", company="L'Atelier de Léa")
+    tf = await signup(far, "coiffure", company="Salon du Nord")
+    assert (await _profile(a, directory_listed=True, city="Lyon", postal_code="69002")).status_code == 200
+    assert (await _profile(b, directory_listed=True, city="Lyon", postal_code="69007")).status_code == 200
+    assert (await _profile(far, directory_listed=True, city="Lille", postal_code="59000")).status_code == 200
+    anon = client_factory()
+
+    res = (await anon.get("/api/directory/search?metier=coiffure&ville=69003")).json()["items"]
+    slugs = [i["slug"] for i in res]
+    assert ta["slug"] in slugs and tb["slug"] in slugs and tf["slug"] not in slugs
+    assert slugs.index(ta["slug"]) < slugs.index(tb["slug"])  # 69002 plus proche de 69003 que 69007
+    item = next(i for i in res if i["slug"] == ta["slug"])
+    assert item["next_slot"] and item["next_service"]  # horaires par défaut : un créneau dans les 14 jours
+
+    # Par nom de boutique (sans accents ni majuscules)
+    named = (await anon.get("/api/directory/search?nom=atelier de lea")).json()["items"]
+    assert [i["slug"] for i in named] == [tb["slug"]]
+    # Alternative depuis la page d'un pro : il n'apparaît pas lui-même.
+    alt = (await anon.get(f"/api/directory/search?metier=coiffure&ville=69002&exclure={ta['slug']}&dispo=7j")).json()["items"]
+    assert ta["slug"] not in [i["slug"] for i in alt] and tb["slug"] in [i["slug"] for i in alt]
+
+    # Sans aucun horaire : pas disponible, filtré par « dispo ».
+    for r in (await b.get("/api/settings/resources")).json():
+        assert (await b.put(f"/api/settings/resources/{r['id']}/availability", json={"rules": []})).status_code == 200
+    res = (await anon.get("/api/directory/search?metier=coiffure&ville=69007")).json()["items"]
+    assert next(i for i in res if i["slug"] == tb["slug"])["next_slot"] is None
+    res = (await anon.get("/api/directory/search?metier=coiffure&ville=69007&dispo=48h")).json()["items"]
+    assert tb["slug"] not in [i["slug"] for i in res]
+
+    # La page publique d'un membre de l'annuaire propose l'alternative ; pas celle d'un non-membre.
+    assert (await anon.get(f"/api/public/{ta['slug']}")).json()["directory"]["postal_code"] == "69002"
+    other = client_factory()
+    to = await signup(other, "coiffure")
+    assert (await anon.get(f"/api/public/{to['slug']}")).json()["directory"] is None
