@@ -14,7 +14,7 @@ const FAQ = [
   ["Le prix est-il par utilisateur ?", "Non : par entreprise. Aujourd'hui, l'espace est accessible à une personne ; l'accès pour vos collaborateurs n'est pas encore disponible."],
   ["Faut-il une carte bancaire pour l'essai ?", "Non. Si vous vous abonnez pendant l'essai, la carte est enregistrée et le premier prélèvement a lieu à la fin de l'essai."],
   ["Que se passe-t-il si je ne m'abonne pas à la fin de l'essai ?", "Votre page cesse d'accepter de nouvelles réservations, vos données restent consultables. Vous pouvez souscrire à tout moment pour la réactiver."],
-  ["Puis-je passer à l'annuel ou résilier ?", "Oui, à tout moment depuis votre espace. La résiliation prend effet à la fin de la période déjà payée, sans frais."],
+  ["Puis-je passer à l'annuel ou résilier ?", "Oui, depuis votre espace. L'annuel vous engage 12 mois avec 15 % de remise ; la formule mensuelle se résilie à tout moment. La résiliation prend effet à la fin de la période déjà payée, sans frais."],
   ["Combien coûtent les SMS ?", "100 SMS sont inclus chaque mois. Au-delà, des packs prépayés (100 SMS pour 10 € HT, 500 pour 40 € HT) : jamais de facturation surprise."],
   ["Les prix sont-ils TTC ?", "Non, ils sont indiqués hors taxes. La TVA applicable s'ajoute lors du paiement."],
 ];

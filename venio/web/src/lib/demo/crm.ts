@@ -50,7 +50,7 @@ function build(): Raw[] {
       const paying = alive && started && ms.getTime() + 30 * DAY > started.getTime();
       const b = alive ? Math.round((8 + rnd() * 30) * (activity || 0.4)) : 0;
       monthly.push({ month: ms.toISOString().slice(0, 10), bookings: b, sms: alive ? Math.round(b * (0.8 + rnd())) : 0,
-        emails: alive ? Math.round(b * 2.6) : 0, revenue_cents: paying ? (yearly ? (m % 12 === 0 ? 39000 : 0) : 3900) + (rnd() < 0.08 ? 1000 : 0) : 0 });
+        emails: alive ? Math.round(b * 2.6) : 0, revenue_cents: paying ? (yearly ? (m % 12 === 0 ? 39780 : 0) : 3900) + (rnd() < 0.08 ? 1000 : 0) : 0 });
     }
     const last = monthly.at(-1)!, prev = monthly.at(-2)!;
     const lastLogin = activity ? new Date(now - Math.round(rnd() * (activity < 0.6 ? 45 : 10)) * DAY) : new Date(now - 60 * DAY);

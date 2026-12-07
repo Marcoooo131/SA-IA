@@ -9,6 +9,7 @@ Les montants sont hors taxes (TVA à décider avant le passage en réel : Stripe
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import threading
 from typing import Any
 
@@ -52,13 +53,16 @@ def ensure_prices(plans: list[dict[str, Any]]) -> dict[str, str]:
         product = None
         for interval, cents in (("month", p["monthly_cents"]), ("year", p["yearly_cents"])):
             key = plan_lookup(p["code"], interval)
-            if key in out:
+            if key in out and existing[key].get("unit_amount") == cents:
                 continue
+            # Prix absent, ou montant changé en base : nouveau prix Stripe, qui reprend la clé (les abonnements
+            # déjà souscrits gardent leur ancien prix jusqu'à ce qu'ils changent d'offre).
             product = product or _product(f"Venio {p['name']}", f"plan_{p['code']}")
             out[key] = request("POST", "/prices", {
                 "product": product, "currency": CURRENCY, "unit_amount": cents, "lookup_key": key,
                 "recurring": {"interval": interval}, "tax_behavior": "exclusive",
                 "metadata": {"venio_plan": p["code"], "interval": interval},
+                **({"transfer_lookup_key": True} if key in out else {}),
             }, idempotency_key=f"venio-price-{key}-{cents}")["id"]
     for code, pack in PACKS.items():
         key = pack_lookup(code)
@@ -78,8 +82,11 @@ PORTAL_VERSION = "2"
 
 def ensure_portal(plans: list[dict[str, Any]], prices: dict[str, str]) -> str:
     """Configuration du portail client : factures, carte, passage mensuel / annuel, résiliation à échéance."""
+    # La configuration est liée aux prix : un nouveau prix (changement de tarif) donne une nouvelle configuration.
+    tag = PORTAL_VERSION + "-" + hashlib.sha1(",".join(sorted(prices[plan_lookup(p["code"], i)] for p in plans
+                                                             for i in ("month", "year"))).encode()).hexdigest()[:10]
     for c in request("GET", "/billing_portal/configurations", {"active": True, "limit": 100}).get("data", []):
-        if (c.get("metadata") or {}).get("venio") == PORTAL_VERSION:
+        if (c.get("metadata") or {}).get("venio") == tag:
             return c["id"]
     products: dict[str, list[str]] = {}
     for p in plans:
@@ -97,8 +104,8 @@ def ensure_portal(plans: list[dict[str, Any]], prices: dict[str, str]) -> str:
             "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "create_prorations",
                                     "products": [{"product": prod, "prices": ids} for prod, ids in products.items()]},
         },
-        "metadata": {"venio": PORTAL_VERSION},
-    }, idempotency_key=f"venio-portal-config-v{PORTAL_VERSION}")["id"]
+        "metadata": {"venio": tag},
+    }, idempotency_key=f"venio-portal-config-{tag}")["id"]
 
 
 _lock = threading.Lock()

@@ -119,7 +119,7 @@ export default function SubscriptionPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="offres" className="text-lg font-semibold">Choisir une offre</h2>
             <div role="radiogroup" aria-label="Période de facturation" className="inline-flex rounded-control border border-line bg-surface p-0.5 text-sm">
-              {([["month", "Mensuel"], ["year", "Annuel · 2 mois offerts"]] as const).map(([v, l]) => (
+              {([["month", "Mensuel"], ["year", "Annuel · −15 %"]] as const).map(([v, l]) => (
                 <button key={v} type="button" role="radio" aria-checked={interval === v} onClick={() => setInterval_(v)}
                   className={cx("rounded-[5px] px-3 py-1.5 font-medium transition-colors", interval === v ? "bg-ink text-white" : "text-ink-muted hover:text-ink")}>{l}</button>
               ))}

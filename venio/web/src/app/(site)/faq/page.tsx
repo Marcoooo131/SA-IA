@@ -23,7 +23,7 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     ["Les photos envoyées par les clients sont-elles protégées ?", "Elles sont accessibles uniquement à votre entreprise, et les images sont ré-encodées pour supprimer les métadonnées, dont la position GPS."],
   ] },
   { group: "Abonnement", items: [
-    ["Y a-t-il un engagement ?", "Non. Vous pouvez passer à l'annuel ou résilier à tout moment ; la résiliation prend effet à la fin de la période payée."],
+    ["Y a-t-il un engagement ?", "Pas avec la formule mensuelle : vous résiliez à tout moment, avec effet à la fin du mois payé. La formule annuelle vous engage 12 mois, en échange d'une remise de 15 % (397,80 € HT par an au lieu de 468 €)."],
     ["Que deviennent mes rendez-vous si mon abonnement s'arrête ?", "Les rendez-vous déjà confirmés sont maintenus, avec leurs rappels. Seules les nouvelles réservations sont suspendues."],
   ] },
 ];

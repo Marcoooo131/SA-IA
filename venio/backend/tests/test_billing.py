@@ -22,6 +22,7 @@ class FakeStripe:
         self.customers: dict[str, dict] = {}
         self.subscriptions: dict[str, dict] = {}
         self.prices = {f"venio_{p}_{i}": {"id": f"price_{p}_{i}", "lookup_key": f"venio_{p}_{i}", "product": f"prod_{p}",
+                                          "unit_amount": 3900 if i == "month" else 39780,
                                           "recurring": {"interval": i}} for p in ("unique",) for i in ("month", "year")}
         self.prices |= {f"venio_{c}": {"id": f"price_{c}", "lookup_key": f"venio_{c}", "product": f"prod_{c}"} for c in ("sms_100", "sms_500")}
         self.products: dict[str, dict] = {}
@@ -48,7 +49,7 @@ class FakeStripe:
             return self._resp(url, self.products[pid])
         if path == "/prices":
             key = params["lookup_key"]
-            assert key not in self.prices, f"prix en double : {key}"
+            assert key not in self.prices or params.get("transfer_lookup_key") in ("true", True), f"prix en double : {key}"
             self.prices[key] = {"id": f"price_new_{key}", "lookup_key": key, "product": params["product"],
                                 "unit_amount": int(params["unit_amount"]), "currency": params["currency"],
                                 **({"recurring": {"interval": params["recurring[interval]"]}} if "recurring[interval]" in params else {})}
@@ -186,8 +187,8 @@ async def test_billing_without_stripe_configured(client_factory):
     b = (await pro.get("/api/billing")).json()
     assert b["configured"] is False and b["test_mode"] is True
     assert b["access"]["state"] == "trial" and b["subscription"]["plan_code"] == "unique"
-    # Offre unique (24/11/2026) : 39 € / 390 € HT, 100 crédits SMS, aucune fonction non livrée annoncée.
-    assert [(p["code"], p["monthly_cents"], p["yearly_cents"]) for p in b["plans"]] == [("unique", 3900, 39000)]
+    # Offre unique : 39 € HT par mois, ou 397,80 € HT par an (remise de 15 % sur 12 mois), 100 crédits SMS, aucune fonction non livrée annoncée.
+    assert [(p["code"], p["monthly_cents"], p["yearly_cents"]) for p in b["plans"]] == [("unique", 3900, 39780)]
     ents = b["plans"][0]["entitlements"]
     assert ents["limit.sms_credits_per_month"] == 100 and ents["limit.members"] == 1
     assert "feature.messaging" not in ents and "limit.sms_per_month" not in ents
@@ -278,7 +279,8 @@ async def test_portal(client_factory, stripe):
     r = await pro.post("/api/billing/portal")
     assert r.status_code == 200 and r.json()["url"] == "https://billing.stripe.test/portal"
     portal_call = next(c for c in stripe.calls if c[1] == "/billing_portal/sessions")
-    assert portal_call[2]["configuration"] == "bpc_venio" and portal_call[2]["return_url"].endswith("/app/abonnement")
+    cfg = next(c for c in stripe.portals if c["id"] == portal_call[2]["configuration"])
+    assert cfg["metadata"]["venio"].startswith("2-") and portal_call[2]["return_url"].endswith("/app/abonnement")
 
 
 async def test_member_cannot_pay(client_factory, database, stripe):
@@ -334,7 +336,7 @@ async def test_catalog_created_automatically_once(client_factory, stripe):
     assert (await pro.post("/api/billing/checkout", json={"plan": "unique", "interval": "year"})).status_code == 200
     created = {k: v for k, v in stripe.prices.items()}
     assert set(created) == {f"venio_unique_{i}" for i in ("month", "year")} | {"venio_sms_100", "venio_sms_500"}
-    assert created["venio_unique_month"]["unit_amount"] == 3900 and created["venio_unique_year"]["unit_amount"] == 39000
+    assert created["venio_unique_month"]["unit_amount"] == 3900 and created["venio_unique_year"]["unit_amount"] == 39780
     assert created["venio_unique_year"]["recurring"] == {"interval": "year"} and "recurring" not in created["venio_sms_100"]
     assert len(stripe.products) == 3 and len(stripe.portals) == 1
     session = [c[2] for c in stripe.calls if c[1] == "/checkout/sessions"][-1]
@@ -347,3 +349,22 @@ async def test_catalog_created_automatically_once(client_factory, stripe):
     # Un abonnement payé avec ces prix est rattaché à la bonne offre grâce à la lookup key.
     from venio.billing.catalog import plan_from_lookup
     assert plan_from_lookup("venio_business_month") == "business" and plan_from_lookup("venio_sms_100") is None
+
+
+async def test_price_change_creates_new_stripe_price_and_portal(client_factory, stripe):
+    """Tarif modifié en base : nouveau prix Stripe (clé transférée) et nouvelle configuration du portail."""
+    from venio.billing import catalog
+    stripe.prices.clear()
+    stripe.portals.clear()
+    stripe.prices["venio_unique_year"] = {"id": "price_old_year", "lookup_key": "venio_unique_year", "product": "prod_old",
+                                          "unit_amount": 39000, "currency": "eur", "recurring": {"interval": "year"}}
+    catalog.reset_cache()
+    pro = client_factory()
+    await signup(pro)
+    assert (await pro.post("/api/billing/checkout", json={"plan": "unique", "interval": "year"})).status_code == 200
+    assert stripe.prices["venio_unique_year"]["unit_amount"] == 39780
+    created = [c[2] for c in stripe.calls if c[1] == "/prices" and c[0] == "POST" and c[2].get("lookup_key") == "venio_unique_year"]
+    assert created and created[-1].get("transfer_lookup_key") in ("true", True)
+    session = [c[2] for c in stripe.calls if c[1] == "/checkout/sessions"][-1]
+    assert session["line_items[0][price]"] == "price_new_venio_unique_year"
+    assert len(stripe.portals) == 1
