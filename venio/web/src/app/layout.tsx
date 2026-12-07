@@ -5,10 +5,22 @@ import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
 import { DEMO } from "@/lib/routes";
+import { SITE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { default: "Venio — Le secrétariat de vos rendez-vous, sans secrétaire", template: "%s · Venio" },
-  description: "Appel manqué sur le chantier ? Venio envoie le lien de réservation, prend le rendez-vous, le confirme et le rappelle. 39 € par mois.",
+  metadataBase: new URL(SITE),
+  title: { default: "Venio — Prise de rendez-vous en ligne pour artisans, coiffeurs et ongleries", template: "%s · Venio" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "./" },
+  openGraph: {
+    type: "website", locale: "fr_FR", siteName: SITE_NAME, url: "./",
+    title: "Venio — Le secrétariat de vos rendez-vous, sans secrétaire",
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Venio, la prise de rendez-vous en ligne pour les indépendants" }],
+  },
+  twitter: { card: "summary_large_image", title: "Venio — Le secrétariat de vos rendez-vous", description: SITE_DESCRIPTION, images: ["/og.jpg"] },
+  formatDetection: { telephone: false },
   appleWebApp: { capable: true, title: "Venio", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };

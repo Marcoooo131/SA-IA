@@ -193,7 +193,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
     }
   }
 
-  if (booting) return <div className="flex justify-center py-16 text-ink-muted"><Spinner /></div>;
+  if (booting) return <div className="flex min-h-[36rem] justify-center pt-16 text-ink-muted" aria-busy="true"><Spinner /></div>;
   if (!definition || !state) return <Alert>{error || "Le parcours de réservation est indisponible."}</Alert>;
 
   const progress = phase === "questions" ? Math.min(state.progress, 95) * 0.7

@@ -10,7 +10,17 @@ const clean = (v?: string) => (v ?? "").slice(0, 80).trim();
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const q = await searchParams;
   const title = directoryTitle(clean(q.metier), clean(q.ville), clean(q.nom));
-  return { title: `${title} — réservez en ligne | Venio`, description: `${title} : consultez les prestations et les prix, puis réservez votre rendez-vous en ligne.` };
+  const canon = new URLSearchParams();
+  if (clean(q.metier)) canon.set("metier", clean(q.metier));
+  if (clean(q.ville)) canon.set("ville", clean(q.ville));
+  // Les recherches par nom, disponibilité, exclusion ou page suivante ne sont pas indexées (contenu dupliqué).
+  const variant = Boolean(clean(q.nom) || q.dispo || q.exclure || (q.page && q.page !== "1"));
+  return {
+    title: { absolute: `${title} — réservez en ligne · Venio` },
+    description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
+    alternates: { canonical: `/trouver${canon.size ? `?${canon}` : ""}` },
+    robots: variant ? { index: false, follow: true } : undefined,
+  };
 }
 
 export default async function DirectoryPage({ searchParams }: Props) {

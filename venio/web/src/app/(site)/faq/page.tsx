@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { PageHero } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = { title: "Questions fréquentes", description: "Fonctionnement, appels manqués, SMS, données personnelles, abonnement : les réponses aux questions fréquentes sur Venio." };
@@ -30,6 +31,8 @@ const FAQ: { group: string; items: [string, string][] }[] = [
 export default function FaqPage() {
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage",
+        mainEntity: FAQ.flatMap((g) => g.items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } }))) }} />
       <PageHero eyebrow="FAQ" title="Questions fréquentes" />
       <div className="mx-auto max-w-3xl px-5 pb-24">
         {FAQ.map((g) => (

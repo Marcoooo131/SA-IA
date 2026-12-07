@@ -116,6 +116,15 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
           </div>
           <Link href="/inscription" className={buttonClass("primary", "md", "mt-4 md:mt-0")}>Créer ma page</Link>
         </section>
+        <details className="mt-6 text-sm text-ink-muted">
+          <summary className="cursor-pointer font-medium text-ink">Comment les résultats sont-ils classés ?</summary>
+          <p className="mt-2 max-w-3xl">
+            Selon vos critères (métier, lieu, nom, disponibilité), puis par proximité (même code postal d&apos;abord, puis les
+            plus proches dans le même département), les fiches complètes avant les autres, puis par ancienneté. Aucun
+            classement n&apos;est payant. Les professionnels présents ont choisi d&apos;apparaître dans l&apos;annuaire ; le
+            rendez-vous est pris directement avec eux. <Link className="underline" href="/legal/cgu">Conditions d&apos;utilisation</Link>
+          </p>
+        </details>
       </main>
     </div>
   );

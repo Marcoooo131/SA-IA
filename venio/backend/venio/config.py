@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_days: int = 30
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Clé partagée avec le site (proxy Next.js) pour lui faire confiance sur l'adresse du visiteur.
+    proxy_key: str = ""
 
     # Notifications : "log" (enregistrées et visibles, non envoyées), "smtp" ou "brevo" (API web, HTTPS).
     email_provider: str = "log"

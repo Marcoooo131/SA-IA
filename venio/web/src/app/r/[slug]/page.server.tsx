@@ -1,17 +1,68 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublicPage } from "@/components/PublicPage";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { TRADES } from "@/lib/directory";
 import { getPublicPage } from "@/lib/server";
+import { SITE } from "@/lib/site";
+import type { PublicPageData } from "@/lib/public";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// Image déposée (data URL) servie par l'API ; adresse https:// externe reprise telle quelle.
+const imageUrl = (page: PublicPageData, kind: "logo" | "cover") => {
+  const v = (kind === "logo" ? page.branding.logo_url : page.branding.cover_url) ?? "";
+  return v.startsWith("https://") ? v : `${SITE}/api/public/${encodeURIComponent(page.slug)}/${kind}`;
+};
+
+const indexable = (page: PublicPageData) => Boolean(page.directory?.listed);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await getPublicPage((await params).slug);
-  return page ? { title: `Prendre rendez-vous — ${page.name}`, description: page.profile.tagline || `Réservez en ligne avec ${page.name}.` } : {};
+  if (!page) return { title: "Page introuvable", robots: { index: false, follow: false } };
+  const where = page.directory?.city ? ` à ${page.directory.city}` : "";
+  const trade = TRADES.find((t) => t.key === page.vertical)?.label;
+  const description = (page.profile.tagline || page.profile.description ||
+    `${page.name}${trade ? `, ${trade.toLowerCase()}` : ""}${where} : prestations, prix et réservation en ligne.`).slice(0, 160);
+  const path = `/r/${encodeURIComponent(page.slug)}`;
+  const kind = page.branding.cover_url ? "cover" : page.branding.logo_url ? "logo" : null;
+  return {
+    title: { absolute: `${page.name}${where} — prendre rendez-vous en ligne` },
+    description,
+    alternates: { canonical: path },
+    // Seules les entreprises qui ont choisi d'apparaître dans l'annuaire sont indexées par les moteurs de recherche.
+    robots: indexable(page) ? undefined : { index: false, follow: false },
+    openGraph: { type: "website", url: path, title: `${page.name} — prendre rendez-vous`, description,
+      ...(kind ? { images: [{ url: imageUrl(page, kind) }] } : {}) },
+  };
+}
+
+function businessJsonLd(page: PublicPageData) {
+  const type = page.vertical === "coiffure" ? "HairSalon" : page.vertical === "ongles" ? "NailSalon" : "LocalBusiness";
+  const url = `${SITE}/r/${encodeURIComponent(page.slug)}`;
+  return {
+    "@context": "https://schema.org", "@type": type, name: page.name, url,
+    ...(page.profile.description || page.profile.tagline ? { description: page.profile.description || page.profile.tagline } : {}),
+    ...(page.profile.phone ? { telephone: page.profile.phone } : {}),
+    ...(page.branding.logo_url ? { image: imageUrl(page, "logo") } : {}),
+    ...(page.directory?.city ? { address: { "@type": "PostalAddress", addressLocality: page.directory.city,
+      ...(page.directory.postal_code ? { postalCode: page.directory.postal_code } : {}),
+      ...(page.profile.address ? { streetAddress: page.profile.address } : {}), addressCountry: "FR" } } : {}),
+    ...(page.services.length ? { hasOfferCatalog: { "@type": "OfferCatalog", name: "Prestations",
+      itemListElement: page.services.slice(0, 30).map((s) => ({ "@type": "Offer",
+        itemOffered: { "@type": "Service", name: s.name, ...(s.description ? { description: s.description } : {}) },
+        ...(page.branding.show_prices !== false && s.price_cents != null ? { price: (s.price_cents / 100).toFixed(2), priceCurrency: "EUR" } : {}) })) } } : {}),
+    potentialAction: { "@type": "ReserveAction", target: url },
+  };
 }
 
 export default async function PublicBookingPage({ params }: Props) {
   const page = await getPublicPage((await params).slug);
   if (!page) notFound();
-  return <PublicPage page={page} />;
+  return (
+    <>
+      {indexable(page) && <JsonLd data={businessJsonLd(page)} />}
+      <PublicPage page={page} />
+    </>
+  );
 }

@@ -301,6 +301,8 @@ async def download(file_id: UUID, auth: Auth = Depends(current_auth)) -> Respons
     safe_name = "".join(ch for ch in f["original_name"] if ch.isalnum() or ch in "._- ") or "fichier"
     return Response(content=data, media_type=f["mime_type"], headers={
         "Content-Disposition": f'inline; filename="{safe_name}"', "X-Content-Type-Options": "nosniff",
+        # Fichier déposé par un visiteur : affiché dans un contexte isolé, sans script ni accès à la session.
+        "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'",
         "Cache-Control": "private, max-age=300"})
 
 

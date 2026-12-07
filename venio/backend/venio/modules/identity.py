@@ -11,7 +11,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import COOKIE, Auth, current_auth
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
-from ..ratelimit import limit
+from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
 from . import account_mail
 from .provisioning import create_tenant
@@ -134,6 +134,9 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
 
 @router.post("/login", dependencies=[Depends(limit("login", 10, 300))])
 async def login(body: LoginIn, response: Response) -> dict:
+    # En plus de la limite par adresse : par compte visé (essais répartis sur de nombreuses adresses) et globale.
+    hit(f"login_account:{body.email.lower()}", 20, 900)
+    hit("login_all", 600, 60)
     async with tx() as conn:
         user = await fetch_one(conn, "SELECT id, password_hash FROM app_user WHERE email = :e", e=body.email)
     # Vérification systématique (même sans compte) pour ne pas révéler l'existence d'un email par le temps de réponse.

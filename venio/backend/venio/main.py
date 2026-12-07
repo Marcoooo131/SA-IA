@@ -2,8 +2,11 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
+from urllib.parse import urlsplit
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine
@@ -32,12 +35,28 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # Documentation interactive : jamais en production (elle cartographie toute l'API pour un attaquant).
+    docs = settings.environment != "production"
     app = FastAPI(title="Venio API", version="0.1.0", lifespan=lifespan,
-                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+                  docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-Resume-Token"],
     )
+
+    trusted_hosts = {urlsplit(o).netloc for o in [*settings.cors_origins, settings.public_base_url] if o}
+
+    @app.middleware("http")
+    async def same_origin_writes(request: Request, call_next):
+        """Protection CSRF en plus des cookies SameSite : une écriture envoyée depuis un autre site est refusée.
+        Les webhooks (Stripe, téléphonie) n'envoient pas d'en-tête Origin et ne sont pas concernés."""
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            site = request.headers.get("sec-fetch-site", "")
+            origin = request.headers.get("origin")
+            hosts = trusted_hosts | {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")}
+            if site == "cross-site" or (origin and origin != "null" and urlsplit(origin).netloc not in hosts) or origin == "null":
+                return JSONResponse({"detail": {"code": "cross_site", "message": "Requête refusée (origine étrangère)."}}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

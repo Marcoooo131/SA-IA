@@ -69,6 +69,10 @@ async def _next_slot(conn, tenant: dict[str, Any]) -> tuple[str | None, str | No
     return None, None
 
 
+def _plain(value: str | None) -> str:
+    return re.sub(r"[%_\\]", " ", value or "").strip()
+
+
 @router.get("/search", dependencies=[Depends(limit("directory", 120, 60))])
 async def search(metier: str | None = Query(default=None, max_length=40), ville: str | None = Query(default=None, max_length=80),
                  nom: str | None = Query(default=None, max_length=80), exclure: str | None = Query(default=None, max_length=60),
@@ -76,8 +80,9 @@ async def search(metier: str | None = Query(default=None, max_length=40), ville:
     vertical = metier if metier in TEMPLATES else None
     if metier and not vertical:
         raise api_error(422, "unknown_trade", "Métier inconnu.")
-    place = (ville or "").strip() or None
-    query = (nom or "").strip() or None
+    # Les jokers SQL (%, _) et l'échappement ne sont pas des critères de recherche : retirés.
+    place = _plain(ville) or None
+    query = _plain(nom) or None
     # Une ligne de plus que la page pour savoir s'il y a une suite.
     async with tx() as conn:
         rows = await fetch_all(conn, "SELECT * FROM directory_find(:v, :p, :q, :x, :l, :o)",
@@ -103,6 +108,20 @@ async def places(metier: str | None = Query(default=None, max_length=40)) -> lis
         rows = await fetch_all(conn, "SELECT * FROM directory_places(:v)", v=vertical)
     return [{"vertical": r["vertical"], "trade": TRADES.get(r["vertical"], "Autre activité"), "city": r["city"], "count": r["n"]}
             for r in rows]
+
+
+@router.get("/sitemap", dependencies=[Depends(limit("directory", 30, 60))])
+async def sitemap() -> dict:
+    """Pages publiques des entreprises inscrites à l'annuaire, et couples métier/ville, pour le plan du site."""
+    slugs: list[str] = []
+    async with tx() as conn:
+        for page in range(20):
+            rows = await fetch_all(conn, "SELECT slug FROM directory_find(NULL, NULL, NULL, NULL, 50, :o)", o=page * 50)
+            slugs += [r["slug"] for r in rows]
+            if len(rows) < 50:
+                break
+        places = await fetch_all(conn, "SELECT * FROM directory_places(NULL)")
+    return {"pros": slugs, "places": [{"vertical": r["vertical"], "city": r["city"]} for r in places if r["city"]]}
 
 
 async def _image(slug: str, key: str) -> Response:

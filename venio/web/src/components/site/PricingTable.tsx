@@ -30,7 +30,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
     <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
       <div className="flex flex-col rounded-frame border border-ink bg-surface p-7 shadow-float md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-xl font-semibold text-ink">{p.name}</h3>
+          <h2 className="text-xl font-semibold text-ink">{p.name}</h2>
           <div role="radiogroup" aria-label="Période de facturation" className="inline-flex rounded-control border border-line bg-paper p-0.5 text-sm">
             {([["month", "Mensuel"], ["year", "Annuel · 2 mois offerts"]] as const).map(([v, l]) => (
               <button key={v} type="button" role="radio" aria-checked={interval === v} onClick={() => setInterval_(v)}
@@ -51,13 +51,13 @@ export function PricingTable({ data }: { data: PublicPlans }) {
 
       <div className="space-y-6">
         <div className="rounded-frame border border-line bg-surface p-7">
-          <h3 className="font-semibold text-ink">Besoin de plus de SMS ?</h3>
+          <h2 className="font-semibold text-ink">Besoin de plus de SMS ?</h2>
           <p className="mt-2 text-sm text-ink-muted">Au-delà des SMS inclus, des packs prépayés, sans date d&apos;expiration. Jamais de dépassement facturé par surprise : sans crédit, les appels restent enregistrés mais aucun SMS ne part.</p>
           <ul className="mt-3 space-y-1 text-sm">{data.packs.map((k) => <li key={k.code} className="tabular">{k.credits} SMS · <span className="font-medium">{euros(k.cents)} HT</span></li>)}</ul>
           <p className="mt-3 text-xs text-ink-subtle">1 crédit = 1 SMS de 160 caractères. Nos modèles de message tiennent en un seul SMS.</p>
         </div>
         <div className="rounded-frame border border-line bg-surface p-7">
-          <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-ink">Ce qui arrive ensuite</h3><Badge tone="neutral">Pas encore disponible</Badge></div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-ink">Ce qui arrive ensuite</h2><Badge tone="neutral">Pas encore disponible</Badge></div>
           <p className="mt-2 text-sm text-ink-muted">Accès pour vos collaborateurs, rappels par SMS, messagerie avec vos clients. Ils ne sont pas inclus aujourd&apos;hui : nous l&apos;annoncerons quand ils le seront.</p>
         </div>
       </div>

@@ -36,3 +36,13 @@ export async function searchDirectory(query: import("./directory").DirectoryQuer
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }
+
+export async function getSitemapEntries(): Promise<{ pros: string[]; places: { vertical: string; city: string }[] }> {
+  try {
+    const res = await fetch(`${API_URL}/api/directory/sitemap`, { next: { revalidate: 3600 } });
+    if (res.ok) return await res.json();
+  } catch {
+    // API injoignable pendant la construction : plan du site limité aux pages fixes.
+  }
+  return { pros: [], places: [] };
+}

@@ -70,6 +70,18 @@ body {
   /* Le fil se dessine une seule fois, jamais en boucle. */
   .draw-thread { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-thread 900ms var(--ease-out-soft) forwards; }
   @keyframes draw-thread { to { stroke-dashoffset: 0; } }
+
+  /* Vitrine : apparition au défilement (classe posée par <Reveal>, le contenu reste visible sans JavaScript). */
+  .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out-soft), transform 700ms var(--ease-out-soft); }
+  .reveal-ready.reveal-in { opacity: 1; transform: none; }
+  /* Mot qui change dans le titre. */
+  .word-swap { animation: word-swap 450ms var(--ease-out-soft); }
+  @keyframes word-swap { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+  /* Notifications du héros : arrivent l'une après l'autre, comme dans la pub. */
+  .notif { opacity: 0; animation: notif-in 600ms var(--ease-out-soft) forwards; }
+  @keyframes notif-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .pulse-ring { animation: pulse-ring 2.4s ease-out infinite; }
+  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-signal) 55%, transparent); } 80%, 100% { box-shadow: 0 0 0 14px transparent; } }
 }
 
 :focus-visible { outline: 2px solid var(--color-signal-strong); outline-offset: 2px; }

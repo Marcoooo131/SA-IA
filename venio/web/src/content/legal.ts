@@ -1,5 +1,5 @@
 // Pages légales — version « palier 0 » (micro-entreprise, offre unique), rédigée le 24/11/2026 à partir du
-// fonctionnement réel du produit et des modèles officiels (clauses de sous-traitance de la Commission européenne,
+// fonctionnement réel du produit (mise à jour le 07/12/2026 : page de réservation, annuaire, demandes SAV) et des modèles officiels (clauses de sous-traitance de la Commission européenne,
 // guides de la CNIL). Relecture par un avocat prévue au palier 2 (voir plateforme-rdv/09).
 // Règle : rien n'est inventé. Ce qui dépend de l'entreprise (identité, adresses, numéros) reste entre crochets
 // « [À compléter : …] » et est surligné à l'écran tant qu'il n'est pas renseigné.
@@ -7,7 +7,7 @@ export type LegalDoc = { slug: string; title: string; version: string; sections:
 
 const TBD = (what: string) => `[À compléter : ${what}]`;
 const BRAND = "Venio";   // nom commercial provisoire (décision D1 en cours : « Vecall » envisagé)
-const VERSION = "24 novembre 2026";
+const VERSION = "7 décembre 2026";
 const PROVIDER = `${TBD("prénom et nom")}, entrepreneur individuel (EI), exerçant sous le nom commercial ${BRAND}`;
 const CONTACT = TBD("adresse email de contact");
 
@@ -21,11 +21,14 @@ export const LEGAL_DOCS: LegalDoc[] = [
         `TVA : ${TBD("« TVA non applicable, art. 293 B du CGI » en cas de franchise en base, sinon numéro de TVA intracommunautaire")}.`,
         `Directeur de la publication : ${TBD("prénom et nom")}. Contact : ${CONTACT}.` ] },
       { title: "Hébergement", paragraphs: [
-        `Site internet : Netlify, Inc. ${TBD("adresse du siège")}.`,
-        `Application (API) : Render Services, Inc., serveurs situés à Francfort (Allemagne). ${TBD("adresse du siège")}.`,
+        `Site internet et application : Render Services, Inc., serveurs situés à Francfort (Allemagne). ${TBD("adresse du siège")}.`,
+        `Version de démonstration statique : Netlify, Inc. ${TBD("adresse du siège")}.`,
         `Base de données et fichiers : Supabase, Inc., serveurs situés à Paris (France). ${TBD("adresse du siège")}.` ] },
       { title: "Propriété intellectuelle", paragraphs: [
-        `Les textes, éléments graphiques, le logo et le logiciel ${BRAND} sont protégés par le droit d'auteur. Toute reproduction ou réutilisation sans autorisation écrite est interdite.` ] },
+        `Les textes, éléments graphiques, vidéos, le logo et le logiciel ${BRAND} sont protégés par le droit d'auteur. Toute reproduction ou réutilisation sans autorisation écrite est interdite.`,
+        "Les noms, logos, photos et descriptions affichés sur les pages de réservation et dans l'annuaire appartiennent aux entreprises qui les publient, sous leur responsabilité." ] },
+      { title: "Signaler un contenu", paragraphs: [
+        `Pour signaler un contenu illicite publié sur une page de réservation ou dans l'annuaire, écrivez à ${CONTACT} en indiquant l'adresse de la page, le contenu en cause et la raison du signalement. Le signalement est examiné rapidement et le contenu manifestement illicite est retiré.` ] },
     ],
   },
   {
@@ -110,7 +113,18 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Les photos envoyées sont ré-encodées pour supprimer leurs métadonnées, dont la position GPS." ] },
       { title: "5. SMS après appel manqué", paragraphs: [
         "Lorsque la fonction est activée par l'entreprise, la personne dont l'appel n'a pas abouti peut recevoir un SMS unique contenant le lien de réservation de l'entreprise. Des règles limitent les envois : jamais vers un numéro masqué ou fixe, jamais la nuit, au plus un SMS pour des appels rapprochés et trois par numéro sur 30 jours. Une demande d'opposition (STOP) met fin aux envois vers ce numéro." ] },
-      { title: "6. Disponibilité", paragraphs: [
+      { title: "6. Page de réservation de l'entreprise", paragraphs: [
+        "Chaque entreprise cliente dispose d'une page publique (adresse /r/…) qu'elle personnalise : nom, logo, photo, description, prestations, prix, horaires, coordonnées. Elle est seule responsable de ces contenus, de leur exactitude (notamment des prix affichés, exprimés toutes taxes comprises pour les particuliers) et du respect des droits des tiers (droit à l'image, droit d'auteur, marques).",
+        "Une adresse et un QR code permettent de partager la page. Tant que l'entreprise n'a pas choisi d'apparaître dans l'annuaire, sa page n'est pas proposée aux moteurs de recherche." ] },
+      { title: "7. Annuaire des professionnels", paragraphs: [
+        "L'inscription à l'annuaire est facultative, gratuite et réversible à tout moment depuis « Ma page ». Une entreprise inscrite y apparaît avec son nom, son métier, sa ville et son code postal, son logo et sa photo, sa phrase d'accroche, le nombre de prestations, le prix le plus bas (si elle affiche ses prix) et son prochain créneau libre. Sa page devient alors visible des moteurs de recherche.",
+        "Critères de classement (article L111-7 du Code de la consommation) : les résultats sont filtrés selon le métier, le lieu, le nom et la disponibilité demandés par le visiteur, puis classés par proximité (même code postal d'abord, puis codes postaux les plus proches dans le même département), puis en faisant passer les fiches complètes (avec logo) avant les autres, puis par ancienneté d'inscription. Aucun classement n'est payant ni influencé par une rémunération, un lien capitalistique ou contractuel particulier : toutes les entreprises clientes sont traitées de la même façon.",
+        "Depuis la page d'une entreprise inscrite, le visiteur qui ne trouve pas de créneau peut afficher d'autres professionnels du même métier à proximité. Cette fonction n'est proposée que sur les pages des entreprises inscrites à l'annuaire, qui l'acceptent en s'y inscrivant.",
+        "Venio n'intervient pas dans la relation entre le particulier et le professionnel : le contrat de prestation est conclu directement entre eux. Venio ne vérifie pas les qualifications des professionnels, qui restent responsables de leurs prestations." ] },
+      { title: "8. Demandes, réclamations et SAV", paragraphs: [
+        "Depuis la page d'une entreprise, un visiteur peut lui adresser une question, une réclamation ou une demande de service après-vente. Le message est transmis à la seule entreprise concernée, qui y répond directement ; Venio ne traite pas ces demandes pour son compte.",
+        "Un visiteur qui a perdu son lien de gestion peut le demander de nouveau en indiquant son adresse email : le lien est envoyé uniquement à l'adresse enregistrée lors de la réservation, et la réponse affichée est la même que l'adresse soit connue ou non." ] },
+      { title: "9. Disponibilité", paragraphs: [
         "Les conditions de disponibilité et d'assistance sont celles des conditions générales de vente (article 11)." ] },
     ],
   },
@@ -123,6 +137,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { title: "2. Données traitées, finalités et bases légales", paragraphs: [
         "Comptes clients : nom, email, mot de passe chiffré (jamais lisible), entreprise, abonnement. Finalités : fournir le Service, facturer, assister, sécuriser. Base légale : exécution du contrat ; obligations légales pour la facturation.",
         "Prospects (pour le compte des entreprises) : prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau choisi ; pour un appel manqué : numéro appelant, date, SMS envoyé, ouverture du lien. Finalités : organiser le rendez-vous demandé, le confirmer et le rappeler, permettre à l'entreprise de le préparer.",
+        "Demandes, réclamations et SAV envoyées depuis une page (pour le compte de l'entreprise) : type de demande, nom, email et/ou téléphone, message. Finalité : permettre à l'entreprise d'y répondre. Base légale (pour l'entreprise) : mesures précontractuelles ou exécution du contrat, ou intérêt légitime à traiter les réclamations.",
+        "Annuaire et pages publiques (Venio responsable) : informations professionnelles que l'entreprise choisit de publier (nom, métier, ville, code postal, logo, photo, description, prestations, prix, prochain créneau). Finalité : permettre aux particuliers de trouver un professionnel et de réserver. Base légale : exécution du contrat et choix de l'entreprise (inscription facultative, retrait à tout moment). Si l'entreprise est une personne physique (entrepreneur individuel), seules les informations qu'elle a elle-même saisies sont publiées.",
+        "Sécurité et prévention des abus (Venio responsable) : adresse IP et compte visé, conservés uniquement en mémoire pendant quelques minutes à une heure pour limiter les tentatives répétées (connexion, formulaires) ; journaux techniques de l'hébergeur, conservés pour une courte durée. Base légale : intérêt légitime à protéger le Service et ses utilisateurs.",
         "Statistiques : uniquement agrégées par entreprise (nombre de demandes, taux de conversion). Aucune donnée n'est revendue, utilisée à des fins publicitaires, ni utilisée pour entraîner un modèle d'intelligence artificielle." ] },
       { title: "3. Destinataires et sous-traitants", paragraphs: [
         "Les données ne sont accessibles qu'à l'entreprise concernée et, si nécessaire, au Prestataire pour assurer le Service ou l'assistance.",
@@ -130,10 +147,10 @@ export const LEGAL_DOCS: LegalDoc[] = [
         `Plusieurs de ces sociétés ont leur siège aux États-Unis. Garanties encadrant un éventuel transfert : ${TBD("à vérifier pour chaque prestataire (Data Privacy Framework ou clauses contractuelles types)")}.` ] },
       { title: "4. Durées de conservation", paragraphs: [
         "Comptes clients : pendant le contrat, puis 3 ans (prescription). Factures : 10 ans (obligation comptable), chez le prestataire de paiement.",
-        "Données des prospects : selon les instructions de l'entreprise, et au plus 3 ans après le dernier contact. Journaux d'appels et de SMS : 12 mois. Espaces de démonstration : supprimés automatiquement sous 2 heures.",
+        "Données des prospects : selon les instructions de l'entreprise, et au plus 3 ans après le dernier contact. Demandes, réclamations et SAV : 3 ans après leur envoi, puis effacement automatique (l'entreprise peut les supprimer plus tôt). Journaux d'appels et de SMS : 12 mois. Fiche d'annuaire : jusqu'au retrait de l'inscription ou la fin du contrat. Espaces de démonstration : supprimés automatiquement sous 2 heures.",
         "Jetons de connexion et de réinitialisation : quelques minutes à 30 jours selon leur usage. Copies de sauvegarde, lorsqu'il en existe : effacées selon leur cycle de rotation." ] },
       { title: "5. Sécurité", paragraphs: [
-        "Connexions chiffrées (HTTPS), mots de passe chiffrés avec l'algorithme Argon2, cloisonnement strict des données de chaque entreprise au niveau de la base de données, accès aux fichiers réservé à l'entreprise concernée, suppression des métadonnées des photos." ] },
+        "Connexions chiffrées (HTTPS, HSTS), mots de passe chiffrés avec l'algorithme Argon2, cloisonnement strict des données de chaque entreprise au niveau de la base de données, accès aux fichiers réservé à l'entreprise concernée et affichés dans un contexte isolé, suppression des métadonnées des photos, limitation des tentatives par adresse et par compte, refus des requêtes envoyées depuis un autre site (protection CSRF), politique de sécurité du contenu (CSP). Un test d'intrusion interne est réalisé à chaque évolution importante." ] },
       { title: "6. Vos droits", paragraphs: [
         `Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité. Écrivez à ${CONTACT} ; une réponse vous est apportée dans un délai d'un mois.`,
         "Vous pouvez introduire une réclamation auprès de la CNIL (www.cnil.fr)." ] },
@@ -145,8 +162,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { title: "1. Objet", paragraphs: [
         "Le présent contrat, annexé aux CGV, définit les conditions dans lesquelles le Prestataire (le « Sous-traitant ») traite des données personnelles pour le compte du Client (le « Responsable du traitement »), conformément à l'article 28 du règlement (UE) 2016/679 (RGPD). Il s'inspire des clauses contractuelles types adoptées par la Commission européenne (décision 2021/915)." ] },
       { title: "2. Description du traitement", paragraphs: [
-        "Nature et finalité : hébergement et fonctionnement du Service de prise de rendez-vous et de récupération des appels manqués (collecte des demandes, proposition de créneaux, notifications, SMS après appel manqué, statistiques).",
-        "Personnes concernées : prospects et clients du Responsable du traitement, personnes l'ayant appelé. Données : identité, coordonnées, adresse, réponses aux questions, photos, numéro de téléphone, informations sur les rendez-vous, appels et messages.",
+        "Nature et finalité : hébergement et fonctionnement du Service de prise de rendez-vous et de récupération des appels manqués (collecte des demandes, proposition de créneaux, notifications, report et annulation, renvoi du lien de gestion, SMS après appel manqué, réception des questions, réclamations et demandes de SAV, statistiques).",
+        "Personnes concernées : prospects et clients du Responsable du traitement, personnes l'ayant appelé ou lui ayant écrit depuis sa page. Données : identité, coordonnées, adresse, réponses aux questions, photos, numéro de téléphone, informations sur les rendez-vous, appels et messages.",
         "Durée : celle du contrat, puis jusqu'à la suppression ou la restitution des données (article 8)." ] },
       { title: "3. Instructions", paragraphs: [
         "Le Sous-traitant ne traite les données que sur instruction documentée du Responsable du traitement : le contrat, la configuration de son espace et ses demandes écrites. Il l'informe s'il estime qu'une instruction est contraire à la réglementation." ] },
@@ -173,6 +190,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     sections: [
       { title: "Ce que nous déposons", paragraphs: [
         "Un seul cookie, strictement nécessaire : le cookie de session de l'espace entreprise (« venio_session »), déposé à la connexion pour vous garder connecté. Il ne sert à aucun suivi.",
+        "L'annuaire, les pages de réservation et le site ne déposent aucun cookie. Les vidéos de présentation sont hébergées par nos soins (aucun lecteur tiers de type YouTube).",
         "Sur les pages de réservation, la progression du parcours est conservée dans le stockage local de votre navigateur pour vous permettre de reprendre plus tard ; elle n'est pas transmise à des tiers." ] },
       { title: "Ce que nous ne déposons pas", paragraphs: [
         "Aucun cookie publicitaire, aucun outil de mesure d'audience déposant des cookies. C'est pourquoi aucun bandeau de consentement n'est affiché. Si cela change, ce bandeau sera ajouté avant tout dépôt." ] },
