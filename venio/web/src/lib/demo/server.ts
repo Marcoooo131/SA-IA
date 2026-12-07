@@ -21,7 +21,7 @@ type Booking = { id: string; session_id: string | null; case_file_id: string | n
   location: unknown; token: string; events: { at: number; actor: string; action: string }[] };
 type Tenant = {
   id: string; slug: string; name: string; vertical: string; timezone: string; holidays_country: string | null;
-  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number };
+  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean };
   notification_email: string; trial_ends_at: number; owner_id: string;
   resources: { id: string; name: string; is_active: boolean; rules: Rule[] }[];
   services: Service[];
@@ -486,7 +486,7 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   const pub = published(t);
   track(t, "page_view");
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
-    directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null } : null,
+    directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null, alternatives: !!t.settings.show_alternatives } : null,
     accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic)
       .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });

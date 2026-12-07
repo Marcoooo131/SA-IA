@@ -9,6 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Venio — rendez-vous et appels manqués",
     short_name: "Venio",
     description: "Vos demandes, votre agenda et vos appels manqués.",
+    id: "/app",
     start_url: "/app",
     scope: "/",
     display: "standalone",

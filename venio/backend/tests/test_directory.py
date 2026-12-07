@@ -100,7 +100,12 @@ async def test_nearby_by_postal_code_name_and_availability(client_factory):
     assert tb["slug"] not in [i["slug"] for i in res]
 
     # La page publique d'un membre de l'annuaire propose l'alternative ; pas celle d'un non-membre.
-    assert (await anon.get(f"/api/public/{ta['slug']}")).json()["directory"]["postal_code"] == "69002"
+    page = (await anon.get(f"/api/public/{ta['slug']}")).json()
+    assert page["directory"]["postal_code"] == "69002"
+    assert page["directory"]["alternatives"] is False  # « autres pros à proximité » : désactivé tant que le pro ne l'active pas
+    settings = (await a.get("/api/settings/profile")).json()["settings"]
+    assert (await _profile(a, settings={**settings, "show_alternatives": True})).status_code == 200
+    assert (await anon.get(f"/api/public/{ta['slug']}")).json()["directory"]["alternatives"] is True
     other = client_factory()
     to = await signup(other, "coiffure")
     assert (await anon.get(f"/api/public/{to['slug']}")).json()["directory"] is None

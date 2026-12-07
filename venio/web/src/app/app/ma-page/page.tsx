@@ -13,7 +13,7 @@ type Profile = {
   name: string; slug: string; vertical: string; notification_email: string; timezone: string; holidays_country: string | null;
   branding: { primary_color: string; accent_color: string; logo_url: string | null; cover_url: string | null; show_prices: boolean };
   public_profile: { tagline: string; description: string; phone: string; email: string; address: string; service_area: string; opening_hours: string; reassurance: string[] };
-  settings: Record<string, unknown> & { postal_prefixes: string[]; cancel_notice_min: number };
+  settings: Record<string, unknown> & { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean };
   directory_listed: boolean; city: string | null; postal_code: string | null;
 };
 type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
@@ -206,6 +206,12 @@ export default function MyPage() {
                 <Switch checked={p.directory_listed} disabled={busy}
                   onChange={(v) => saveProfile(undefined, { directory_listed: v })}
                   label="Apparaître dans l'annuaire" description={p.city ? `Ville : ${p.city}${p.postal_code ? ` (${p.postal_code})` : ""}` : "Renseignez d'abord votre ville à l'étape « Infos pratiques »."} />
+                {p.directory_listed && (
+                  <Switch checked={!!p.settings.show_alternatives} disabled={busy}
+                    onChange={(v) => saveProfile(undefined, { settings: { ...p.settings, show_alternatives: v } })}
+                    label="Proposer d'autres professionnels quand je suis complet"
+                    description="Sur votre page, un visiteur qui ne trouve pas de créneau peut voir d'autres professionnels de votre métier disponibles à proximité. Désactivé par défaut." />
+                )}
                 <Link className="inline-flex items-center gap-1.5 text-sm font-medium underline" href="/trouver" target="_blank">
                   <Search aria-hidden className="h-4 w-4" />Voir l&apos;annuaire
                 </Link>

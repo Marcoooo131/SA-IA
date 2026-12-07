@@ -72,6 +72,8 @@ class PublicProfile(BaseModel):
 class TenantSettings(BaseModel):
     postal_prefixes: list[str] = Field(default_factory=list, max_length=200)
     cancel_notice_min: int = Field(default=120, ge=0, le=10080)
+    # Sur sa page, proposer d'autres professionnels disponibles à proximité (choix du pro, désactivé par défaut).
+    show_alternatives: bool = False
 
 
 class ProfileIn(BaseModel):

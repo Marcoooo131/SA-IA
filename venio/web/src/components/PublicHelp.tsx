@@ -13,7 +13,7 @@ const brandCheck = { "--check": "var(--brand)" } as React.CSSProperties;
 
 /** Sous le parcours de réservation : retrouver un rendez-vous déjà pris, ou envoyer une demande SAV / autre. */
 export function PublicHelp({ slug, tenantName, vertical, timezone, directory }: {
-  slug: string; tenantName: string; vertical: string; timezone: string; directory?: { postal_code: string | null; city: string | null } | null;
+  slug: string; tenantName: string; vertical: string; timezone: string; directory?: { postal_code: string | null; city: string | null; alternatives?: boolean } | null;
 }) {
   const [open, setOpen] = useState<Tab | null>(null);
   const tab = (t: Tab, Icon: typeof CalendarCheck, title: string, text: string) => (
@@ -31,12 +31,12 @@ export function PublicHelp({ slug, tenantName, vertical, timezone, directory }: 
         {tab("request", MessageSquare, SALONS.has(vertical) ? "Une question, une réclamation" : "SAV ou autre demande",
           SALONS.has(vertical) ? "Écrivez-nous, nous vous répondons." : "Après-vente, question, demande particulière.")}
       </div>
-      {directory && (
+      {directory?.alternatives && (
         <div className="flex">
           {tab("nearby", MapPin, "Pas de créneau qui vous convient ?", `Trouvez un autre ${(TRADES.find((t) => t.key === vertical)?.label ?? "professionnel").toLowerCase()} disponible près de chez vous.`)}
         </div>
       )}
-      {open === "nearby" && directory && <Nearby slug={slug} vertical={vertical} postal={directory.postal_code ?? directory.city ?? ""} />}
+      {open === "nearby" && directory?.alternatives && <Nearby slug={slug} vertical={vertical} postal={directory.postal_code ?? directory.city ?? ""} />}
       {open === "booking" && <FindBooking slug={slug} timezone={timezone} />}
       {open === "request" && <RequestForm slug={slug} tenantName={tenantName} vertical={vertical} />}
     </section>

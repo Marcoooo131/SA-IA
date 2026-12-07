@@ -4,6 +4,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { DEMO } from "@/lib/routes";
 import { SITE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         )}
         {children}
+        {!DEMO && <ServiceWorker />}
       </body>
     </html>
   );
