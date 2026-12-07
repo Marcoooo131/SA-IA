@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     # Clé partagée avec le site (proxy Next.js) pour lui faire confiance sur l'adresse du visiteur.
     proxy_key: str = ""
+    # Twilio (renvoi d'appel sur non-réponse) : jeton d'authentification du compte, pour vérifier la signature
+    # de chaque webhook. Sans lui, les appels Twilio sont refusés.
+    twilio_auth_token: str = ""
 
     # Notifications : "log" (enregistrées et visibles, non envoyées), "smtp" ou "brevo" (API web, HTTPS).
     email_provider: str = "log"

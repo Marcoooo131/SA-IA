@@ -57,7 +57,12 @@ export function MissedCallSettings() {
 
   return (
     <div className="space-y-5">
-      {lines.some((l) => l.is_phone) ? (
+      {lines.some((l) => l.is_forward) ? (
+        <Alert kind="success" title="Les SMS partent automatiquement depuis Venio">
+          Vos appels non répondus sont renvoyés vers votre numéro Venio : l&apos;appelant entend un court message, puis reçoit
+          le SMS avec votre lien de réservation, selon les réglages ci-dessous. Aucune application à installer.
+        </Alert>
+      ) : lines.some((l) => l.is_phone) ? (
         <Alert kind="success" title="Les SMS partent depuis votre téléphone Android">
           Quand MacroDroid signale un appel manqué, Venio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
           Aucun envoi payant depuis Venio : les lignes de test restent simulées.
@@ -178,21 +183,26 @@ export function MissedCallSettings() {
 function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void> }) {
   const toast = useToast();
   const [num, setNum] = useState("");
-  const [busy, setBusy] = useState<"" | "phone" | "test">("");
+  const [busy, setBusy] = useState<"" | "phone" | "test" | "forward">("");
+  const [venioNum, setVenioNum] = useState("");
+  const hasForward = lines.some((l) => l.is_forward);
   const [phoneUrl, setPhoneUrl] = useState("");
   const hasPhone = lines.some((l) => l.is_phone);
   const hasTest = lines.some((l) => l.is_test);
-  const add = async (mode: "phone" | "test") => {
+  const add = async (mode: "phone" | "test" | "forward") => {
     setBusy(mode);
     try {
       const created = await api<McLine>("/missed-calls/lines", {
         method: "POST",
         body: mode === "phone"
           ? { label: "Mon téléphone", mode: "phone", business_number: num || null }
-          : { label: "Ligne de test", business_number: num || null },
+          : mode === "forward"
+            ? { label: "Renvoi d'appel", mode: "forward_no_answer", business_number: num || null, provider_number: venioNum }
+            : { label: "Ligne de test", business_number: num || null },
       });
       if (created.phone_url) setPhoneUrl(created.phone_url);
-      toast(mode === "phone" ? "Téléphone ajouté : il reste à configurer MacroDroid" : "Ligne de test ajoutée");
+      toast(mode === "phone" ? "Téléphone ajouté : il reste à configurer MacroDroid"
+        : mode === "forward" ? "Renvoi d'appel ajouté : composez les codes indiqués depuis votre mobile" : "Ligne de test ajoutée");
       await reload();
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy("");
@@ -212,14 +222,14 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
   };
   return (
     <Card>
-      <CardHeader title="Lignes suivies" description="Votre téléphone Android peut envoyer lui-même le SMS après un appel manqué, gratuitement, avec votre forfait. Les lignes avec renvoi d'appel arriveront avec le choix d'un fournisseur de téléphonie." />
+      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Venio (tous téléphones, sans application), ou votre téléphone Android avec MacroDroid (SMS envoyé avec votre forfait)." />
       {lines.length > 0 && (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
                 <p className="font-medium">
-                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{" "}
+                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{l.is_forward && <Badge tone="good">Renvoi d&apos;appel</Badge>}{" "}
                   {l.status === "paused" && <Badge tone="warning">En pause</Badge>}
                 </p>
                 <p className="text-sm text-ink-muted">
@@ -227,7 +237,22 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
                   {l.is_phone && (l.last_event_at
                     ? ` · Dernier signal du téléphone : ${new Date(l.last_event_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
                     : " · Aucun signal reçu pour l'instant")}
+                  {l.is_forward && (l.last_event_at
+                    ? ` · Dernier appel renvoyé : ${new Date(l.last_event_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
+                    : " · Aucun appel renvoyé pour l'instant")}
                 </p>
+                {l.forward_codes && (
+                  <details className="mt-2 text-sm">
+                    <summary className="cursor-pointer font-medium">Activer le renvoi sur votre mobile (numéro Venio : {l.provider_number})</summary>
+                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-muted">
+                      <li>Si vous ne répondez pas (après 20 secondes) : composez <code className="text-ink">{l.forward_codes.no_answer}</code> puis appelez.</li>
+                      <li>Si vous êtes déjà en ligne : <code className="text-ink">{l.forward_codes.busy}</code></li>
+                      <li>Si votre téléphone est éteint ou sans réseau : <code className="text-ink">{l.forward_codes.unreachable}</code></li>
+                      <li>Pour tout désactiver : <code className="text-ink">{l.forward_codes.cancel}</code></li>
+                    </ol>
+                    <p className="mt-2 text-ink-muted">Ces codes fonctionnent chez tous les opérateurs français, sur iPhone comme sur Android. Un message de confirmation s&apos;affiche après chaque code.</p>
+                  </details>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 {l.is_phone && <Button size="sm" variant="secondary" onClick={() => rotate(l)}>Adresse MacroDroid</Button>}
@@ -248,6 +273,14 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
           </div>
           <p className="mt-2"><Link href="/aide#macrodroid" className="underline">Suivre le pas-à-pas MacroDroid (5 minutes)</Link></p>
         </Alert>
+      )}
+      {!hasForward && (
+        <div className="mb-4 grid gap-3 rounded-card border border-line p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field label="Votre numéro Venio" hint="Communiqué par Venio à l'activation. Vos appels non répondus y seront renvoyés.">
+            <Input type="tel" value={venioNum} onChange={(e) => setVenioNum(e.target.value)} placeholder="01 59 00 00 00" />
+          </Field>
+          <Button onClick={() => add("forward")} loading={busy === "forward"} disabled={!venioNum.trim()} icon={<Plus aria-hidden className="h-4 w-4" />}>Activer le renvoi d&apos;appel</Button>
+        </div>
       )}
       {(!hasPhone || !hasTest) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">

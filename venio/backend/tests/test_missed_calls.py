@@ -148,10 +148,13 @@ async def test_settings_validation_and_line_limit(client_factory):
     assert long.status_code == 422 and long.json()["detail"]["code"] == "sms_too_long"
     prev = (await pro.post("/api/missed-calls/preview", json={"tone": "court", "stop_mention": "STOP au 36173"})).json()
     assert prev["segments"] == 1 and prev["text"].endswith("STOP au 36173")
-    # Offre Pro (essai) : une seule ligne suivie ; pas de ligne réelle tant qu'aucun fournisseur n'est branché.
+    # Offre Pro (essai) : une seule ligne de test ; standard (hosted) pas encore disponible ;
+    # renvoi d'appel Twilio : numéro Venio obligatoire.
     assert (await pro.post("/api/missed-calls/lines", json={"label": "Deuxième"})).status_code == 409
-    real = await pro.post("/api/missed-calls/lines", json={"label": "Mobile", "mode": "forward_no_answer"})
+    real = await pro.post("/api/missed-calls/lines", json={"label": "Standard", "mode": "hosted"})
     assert real.status_code == 422 and real.json()["detail"]["code"] == "provider_not_available"
+    real = await pro.post("/api/missed-calls/lines", json={"label": "Mobile", "mode": "forward_no_answer"})
+    assert real.status_code == 422 and real.json()["detail"]["code"] == "provider_number_required"
 
 
 def _signed(events, line_id):

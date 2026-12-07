@@ -27,8 +27,8 @@
 | Traitements réalisés | Prise de rendez-vous (questionnaire, créneaux, confirmation, rappels, report, annulation, renvoi du lien de gestion par email) ; dossier de demande ; questions, réclamations et demandes de SAV reçues depuis la page ; récupération des appels manqués (réception de l'appel renvoyé, SMS, lien de réservation, demande de rappel) ; statistiques agrégées |
 | Personnes | Prospects et clients des entreprises ; personnes ayant appelé l'entreprise ou lui ayant écrit depuis sa page |
 | Données | Prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau ; numéro appelant, date et suite donnée à l'appel ; type de demande et message (SAV, réclamation, question) |
-| Sous-traitants ultérieurs | Supabase (base et fichiers, Paris), Render (application, Francfort), Netlify (site), Brevo (emails, SMS), futur opérateur de téléphonie |
-| Transferts hors UE | Sociétés américaines (Supabase, Render, Netlify) : données hébergées dans l'UE ; garanties à vérifier |
+| Sous-traitants ultérieurs | Supabase (base et fichiers, Paris), Render (application, Francfort), Netlify (site), Brevo (emails, SMS), Twilio (réception des appels renvoyés vers les numéros Venio, sans enregistrement) |
+| Transferts hors UE | Sociétés américaines (Supabase, Render, Netlify, Twilio) : Supabase/Render/Netlify hébergent dans l'UE ; Twilio traite les appels aux États-Unis — garanties à vérifier (Data Privacy Framework / clauses types) |
 | Durées | Selon les instructions de l'entreprise ; au plus 3 ans après le dernier contact ; appels 12 mois ; parcours abandonnés 12 mois ; demandes SAV/réclamations 3 ans (fonction `purge_contact_requests`) — **appliquées automatiquement chaque jour** |
 | Droits des personnes | L'entreprise peut effacer un client et toutes ses données depuis son espace, et exporter ses données |
 

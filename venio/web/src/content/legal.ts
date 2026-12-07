@@ -112,6 +112,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Chaque réservation donne lieu à un lien personnel permettant de reporter ou d'annuler le rendez-vous dans le délai fixé par l'entreprise. Ce lien ne doit pas être partagé.",
         "Les photos envoyées sont ré-encodées pour supprimer leurs métadonnées, dont la position GPS." ] },
       { title: "5. SMS après appel manqué", paragraphs: [
+        "Si l'entreprise renvoie ses appels non répondus vers un numéro Venio, l'appelant entend un court message vocal l'informant qu'il va recevoir un SMS ; l'appel n'est pas enregistré.",
         "Lorsque la fonction est activée par l'entreprise, la personne dont l'appel n'a pas abouti peut recevoir un SMS unique contenant le lien de réservation de l'entreprise. Des règles limitent les envois : jamais vers un numéro masqué ou fixe, jamais la nuit, au plus un SMS pour des appels rapprochés et trois par numéro sur 30 jours. Une demande d'opposition (STOP) met fin aux envois vers ce numéro." ] },
       { title: "6. Page de réservation de l'entreprise", paragraphs: [
         "Chaque entreprise cliente dispose d'une page publique (adresse /r/…) qu'elle personnalise : nom, logo, photo, description, prestations, prix, horaires, coordonnées. Elle est seule responsable de ces contenus, de leur exactitude (notamment des prix affichés, exprimés toutes taxes comprises pour les particuliers) et du respect des droits des tiers (droit à l'image, droit d'auteur, marques).",
@@ -143,7 +144,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Statistiques : uniquement agrégées par entreprise (nombre de demandes, taux de conversion). Aucune donnée n'est revendue, utilisée à des fins publicitaires, ni utilisée pour entraîner un modèle d'intelligence artificielle." ] },
       { title: "3. Destinataires et sous-traitants", paragraphs: [
         "Les données ne sont accessibles qu'à l'entreprise concernée et, si nécessaire, au Prestataire pour assurer le Service ou l'assistance.",
-        "Sous-traitants techniques : Supabase (base de données et fichiers, serveurs à Paris), Render (application, serveurs à Francfort), Netlify (site internet), Brevo (emails et SMS, France), Stripe (paiements des abonnements). Un opérateur de téléphonie s'ajoutera pour la récupération des appels manqués ; il figurera dans cette liste avant toute utilisation.",
+        "Sous-traitants techniques : Supabase (base de données et fichiers, serveurs à Paris), Render (application, serveurs à Francfort), Netlify (site internet), Brevo (emails et SMS, France), Stripe (paiements des abonnements), Twilio (réception des appels renvoyés vers les numéros Venio : numéro de l'appelant, numéro appelé, date et durée ; aucun enregistrement de la conversation).",
         `Plusieurs de ces sociétés ont leur siège aux États-Unis. Garanties encadrant un éventuel transfert : ${TBD("à vérifier pour chaque prestataire (Data Privacy Framework ou clauses contractuelles types)")}.` ] },
       { title: "4. Durées de conservation", paragraphs: [
         "Comptes clients : pendant le contrat, puis 3 ans (prescription). Factures : 10 ans (obligation comptable), chez le prestataire de paiement.",

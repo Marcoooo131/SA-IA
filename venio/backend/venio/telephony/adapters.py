@@ -86,6 +86,39 @@ class SimulatorAdapter:
             raise WebhookRejected("Charge utile illisible.") from exc
 
 
+def twilio_signature(url: str, params: dict[str, str], auth_token: str) -> str:
+    """Signature Twilio (X-Twilio-Signature) : HMAC-SHA1, en base64, de l'adresse appelée suivie des paramètres
+    POST triés par nom (nom puis valeur, sans séparateur)."""
+    import base64
+    data = url + "".join(f"{k}{params[k]}" for k in sorted(params))
+    return base64.b64encode(hmac.new(auth_token.encode(), data.encode(), hashlib.sha1).digest()).decode()
+
+
+class TwilioAdapter:
+    """Appel renvoyé vers un numéro Twilio (renvoi sur non-réponse, occupé ou injoignable).
+
+    Twilio envoie un formulaire (CallSid, From, To, ForwardedFrom…) signé avec le jeton du compte.
+    Un appel qui arrive est un appel que l'entreprise n'a pas pris (mode forward_no_answer)."""
+    code = "twilio"
+
+    def verify_form(self, url: str, params: dict[str, str], headers: dict[str, str], auth_token: str) -> None:
+        given = headers.get("x-twilio-signature", "")
+        if not auth_token or not given or not hmac.compare_digest(given, twilio_signature(url, params, auth_token)):
+            raise WebhookRejected("Signature Twilio invalide.")
+
+    def parse_form(self, params: dict[str, str], now: datetime | None = None) -> list[CallEvent]:
+        try:
+            sid = params["CallSid"][:100]
+        except KeyError as exc:
+            raise WebhookRejected("CallSid manquant.") from exc
+        at = now or datetime.now(timezone.utc)
+        caller = (params.get("From") or "")[:40] or None
+        to = (params.get("ForwardedFrom") or params.get("To") or "")[:40] or None
+        return [CallEvent(provider=self.code, provider_event_id=f"{sid}-{t.value}", provider_call_id=sid, type=t,
+                          from_raw=caller, to_number=to, occurred_at=at, raw={k: params[k] for k in list(params)[:40]})
+                for t in (CallEventType.INBOUND, CallEventType.COMPLETED)]
+
+
 ADAPTERS: dict[str, TelephonyAdapter] = {"simulator": SimulatorAdapter()}
 
 

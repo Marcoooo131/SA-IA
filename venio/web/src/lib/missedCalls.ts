@@ -35,6 +35,8 @@ export type McLine = {
   id: string; label: string; mode: string; provider: string; status: "active" | "paused";
   business_number: string | null; last_event_at: string | null; is_test: boolean; is_phone?: boolean;
   phone_url?: string;
+  is_forward?: boolean; provider_number?: string | null;
+  forward_codes?: { no_answer: string; busy: string; unreachable: string; cancel: string };
 };
 
 export type McExclusion = { number: string; display: string; kind: "excluded" | "opt_out"; label: string | null; created_at: string };
