@@ -74,8 +74,10 @@ async def create_tenant(
         row = await fetch_one(
             conn,
             "INSERT INTO service (tenant_id, key, name, description, meeting_type, duration_min,"
-            " buffer_before_min, buffer_after_min, slot_interval_min, min_notice_min, max_horizon_days)"
-            " VALUES (:t, :key, :name, :description, :meeting_type, :duration_min, :bb, :ba, :si, :mn, :mh) RETURNING id",
+            " buffer_before_min, buffer_after_min, slot_interval_min, min_notice_min, max_horizon_days, created_at)"
+            # clock_timestamp() : garde l'ordre du modèle (now() est identique pour toute la transaction).
+            " VALUES (:t, :key, :name, :description, :meeting_type, :duration_min, :bb, :ba, :si, :mn, :mh,"
+            " clock_timestamp()) RETURNING id",
             t=tid, key=svc["key"], name=svc["name"], description=svc.get("description"),
             meeting_type=svc["meeting_type"], duration_min=svc["duration_min"],
             bb=svc.get("buffer_before_min", 0), ba=svc.get("buffer_after_min", 0), si=svc.get("slot_interval_min", 30),

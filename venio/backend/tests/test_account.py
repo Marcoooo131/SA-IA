@@ -15,6 +15,11 @@ def _token(mail: dict) -> str:
     return mail["body"].split("jeton=")[1].split()[0]
 
 
+def _mine(outbox, email: str) -> list[dict]:
+    """Emails reçus par le pro (l'alerte d'inscription envoyée à l'équipe Venio est mise de côté)."""
+    return [m for m in outbox if m["to"] == email]
+
+
 async def _email(client) -> str:
     return (await client.get("/api/auth/me")).json()["user"]["email"]
 
@@ -24,21 +29,21 @@ async def test_signup_sends_verification_and_link_verifies(client_factory, outbo
     await signup(c)
     me = (await c.get("/api/auth/me")).json()
     assert me["user"]["email_verified"] is False
-    [mail] = outbox
-    assert mail["to"] == me["user"]["email"] and "/verifier-email?jeton=" in mail["body"]
+    [mail] = _mine(outbox, me["user"]["email"])
+    assert mail["subject"].startswith("Bienvenue") and "/verifier-email?jeton=" in mail["body"]
     anonymous = client_factory()                                   # le lien marche même sans être connecté
     assert (await anonymous.post("/api/auth/email/verify", json={"token": _token(mail)})).status_code == 200
     assert (await c.get("/api/auth/me")).json()["user"]["email_verified"] is True
     again = await anonymous.post("/api/auth/email/verify", json={"token": _token(mail)})
     assert again.status_code == 400 and again.json()["detail"]["code"] == "invalid_token"   # usage unique
     assert (await c.post("/api/auth/email/resend")).json() == {"ok": True, "already_verified": True}
-    assert len(outbox) == 1
+    assert len(_mine(outbox, me["user"]["email"])) == 1
 
 
 async def test_resend_invalidates_previous_link(client_factory, outbox):
     c = client_factory()
     await signup(c)
-    first = _token(outbox[-1])
+    first = _token(_mine(outbox, await _email(c))[-1])
     assert (await c.post("/api/auth/email/resend")).json()["already_verified"] is False
     second = _token(outbox[-1])
     assert first != second

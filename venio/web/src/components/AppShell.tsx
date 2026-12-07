@@ -44,7 +44,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }, [router]);
 
-  if (!me) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement de votre espace…" /></div>;
+  // Sans abonnement payé, seul l'onglet Abonnement est ouvert (la démo n'est jamais bloquée).
+  const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
+  const onBilling = path.startsWith("/app/abonnement");
+  useEffect(() => { if (locked && !onBilling) router.replace("/app/abonnement"); }, [locked, onBilling, router]);
+
+  if (!me || (locked && !onBilling)) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement de votre espace…" /></div>;
   const trialDays = me.subscription?.status === "trialing" && me.subscription.trial_ends_at
     ? Math.max(0, Math.ceil((new Date(me.subscription.trial_ends_at).getTime() - Date.now()) / 86400000)) : null;
   // La déconnexion aboutit toujours, même si le réseau ou la session posent problème.
@@ -65,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <p className="truncate text-xs text-ink-subtle">{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</p>
             </div>
             <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
-              {NAV.map(({ href, label, Icon }) => {
+              {!locked && NAV.map(({ href, label, Icon }) => {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}
@@ -144,7 +149,7 @@ function AccessBanner({ me }: { me: Me }) {
   if (a.state === "trial" && a.days_left !== null && a.days_left <= 5) {
     kind = "info"; text = <>Votre essai gratuit se termine dans {a.days_left} jour(s). Choisissez une offre pour que votre page continue d&apos;accepter des réservations. {link}</>;
   } else if (a.state === "trial_expired") {
-    kind = "error"; text = <>Votre essai est terminé : votre page n&apos;accepte plus de nouvelles réservations. Vos données sont conservées. {link}</>;
+    kind = "error"; text = <>Votre essai gratuit est terminé : choisissez une offre pour retrouver tout votre espace. Vos données sont conservées. {link}</>;
   } else if (a.state === "past_due") {
     kind = "warning"; text = <>Le dernier paiement a échoué. Mettez à jour votre carte pour éviter la suspension des réservations. {link}</>;
   } else if (a.state === "restricted" || a.state === "canceled") {

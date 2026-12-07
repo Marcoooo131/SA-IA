@@ -254,6 +254,9 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     country = tenant["holidays_country"]
     d = decide(facts, lambda day: bool(country) and is_holiday(country, day))
 
+    from ..billing.service import public_blocked
+    if d.action != "skip" and not tenant["is_demo"] and await public_blocked(conn):
+        d = Decision("skip", "subscription_inactive")  # pas d'abonnement payé : aucun SMS
     if on_phone and d.reason in ("outside_hours", "outside_hours_late"):
         # Le téléphone envoie le SMS juste après l'appel : un envoi différé est impossible.
         d = Decision("skip", "outside_hours_phone")

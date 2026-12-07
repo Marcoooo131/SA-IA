@@ -263,7 +263,8 @@ async def test_trial_expired_without_subscription(client_factory, database):
     await _admin_sql(database, "UPDATE subscription SET trial_ends_at = now() - interval '1 hour' WHERE tenant_id = $1", uuid.UUID(t["tenant_id"]))
     assert (await pro.get("/api/auth/me")).json()["access"]["state"] == "trial_expired"
     assert (await visitor.get(f"/api/public/{t['slug']}")).json()["accepting_bookings"] is False
-    assert (await pro.get("/api/dashboard")).status_code == 200       # l'espace reste consultable
+    assert (await pro.get("/api/dashboard")).status_code == 402       # espace bloqué jusqu'au paiement
+    assert (await pro.get("/api/billing")).status_code == 200         # sauf la page Abonnement
 
 
 async def test_live_event_refused_in_test_mode(client_factory, stripe):

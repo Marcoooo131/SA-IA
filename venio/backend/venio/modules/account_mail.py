@@ -33,6 +33,24 @@ def verify_message(full_name: str, link: str) -> tuple[str, str]:
             f"\n\n{link}\n\nCette confirmation nous permet de vous joindre en cas de besoin et de sécuriser votre compte.{SIGNATURE}")
 
 
+def welcome_message(full_name: str, company: str, app_link: str, page_link: str, verify_link: str,
+                    trial_days: int) -> tuple[str, str]:
+    trial = (f"Votre essai gratuit de {trial_days} jours commence maintenant, avec toutes les fonctions et sans carte "
+             f"bancaire.") if trial_days else "Choisissez une offre dans l'onglet Abonnement pour activer votre espace."
+    return (f"Bienvenue sur Venio : votre espace {company} est prêt",
+            f"Bonjour {full_name},\n\nVotre espace Venio est créé. {trial}\n\nVotre espace (agenda, demandes, réglages) :\n"
+            f"{app_link}\n\nVotre page de réservation, à partager avec vos clients :\n{page_link}\n\n"
+            f"Pour sécuriser votre compte, confirmez votre adresse email (lien valable 48 heures) :\n{verify_link}{SIGNATURE}")
+
+
+def signup_alert(full_name: str, email: str, company: str, vertical: str, page_link: str, trial_days: int) -> tuple[str, str]:
+    """Prévient l'équipe Venio (boîte commerciale) de chaque nouvelle inscription."""
+    return (f"Nouvelle inscription : {company}",
+            f"Un nouveau professionnel vient de s'inscrire sur Venio.\n\nEntreprise : {company}\nMétier : {vertical}\n"
+            f"Nom : {full_name}\nEmail : {email}\nPage de réservation : {page_link}\n"
+            f"Essai gratuit : {trial_days} jours\n\nRépondez à cet email pour écrire directement à la personne.")
+
+
 def password_changed_message(full_name: str) -> tuple[str, str]:
     return ("Votre mot de passe a été modifié",
             f"Bonjour {full_name},\n\nLe mot de passe de votre compte Venio vient d'être modifié. Par sécurité, vos sessions "
