@@ -37,7 +37,7 @@ export default function Login() {
         <p className="-mt-2 text-right text-sm"><Link className="text-ink-muted underline underline-offset-2 hover:text-ink" href="/mot-de-passe-oublie">Mot de passe oublié ?</Link></p>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" loading={loading} size="lg" className="w-full">Se connecter</Button>
-        <p className="text-center text-sm text-ink-muted">Pas encore de compte ? <Link className="font-medium text-signal-strong underline underline-offset-2" href="/inscription">Créer un espace</Link></p>
+        <p className="text-center text-sm text-ink-muted">Pas encore de compte ? <Link className="font-medium text-signal-strong underline underline-offset-2" href="/inscription">Essai gratuit</Link></p>
       </form>
     </main>
   );

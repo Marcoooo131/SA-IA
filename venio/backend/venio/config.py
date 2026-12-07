@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     staff_owner_emails: str = ""   # séparées par des virgules
 
     hold_minutes: int = 10
-    # Essai gratuit à l'inscription (0 = accès complet seulement après paiement ; la démo reste libre).
-    trial_days: int = 0
+    # Essai gratuit à l'inscription, accès complet ; ensuite l'espace est limité à l'onglet Abonnement jusqu'au paiement.
+    trial_days: int = 14
 
 
 @lru_cache

@@ -37,7 +37,7 @@ export default function ResellerPage() {
         </div>
         <p className="mt-6 max-w-3xl text-sm text-ink-muted">
           Montants hors taxes, par client. Chaque versement correspond à un mois d&apos;abonnement réellement payé par le client
-         . Aucun plafond : vous êtes rémunéré pour chaque client apporté.
+          (l&apos;essai gratuit de 14 jours n&apos;est pas commissionné). Aucun plafond : vous êtes rémunéré pour chaque client apporté.
           Activité exercée en indépendant (micro-entreprise, société ou agent commercial), sans lien de subordination ni objectif imposé.
         </p>
       </Section>

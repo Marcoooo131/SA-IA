@@ -32,7 +32,7 @@ const ROWS: [string, string, (v: unknown) => string | boolean][] = [
 
 const STATUS: Record<string, { label: string; tone: "good" | "bad" | "warning" | "info" | "neutral" }> = {
   trial: { label: "Essai gratuit", tone: "info" }, trial_paid: { label: "Essai — abonnement enregistré", tone: "good" },
-  trial_expired: { label: "À activer", tone: "bad" }, active: { label: "Actif", tone: "good" },
+  trial_expired: { label: "Essai terminé", tone: "bad" }, active: { label: "Actif", tone: "good" },
   past_due: { label: "Paiement en retard", tone: "warning" }, restricted: { label: "Suspendu (impayé)", tone: "bad" },
   canceled: { label: "Résilié", tone: "bad" }, incomplete: { label: "Paiement en cours", tone: "info" }, none: { label: "—", tone: "neutral" },
 };
@@ -92,7 +92,7 @@ export default function SubscriptionPage() {
       {ret === "pack" && <Alert kind="success">Paiement reçu : vos crédits SMS seront ajoutés dans quelques secondes.</Alert>}
       {ret === "annule" && <Alert kind="warning">Paiement annulé : rien n&apos;a été prélevé.</Alert>}
       {error && <Alert>{error}</Alert>}
-      {b && !b.configured && <Alert kind="warning">Le paiement en ligne n&apos;est pas encore disponible. Contactez-nous pour activer votre espace.</Alert>}
+      {b && !b.configured && <Alert kind="warning">Le paiement en ligne n&apos;est pas encore disponible. Votre essai continue normalement ; contactez-nous à la fin de l&apos;essai pour garder votre espace.</Alert>}
 
       {!b ? <Card className="space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-4 w-2/3" /></Card> : sub && st && (
         <Card>
@@ -103,7 +103,7 @@ export default function SubscriptionPage() {
               <p className="mt-2 text-sm text-ink-muted">
                 {b.access.state === "trial" && <>Essai gratuit : {b.access.days_left} jour(s) restant(s){sub.trial_ends_at && ` (jusqu'au ${fmtDate(sub.trial_ends_at, me.tenant.timezone)})`}. Choisissez une offre pour continuer sans interruption.</>}
                 {b.access.state === "trial_paid" && sub.trial_ends_at && <>Premier prélèvement le {fmtDate(sub.trial_ends_at, me.tenant.timezone)}, à la fin de votre essai.</>}
-                {b.access.state === "trial_expired" && <>Choisissez une offre pour activer votre espace : page de réservation, agenda, SMS après un appel manqué. L&apos;accès est ouvert dès le paiement confirmé.</>}
+                {b.access.state === "trial_expired" && <>Votre essai gratuit est terminé. Choisissez une offre pour retrouver votre page de réservation, votre agenda et les SMS après un appel manqué : l&apos;accès revient dès le paiement confirmé. Vos données sont conservées.</>}
                 {b.access.state === "active" && sub.current_period_end && <>{sub.cancel_at_period_end ? "Résiliation programmée le " : "Prochain renouvellement le "}{fmtDate(sub.current_period_end, me.tenant.timezone)} · facturation {sub.billing_interval === "year" ? "annuelle" : "mensuelle"}.</>}
                 {b.access.state === "past_due" && b.access.grace_ends_at && <>Le dernier paiement a échoué. Mettez à jour votre carte avant le {fmtDate(b.access.grace_ends_at, me.tenant.timezone)} pour éviter la suspension des réservations.</>}
                 {(b.access.state === "restricted" || b.access.state === "canceled") && <>Les nouvelles réservations sont suspendues. Les rendez-vous déjà confirmés sont maintenus.</>}

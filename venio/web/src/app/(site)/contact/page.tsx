@@ -13,7 +13,7 @@ const POINTS = [
   { Icon: PhoneCall, title: "Un échange concret", text: "Nous regardons ensemble vos appels manqués, votre agenda et vos prestations." },
   { Icon: CalendarCheck, title: "Votre page prête en direct", text: "Nous pouvons créer votre espace pendant le rendez-vous et l'essayer avec vous." },
   { Icon: Clock, title: "Réponse sous 24 h ouvrées", text: "Nous vous recontactons pour fixer l'heure qui vous convient." },
-  { Icon: ShieldCheck, title: "Sans engagement", text: "39 € HT par mois, résiliable à tout moment. Démonstration gratuite et sans inscription." },
+  { Icon: ShieldCheck, title: "Sans engagement", text: "14 jours d'essai gratuit, puis 39 € HT par mois, résiliable à tout moment." },
 ];
 
 export default function ContactPage() {

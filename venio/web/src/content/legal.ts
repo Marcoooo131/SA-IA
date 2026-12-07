@@ -45,9 +45,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { title: "3. Inscription et acceptation", paragraphs: [
         "La création d'un espace vaut acceptation des CGV, des conditions générales d'utilisation et du contrat de sous-traitance, matérialisée par une case à cocher. La date et la version acceptées sont enregistrées.",
         "Le Client garantit l'exactitude des informations fournies et les tient à jour." ] },
-      { title: "4. Démonstration et activation", paragraphs: [
-        "Une démonstration gratuite, sans inscription, permet de découvrir le Service avec des données fictives.",
-        "L'espace du Client est activé dès le paiement de l'abonnement. Tant qu'aucun abonnement n'est payé, ou lorsqu'il a pris fin, l'espace n'est accessible que pour souscrire, exporter ses données ou demander leur suppression (article 15) ; la page de réservation n'accepte pas de demandes et aucun SMS n'est envoyé. Les rendez-vous déjà confirmés sont maintenus." ] },
+      { title: "4. Essai gratuit", paragraphs: [
+        "Toute nouvelle inscription bénéficie d'un essai gratuit de 14 jours, sans carte bancaire et sans engagement.",
+        "À la fin de l'essai sans abonnement, l'espace du Client n'est plus accessible que pour souscrire, exporter ses données ou demander leur suppression (article 15) ; la page de réservation n'accepte plus de nouvelles demandes et aucun SMS n'est envoyé. Les rendez-vous déjà confirmés sont maintenus et les données sont conservées. L'accès complet revient dès le paiement de l'abonnement." ] },
       { title: "5. Prix", paragraphs: [
         "Le prix de l'abonnement et des packs de crédits SMS est celui affiché sur la page Tarifs et rappelé lors du paiement. Il est exprimé hors taxes, par entreprise, avec une facturation mensuelle ou annuelle au choix du Client.",
         `Si le Prestataire bénéficie de la franchise en base de TVA, ses factures portent la mention « TVA non applicable, art. 293 B du CGI ». Dans le cas contraire, la TVA au taux en vigueur s'ajoute au prix hors taxes.`,

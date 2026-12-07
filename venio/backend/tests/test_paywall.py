@@ -1,4 +1,4 @@
-"""Sans abonnement payé : espace bloqué (sauf paiement, compte, export), page publique et SMS coupés ; ouvert après paiement."""
+"""Après l'essai, sans abonnement payé : espace bloqué (sauf paiement, compte, export), page publique et SMS coupés ; ouvert après paiement."""
 from conftest import signup
 from test_billing import _evt, _webhook, stripe  # noqa: F401  (fixture Stripe simulée)
 
@@ -40,3 +40,18 @@ async def test_demo_space_stays_open(client_factory, monkeypatch):
     assert r.status_code in (200, 201), r.text
     assert (await pro.get("/api/case-files")).status_code == 200
     get_settings.cache_clear()
+
+
+async def test_signup_sends_welcome_link_and_alerts_venio(client_factory):
+    from venio.config import get_settings
+    from venio.modules import account_mail
+    account_mail.outbox.clear()
+    pro = client_factory()
+    t = await signup(pro, "ongles", "Ongles de Lou")
+    mails = {m["to"]: m for m in account_mail.outbox}
+    welcome = next(m for m in account_mail.outbox if m["subject"].startswith("Bienvenue"))
+    assert "essai gratuit de 14 jours" in welcome["body"] and f"/r/{t['slug']}" in welcome["body"]
+    assert "/app" in welcome["body"] and "/verifier-email?jeton=" in welcome["body"]
+    alert = mails[get_settings().sales_inbox]
+    assert alert["subject"] == "Nouvelle inscription : Ongles de Lou" and "Prothésiste ongulaire" in alert["body"]
+    assert alert["reply_to"] == welcome["to"]

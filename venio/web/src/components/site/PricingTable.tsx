@@ -45,10 +45,8 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <ul className="mt-7 flex-1 space-y-3">
           {included(p.entitlements).map((t) => <li key={t} className="flex gap-2.5 text-ink"><Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-success" />{t}</li>)}
         </ul>
-        <Link href={`/inscription?periode=${interval}`} className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}>{data.trial_days ? "Commencer l'essai gratuit" : "Créer mon espace"}</Link>
-        <p className="mt-3 text-center text-sm text-ink-muted">
-          {data.trial_days ? `${data.trial_days} jours d'essai, sans carte bancaire.` : <>Accès complet dès le paiement. Envie de voir avant ? <Link href="/demo" className="underline">Essayez la démo</Link>.</>}
-        </p>
+        <Link href={`/inscription?periode=${interval}`} className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}>Commencer l&apos;essai gratuit</Link>
+        <p className="mt-3 text-center text-sm text-ink-muted">{data.trial_days} jours d&apos;essai, sans carte bancaire.</p>
       </div>
 
       <div className="space-y-6">

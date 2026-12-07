@@ -128,7 +128,14 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
         )
         token = await _new_account_token(conn, user["id"], "email_verify", VERIFY_TTL)
     await _open_session(response, user["id"], tenant_id)
-    background.add_task(account_mail.send, body.email, *account_mail.verify_message(body.full_name.strip(), _verify_link(token)))
+    s, name = get_settings(), body.full_name.strip()
+    page_link = f"{s.public_base_url}/r/{slug}"
+    background.add_task(account_mail.send, body.email, *account_mail.welcome_message(
+        name, body.company_name.strip(), f"{s.public_base_url}/app", page_link, _verify_link(token), s.trial_days))
+    if s.sales_inbox:
+        label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical)
+        background.add_task(account_mail.send, s.sales_inbox, *account_mail.signup_alert(
+            name, body.email, body.company_name.strip(), label, page_link, s.trial_days), reply_to=body.email)
     return {"user_id": str(user["id"]), "tenant_id": str(tenant_id), "slug": slug}
 
 

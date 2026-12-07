@@ -149,7 +149,7 @@ function AccessBanner({ me }: { me: Me }) {
   if (a.state === "trial" && a.days_left !== null && a.days_left <= 5) {
     kind = "info"; text = <>Votre essai gratuit se termine dans {a.days_left} jour(s). Choisissez une offre pour que votre page continue d&apos;accepter des réservations. {link}</>;
   } else if (a.state === "trial_expired") {
-    kind = "error"; text = <>Votre espace n&apos;est pas encore activé : choisissez une offre pour ouvrir votre page de réservation. {link}</>;
+    kind = "error"; text = <>Votre essai gratuit est terminé : choisissez une offre pour retrouver tout votre espace. Vos données sont conservées. {link}</>;
   } else if (a.state === "past_due") {
     kind = "warning"; text = <>Le dernier paiement a échoué. Mettez à jour votre carte pour éviter la suspension des réservations. {link}</>;
   } else if (a.state === "restricted" || a.state === "canceled") {

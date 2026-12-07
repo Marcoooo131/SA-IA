@@ -112,7 +112,7 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
         <section className="mt-14 rounded-card border border-line bg-surface p-6 md:flex md:items-center md:justify-between md:gap-6">
           <div>
             <h2 className="font-semibold">Vous êtes professionnel ?</h2>
-            <p className="mt-1 text-sm text-ink-muted">Créez votre page de réservation en quelques minutes et apparaissez dans l&apos;annuaire.</p>
+            <p className="mt-1 text-sm text-ink-muted">Créez votre page de réservation en quelques minutes et apparaissez dans l&apos;annuaire. Essai gratuit.</p>
           </div>
           <Link href="/inscription" className={buttonClass("primary", "md", "mt-4 md:mt-0")}>Créer ma page</Link>
         </section>
