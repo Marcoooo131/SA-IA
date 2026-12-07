@@ -24,7 +24,7 @@ export default async function PricingPage() {
   return (
     <>
       <PageHero eyebrow="Tarifs" title="Un prix simple, par entreprise."
-        intro="Un rendez-vous de plus par mois rembourse largement l'abonnement d'une entreprise à devis. Sans engagement, avec un essai gratuit." />
+        intro="Un rendez-vous de plus par mois rembourse largement l'abonnement d'une entreprise à devis. Sans engagement, avec une démonstration gratuite." />
       <div className="mx-auto max-w-6xl px-5 pb-20">
         {data ? <PricingTable data={data} /> : <Alert kind="warning">Les tarifs sont momentanément indisponibles. Réessayez dans un instant.</Alert>}
       </div>

@@ -41,6 +41,7 @@ REASONS: dict[str, str] = {
     "quota": "Crédits SMS du mois épuisés",
     "daily_safety": "Plafond de sécurité journalier atteint",
     "no_page": "Aucune page de réservation publiée",
+    "subscription_inactive": "Abonnement non payé : aucun SMS envoyé",
 }
 
 

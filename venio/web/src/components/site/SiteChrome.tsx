@@ -24,7 +24,7 @@ export function SiteHeader() {
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <Link href="/connexion" className={buttonClass("ghost")}>Se connecter</Link>
-          <Link href="/inscription" className={buttonClass("primary")}>Essai gratuit</Link>
+          <Link href="/inscription" className={buttonClass("primary")}>Créer mon espace</Link>
         </div>
         {/* Menu mobile sans JavaScript : <details> natif, accessible au clavier. */}
         <details className="group relative lg:hidden">
@@ -35,7 +35,7 @@ export function SiteHeader() {
             {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
             <div className="mt-2 grid gap-2 border-t border-line pt-2">
               <Link href="/connexion" className={buttonClass("secondary")}>Se connecter</Link>
-              <Link href="/inscription" className={buttonClass("primary")}>Essai gratuit</Link>
+              <Link href="/inscription" className={buttonClass("primary")}>Créer mon espace</Link>
             </div>
           </nav>
         </details>

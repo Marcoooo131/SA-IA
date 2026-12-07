@@ -40,7 +40,7 @@ def access_state(sub: dict[str, Any] | None, now: datetime | None = None) -> dic
     trial_end = sub.get("trial_ends_at")
     has_stripe = bool(sub.get("stripe_subscription_id"))
     if status == "trialing":
-        if trial_end and trial_end < now and not has_stripe:
+        if trial_end and trial_end <= now and not has_stripe:
             return {"state": "trial_expired", "public_blocked": True, "days_left": 0, "grace_ends_at": None}
         days = max(0, -(-int((trial_end - now).total_seconds()) // 86400)) if trial_end else None
         return {"state": "trial_paid" if has_stripe else "trial", "public_blocked": False, "days_left": days, "grace_ends_at": None}

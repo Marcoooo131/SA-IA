@@ -80,7 +80,7 @@ export default function FeaturesPage() {
         <h2 className="font-display text-4xl font-semibold text-ink">Le plus simple, c&apos;est d&apos;essayer.</h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/demo" className={buttonClass("primary", "lg")}>Lancer la démonstration</Link>
-          <Link href="/inscription" className={buttonClass("secondary", "lg")}>Essai gratuit 14 jours</Link>
+          <Link href="/inscription" className={buttonClass("secondary", "lg")}>Créer mon espace</Link>
         </div>
       </div>
     </>

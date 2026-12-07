@@ -51,7 +51,7 @@ export default function Home() {
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link href="/demo" className={buttonClass("primary", "lg")}>Essayer la démo<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-            <Link href="/inscription" className={buttonClass("secondary", "lg")}>Essai gratuit 14 jours</Link>
+            <Link href="/inscription" className={buttonClass("secondary", "lg")}>Créer mon espace</Link>
           </div>
           <p className="mt-5 text-sm text-ink-subtle">Sans carte bancaire pour l&apos;essai. Sans engagement ensuite.</p>
         </div>

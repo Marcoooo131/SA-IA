@@ -48,6 +48,7 @@ async def database():
     app_url = _with_db(ADMIN_URL, db, APP_ROLE, APP_PASSWORD).replace("postgresql://", "postgresql+asyncpg://")
     os.environ["VENIO_DATABASE_URL"] = app_url
     os.environ["VENIO_ENVIRONMENT"] = "test"
+    os.environ.setdefault("VENIO_TRIAL_DAYS", "14")  # comptes de test utilisables sans paiement (voir test_paywall.py)
     os.environ["VENIO_STORAGE_DIR"] = tempfile.mkdtemp(prefix="venio-files-")
     from venio.config import get_settings
     get_settings.cache_clear()

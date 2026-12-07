@@ -23,6 +23,21 @@ class Auth:
     token_hash: bytes
 
 
+# Toujours accessibles sans abonnement payé : connexion et compte, paiement, export des données (RGPD).
+OPEN_WITHOUT_SUBSCRIPTION = ("/api/auth/", "/api/billing", "/api/onboarding", "/api/export")
+
+
+def _always_open(path: str) -> bool:
+    return path.startswith(OPEN_WITHOUT_SUBSCRIPTION)
+
+
+async def _unpaid(conn, tenant_id) -> bool:
+    """Espace bloqué tant que l'abonnement n'est pas payé (sauf l'espace de démonstration)."""
+    from .billing.service import public_blocked
+    demo = await fetch_one(conn, "SELECT is_demo FROM tenant WHERE id = :t", t=tenant_id)
+    return not (demo and demo["is_demo"]) and await public_blocked(conn)
+
+
 async def current_auth(request: Request) -> Auth:
     token = request.cookies.get(COOKIE)
     if not token:
@@ -43,10 +58,14 @@ async def current_auth(request: Request) -> Auth:
             " WHERE m.tenant_id = :t AND m.user_id = :u",
             t=sess["tenant_id"], u=sess["user_id"],
         )
+        blocked = not _always_open(request.url.path) and await _unpaid(conn, sess["tenant_id"])
     if not member:
         raise api_error(403, "forbidden", "Vous n'avez plus accès à cet espace.")
     if member["status"] == "suspended":
         raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Venio.")
+    if blocked:
+        raise api_error(402, "subscription_required",
+                        "Votre abonnement n'est pas actif : choisissez une offre dans Abonnement pour accéder à votre espace.")
     return Auth(sess["user_id"], sess["tenant_id"], member["role"], sess["email"], sess["full_name"], th)
 
 

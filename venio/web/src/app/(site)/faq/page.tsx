@@ -50,7 +50,7 @@ export default function FaqPage() {
             </div>
           </section>
         ))}
-        <p className="text-ink-muted">Une autre question ? <Link className="font-medium text-signal-strong underline" href="/demo">Essayez la démonstration</Link> ou <Link className="font-medium text-signal-strong underline" href="/inscription">créez un espace d&apos;essai</Link>.</p>
+        <p className="text-ink-muted">Une autre question ? <Link className="font-medium text-signal-strong underline" href="/demo">Essayez la démonstration</Link> ou <Link className="font-medium text-signal-strong underline" href="/inscription">créez votre espace</Link>.</p>
       </div>
     </>
   );
