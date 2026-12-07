@@ -1,0 +1,208 @@
+// Démonstration du back-office (GitHub Pages, sans serveur) : comptes fictifs générés de façon déterministe,
+// mêmes réponses que l'API /api/crm (calculs simplifiés). Rien n'est enregistré.
+import type { Account, AccountDetail, Benchmarks, Lifecycle, MonthRow, Overview, StaffMe } from "../crm";
+
+const NAMES = [
+  ["Salon Lumière", "coiffure", "Lyon"], ["Ongles & Sens", "ongles", "Nantes"], ["Garage du Pont", "garage", "Rennes"],
+  ["Rénov'Habitat", "renovation", "Bordeaux"], ["Atelier Coupe & Co", "coiffure", "Paris"], ["Nail Studio Léa", "ongles", "Lille"],
+  ["Déménagements Martin", "demenagement", "Toulouse"], ["Immo Horizon", "immobilier", "Nice"], ["Barbier Saint-Jean", "coiffure", "Strasbourg"],
+  ["Auto Service 33", "garage", "Mérignac"], ["Les Mains d'Or", "ongles", "Montpellier"], ["Habitat Sud Travaux", "renovation", "Marseille"],
+  ["Coiffure Élégance", "coiffure", "Grenoble"], ["Beauté des Ongles", "ongles", "Dijon"], ["Cabinet Pierre & Clés", "immobilier", "Angers"],
+  ["Studio Mèches", "coiffure", "Tours"], ["Carrosserie Bernard", "garage", "Reims"], ["Bulle de Soin", "ongles", "Caen"],
+  ["Peinture & Déco Pro", "renovation", "Metz"], ["Hair Factory", "coiffure", "Brest"], ["Vernis Bar", "ongles", "Annecy"],
+  ["Transports Leroy", "demenagement", "Orléans"],
+];
+const FIRST = ["Camille", "Léa", "Hugo", "Sarah", "Nicolas", "Inès", "Julien", "Manon", "Karim", "Chloé", "Thomas", "Emma"];
+const REASONS = ["too_expensive", "unused", "switched_service", "missing_features", "cessation"];
+const REASON_LABEL: Record<string, string> = { too_expensive: "Trop cher", unused: "N'utilise pas l'outil", switched_service: "Passé à un concurrent", missing_features: "Fonctionnalités manquantes", cessation: "Cessation d'activité", customer_service: "Service client", too_complex: "Trop compliqué", low_quality: "Qualité insuffisante", other: "Autre" };
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const DAY = 86400000;
+
+type Raw = Account & { _monthly: { month: string; bookings: number; sms: number; emails: number; revenue_cents: number }[] };
+let cache: Raw[] | null = null;
+
+function monthStart(d: Date, add = 0) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + add, 1)); }
+
+function build(): Raw[] {
+  seed = 7;
+  const now = Date.now();
+  return NAMES.map(([name, vertical, city], i) => {
+    const ageDays = Math.round(20 + rnd() * 420);
+    const created = new Date(now - ageDays * DAY);
+    const roll = rnd();
+    let lifecycle: Lifecycle = "active";
+    if (ageDays < 30) lifecycle = "trial";
+    else if (roll < 0.18) lifecycle = "canceled";
+    else if (roll < 0.24) lifecycle = "trial_expired";
+    else if (roll < 0.3) lifecycle = "canceling";
+    else if (roll < 0.34) lifecycle = "past_due";
+    const yearly = rnd() < 0.25;
+    const started = ["trial", "trial_expired"].includes(lifecycle) ? null : new Date(created.getTime() + 14 * DAY);
+    const canceled = lifecycle === "canceled" && started ? new Date(started.getTime() + (now - started.getTime()) * (0.3 + rnd() * 0.6)) : null;
+    const activity = lifecycle === "canceled" || lifecycle === "trial_expired" ? 0 : 0.3 + rnd() * 1.4;
+    const price = yearly ? 3250 : 3900;
+    const monthly: Raw["_monthly"] = [];
+    for (let m = 11; m >= 0; m--) {
+      const ms = monthStart(new Date(), -m);
+      const alive = ms.getTime() + 30 * DAY > created.getTime() && (!canceled || ms < canceled);
+      const paying = alive && started && ms.getTime() + 30 * DAY > started.getTime();
+      const b = alive ? Math.round((8 + rnd() * 30) * (activity || 0.4)) : 0;
+      monthly.push({ month: ms.toISOString().slice(0, 10), bookings: b, sms: alive ? Math.round(b * (0.8 + rnd())) : 0,
+        emails: alive ? Math.round(b * 2.6) : 0, revenue_cents: paying ? (yearly ? (m % 12 === 0 ? 39000 : 0) : 3900) + (rnd() < 0.08 ? 1000 : 0) : 0 });
+    }
+    const last = monthly.at(-1)!, prev = monthly.at(-2)!;
+    const lastLogin = activity ? new Date(now - Math.round(rnd() * (activity < 0.6 ? 45 : 10)) * DAY) : new Date(now - 60 * DAY);
+    const owner = `${FIRST[i % FIRST.length]} ${["Martin", "Bernard", "Petit", "Durand", "Moreau", "Laurent"][i % 6]}`;
+    const a: Raw = {
+      id: `demo-${i}`, slug: name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""), name, vertical, city, status: "active",
+      created_at: created.toISOString(), owner_name: owner, owner_email: `${owner.split(" ")[0].toLowerCase()}@exemple.fr`,
+      last_login_at: lastLogin.toISOString(), members: 1 + (rnd() < 0.2 ? 1 : 0), plan_code: "unique", plan_name: "Offre unique",
+      billing_interval: yearly ? "year" : "month", sub_status: { trial: "trialing", trial_expired: "trialing", active: "active", canceling: "active", past_due: "past_due", canceled: "canceled", incomplete: "incomplete", none: null }[lifecycle],
+      trial_ends_at: new Date(created.getTime() + 14 * DAY).toISOString(), current_period_end: started ? new Date(now + 12 * DAY).toISOString() : null,
+      cancel_at_period_end: lifecycle === "canceling", past_due_since: lifecycle === "past_due" ? new Date(now - 4 * DAY).toISOString() : null,
+      started_at: started?.toISOString() ?? null, canceled_at: canceled?.toISOString() ?? null,
+      cancel_reason: lifecycle === "canceled" || lifecycle === "canceling" ? REASONS[i % REASONS.length] : null, cancel_reason_label: null,
+      bookings_30d: last.bookings, bookings_prev_30d: prev.bookings, bookings_total: monthly.reduce((s, x) => s + x.bookings, 0),
+      sms_month: last.sms, sms_credits_month: Math.round(last.sms * 1.1), emails_month: last.emails, sms_credits_extra: rnd() < 0.3 ? 100 : 0,
+      revenue_cents: monthly.reduce((s, x) => s + x.revenue_cents, 0), last_activity_at: lastLogin.toISOString(),
+      crm_stage: i === 0 || i === 4 ? "vip" : "auto", crm_owner_id: null, crm_owner_name: i % 3 === 0 ? "Alex (démo)" : null,
+      crm_tags: i % 4 === 0 ? ["parrainage"] : [], next_action: i % 5 === 1 ? "Appel de suivi" : null,
+      next_action_at: i % 5 === 1 ? new Date(now + (i - 5) * DAY).toISOString().slice(0, 10) : null,
+      lifecycle, paying: ["active", "canceling", "past_due"].includes(lifecycle), mrr_cents: ["active", "canceling", "past_due"].includes(lifecycle) ? price : 0,
+      price_cents: price, tenure_months: started ? Math.round((((canceled?.getTime() ?? now) - started.getTime()) / DAY / 30.44) * 10) / 10 : null,
+      health: { score: null, level: "inactive", reasons: [] }, stage: "actif", account_age_days: ageDays, _monthly: monthly,
+    };
+    a.cancel_reason_label = a.cancel_reason ? REASON_LABEL[a.cancel_reason] : null;
+    a.health = health(a, now);
+    a.stage = a.crm_stage !== "auto" ? a.crm_stage as Account["stage"] : lifecycle === "canceled" || lifecycle === "trial_expired" ? "perdu"
+      : lifecycle === "trial" ? "onboarding" : a.health.level === "risk" || lifecycle === "canceling" || lifecycle === "past_due" ? "a_risque" : "actif";
+    return a;
+  });
+}
+
+function health(a: Account, now: number): Account["health"] {
+  if (a.lifecycle === "canceled" || a.lifecycle === "none") return { score: null, level: "inactive", reasons: [] };
+  let s = 100; const r: string[] = [];
+  const days = a.last_login_at ? (now - new Date(a.last_login_at).getTime()) / DAY : 999;
+  if (days > 30) { s -= 30; r.push("Aucune connexion depuis plus de 30 jours"); } else if (days > 14) { s -= 15; r.push("Pas de connexion depuis 2 semaines"); }
+  if (!a.bookings_30d) { s -= 25; r.push("Aucun rendez-vous sur 30 jours"); }
+  else if (a.bookings_prev_30d && a.bookings_30d < a.bookings_prev_30d * 0.5) { s -= 15; r.push("Rendez-vous en baisse de plus de moitié"); }
+  if (a.lifecycle === "past_due") { s -= 25; r.push("Paiement en échec"); }
+  if (a.lifecycle === "canceling") { s -= 40; r.push("Résiliation programmée"); }
+  if (a.lifecycle === "trial_expired") { s -= 30; r.push("Essai terminé sans abonnement"); }
+  s = Math.max(0, s);
+  return { score: s, level: s >= 70 ? "good" : s >= 40 ? "watch" : "risk", reasons: r };
+}
+
+const strip = ({ _monthly, ...a }: Raw): Account => a; // eslint-disable-line @typescript-eslint/no-unused-vars
+const avg = (v: number[]) => (v.length ? Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10 : null);
+
+function bench(rows: Raw[]): Benchmarks {
+  const paying = rows.filter((a) => a.paying);
+  const ever = rows.filter((a) => a.tenure_months != null);
+  const t = ever.map((a) => a.tenure_months!).sort((x, y) => x - y);
+  return {
+    paying_accounts: paying.length, avg_tenure_months: avg(t), median_tenure_months: t.length ? t[Math.floor(t.length / 2)] : null,
+    avg_bookings_30d: avg(paying.map((a) => a.bookings_30d)), avg_sms_month: avg(paying.map((a) => a.sms_month)),
+    avg_sms_credits_month: avg(paying.map((a) => a.sms_credits_month)), avg_emails_month: avg(paying.map((a) => a.emails_month)),
+    avg_revenue_cents: ever.length ? Math.round(ever.reduce((s, a) => s + a.revenue_cents, 0) / ever.length) : null,
+    arpa_cents: paying.length ? Math.round(paying.reduce((s, a) => s + a.price_cents, 0) / paying.length) : null,
+  };
+}
+
+function overview(rows: Raw[]): Overview {
+  const now = Date.now();
+  const b = bench(rows);
+  const paying = rows.filter((a) => a.paying);
+  const mrr = paying.reduce((s, a) => s + a.price_cents, 0);
+  const c30 = rows.filter((a) => a.canceled_at && now - new Date(a.canceled_at).getTime() < 30 * DAY);
+  const churn = paying.length + c30.length ? c30.length / (paying.length + c30.length) : null;
+  const ended = rows.filter((a) => a.started_at || a.lifecycle === "trial_expired");
+  const series: MonthRow[] = rows[0]._monthly.map((m, i) => {
+    const end = monthStart(new Date(`${m.month}T12:00:00Z`), 1).getTime();
+    const alive = rows.filter((a) => a.started_at && new Date(a.started_at).getTime() < end && (!a.canceled_at || new Date(a.canceled_at).getTime() >= end));
+    const inMonth = (iso: string | null) => !!iso && iso.slice(0, 7) === m.month.slice(0, 7);
+    return {
+      month: m.month, signups: rows.filter((a) => inMonth(a.created_at)).length, conversions: rows.filter((a) => inMonth(a.started_at)).length,
+      cancellations: rows.filter((a) => inMonth(a.canceled_at)).length, lost_mrr_cents: rows.filter((a) => inMonth(a.canceled_at)).reduce((s, a) => s + a.price_cents, 0),
+      paying_end: alive.length, mrr_cents: alive.reduce((s, a) => s + a.price_cents, 0),
+      revenue_cents: rows.reduce((s, a) => s + a._monthly[i].revenue_cents, 0), bookings: rows.reduce((s, a) => s + a._monthly[i].bookings, 0),
+      sms: rows.reduce((s, a) => s + a._monthly[i].sms, 0), sms_credits: rows.reduce((s, a) => s + Math.round(a._monthly[i].sms * 1.1), 0),
+      emails: rows.reduce((s, a) => s + a._monthly[i].emails, 0),
+    };
+  });
+  const reasons: Record<string, number> = {};
+  for (const a of rows) if (a.cancel_reason_label) reasons[a.cancel_reason_label] = (reasons[a.cancel_reason_label] ?? 0) + 1;
+  const accounts = rows.map(strip);
+  const life = churn ? 1 / churn : null;
+  return {
+    kpis: {
+      accounts: rows.length, paying: paying.length, trials: rows.filter((a) => a.lifecycle === "trial").length, mrr_cents: mrr, arr_cents: mrr * 12,
+      arpa_cents: b.arpa_cents, revenue_total_cents: rows.reduce((s, a) => s + a.revenue_cents, 0), revenue_month_cents: series.at(-1)!.revenue_cents,
+      cancellations_30d: c30.length, lost_mrr_30d_cents: c30.reduce((s, a) => s + a.price_cents, 0), churn_rate_30d: churn,
+      conversion_rate: ended.length ? ended.filter((a) => a.started_at).length / ended.length : null,
+      avg_tenure_months: b.avg_tenure_months, median_tenure_months: b.median_tenure_months,
+      expected_lifetime_months: life ? Math.round(life * 10) / 10 : null, ltv_cents: life && b.arpa_cents ? Math.round(b.arpa_cents * life) : null,
+      canceling: rows.filter((a) => a.lifecycle === "canceling").length, past_due: rows.filter((a) => a.lifecycle === "past_due").length,
+      sms_month: series.at(-1)!.sms, sms_credits_month: series.at(-1)!.sms_credits, emails_month: series.at(-1)!.emails,
+    },
+    series, cancel_reasons: Object.entries(reasons).sort((x, y) => y[1] - x[1]), states: {}, benchmarks: b,
+    at_risk: accounts.filter((a) => (a.health.level === "risk" || a.health.level === "watch") && a.lifecycle !== "trial_expired").sort((x, y) => (x.health.score ?? 0) - (y.health.score ?? 0)).slice(0, 8),
+    recent_cancellations: accounts.filter((a) => a.canceled_at).sort((x, y) => y.canceled_at!.localeCompare(x.canceled_at!)).slice(0, 6),
+    follow_ups: accounts.filter((a) => a.next_action_at).sort((x, y) => x.next_action_at!.localeCompare(y.next_action_at!)),
+  };
+}
+
+function detail(rows: Raw[], id: string): AccountDetail {
+  const raw = rows.find((a) => a.id === id);
+  if (!raw) throw Object.assign(new Error("Compte introuvable."), { status: 404 });
+  const b = bench(rows);
+  const a = strip(raw);
+  const cmp = (value: number | null, avgv: number | null) => ({ value, avg: avgv, ratio: value != null && avgv ? Math.round((value / avgv) * 100) / 100 : null });
+  const now = Date.now();
+  return {
+    account: a,
+    tenant: { id: a.id, slug: a.slug, name: a.name, vertical: a.vertical, city: a.city, postal_code: null, status: a.status, notification_email: a.owner_email,
+              directory_listed: true, created_at: a.created_at, timezone: "Europe/Paris" },
+    subscription: { status: a.sub_status ?? "trialing", billing_interval: a.billing_interval ?? "month", trial_ends_at: a.trial_ends_at, current_period_end: a.current_period_end,
+                    cancel_at_period_end: a.cancel_at_period_end, past_due_since: a.past_due_since, started_at: a.started_at, canceled_at: a.canceled_at,
+                    cancel_reason: a.cancel_reason, cancel_comment: null, has_stripe: !!a.started_at, plan_name: "Offre unique" },
+    members: [{ id: `${a.id}-u`, full_name: a.owner_name ?? "—", email: a.owner_email ?? "", role: "owner", created_at: a.created_at, last_login_at: a.last_login_at, email_verified_at: a.created_at, sessions: 2 }],
+    usage: { services: 6, resources: a.members, case_files: a.bookings_total + 4, contacts: a.bookings_total, cancelled_bookings: Math.round(a.bookings_total * 0.06),
+             no_shows: Math.round(a.bookings_total * 0.03), page_views_30d: a.bookings_30d * 9, calls_30d: a.bookings_30d * 2, recoveries_30d: Math.round(a.bookings_30d * 0.4),
+             last_booking_at: a.bookings_30d ? new Date(now - 2 * DAY).toISOString() : null, missed_calls_enabled: true },
+    sms: { included_per_month: 100, used_this_month: a.sms_credits_month, left_this_month: Math.max(0, 100 - a.sms_credits_month), extra_balance: a.sms_credits_extra },
+    notifications: [
+      { channel: "email", template_key: "client_confirmation", status: "sent", n: a.bookings_30d * 3 },
+      { channel: "email", template_key: "client_reminder", status: "sent", n: a.bookings_30d * 2 },
+      { channel: "sms", template_key: "missed_call_sms", status: "sent", n: a.sms_month * 3 },
+      { channel: "sms", template_key: "missed_call_sms", status: "failed", n: 1 },
+    ],
+    failures: [], series: raw._monthly.map((m) => ({ ...m, sms_credits: Math.round(m.sms * 1.1) })),
+    credit_grants: a.sms_credits_extra ? [{ credits: 100, source: "stripe_pack", amount_cents: 1000, created_at: new Date(now - 40 * DAY).toISOString() }] : [],
+    payments: raw._monthly.filter((m) => m.revenue_cents).reverse().map((m) => ({ kind: "subscription", amount_cents: m.revenue_cents, paid_at: m.month })),
+    notes: [{ id: "n1", kind: "appel", body: "Appel de bienvenue : configuration des horaires faite ensemble.", created_at: a.created_at, author: "Alex (démo)" }],
+    history: [], staff: [{ user_id: "demo-staff", full_name: "Alex (démo)" }],
+    comparison: { tenure_months: cmp(a.tenure_months, b.avg_tenure_months), bookings_30d: cmp(a.bookings_30d, b.avg_bookings_30d),
+                  sms_month: cmp(a.sms_month, b.avg_sms_month), emails_month: cmp(a.emails_month, b.avg_emails_month), revenue_cents: cmp(a.revenue_cents, b.avg_revenue_cents) },
+    benchmarks: b, cancel_reasons: REASON_LABEL,
+  };
+}
+
+export const DEMO_STAFF: StaffMe = { user_id: "demo-staff", email: "alex@venio.demo", full_name: "Alex (démo)", role: "owner",
+  can: { edit: true, manage_access: true, manage_staff: true, grant_owner: true } };
+
+/** Réponses simulées de /api/crm/* ; les écritures répondent « ok » sans rien modifier. */
+export function demoCrm(method: string, path: string): unknown {
+  cache ??= build();
+  if (method !== "GET") return { ok: true, stripe_managed: true, revoked: 1 };
+  if (path === "/crm/me") return DEMO_STAFF;
+  if (path === "/crm/overview") return overview(cache);
+  if (path === "/crm/accounts") return { accounts: cache.map(strip), benchmarks: bench(cache) };
+  if (path.startsWith("/crm/accounts/")) return detail(cache, path.split("/")[3]);
+  if (path === "/crm/staff") return { staff: [{ user_id: "demo-staff", full_name: "Alex (démo)", email: DEMO_STAFF.email, role: "owner", active: true, created_at: new Date().toISOString(), last_login_at: new Date().toISOString(), created_by: null }] };
+  if (path === "/crm/audit") return { events: [] };
+  return null;
+}

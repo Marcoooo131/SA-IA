@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, Workflow } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
   role: "owner" | "admin" | "member";
+  staff_role?: string | null;
   tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean };
   subscription: { status: string; trial_ends_at: string | null; plan_name: string } | null;
   access?: { state: string; public_blocked: boolean; days_left: number | null; grace_ends_at: string | null };
@@ -82,6 +83,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <a href={withBase(publicPagePath(me.tenant.slug))} target="_blank" rel="noreferrer" className={linkClass}>
                 <ExternalLink aria-hidden className="h-4 w-4" strokeWidth={1.75} />Ma page de réservation
               </a>
+              {me.staff_role && (
+                <Link href="/crm" className={linkClass}>
+                  <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Back-office Venio
+                </Link>
+              )}
               <a href={withBase("/aide")} target="_blank" rel="noreferrer" className={linkClass}>
                 <LifeBuoy aria-hidden className="h-4 w-4" strokeWidth={1.75} />Aide
               </a>

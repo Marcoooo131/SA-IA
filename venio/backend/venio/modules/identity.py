@@ -8,7 +8,7 @@ from pydantic import BaseModel, EmailStr, Field
 from ..billing.service import access_state
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
-from ..deps import COOKIE, Auth, current_auth
+from ..deps import COOKIE, Auth, current_auth, staff_role_for
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
@@ -148,9 +148,19 @@ async def login(body: LoginIn, response: Response) -> dict:
             conn, "SELECT tenant_id FROM membership WHERE user_id = :u ORDER BY created_at LIMIT 1", u=user["id"]
         )
     if not first:
-        raise api_error(403, "no_workspace", "Ce compte n'est rattaché à aucun espace.")
+        # Membre de l'équipe Venio sans espace entreprise : session ouverte pour le back-office uniquement.
+        async with tx() as conn:
+            row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
+            role = await staff_role_for(conn, user["id"], row["email"])
+        if not role:
+            raise api_error(403, "no_workspace", "Ce compte n'est rattaché à aucun espace.")
+        await _open_session(response, user["id"], None)
+        return {"ok": True, "staff": True, "workspace": False}
+    async with tx() as conn:
+        row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
+        staff = await staff_role_for(conn, user["id"], row["email"])
     await _open_session(response, user["id"], first["tenant_id"])
-    return {"ok": True}
+    return {"ok": True, "staff": bool(staff), "workspace": True}
 
 
 @router.post("/password/forgot", status_code=202, dependencies=[Depends(limit("pwd_forgot", 5, 3600))])
@@ -265,6 +275,7 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
             t=auth.tenant_id,
         )
         verified = await fetch_one(conn, "SELECT email_verified_at FROM app_user WHERE id = :u", u=auth.user_id)
+        staff_role = await staff_role_for(conn, auth.user_id, auth.email)
         workspaces = await fetch_all(
             conn,
             "SELECT t.id, t.name, t.slug, m.role FROM membership m JOIN tenant t ON t.id = m.tenant_id"
@@ -275,6 +286,7 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
         "user": {"id": str(auth.user_id), "email": auth.email, "full_name": auth.full_name,
                  "email_verified": bool(verified and verified["email_verified_at"])},
         "role": auth.role,
+        "staff_role": staff_role,
         "tenant": {**tenant, "id": str(tenant["id"])},
         "subscription": {k: v for k, v in sub.items() if k != "stripe_subscription_id"} if sub else None,
         "access": access_state(sub),

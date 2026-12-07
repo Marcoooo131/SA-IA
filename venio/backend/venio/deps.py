@@ -4,7 +4,8 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from .db import fetch_one, tx
+from .config import get_settings
+from .db import execute, fetch_one, tx
 from .errors import api_error
 from .security import token_hash
 
@@ -38,11 +39,14 @@ async def current_auth(request: Request) -> Auth:
         raise api_error(401, "unauthenticated", "Session expirée, reconnectez-vous.")
     async with tx(tenant_id=sess["tenant_id"], user_id=sess["user_id"]) as conn:
         member = await fetch_one(
-            conn, "SELECT role FROM membership WHERE tenant_id = :t AND user_id = :u",
+            conn, "SELECT m.role, t.status FROM membership m JOIN tenant t ON t.id = m.tenant_id"
+            " WHERE m.tenant_id = :t AND m.user_id = :u",
             t=sess["tenant_id"], u=sess["user_id"],
         )
     if not member:
         raise api_error(403, "forbidden", "Vous n'avez plus accès à cet espace.")
+    if member["status"] == "suspended":
+        raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Venio.")
     return Auth(sess["user_id"], sess["tenant_id"], member["role"], sess["email"], sess["full_name"], th)
 
 
@@ -51,5 +55,60 @@ def require_role(minimum: str):
         if ROLE_LEVEL[auth.role] < ROLE_LEVEL[minimum]:
             raise api_error(403, "forbidden", "Action réservée aux administrateurs de l'espace.")
         return auth
+
+    return dependency
+
+
+# ----------------------------------------------------------------------------- équipe Venio (back-office)
+STAFF_LEVEL = {"viewer": 1, "support": 2, "admin": 3, "owner": 4}
+
+
+@dataclass(frozen=True)
+class Staff:
+    user_id: UUID
+    role: str
+    email: str
+    full_name: str
+
+
+async def staff_role_for(conn, user_id: UUID, email: str) -> str | None:
+    """Rôle d'un utilisateur dans l'équipe Venio. Les adresses de VENIO_STAFF_OWNER_EMAILS sont toujours
+    propriétaires (premier accès, avant que quiconque ait été ajouté depuis le back-office)."""
+    owners = {e.strip().lower() for e in get_settings().staff_owner_emails.split(",") if e.strip()}
+    if email.lower() in owners:
+        # Inscrit aussi en base : les fonctions SQL du back-office vérifient l'appartenance à l'équipe elles-mêmes.
+        await execute(conn, "INSERT INTO staff_member (user_id, role) VALUES (:u, 'owner')"
+                            " ON CONFLICT (user_id) DO UPDATE SET role = 'owner', active = true, updated_at = now()"
+                            " WHERE staff_member.role <> 'owner' OR NOT staff_member.active", u=user_id)
+        return "owner"
+    row = await fetch_one(conn, "SELECT role FROM staff_member WHERE user_id = :u AND active", u=user_id)
+    return row["role"] if row else None
+
+
+async def current_staff(request: Request) -> Staff:
+    """Membre de l'équipe Venio connecté (indépendant de l'espace entreprise ouvert dans la session)."""
+    token = request.cookies.get(COOKIE)
+    if not token:
+        raise api_error(401, "unauthenticated", "Connexion requise.")
+    async with tx() as conn:
+        sess = await fetch_one(
+            conn,
+            "SELECT s.user_id, u.email, u.full_name FROM user_session s JOIN app_user u ON u.id = s.user_id"
+            " WHERE s.token_hash = :h AND s.expires_at > now()",
+            h=token_hash(token),
+        )
+        role = await staff_role_for(conn, sess["user_id"], sess["email"]) if sess else None
+    if not sess:
+        raise api_error(401, "unauthenticated", "Session expirée, reconnectez-vous.")
+    if not role:
+        raise api_error(403, "not_staff", "Le back-office est réservé à l'équipe Venio.")
+    return Staff(sess["user_id"], role, sess["email"], sess["full_name"])
+
+
+def require_staff(minimum: str = "viewer"):
+    async def dependency(staff: Staff = Depends(current_staff)) -> Staff:
+        if STAFF_LEVEL[staff.role] < STAFF_LEVEL[minimum]:
+            raise api_error(403, "forbidden", "Votre rôle ne permet pas cette action.")
+        return staff
 
     return dependency

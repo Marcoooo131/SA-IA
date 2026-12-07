@@ -17,8 +17,10 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await api("/auth/login", { method: "POST", body: { email, password } });
-      router.push("/app");
+      const r = await api<{ staff?: boolean; workspace?: boolean }>("/auth/login", { method: "POST", body: { email, password } });
+      // Équipe Venio : back-office si demandé ou sans espace entreprise.
+      const next = new URLSearchParams(window.location.search).get("suite");
+      router.push(r.staff && (r.workspace === false || next === "/crm") ? "/crm" : "/app");
     } catch (err) {
       setError(errorMessage(err));
       setLoading(false);
