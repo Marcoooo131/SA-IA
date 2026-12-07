@@ -213,15 +213,17 @@ def _send_brevo(to: str, subject: str, body: str) -> str:
     return r.json().get("messageId", "")
 
 
-BREVO_SMS_URL = "https://api.brevo.com/v3/transactionalSMS/sms"
+# Point d'accès actuel de la documentation Brevo (POST /v3/transactionalSMS/send, réponse 201 avec messageId).
+# Attention : une mention STOP dans le texte fait passer le SMS en « marketing » chez Brevo.
+BREVO_SMS_URL = "https://api.brevo.com/v3/transactionalSMS/send"
 
 
 def _send_brevo_sms(to: str, body: str, sender: str) -> str:
-    """SMS transactionnel Brevo (API HTTPS). Format à confirmer par un premier envoi réel avant activation."""
+    """SMS transactionnel Brevo (API HTTPS)."""
     s = get_settings()
     if not s.brevo_api_key:
         raise RuntimeError("VENIO_BREVO_API_KEY manquante.")
-    payload = {"sender": sender, "recipient": to.lstrip("+"), "content": body, "type": "transactional",
+    payload = {"sender": sender, "recipient": to.lstrip("+"), "content": body, "type": "transactional", "tag": "venio",
                "unicodeEnabled": sms_segments(body)["encoding"] == "UCS-2"}
     r = httpx.post(BREVO_SMS_URL, json=payload, timeout=20,
                    headers={"api-key": s.brevo_api_key, "accept": "application/json"})
