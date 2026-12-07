@@ -8,7 +8,7 @@ from pydantic import BaseModel, EmailStr, Field
 from ..billing.service import access_state
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
-from ..deps import COOKIE, Auth, current_auth
+from ..deps import COOKIE, Auth, current_auth, staff_role_for
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
@@ -148,9 +148,19 @@ async def login(body: LoginIn, response: Response) -> dict:
             conn, "SELECT tenant_id FROM membership WHERE user_id = :u ORDER BY created_at LIMIT 1", u=user["id"]
         )
     if not first:
-        raise api_error(403, "no_workspace", "Ce compte n'est rattaché à aucun espace.")
+        # Membre de l'équipe Venio sans espace entreprise : session ouverte pour le back-office uniquement.
+        async with tx() as conn:
+            row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
+            role = await staff_role_for(conn, user["id"], row["email"])
+        if not role:
+            raise api_error(403, "no_workspace", "Ce compte n'est rattaché à aucun espace.")
+        await _open_session(response, user["id"], None)
+        return {"ok": True, "staff": True, "workspace": False}
+    async with tx() as conn:
+        row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
+        staff = await staff_role_for(conn, user["id"], row["email"])
     await _open_session(response, user["id"], first["tenant_id"])
-    return {"ok": True}
+    return {"ok": True, "staff": bool(staff), "workspace": True}
 
 
 @router.post("/password/forgot", status_code=202, dependencies=[Depends(limit("pwd_forgot", 5, 3600))])

@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # Envoi des notifications dans le processus de l'API (une seule instance, ex. offre gratuite).
     run_worker: bool = False
 
+    # Back-office : adresses toujours propriétaires de l'équipe Venio (premier accès). Les autres membres de
+    # l'équipe sont ajoutés depuis le back-office (table staff_member).
+    staff_owner_emails: str = ""   # séparées par des virgules
+
     hold_minutes: int = 10
     trial_days: int = 14
 

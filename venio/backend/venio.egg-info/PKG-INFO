@@ -3,7 +3,7 @@ Name: venio
 Version: 0.1.0
 Summary: Venio — plateforme SaaS de prise de rendez-vous qualifiés
 Requires-Python: >=3.12
-Requires-Dist: fastapi<0.116,>=0.115
+Requires-Dist: fastapi<0.170,>=0.160
 Requires-Dist: uvicorn[standard]>=0.30
 Requires-Dist: sqlalchemy[asyncio]<2.1,>=2.0
 Requires-Dist: asyncpg>=0.29
@@ -15,6 +15,7 @@ Requires-Dist: python-multipart>=0.0.9
 Requires-Dist: pillow>=10.4
 Requires-Dist: tzdata
 Requires-Dist: httpx>=0.27
+Requires-Dist: segno>=1.6
 Provides-Extra: dev
 Requires-Dist: pytest>=8; extra == "dev"
 Requires-Dist: pytest-asyncio>=0.24; extra == "dev"

@@ -97,14 +97,33 @@ async def sync_subscription(stripe_sub: dict[str, Any], tenant_hint: str | None 
             "UPDATE subscription SET plan_id = COALESCE(:plan, plan_id), billing_interval = :iv, status = :st,"
             " stripe_customer_id = :cus, stripe_subscription_id = :sid, stripe_price_id = :price,"
             " trial_ends_at = COALESCE(:trial, trial_ends_at), current_period_end = :pe,"
-            " cancel_at_period_end = :cancel, past_due_since = :pds, updated_at = now()",
+            " cancel_at_period_end = :cancel, past_due_since = :pds, updated_at = now(),"
+            # Cycle de vie (back-office) : première mise en service payante, date et motif de résiliation.
+            " started_at = CASE WHEN :st IN ('active', 'past_due') THEN COALESCE(started_at, now()) ELSE started_at END,"
+            " canceled_at = CASE WHEN :st = 'canceled' THEN COALESCE(canceled_at, :cat, now())"
+            "                    WHEN :st IN ('active', 'trialing') THEN NULL ELSE canceled_at END,"
+            " cancel_reason = COALESCE(:reason, cancel_reason), cancel_comment = COALESCE(:comment, cancel_comment)",
             plan=plan["id"] if plan else None,
             iv="year" if (price.get("recurring") or {}).get("interval") == "year" else "month",
             st=status, cus=stripe_sub.get("customer"), sid=stripe_sub.get("id"), price=price.get("id"),
             trial=_ts(stripe_sub.get("trial_end")) if status == "trialing" else None,
             pe=_ts(stripe_sub.get("current_period_end")), cancel=bool(stripe_sub.get("cancel_at_period_end")),
-            pds=past_due_since)
+            pds=past_due_since, cat=_ts(stripe_sub.get("canceled_at")),
+            reason=(stripe_sub.get("cancellation_details") or {}).get("feedback") or None,
+            comment=((stripe_sub.get("cancellation_details") or {}).get("comment") or None))
     return UUID(str(tenant_id))
+
+
+async def record_payment(tenant_id: str | UUID, kind: str, amount_cents: int | None, ref: str, paid_at: datetime | None = None) -> None:
+    """Paiement encaissé (chiffre d'affaires du back-office). Une référence Stripe n'est comptée qu'une fois."""
+    if not amount_cents:
+        return
+    async with tx(tenant_id=tenant_id) as conn:
+        await execute(
+            conn,
+            "INSERT INTO billing_payment (tenant_id, kind, amount_cents, stripe_ref, paid_at)"
+            " VALUES (:t, :k, :a, :r, COALESCE(:p, now())) ON CONFLICT (stripe_ref) DO NOTHING",
+            t=tenant_id, k=kind, a=int(amount_cents), r=ref, p=paid_at)
 
 
 async def grant_credits(tenant_id: str, credits: int, ref: str, amount_cents: int | None, source: str = "stripe_pack") -> bool:
@@ -154,6 +173,7 @@ async def process_event(event: dict[str, Any]) -> str:
                 if obj.get("payment_status") == "paid" and ref:
                     credits = int(obj["metadata"]["credits"])
                     await grant_credits(ref, credits, obj["id"], obj.get("amount_total"))
+                    await record_payment(ref, "sms_pack", obj.get("amount_total"), obj["id"])
                     tenant, result = UUID(str(ref)), "credits_granted"
                 else:
                     result = "payment_not_paid"
@@ -163,6 +183,9 @@ async def process_event(event: dict[str, Any]) -> str:
         elif etype.startswith("invoice.") and obj.get("subscription"):
             tenant = await sync_subscription(await asyncio.to_thread(request, "GET", f"/subscriptions/{obj['subscription']}"))
             result = "subscription_synced"
+            if etype == "invoice.paid" and tenant:
+                paid = _ts((obj.get("status_transitions") or {}).get("paid_at"))
+                await record_payment(tenant, "subscription", obj.get("amount_paid"), obj["id"], paid)
     except Exception as exc:  # noqa: BLE001 — journalisé ; Stripe renverra l'événement (réponse 500)
         async with tx() as conn:
             await execute(conn, "UPDATE stripe_event SET error = :e WHERE id = :i", e=str(exc)[:500], i=event["id"])
