@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 
 from .config import get_settings
-from .db import fetch_one, tx
+from .db import execute, fetch_one, tx
 from .errors import api_error
 from .security import token_hash
 
@@ -76,6 +76,10 @@ async def staff_role_for(conn, user_id: UUID, email: str) -> str | None:
     propriétaires (premier accès, avant que quiconque ait été ajouté depuis le back-office)."""
     owners = {e.strip().lower() for e in get_settings().staff_owner_emails.split(",") if e.strip()}
     if email.lower() in owners:
+        # Inscrit aussi en base : les fonctions SQL du back-office vérifient l'appartenance à l'équipe elles-mêmes.
+        await execute(conn, "INSERT INTO staff_member (user_id, role) VALUES (:u, 'owner')"
+                            " ON CONFLICT (user_id) DO UPDATE SET role = 'owner', active = true, updated_at = now()"
+                            " WHERE staff_member.role <> 'owner' OR NOT staff_member.active", u=user_id)
         return "owner"
     row = await fetch_one(conn, "SELECT role FROM staff_member WHERE user_id = :u AND active", u=user_id)
     return row["role"] if row else None

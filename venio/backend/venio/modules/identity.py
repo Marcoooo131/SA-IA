@@ -275,6 +275,7 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
             t=auth.tenant_id,
         )
         verified = await fetch_one(conn, "SELECT email_verified_at FROM app_user WHERE id = :u", u=auth.user_id)
+        staff_role = await staff_role_for(conn, auth.user_id, auth.email)
         workspaces = await fetch_all(
             conn,
             "SELECT t.id, t.name, t.slug, m.role FROM membership m JOIN tenant t ON t.id = m.tenant_id"
@@ -285,6 +286,7 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
         "user": {"id": str(auth.user_id), "email": auth.email, "full_name": auth.full_name,
                  "email_verified": bool(verified and verified["email_verified_at"])},
         "role": auth.role,
+        "staff_role": staff_role,
         "tenant": {**tenant, "id": str(tenant["id"])},
         "subscription": {k: v for k, v in sub.items() if k != "stripe_subscription_id"} if sub else None,
         "access": access_state(sub),

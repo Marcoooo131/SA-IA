@@ -727,6 +727,10 @@ on("POST", "/public/:slug/manage/:token/reschedule", (db, req, [slug, token]) =>
 /** Point d'entrée : même signature logique que l'API HTTP. */
 export async function demoApi(method: string, pathWithQuery: string, body: unknown, form: FormData | undefined, headers: Record<string, string>) {
   const [path, qs] = pathWithQuery.split("?");
+  if (path.startsWith("/crm/")) {
+    const { demoCrm } = await import("./crm");
+    try { return demoCrm(method, path); } catch { throw err(404, "not_found", "Compte introuvable."); }
+  }
   for (const [m, re, handler] of routes) {
     const match = m === method ? re.exec(path) : null;
     if (!match) continue;

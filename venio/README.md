@@ -37,7 +37,7 @@ peut réserver. Pour montrer le produit, pas pour de vrais clients. Construction
 | Emails (confirmation, rappel J-1, report, annulation, alertes entreprise) via file de tâches + worker | ✅ Fournisseur `log` par défaut : **rien n'est envoyé**, le statut affiché est « Non envoyé (mode test) ». Envoi réel avec `VENIO_EMAIL_PROVIDER=brevo` (API web Brevo, **vérifié en production le 18/11/2026**) ou `smtp` (bloqué sur l'offre gratuite de Render) |
 | SMS | ❌ Pas encore : le consentement est recueilli, l'envoi viendra avec le choix du fournisseur |
 | Abonnements Stripe (**mode test uniquement**) : comparatif des offres mensuel/annuel, paiement Stripe Checkout (essai conservé), portail client (factures, carte, changement d'offre, résiliation), packs de crédits SMS, webhooks signés et idempotents, impayés avec délai de grâce, essai terminé → nouvelles réservations suspendues, assistant de configuration | ✅ 13 tests (Stripe simulé). Clé réelle refusée au démarrage. Vérification contre un vrai compte Stripe de test : en attente d'une clé `sk_test_` valide |
-| Back-office interne | ❌ À venir |
+| Back-office interne (CRM Venio, `/crm`) : tableau de bord (MRR, ARR, CA encaissé, conversion, taux de résiliation, fidélité moyenne, LTV, motifs de résiliation), liste des comptes avec santé du compte (risque de départ), fiche détaillée (abonnement, utilisation, consommation SMS / emails, comparaison avec la moyenne Venio, notes et relances, gestes commerciaux, résiliation), gestion des accès (rôles des membres, déconnexion, suspension d'un espace), équipe du back-office avec 4 rôles et journal de toutes les actions, export CSV | ✅ 8 tests dédiés. Réservé à l'équipe : `VENIO_STAFF_OWNER_EMAILS` pour le premier accès, puis « Équipe & accès ». Le CA encaissé se remplit avec les factures Stripe payées à partir de cette version |
 | Synchronisation Google / Outlook, messagerie client, invitations de collaborateurs | ❌ À venir |
 | Design system « le fil » : jetons de couleur à contraste vérifié, polices auto-hébergées (Fraunces, Inter, JetBrains Mono), composants et états partagés, catalogue sur `/design-system`, couleur d'entreprise corrigée automatiquement pour rester lisible | ✅ Audit axe WCAG 2.1 AA : 0 violation sur 11 pages |
 | Récupération des appels manqués (cœur) : lignes de test simulées, événements normalisés indépendants du fournisseur (webhook signé, idempotent), machine d'états, délai de validation, 12 règles (masqué, fixe/étranger, exclusions, STOP, anti-rafale, plafond, rappelé, demande récente, horaires, crédits, plafond journalier), SMS par Brevo derrière l'interrupteur des envois payants, lien court suivi jusqu'au rendez-vous, historique, statistiques, réglages | ✅ 48 tests dédiés. **Aucun SMS réel** : lignes de test uniquement, fournisseur de téléphonie à choisir (étape 3) |
@@ -94,6 +94,7 @@ node ../e2e/smoke.cjs /tmp/venio-shots   # scénario navigateur complet (serveur
 | `VENIO_EMAIL_PROVIDER` | `log` (aucun envoi) ou `smtp` + `VENIO_SMTP_HOST/PORT/USER/PASSWORD`, `VENIO_EMAIL_FROM` |
 | `VENIO_STORAGE_DIR` | Dossier des fichiers déposés (stockage local) |
 | `VENIO_STORAGE_BACKEND` | `local` ou `supabase` (+ `VENIO_SUPABASE_URL`, `VENIO_SUPABASE_SERVICE_KEY`, `VENIO_SUPABASE_BUCKET`) |
+| `VENIO_STAFF_OWNER_EMAILS` | Adresses (séparées par des virgules) toujours propriétaires du back-office `/crm` ; les autres membres de l'équipe sont ajoutés depuis le back-office |
 | `VENIO_RUN_WORKER` | `true` : envoi des emails dans le processus de l'API (une seule instance) |
 
 ## Architecture
@@ -109,8 +110,10 @@ backend/venio/
   modules/business.py        tableau de bord, rendez-vous, dossiers, fichiers, envois
   modules/settings_api.py    page publique, prestations, horaires, absences, parcours
   modules/notifications.py   messages, file de tâches, worker
+  modules/crm.py             back-office interne : comptes, indicateurs, accès, équipe (migration 0017)
 web/src/
   app/r/[slug]               page publique + parcours de réservation (mobile d'abord)
   app/r/[slug]/rdv/[token]   gestion du rendez-vous par le client
   app/app/*                  espace entreprise
+  app/crm/*                  back-office interne (équipe Venio)
 ```

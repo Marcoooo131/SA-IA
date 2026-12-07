@@ -83,6 +83,7 @@ async def test_owner_emails_from_settings(client_factory, database, monkeypatch)
     try:
         me = (await pro.get("/api/crm/me")).json()
         assert me["role"] == "owner" and me["can"]["grant_owner"] is True
+        assert (await pro.get("/api/crm/overview")).status_code == 200      # reconnu aussi par les fonctions SQL
     finally:
         monkeypatch.delenv("VENIO_STAFF_OWNER_EMAILS")
         get_settings.cache_clear()
