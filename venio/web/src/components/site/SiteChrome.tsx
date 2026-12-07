@@ -11,6 +11,7 @@ export const NAV = [
   { href: "/ressources", label: "Ressources" },
   { href: "/faq", label: "FAQ" },
   { href: "/aide", label: "Aide" },
+  { href: "/contact", label: "Rendez-vous" },
 ];
 
 export function SiteHeader() {
@@ -61,6 +62,7 @@ export function SiteFooter() {
           <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
           <p className="mt-4 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/trouver">Particulier ? Trouvez un professionnel et réservez</Link></p>
+          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Venio</Link></p>
         </div>
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>

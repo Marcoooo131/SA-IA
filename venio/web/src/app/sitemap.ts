@@ -7,7 +7,7 @@ export const dynamic = "force-static";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = ["", "/fonctionnalites", "/secteurs", "/tarifs", "/demo", "/ressources", "/faq", "/aide", "/inscription", "/trouver"];
+  const pages = ["", "/fonctionnalites", "/secteurs", "/tarifs", "/demo", "/ressources", "/faq", "/aide", "/contact", "/devenir-vendeur", "/inscription", "/trouver"];
   const { pros, places } = await getSitemapEntries();
   return [
     ...pages.map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: p === "" ? 1 : 0.8 })),

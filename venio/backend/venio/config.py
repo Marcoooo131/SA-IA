@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     # Notifications : "log" (enregistrées et visibles, non envoyées), "smtp" ou "brevo" (API web, HTTPS).
     email_provider: str = "log"
+    # Boîte de l'équipe Venio : demandes de rendez-vous commercial et candidatures de vendeurs indépendants.
+    sales_inbox: str = "veniopro.contact@gmail.com"
     email_from: str = "Venio <no-reply@venio.local>"
     smtp_host: str = ""
     smtp_port: int = 587

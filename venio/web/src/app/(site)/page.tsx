@@ -223,6 +223,7 @@ export default function Home() {
         <div className="flex flex-wrap gap-3">
           <Link href="/demo" className={buttonClass("accent", "lg")}>Lancer la démonstration<ArrowRight aria-hidden className="h-4 w-4" /></Link>
           <Link href="/tarifs" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Voir les tarifs</Link>
+          <Link href="/contact" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Prendre rendez-vous avec un conseiller</Link>
         </div>
       </Section>
     </>

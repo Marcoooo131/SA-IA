@@ -8,16 +8,16 @@
 
 ## Partie A — Venio responsable de traitement
 
-| | A1. Gestion des comptes et abonnements | A2. Assistance | A3. Sécurité et journalisation | A4. Prospection de Venio auprès des professionnels | A5. Annuaire et pages publiques |
-|---|---|---|---|---|---|
-| Finalité | Créer et gérer les espaces, facturer, gérer les impayés | Répondre aux demandes des clients | Protéger le service, enquêter en cas d'incident, limiter les abus | Faire connaître Venio aux artisans | Permettre aux particuliers de trouver un professionnel et de réserver |
-| Base légale | Contrat ; obligation légale (facturation) | Contrat | Intérêt légitime | Intérêt légitime (B2B, en rapport avec l'activité) — à confirmer avec l'avocat | Contrat ; inscription facultative et réversible (« Ma page ») |
-| Personnes | Utilisateurs des entreprises clientes | Idem | Utilisateurs et visiteurs | Professionnels contactés | Entreprises inscrites (dont entrepreneurs individuels) |
-| Données | Nom, email, mot de passe chiffré, entreprise, abonnement, acceptation des conditions (date, version) | Échanges | Journaux d'activité, dates de connexion ; adresse IP et compte visé (compteurs anti-abus en mémoire) | Nom, entreprise, coordonnées professionnelles | Nom commercial, métier, ville, code postal, logo, photo, description, prestations, prix, prochain créneau |
-| Destinataires | Venio ; Stripe (paiement) ; Brevo (emails) | Venio | Venio ; hébergeur (journaux techniques) | Venio | Public (site et moteurs de recherche, uniquement si inscrite) |
-| Transferts hors UE | Stripe, Brevo : à vérifier (garanties) | — | — | — | — (publication volontaire) |
-| Durée | Contrat + 3 ans ; factures 10 ans | 3 ans | Journal d'activité : 1 an ; compteurs anti-abus : 5 min à 1 h, jamais écrits sur disque | 3 ans après le dernier contact | Jusqu'au retrait de l'inscription ou la fin du contrat |
-| Sécurité | Voir partie C | | | | |
+| | A1. Gestion des comptes et abonnements | A2. Assistance | A3. Sécurité et journalisation | A4. Prospection de Venio auprès des professionnels | A5. Annuaire et pages publiques | A6. Formulaires du site (rendez-vous commercial, candidatures de vendeurs indépendants) |
+|---|---|---|---|---|---|---|
+| Finalité | Créer et gérer les espaces, facturer, gérer les impayés | Répondre aux demandes des clients | Protéger le service, enquêter en cas d'incident, limiter les abus | Faire connaître Venio aux artisans | Permettre aux particuliers de trouver un professionnel et de réserver | Organiser un rendez-vous commercial ; étudier une candidature et conclure un contrat d'apporteur |
+| Base légale | Contrat ; obligation légale (facturation) | Contrat | Intérêt légitime | Intérêt légitime (B2B, en rapport avec l'activité) — à confirmer avec l'avocat | Contrat ; inscription facultative et réversible (« Ma page ») | Mesures précontractuelles à la demande de la personne |
+| Personnes | Utilisateurs des entreprises clientes | Idem | Utilisateurs et visiteurs | Professionnels contactés | Entreprises inscrites (dont entrepreneurs individuels) | Professionnels demandeurs ; candidats vendeurs |
+| Données | Nom, email, mot de passe chiffré, entreprise, abonnement, acceptation des conditions (date, version) | Échanges | Journaux d'activité, dates de connexion ; adresse IP et compte visé (compteurs anti-abus en mémoire) | Nom, entreprise, coordonnées professionnelles | Nom commercial, métier, ville, code postal, logo, photo, description, prestations, prix, prochain créneau | Nom, entreprise, métier, ville, email, téléphone, disponibilités, message ; statut professionnel et expérience (candidats). Champ piège anti-robot, rien n'est stocké en base |
+| Destinataires | Venio ; Stripe (paiement) ; Brevo (emails) | Venio | Venio ; hébergeur (journaux techniques) | Venio | Public (site et moteurs de recherche, uniquement si inscrite) | Équipe Venio (boîte veniopro.contact, Google Gmail) ; Brevo ou SMTP (acheminement) |
+| Transferts hors UE | Stripe, Brevo : à vérifier (garanties) | — | — | — | — (publication volontaire) | Google : à vérifier (garanties) |
+| Durée | Contrat + 3 ans ; factures 10 ans | 3 ans | Journal d'activité : 1 an ; compteurs anti-abus : 5 min à 1 h, jamais écrits sur disque | 3 ans après le dernier contact | Jusqu'au retrait de l'inscription ou la fin du contrat | Rendez-vous : 3 ans après le dernier échange ; candidatures non retenues : 2 ans au plus |
+| Sécurité | Voir partie C | | | | | |
 
 ## Partie B — Venio sous-traitant (pour le compte de chaque entreprise cliente)
 

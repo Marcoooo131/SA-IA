@@ -40,16 +40,16 @@ def password_changed_message(full_name: str) -> tuple[str, str]:
             f"immédiatement votre mot de passe.{SIGNATURE}")
 
 
-async def send(to: str, subject: str, body: str) -> None:
+async def send(to: str, subject: str, body: str, reply_to: str | None = None) -> None:
     """Envoi best effort : une erreur du fournisseur est journalisée, jamais renvoyée à l'utilisateur."""
     provider = get_settings().email_provider
     try:
         if provider == "smtp":
-            await asyncio.to_thread(notifications._send_smtp, to, subject, body)
+            await asyncio.to_thread(notifications._send_smtp, to, subject, body, reply_to)
         elif provider == "brevo":
-            await asyncio.to_thread(notifications._send_brevo, to, subject, body)
+            await asyncio.to_thread(notifications._send_brevo, to, subject, body, reply_to)
         else:
-            outbox.append({"to": to, "subject": subject, "body": body})
+            outbox.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to or ""})
             log.info("[email de compte non envoyé — fournisseur log] à %s : %s", to, subject)
             if get_settings().environment in ("development", "test"):   # jamais en production : le lien donne accès au compte
                 log.info("Contenu (développement uniquement) :\n%s", body)

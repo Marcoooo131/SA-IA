@@ -676,6 +676,18 @@ on("POST", "/public/:slug/manage/lookup", (db, req, [slug]) => {
   return { ok: true, demo_links: links };
 });
 
+// Formulaires du site vitrine (rendez-vous commercial, vendeurs) : simulés en démonstration
+on("POST", "/leads/meeting", (_db, req) => {
+  const b = req.body as { accept_privacy: boolean; mode: string; city: string };
+  if (!b.accept_privacy) throw err(422, "privacy_required", "Merci d'accepter le traitement de vos données pour cette demande.");
+  if (b.mode === "physique" && !b.city?.trim()) throw err(422, "city_required", "Indiquez la ville où vous rencontrer.");
+  return { ok: true };
+});
+on("POST", "/leads/reseller", (_db, req) => {
+  if (!(req.body as { accept_privacy: boolean }).accept_privacy) throw err(422, "privacy_required", "Merci d'accepter le traitement de vos données pour cette demande.");
+  return { ok: true };
+});
+
 // Demandes hors réservation (SAV, question, autre) et boîte Messages
 on("POST", "/public/:slug/requests", (db, req, [slug]) => {
   const t = publicTenant(db, slug);
