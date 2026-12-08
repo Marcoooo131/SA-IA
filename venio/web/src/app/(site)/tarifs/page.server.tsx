@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui";
 import { getPublicPlans } from "@/lib/server";
 
 export const metadata: Metadata = {
-  title: "Tarifs",
+  title: "Tarifs : 39 € HT par mois, essai gratuit 14 jours",
   description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Prix hors taxes.",
 };
 export const revalidate = 600;

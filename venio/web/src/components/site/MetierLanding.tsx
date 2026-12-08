@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { Check } from "lucide-react";
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { Capture, PageHero, Section } from "@/components/site/SiteChrome";
+import { buttonClass } from "@/components/ui/actions";
+import { METIERS, type Metier } from "@/content/metiers";
+import { SITE } from "@/lib/site";
+import { cx } from "@/components/ui/cx";
+
+const LABELS: Record<string, string> = {
+  "logiciel-rendez-vous-coiffeur": "Logiciel de rendez-vous pour coiffeur",
+  "logiciel-rendez-vous-prothesiste-ongulaire": "Logiciel de rendez-vous pour prothésiste ongulaire",
+  "logiciel-rendez-vous-artisan": "Logiciel de rendez-vous pour artisan",
+  "sms-appel-manque": "SMS automatique après un appel manqué",
+};
+
+export function metierMetadata(m: Metier): Metadata {
+  return {
+    title: { absolute: `${m.title} · Venio` },
+    description: m.description,
+    keywords: m.keywords,
+    alternates: { canonical: `/${m.slug}` },
+    openGraph: { title: m.title, description: m.description, url: `${SITE}/${m.slug}`, type: "website" },
+  };
+}
+
+export function MetierLanding({ m }: { m: Metier }) {
+  const ld = [
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Accueil", item: SITE },
+      { "@type": "ListItem", position: 2, name: m.h1, item: `${SITE}/${m.slug}` }] },
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: m.faq.map((f) => ({
+      "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+    { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Venio", applicationCategory: "BusinessApplication",
+      operatingSystem: "Web", url: `${SITE}/${m.slug}`, description: m.description, inLanguage: "fr-FR",
+      offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
+  ];
+  const others = METIERS.filter((x) => x.slug !== m.slug);
+  return (
+    <>
+      <JsonLd data={ld} />
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.2fr_1fr]">
+        <div>
+          <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-ink-muted">
+            <Link href="/" className="hover:text-ink">Accueil</Link> › <Link href={`/secteurs#${m.sector}`} className="hover:text-ink">Secteurs</Link>
+          </nav>
+          <h1 className="font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{m.h1}</h1>
+          <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">{m.intro}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours</Link>
+            <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
+          </div>
+          <p className="mt-3 text-sm text-ink-subtle">39 € HT par mois ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
+        </div>
+        <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
+          <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} />
+        </div>
+      </div>
+      <Section tone="surface" eyebrow="Ce que Venio fait pour vous" title="Tout ce qu'il faut, rien de plus.">
+        <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {m.benefits.map((b) => (
+            <li key={b.title} className="rounded-frame border border-line bg-paper p-6">
+              <h2 className="font-display text-xl font-semibold text-ink">{b.title}</h2>
+              <p className="mt-2 text-ink-muted">{b.text}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section eyebrow="Démarrer" title="Prêt en trois étapes.">
+        <ol className="grid gap-6 md:grid-cols-3">
+          {m.steps.map((s, i) => (
+            <li key={s} className="flex gap-4">
+              <span className="tabular grid h-9 w-9 shrink-0 place-items-center rounded-full bg-signal font-semibold text-ink">{i + 1}</span>
+              <span className="pt-1.5 text-ink">{s}</span>
+            </li>
+          ))}
+        </ol>
+      </Section>
+      <Section tone="surface" eyebrow="Questions fréquentes" title="Vos questions, nos réponses.">
+        <div className="max-w-3xl divide-y divide-line rounded-frame border border-line bg-paper">
+          {m.faq.map((f) => (
+            <details key={f.q} className="group p-5">
+              <summary className="cursor-pointer list-none font-semibold text-ink marker:hidden">{f.q}</summary>
+              <p className="mt-3 text-ink-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </Section>
+      <div className="mx-auto max-w-6xl px-5 py-20 text-center">
+        <h2 className="font-display text-4xl font-semibold text-ink">Essayez Venio gratuitement pendant 14 jours.</h2>
+        <ul className="mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-x-6 gap-y-2 text-ink-muted">
+          {["Sans carte bancaire", "Sans engagement", "Données hébergées en Europe"].map((t) => (
+            <li key={t} className="flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4 text-signal-strong" />{t}</li>
+          ))}
+        </ul>
+        <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-8")}>Créer ma page de réservation</Link>
+        <nav aria-label="Autres métiers" className="mt-12 text-sm text-ink-muted">
+          <p className="mb-2 font-semibold text-ink">Venio pour d&apos;autres métiers</p>
+          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+            {others.map((o) => <li key={o.slug}><Link href={`/${o.slug}`} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
+          </ul>
+        </nav>
+      </div>
+    </>
+  );
+}

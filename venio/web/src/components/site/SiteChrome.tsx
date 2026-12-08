@@ -56,7 +56,7 @@ const LEGAL = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo className="text-lg" />
           <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
@@ -67,6 +67,14 @@ export function SiteFooter() {
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>
           <ul className="space-y-2">{NAV.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
+        </nav>
+        <nav aria-label="Par métier" className="text-sm">
+          <p className="mb-3 font-semibold text-ink">Par métier</p>
+          <ul className="space-y-2">
+            {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
+              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
+              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
+          </ul>
         </nav>
         <nav aria-label="Informations légales" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Légal</p>

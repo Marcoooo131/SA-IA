@@ -4,7 +4,7 @@ import { Capture, PageHero } from "@/components/site/SiteChrome";
 import { Badge, BrowserFrame, PhoneFrame, buttonClass, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Fonctionnalités",
+  title: "Fonctionnalités : réservation en ligne, SMS après appel manqué, rappels",
   description: "Récupération des appels manqués, parcours de réservation par métier, créneaux réels, rappels automatiques, dossier client et statistiques.",
 };
 
