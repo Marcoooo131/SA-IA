@@ -26,6 +26,8 @@ export const TRADES: { key: string; label: string; plural: string }[] = [
   { key: "ongles", label: "Prothésiste ongulaire", plural: "Prothésistes ongulaires" },
   { key: "menage", label: "Femme de ménage", plural: "Ménage à domicile" },
   { key: "garde_enfants", label: "Baby-sitter", plural: "Baby-sitters" },
+  { key: "creche", label: "Crèche", plural: "Crèches et micro-crèches" },
+  { key: "pet_sitting", label: "Pet sitter", plural: "Pet sitters" },
   { key: "renovation", label: "Artisan rénovation", plural: "Artisans rénovation" },
   { key: "garage", label: "Garage", plural: "Garages" },
   { key: "demenagement", label: "Déménageur", plural: "Déménageurs" },

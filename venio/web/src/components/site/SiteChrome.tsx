@@ -73,7 +73,8 @@ export function SiteFooter() {
           <ul className="space-y-2">
             {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
               ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
-              ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
+              ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["logiciel-reservation-creche", "Crèches et micro-crèches"],
+              ["logiciel-reservation-pet-sitting", "Pet sitters"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
               <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
           </ul>
         </nav>

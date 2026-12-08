@@ -1,4 +1,4 @@
-import { Baby, Car, Gem, Hammer, KeyRound, Scissors, Sparkles, SprayCan, Truck, type LucideIcon } from "lucide-react";
+import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/site/SiteChrome";
@@ -57,6 +57,20 @@ const SECTORS: Sector[] = [
     case: "Avant la garde, vous connaissez le nombre et l'âge des enfants, les animaux et les consignes de la famille.",
   },
   {
+    id: "creche", Icon: School, name: "Crèches et micro-crèches",
+    who: "Micro-crèches, crèches privées et associatives, multi-accueils.",
+    questions: ["Quel rendez-vous souhaitez-vous ? (visite, inscription, adaptation, accueil occasionnel)", "Quel âge a votre enfant ?", "À partir de quand souhaitez-vous un accueil ?", "Quels jours ?", "Accueil régulier ou occasionnel ?"],
+    appointments: "Visites de 45 min, rendez-vous d'inscription, premiers temps d'adaptation et demi-journées d'accueil occasionnel, en semaine.",
+    case: "Avant la visite, vous connaissez l'âge de l'enfant, la date d'entrée et les jours souhaités : vous savez tout de suite si une place peut convenir.",
+  },
+  {
+    id: "pet-sitting", Icon: Dog, name: "Pet sitters et garde d'animaux",
+    who: "Pet sitters, promeneurs de chiens, gardes d'animaux à domicile.",
+    questions: ["Quelle prestation souhaitez-vous ? (avec la durée et le prix)", "Quel(s) animal(aux) faut-il garder ?", "Combien d'animaux ?", "Une fois, pendant les vacances ou chaque semaine ?", "Comment accéder au logement ?"],
+    appointments: "Visites de 30 min ou 1 h, promenades, gardes en soirée et rencontre avec l'animal, tous les jours de 7 h à 21 h.",
+    case: "Vous connaissez les animaux, la période et la remise des clés avant même la rencontre.",
+  },
+  {
     id: "immobilier", Icon: KeyRound, name: "Agences immobilières",
     who: "Vente, mise en location, recherche d'un bien.",
     questions: ["Quel est votre projet ? (vendre, louer, acheter…)", "De quel type de bien s'agit-il ?", "Quelle est sa surface ?", "Combien de pièces ?", "Décrivez le bien recherché (achat, location)", "Dans quel délai ?"],
@@ -82,6 +96,7 @@ const SECTORS: Sector[] = [
 const LANDING: Record<string, string> = {
   coiffure: "logiciel-rendez-vous-coiffeur", ongles: "logiciel-rendez-vous-prothesiste-ongulaire", artisans: "logiciel-rendez-vous-artisan",
   menage: "logiciel-reservation-menage-domicile", "garde-enfants": "logiciel-reservation-baby-sitter",
+  creche: "logiciel-reservation-creche", "pet-sitting": "logiciel-reservation-pet-sitting",
 };
 
 export default function SectorsPage() {

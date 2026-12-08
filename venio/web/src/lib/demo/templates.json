@@ -249,6 +249,219 @@
     }
    ]
   },
+  "creche": {
+   "code": "creche",
+   "flow": {
+    "intro": "Bonjour ! Choisissez le rendez-vous souhaité, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "visite"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "age",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quel rendez-vous souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "age",
+      "max_files": 5,
+      "next": "entree",
+      "options": [
+       {
+        "icon": "heart",
+        "label": "Il n'est pas encore né",
+        "value": "a_naitre"
+       },
+       {
+        "icon": "baby",
+        "label": "Moins de 6 mois",
+        "value": "0_6_mois"
+       },
+       {
+        "icon": "baby",
+        "label": "6 à 12 mois",
+        "value": "6_12_mois"
+       },
+       {
+        "icon": "smile",
+        "label": "1 à 2 ans",
+        "value": "1_2_ans"
+       },
+       {
+        "icon": "smile",
+        "label": "2 à 3 ans",
+        "value": "2_3_ans"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quel âge a votre enfant ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "entree",
+      "max_files": 5,
+      "next": "jours",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "À partir de quand souhaitez-vous un accueil ?",
+      "type": "date"
+     },
+     {
+      "id": "jours",
+      "max_files": 5,
+      "next": "rythme",
+      "options": [
+       {
+        "icon": "calendar",
+        "label": "Lundi",
+        "value": "lundi"
+       },
+       {
+        "icon": "calendar",
+        "label": "Mardi",
+        "value": "mardi"
+       },
+       {
+        "icon": "calendar",
+        "label": "Mercredi",
+        "value": "mercredi"
+       },
+       {
+        "icon": "calendar",
+        "label": "Jeudi",
+        "value": "jeudi"
+       },
+       {
+        "icon": "calendar",
+        "label": "Vendredi",
+        "value": "vendredi"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quels jours souhaitez-vous ?",
+      "type": "multi_choice"
+     },
+     {
+      "id": "rythme",
+      "max_files": 5,
+      "next": "infos",
+      "options": [
+       {
+        "icon": "repeat",
+        "label": "Accueil régulier",
+        "value": "regulier"
+       },
+       {
+        "icon": "calendar",
+        "label": "Accueil occasionnel",
+        "value": "occasionnel"
+       },
+       {
+        "icon": "circle-help",
+        "label": "Je ne sais pas encore",
+        "value": "ne_sais_pas"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quel type d'accueil ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "infos",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Horaires souhaités, frères et sœurs, questions pour l'équipe…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "09:00",
+     "18:00"
+    ],
+    [
+     2,
+     "09:00",
+     "18:00"
+    ],
+    [
+     3,
+     "09:00",
+     "18:00"
+    ],
+    [
+     4,
+     "09:00",
+     "18:00"
+    ],
+    [
+     5,
+     "09:00",
+     "18:00"
+    ]
+   ],
+   "label": "Crèche et micro-crèche",
+   "services": [
+    {
+     "description": "Découverte des lieux, de l'équipe et du projet pédagogique.",
+     "duration_min": 45,
+     "key": "visite",
+     "max_horizon_days": 90,
+     "meeting_type": "at_location",
+     "min_notice_min": 1440,
+     "name": "Visite de la crèche (45 min)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Dossier d'inscription, contrat et calendrier d'accueil.",
+     "duration_min": 60,
+     "key": "inscription",
+     "max_horizon_days": 90,
+     "meeting_type": "at_location",
+     "min_notice_min": 1440,
+     "name": "Rendez-vous d'inscription (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Premier moment de l'enfant à la crèche, avec un parent.",
+     "duration_min": 60,
+     "key": "adaptation",
+     "max_horizon_days": 90,
+     "meeting_type": "at_location",
+     "min_notice_min": 1440,
+     "name": "Premier temps d'adaptation (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Une demi-journée d'accueil ponctuel, selon les places disponibles.",
+     "duration_min": 240,
+     "key": "occasionnel",
+     "max_horizon_days": 90,
+     "meeting_type": "at_location",
+     "min_notice_min": 1440,
+     "name": "Accueil occasionnel (demi-journée)",
+     "slot_interval_min": 15
+    }
+   ]
+  },
   "demenagement": {
    "code": "demenagement",
    "flow": {
@@ -1941,6 +2154,237 @@
      "min_notice_min": 60,
      "name": "Manucure (sans vernis)",
      "slot_interval_min": 15
+    }
+   ]
+  },
+  "pet_sitting": {
+   "code": "pet_sitting",
+   "flow": {
+    "intro": "Bonjour ! Choisissez la prestation, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "visite_30"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "animaux",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle prestation souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "animaux",
+      "max_files": 5,
+      "next": "nombre",
+      "options": [
+       {
+        "icon": "dog",
+        "label": "Chien",
+        "value": "chien"
+       },
+       {
+        "icon": "cat",
+        "label": "Chat",
+        "value": "chat"
+       },
+       {
+        "icon": "rabbit",
+        "label": "Lapin ou rongeur",
+        "value": "lapin_rongeur"
+       },
+       {
+        "icon": "bird",
+        "label": "Oiseau",
+        "value": "oiseau"
+       },
+       {
+        "icon": "paw-print",
+        "label": "Autre animal",
+        "value": "autre"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quel(s) animal(aux) faut-il garder ?",
+      "type": "multi_choice"
+     },
+     {
+      "id": "nombre",
+      "max": 10.0,
+      "max_files": 5,
+      "min": 1.0,
+      "next": "periode",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Combien d'animaux ?",
+      "type": "number",
+      "unit": "animal(aux)"
+     },
+     {
+      "id": "periode",
+      "max_files": 5,
+      "next": "cles",
+      "options": [
+       {
+        "icon": "calendar",
+        "label": "Une seule fois",
+        "value": "une_fois"
+       },
+       {
+        "icon": "calendar-range",
+        "label": "Plusieurs jours (vacances)",
+        "value": "vacances"
+       },
+       {
+        "icon": "repeat",
+        "label": "Chaque semaine",
+        "value": "regulier"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "C'est pour…",
+      "type": "single_choice"
+     },
+     {
+      "id": "cles",
+      "max_files": 5,
+      "next": "consignes",
+      "options": [
+       {
+        "icon": "key-round",
+        "label": "Remise des clés en main propre",
+        "value": "main_propre"
+       },
+       {
+        "icon": "key-round",
+        "label": "Boîte à clés ou digicode",
+        "value": "boite"
+       },
+       {
+        "icon": "users",
+        "label": "Un voisin ou le gardien",
+        "value": "voisin"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Pour l'accès au logement…",
+      "type": "single_choice"
+     },
+     {
+      "id": "consignes",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Nom, caractère, repas, promenade, traitement à donner…",
+      "required": false,
+      "routes": [],
+      "title": "Des consignes pour votre animal ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "07:00",
+     "21:00"
+    ],
+    [
+     2,
+     "07:00",
+     "21:00"
+    ],
+    [
+     3,
+     "07:00",
+     "21:00"
+    ],
+    [
+     4,
+     "07:00",
+     "21:00"
+    ],
+    [
+     5,
+     "07:00",
+     "21:00"
+    ],
+    [
+     6,
+     "07:00",
+     "21:00"
+    ],
+    [
+     7,
+     "07:00",
+     "21:00"
+    ]
+   ],
+   "label": "Pet sitting et garde d'animaux",
+   "services": [
+    {
+     "buffer_after_min": 30,
+     "description": "Repas, eau, litière, câlins et nouvelles en photo.",
+     "duration_min": 30,
+     "key": "visite_30",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 360,
+     "name": "Visite à domicile (30 min)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Visite longue : repas, jeux, soins simples.",
+     "duration_min": 60,
+     "key": "visite_60",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 360,
+     "name": "Visite à domicile (1 heure)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Promenade avec récupération et retour au domicile.",
+     "duration_min": 60,
+     "key": "promenade",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 360,
+     "name": "Promenade du chien (1 heure)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Présence au domicile en soirée auprès de l'animal.",
+     "duration_min": 240,
+     "key": "soiree",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 360,
+     "name": "Garde en soirée (4 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Faire connaissance, remise des clés et consignes.",
+     "duration_min": 30,
+     "key": "rencontre",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 360,
+     "name": "Rencontre avec l'animal (30 min)",
+     "slot_interval_min": 30
     }
    ]
   },

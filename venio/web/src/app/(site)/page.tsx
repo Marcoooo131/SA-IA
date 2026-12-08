@@ -1,4 +1,4 @@
-import { ArrowRight, Baby, BellRing, CalendarCheck, Car, Gem, Hammer, KeyRound, MapPin, MessageSquareText, PhoneMissed, QrCode, Scissors, Search, Sparkles, SprayCan, Store, Truck } from "lucide-react";
+import { ArrowRight, Baby, Dog, BellRing, CalendarCheck, Car, Gem, Hammer, KeyRound, MapPin, MessageSquareText, PhoneMissed, QrCode, School, Scissors, Search, Sparkles, SprayCan, Store, Truck } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AdPlayer } from "@/components/site/AdPlayer";
@@ -20,6 +20,8 @@ const SECTORS = [
   { Icon: Gem, label: "Prothésistes ongulaires", href: "/secteurs#ongles" },
   { Icon: SprayCan, label: "Ménage à domicile", href: "/secteurs#menage" },
   { Icon: Baby, label: "Baby-sitters", href: "/secteurs#garde-enfants" },
+  { Icon: School, label: "Crèches", href: "/secteurs#creche" },
+  { Icon: Dog, label: "Pet sitters", href: "/secteurs#pet-sitting" },
   { Icon: KeyRound, label: "Immobilier", href: "/secteurs#immobilier" },
   { Icon: Truck, label: "Déménagement", href: "/secteurs#demenagement" },
   { Icon: Sparkles, label: "Indépendants et services", href: "/secteurs#independants" },

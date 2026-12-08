@@ -1,5 +1,5 @@
 "use client";
-import { Baby, Car, Gem, Hammer, KeyRound, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
+import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +15,8 @@ const VERTICALS = [
   { code: "ongles", label: "Prothésiste ongulaire", Icon: Gem, hint: "Pose gel, remplissage, semi-permanent, dépose" },
   { code: "menage", label: "Ménage à domicile", Icon: SprayCan, hint: "Femme de ménage, aide ménagère : ménage, repassage, fin de bail, au domicile du client" },
   { code: "garde_enfants", label: "Baby-sitting", Icon: Baby, hint: "Garde d'enfants, sortie d'école, soirées : les parents réservent en ligne" },
+  { code: "creche", label: "Crèche / micro-crèche", Icon: School, hint: "Visites, inscriptions, adaptation, accueil occasionnel : les parents réservent en ligne" },
+  { code: "pet_sitting", label: "Pet sitting", Icon: Dog, hint: "Visites à domicile, promenades, garde d'animaux pendant les vacances" },
   { code: "generique", label: "Autre activité", Icon: Sparkles, hint: "Un parcours simple, adaptable à tout métier" },
 ];
 

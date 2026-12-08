@@ -116,7 +116,7 @@ export const NOTE_KINDS: Record<string, string> = {
 
 export const VERTICALS: Record<string, string> = {
   renovation: "Rénovation", demenagement: "Déménagement", garage: "Garage", immobilier: "Immobilier",
-  coiffure: "Coiffure", ongles: "Ongles", menage: "Ménage", garde_enfants: "Garde d'enfants", generique: "Autre activité",
+  coiffure: "Coiffure", ongles: "Ongles", menage: "Ménage", garde_enfants: "Garde d'enfants", creche: "Crèche", pet_sitting: "Pet sitting", generique: "Autre activité",
 };
 
 export const AUDIT_ACTIONS: Record<string, string> = {
