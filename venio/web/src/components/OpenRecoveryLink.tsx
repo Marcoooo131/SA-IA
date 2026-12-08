@@ -37,7 +37,7 @@ function FindBookingInline({ slug }: { slug: string }) {
 type Link = { slug: string; ref: string; name: string; vertical?: string };
 
 // Salons : le client vient pour une prestation, pas pour un projet ou un devis.
-const SALONS = new Set(["coiffure", "ongles"]);
+const SALONS = new Set(["coiffure", "ongles", "menage", "garde_enfants"]);
 type View = "choose" | "existing" | "callback" | "sent";
 
 /**

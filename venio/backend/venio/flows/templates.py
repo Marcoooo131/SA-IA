@@ -434,8 +434,97 @@ ONGLES: dict[str, Any] = {
     },
 }
 
+def _domicile(key: str, name: str, duration: int, description: str, notice: int = 720) -> dict[str, Any]:
+    # Prestation au domicile du client (adresse demandée) ; prix laissés vides, saisis par le professionnel.
+    return {"key": key, "name": name, "meeting_type": "on_site", "duration_min": duration, "slot_interval_min": 30,
+            "min_notice_min": notice, "max_horizon_days": 60, "buffer_after_min": 30, "description": description}
+
+
+MENAGE: dict[str, Any] = {
+    "code": "menage",
+    "label": "Ménage à domicile",
+    "hours": [(d, "08:00", "19:00") for d in range(1, 7)],  # lundi au samedi
+    "services": [
+        _domicile("menage_2h", "Ménage 2 heures", 120, "Entretien courant : sols, poussière, cuisine, salle de bain."),
+        _domicile("menage_3h", "Ménage 3 heures", 180, "Entretien complet d'un logement familial."),
+        _domicile("grand_menage", "Grand ménage (4 heures)", 240, "Nettoyage en profondeur : vitres, placards, électroménager."),
+        _domicile("repassage", "Repassage (2 heures)", 120, "Repassage du linge au domicile."),
+        _domicile("fin_de_bail", "Ménage de fin de bail (5 heures)", 300, "Logement vide remis propre pour l'état des lieux."),
+        _domicile("visite", "Première visite (30 min)", 30, "Rencontre et visite du logement avant une prestation régulière."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle prestation souhaitez-vous ?", "frequence"),
+            {"id": "frequence", "type": "single_choice", "title": "À quelle fréquence ?",
+             "options": [
+                 {"value": "une_fois", "label": "Une seule fois", "icon": "calendar"},
+                 {"value": "hebdo", "label": "Chaque semaine", "icon": "calendar"},
+                 {"value": "quinzaine", "label": "Toutes les deux semaines", "icon": "calendar"},
+                 {"value": "mensuel", "label": "Une fois par mois", "icon": "calendar"}],
+             "next": "surface"},
+            {"id": "surface", "type": "slider", "title": "Quelle est la surface du logement ?",
+             "min": 10, "max": 300, "step": 5, "unit": "m²", "next": "logement"},
+            {"id": "logement", "type": "single_choice", "title": "Il s'agit…",
+             "options": [
+                 {"value": "appartement", "label": "D'un appartement", "icon": "building"},
+                 {"value": "maison", "label": "D'une maison", "icon": "house"}],
+             "next": "produits"},
+            {"id": "produits", "type": "single_choice", "title": "Pour les produits et le matériel…",
+             "options": [
+                 {"value": "client", "label": "J'ai tout sur place", "icon": "house"},
+                 {"value": "pro", "label": "Merci d'apporter les vôtres", "icon": "package"}],
+             "next": "animaux"},
+            {"id": "animaux", "type": "yes_no", "title": "Y a-t-il des animaux dans le logement ?", "next": "precisions"},
+            {"id": "precisions", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "placeholder": "Accès, code, pièces prioritaires, remise des clés…"},
+        ],
+        "service_rules": [{"service": "menage_2h"}],
+    },
+}
+
+GARDE_ENFANTS: dict[str, Any] = {
+    "code": "garde_enfants",
+    "label": "Baby-sitting et garde d'enfants",
+    "hours": [(d, "07:00", "23:00") for d in range(1, 8)],  # tous les jours, soirées comprises
+    "services": [
+        _domicile("garde_3h", "Garde à domicile (3 heures)", 180, "Garde des enfants à la maison : jeux, repas, coucher."),
+        _domicile("sortie_ecole", "Sortie d'école et goûter (2 heures)", 120, "Récupération à l'école, goûter, devoirs."),
+        _domicile("soiree", "Soirée baby-sitting (4 heures)", 240, "Garde en soirée, repas et coucher des enfants."),
+        _domicile("journee", "Journée complète (8 heures)", 480, "Garde sur la journée, vacances ou jour sans école."),
+        _domicile("rencontre", "Rencontre avec la famille (30 min)", 30, "Faire connaissance avant une première garde."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez le type de garde, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("De quel type de garde avez-vous besoin ?", "enfants"),
+            {"id": "enfants", "type": "number", "title": "Combien d'enfants faut-il garder ?",
+             "min": 1, "max": 6, "unit": "enfant(s)", "next": "ages"},
+            {"id": "ages", "type": "multi_choice", "title": "Quel âge ont-ils ?",
+             "options": [
+                 {"value": "bebe", "label": "Moins de 1 an", "icon": "baby"},
+                 {"value": "1_3", "label": "1 à 3 ans", "icon": "baby"},
+                 {"value": "3_6", "label": "3 à 6 ans", "icon": "smile"},
+                 {"value": "6_10", "label": "6 à 10 ans", "icon": "smile"},
+                 {"value": "10_plus", "label": "Plus de 10 ans", "icon": "smile"}],
+             "next": "regulier"},
+            {"id": "regulier", "type": "single_choice", "title": "C'est pour…",
+             "options": [
+                 {"value": "ponctuel", "label": "Une garde ponctuelle", "icon": "calendar"},
+                 {"value": "regulier", "label": "Une garde régulière", "icon": "calendar"}],
+             "next": "animaux"},
+            {"id": "animaux", "type": "yes_no", "title": "Y a-t-il des animaux à la maison ?", "next": "infos"},
+            {"id": "infos", "type": "long_text", "required": False,
+             "title": "Des informations utiles pour la garde ?",
+             "placeholder": "Habitudes, repas, sortie d'école à prévoir, consignes…"},
+        ],
+        "service_rules": [{"service": "garde_3h"}],
+    },
+}
+
 TEMPLATES: dict[str, dict[str, Any]] = {
-    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, GENERIQUE)
+    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, MENAGE, GARDE_ENFANTS, GENERIQUE)
 }
 
 

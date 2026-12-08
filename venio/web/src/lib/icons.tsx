@@ -1,7 +1,7 @@
 // Catalogue d'icônes au trait (Lucide) utilisables dans les parcours. Les modèles et l'éditeur ne
 // stockent que le nom (ex. "bath") ; les emojis des anciennes versions sont convertis à l'affichage.
 import {
-  Accessibility, AppWindow, Armchair, Bath, BedDouble, Blinds, Box, BrickWall, Brush, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Check, CircleHelp, Clock, CookingPot, DoorOpen, Droplet, Euro, Fence, Flame, Gem, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, Palette, Phone, Piano, Pin, Plug, RectangleHorizontal, Repeat, Route, Ruler, Scissors, ShieldCheck, ShowerHead, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
+  Accessibility, AppWindow, Armchair, Baby, Bath, BedDouble, Blinds, Box, BrickWall, Brush, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Check, CircleHelp, Clock, CookingPot, DoorOpen, Droplet, Euro, Fence, Flame, Gem, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, Palette, Phone, Piano, Pin, Plug, RectangleHorizontal, Repeat, Route, Ruler, Scissors, ShieldCheck, ShowerHead, Smile, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -9,6 +9,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "accessibility": { Icon: Accessibility, label: "Accessibilité" },
   "app-window": { Icon: AppWindow, label: "Fenêtre" },
   "armchair": { Icon: Armchair, label: "Fauteuil" },
+  "baby": { Icon: Baby, label: "Bébé / enfant" },
   "bath": { Icon: Bath, label: "Baignoire" },
   "bed-double": { Icon: BedDouble, label: "Chambre" },
   "blinds": { Icon: Blinds, label: "Volets" },
@@ -59,6 +60,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "repeat": { Icon: Repeat, label: "Suivi" },
   "route": { Icon: Route, label: "Route" },
   "ruler": { Icon: Ruler, label: "Mesure" },
+  "smile": { Icon: Smile, label: "Enfant / sourire" },
   "scissors": { Icon: Scissors, label: "Ciseaux / coiffure" },
   "shield-check": { Icon: ShieldCheck, label: "Garantie" },
   "shower-head": { Icon: ShowerHead, label: "Douche" },

@@ -635,7 +635,8 @@ on("POST", "/public/:slug/manage/:token/cancel", (db, _r, [slug, token]) => {
 });
 // Annuaire (démonstration : uniquement les espaces créés dans ce navigateur)
 const TRADES: Record<string, string> = { renovation: "Rénovation de l'habitat", demenagement: "Déménagement", garage: "Garage et atelier automobile",
-  immobilier: "Agence immobilière", coiffure: "Salon de coiffure", ongles: "Prothésiste ongulaire" };
+  immobilier: "Agence immobilière", coiffure: "Salon de coiffure", ongles: "Prothésiste ongulaire",
+  menage: "Ménage à domicile", garde_enfants: "Baby-sitting et garde d'enfants" };
 const norm = (v: string) => v.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[-']/g, " ").toLowerCase().trim();
 function nextSlot(t: Tenant) {
   const s = [...t.services].filter((x) => x.is_active).sort((a, b) => a.duration_min - b.duration_min)[0];

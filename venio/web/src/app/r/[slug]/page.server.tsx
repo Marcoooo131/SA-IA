@@ -38,7 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 function businessJsonLd(page: PublicPageData) {
-  const type = page.vertical === "coiffure" ? "HairSalon" : page.vertical === "ongles" ? "NailSalon" : "LocalBusiness";
+  const type = page.vertical === "coiffure" ? "HairSalon" : page.vertical === "ongles" ? "NailSalon"
+    : page.vertical === "garde_enfants" ? "ChildCare" : "LocalBusiness";
   const url = `${SITE}/r/${encodeURIComponent(page.slug)}`;
   return {
     "@context": "https://schema.org", "@type": type, name: page.name, url,
