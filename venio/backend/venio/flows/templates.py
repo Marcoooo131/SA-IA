@@ -523,8 +523,104 @@ GARDE_ENFANTS: dict[str, Any] = {
     },
 }
 
+def _structure(key: str, name: str, duration: int, description: str) -> dict[str, Any]:
+    # Rendez-vous dans les locaux (visite, inscription) ; prix laissés vides.
+    return {"key": key, "name": name, "meeting_type": "at_location", "duration_min": duration, "slot_interval_min": 15,
+            "min_notice_min": 1440, "max_horizon_days": 90, "description": description}
+
+
+CRECHE: dict[str, Any] = {
+    "code": "creche",
+    "label": "Crèche et micro-crèche",
+    "hours": [(d, "09:00", "18:00") for d in range(1, 6)],  # lundi au vendredi
+    "services": [
+        _structure("visite", "Visite de la crèche (45 min)", 45, "Découverte des lieux, de l'équipe et du projet pédagogique."),
+        _structure("inscription", "Rendez-vous d'inscription (1 heure)", 60, "Dossier d'inscription, contrat et calendrier d'accueil."),
+        _structure("adaptation", "Premier temps d'adaptation (1 heure)", 60, "Premier moment de l'enfant à la crèche, avec un parent."),
+        _structure("occasionnel", "Accueil occasionnel (demi-journée)", 240, "Une demi-journée d'accueil ponctuel, selon les places disponibles."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez le rendez-vous souhaité, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quel rendez-vous souhaitez-vous ?", "age"),
+            {"id": "age", "type": "single_choice", "title": "Quel âge a votre enfant ?",
+             "options": [
+                 {"value": "a_naitre", "label": "Il n'est pas encore né", "icon": "heart"},
+                 {"value": "0_6_mois", "label": "Moins de 6 mois", "icon": "baby"},
+                 {"value": "6_12_mois", "label": "6 à 12 mois", "icon": "baby"},
+                 {"value": "1_2_ans", "label": "1 à 2 ans", "icon": "smile"},
+                 {"value": "2_3_ans", "label": "2 à 3 ans", "icon": "smile"}],
+             "next": "entree"},
+            {"id": "entree", "type": "date", "title": "À partir de quand souhaitez-vous un accueil ?", "next": "jours"},
+            {"id": "jours", "type": "multi_choice", "title": "Quels jours souhaitez-vous ?",
+             "options": [
+                 {"value": "lundi", "label": "Lundi", "icon": "calendar"},
+                 {"value": "mardi", "label": "Mardi", "icon": "calendar"},
+                 {"value": "mercredi", "label": "Mercredi", "icon": "calendar"},
+                 {"value": "jeudi", "label": "Jeudi", "icon": "calendar"},
+                 {"value": "vendredi", "label": "Vendredi", "icon": "calendar"}],
+             "next": "rythme"},
+            {"id": "rythme", "type": "single_choice", "title": "Quel type d'accueil ?",
+             "options": [
+                 {"value": "regulier", "label": "Accueil régulier", "icon": "repeat"},
+                 {"value": "occasionnel", "label": "Accueil occasionnel", "icon": "calendar"},
+                 {"value": "ne_sais_pas", "label": "Je ne sais pas encore", "icon": "circle-help"}],
+             "next": "infos"},
+            {"id": "infos", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "placeholder": "Horaires souhaités, frères et sœurs, questions pour l'équipe…"},
+        ],
+        "service_rules": [{"service": "visite"}],
+    },
+}
+
+PET_SITTING: dict[str, Any] = {
+    "code": "pet_sitting",
+    "label": "Pet sitting et garde d'animaux",
+    "hours": [(d, "07:00", "21:00") for d in range(1, 8)],  # tous les jours
+    "services": [
+        _domicile("visite_30", "Visite à domicile (30 min)", 30, "Repas, eau, litière, câlins et nouvelles en photo.", notice=360),
+        _domicile("visite_60", "Visite à domicile (1 heure)", 60, "Visite longue : repas, jeux, soins simples.", notice=360),
+        _domicile("promenade", "Promenade du chien (1 heure)", 60, "Promenade avec récupération et retour au domicile.", notice=360),
+        _domicile("soiree", "Garde en soirée (4 heures)", 240, "Présence au domicile en soirée auprès de l'animal.", notice=360),
+        _domicile("rencontre", "Rencontre avec l'animal (30 min)", 30, "Faire connaissance, remise des clés et consignes.", notice=360),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez la prestation, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle prestation souhaitez-vous ?", "animaux"),
+            {"id": "animaux", "type": "multi_choice", "title": "Quel(s) animal(aux) faut-il garder ?",
+             "options": [
+                 {"value": "chien", "label": "Chien", "icon": "dog"},
+                 {"value": "chat", "label": "Chat", "icon": "cat"},
+                 {"value": "lapin_rongeur", "label": "Lapin ou rongeur", "icon": "rabbit"},
+                 {"value": "oiseau", "label": "Oiseau", "icon": "bird"},
+                 {"value": "autre", "label": "Autre animal", "icon": "paw-print"}],
+             "next": "nombre"},
+            {"id": "nombre", "type": "number", "title": "Combien d'animaux ?", "min": 1, "max": 10, "unit": "animal(aux)",
+             "next": "periode"},
+            {"id": "periode", "type": "single_choice", "title": "C'est pour…",
+             "options": [
+                 {"value": "une_fois", "label": "Une seule fois", "icon": "calendar"},
+                 {"value": "vacances", "label": "Plusieurs jours (vacances)", "icon": "calendar-range"},
+                 {"value": "regulier", "label": "Chaque semaine", "icon": "repeat"}],
+             "next": "cles"},
+            {"id": "cles", "type": "single_choice", "title": "Pour l'accès au logement…",
+             "options": [
+                 {"value": "main_propre", "label": "Remise des clés en main propre", "icon": "key-round"},
+                 {"value": "boite", "label": "Boîte à clés ou digicode", "icon": "key-round"},
+                 {"value": "voisin", "label": "Un voisin ou le gardien", "icon": "users"}],
+             "next": "consignes"},
+            {"id": "consignes", "type": "long_text", "required": False,
+             "title": "Des consignes pour votre animal ?",
+             "placeholder": "Nom, caractère, repas, promenade, traitement à donner…"},
+        ],
+        "service_rules": [{"service": "visite_30"}],
+    },
+}
+
 TEMPLATES: dict[str, dict[str, Any]] = {
-    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, MENAGE, GARDE_ENFANTS, GENERIQUE)
+    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, MENAGE, GARDE_ENFANTS, CRECHE, PET_SITTING, GENERIQUE)
 }
 
 

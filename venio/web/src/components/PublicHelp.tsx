@@ -8,7 +8,7 @@ import { TRADES } from "@/lib/directory";
 import { DEMO, withBase } from "@/lib/routes";
 
 type Tab = "booking" | "request" | "nearby";
-const SALONS = new Set(["coiffure", "ongles", "menage", "garde_enfants"]);
+const SALONS = new Set(["coiffure", "ongles", "menage", "garde_enfants", "creche", "pet_sitting"]);
 const brandCheck = { "--check": "var(--brand)" } as React.CSSProperties;
 
 /** Sous le parcours de réservation : retrouver un rendez-vous déjà pris, ou envoyer une demande SAV / autre. */
