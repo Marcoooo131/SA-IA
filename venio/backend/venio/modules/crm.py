@@ -711,3 +711,93 @@ async def audit(limit: int = Query(default=200, ge=1, le=1000), staff: Staff = D
                   " FROM staff_audit a LEFT JOIN app_user u ON u.id = a.actor_user_id"
                   " ORDER BY a.created_at DESC LIMIT :n", n=limit)
     return {"events": [{**{k: _iso(v) for k, v in r.items()}, "account": names.get(r["target_tenant_id"])} for r in rows]}
+
+
+# ----------------------------------------------------------------------------- numéros Veanio (Twilio)
+
+class NumberIn(BaseModel):
+    e164: str = Field(min_length=6, max_length=20)
+    label: str | None = Field(default=None, max_length=80)
+
+
+class AssignIn(BaseModel):
+    e164: str | None = Field(default=None, max_length=20)   # vide : premier numéro libre du stock
+    business_number: str | None = Field(default=None, max_length=30)
+
+
+def _e164(raw: str) -> str:
+    from ..telephony import phone
+    n = phone.normalize(raw)
+    if not n:
+        raise api_error(422, "invalid_number", "Numéro invalide : format +33…")
+    return n
+
+
+@router.get("/numbers")
+async def numbers_list(staff: Staff = Depends(viewer)) -> dict:
+    from .missed_calls import twilio_webhook_url
+    async with tx(user_id=staff.user_id) as conn:
+        rows = await fetch_all(
+            conn, "SELECT n.e164, n.label, n.created_at, n.assigned_at, n.tenant_id, n.line_id, t.name AS tenant_name"
+                  " FROM twilio_number n LEFT JOIN tenant t ON t.id = n.tenant_id"
+                  " ORDER BY (n.line_id IS NULL) DESC, n.created_at")
+    return {"numbers": [{k: _iso(v) for k, v in r.items()} for r in rows], "webhook_url": twilio_webhook_url(),
+            "free": sum(1 for r in rows if r["line_id"] is None)}
+
+
+@router.post("/numbers", status_code=201)
+async def numbers_add(body: NumberIn, staff: Staff = Depends(admin)) -> dict:
+    n = _e164(body.e164)
+    async with tx(user_id=staff.user_id) as conn:
+        if await fetch_one(conn, "SELECT 1 FROM twilio_number WHERE e164 = :n", n=n):
+            raise api_error(409, "exists", "Ce numéro est déjà dans le stock.")
+        await execute(conn, "INSERT INTO twilio_number (e164, label, added_by) VALUES (:n, :l, :u)",
+                      n=n, l=(body.label or "").strip() or None, u=staff.user_id)
+    await _audit(staff, "number_add", data={"e164": n})
+    return {"e164": n}
+
+
+@router.delete("/numbers/{e164}")
+async def numbers_remove(e164: str, staff: Staff = Depends(admin)) -> dict:
+    n = _e164(e164)
+    async with tx(user_id=staff.user_id) as conn:
+        row = await fetch_one(conn, "SELECT line_id FROM twilio_number WHERE e164 = :n", n=n)
+        if not row:
+            raise api_error(404, "not_found", "Numéro introuvable.")
+        if row["line_id"]:
+            raise api_error(409, "assigned", "Ce numéro est attribué à une entreprise : retirez d'abord sa ligne.")
+        await execute(conn, "DELETE FROM twilio_number WHERE e164 = :n", n=n)
+    await _audit(staff, "number_remove", data={"e164": n})
+    return {"ok": True}
+
+
+@router.get("/accounts/{tenant_id}/lines")
+async def account_lines(tenant_id: UUID, staff: Staff = Depends(viewer)) -> dict:
+    await _account_or_404(staff, tenant_id)
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        rows = await fetch_all(conn, "SELECT id, label, mode, provider, provider_number, business_number, status, created_at"
+                                     " FROM telephony_line WHERE tenant_id = :t ORDER BY created_at", t=tenant_id)
+    return {"lines": [{k: _iso(v) for k, v in r.items()} for r in rows]}
+
+
+@router.post("/accounts/{tenant_id}/lines", status_code=201)
+async def account_assign_number(tenant_id: UUID, body: AssignIn, staff: Staff = Depends(admin)) -> dict:
+    """Attribue un numéro Veanio à une entreprise (numéro précis, ou premier libre du stock) : ligne « renvoi d'appel »."""
+    from .missed_calls import add_twilio_line
+    await _account_or_404(staff, tenant_id)
+    business = _e164(body.business_number) if body.business_number else None
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        if body.e164:
+            n = _e164(body.e164)
+            taken = await fetch_one(conn, "SELECT line_id FROM twilio_number WHERE e164 = :n", n=n)
+            if taken and taken["line_id"]:
+                raise api_error(409, "provider_number_taken", "Ce numéro est déjà attribué.")
+        else:
+            free = await fetch_one(conn, "SELECT e164 FROM twilio_number WHERE line_id IS NULL ORDER BY created_at"
+                                         " LIMIT 1 FOR UPDATE SKIP LOCKED")
+            if not free:
+                raise api_error(409, "no_number_available", "Le stock est vide : ajoutez d'abord un numéro.")
+            n = free["e164"]
+        row = await add_twilio_line(conn, tenant_id, "Numéro Veanio", business, n)
+    await _audit(staff, "number_assign", tenant_id, {"e164": n})
+    return {"line_id": str(row["id"]), "e164": n}

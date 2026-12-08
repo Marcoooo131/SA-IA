@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert, Badge, Button, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Spinner, Switch, Textarea, cx, useToast,
 } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import { api, ApiError, errorMessage } from "@/lib/api";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McSettings, type SmsPreview } from "@/lib/missedCalls";
 import { DEMO } from "@/lib/routes";
 
@@ -183,7 +183,8 @@ export function MissedCallSettings() {
 function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void> }) {
   const toast = useToast();
   const [num, setNum] = useState("");
-  const [busy, setBusy] = useState<"" | "phone" | "test" | "forward">("");
+  const [busy, setBusy] = useState<"" | "phone" | "test" | "forward" | "claim">("");
+  const [needsPlan, setNeedsPlan] = useState(false);
   const [venioNum, setVenioNum] = useState("");
   const hasForward = lines.some((l) => l.is_forward);
   const [phoneUrl, setPhoneUrl] = useState("");
@@ -205,6 +206,18 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
         : mode === "forward" ? "Renvoi d'appel ajouté : composez les codes indiqués depuis votre mobile" : "Ligne de test ajoutée");
       await reload();
     } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy("");
+  };
+  const claim = async () => {
+    setBusy("claim");
+    try {
+      await api<McLine>("/missed-calls/lines/automatic", { method: "POST", body: { business_number: num || null } });
+      toast("Numéro Veanio attribué : composez les codes de renvoi indiqués depuis votre mobile");
+      await reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 402) setNeedsPlan(true);
+      toast(errorMessage(e), "error");
+    }
     setBusy("");
   };
   const toggle = async (l: McLine) => {
@@ -275,11 +288,22 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
         </Alert>
       )}
       {!hasForward && (
-        <div className="mb-4 grid gap-3 rounded-card border border-line p-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field label="Votre numéro Veanio" hint="Communiqué par Veanio à l'activation. Vos appels non répondus y seront renvoyés.">
-            <Input type="tel" value={venioNum} onChange={(e) => setVenioNum(e.target.value)} placeholder="01 59 00 00 00" />
-          </Field>
-          <Button onClick={() => add("forward")} loading={busy === "forward"} disabled={!venioNum.trim()} icon={<Plus aria-hidden className="h-4 w-4" />}>Activer le renvoi d&apos;appel</Button>
+        <div className="mb-4 rounded-card border border-line p-4">
+          <p className="font-medium">Votre numéro Veanio</p>
+          <p className="mb-3 text-sm text-ink-muted">Inclus dans l&apos;abonnement : vos appels non répondus y sont renvoyés et Veanio envoie le SMS à votre place, sans application.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={claim} loading={busy === "claim"} icon={<Plus aria-hidden className="h-4 w-4" />}>Obtenir mon numéro Veanio</Button>
+            {needsPlan && <Link href="/app/abonnement" className="text-sm font-medium underline">Activer mon abonnement</Link>}
+          </div>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer text-ink-muted">J&apos;ai déjà reçu un numéro Veanio</summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field label="Numéro Veanio reçu">
+                <Input type="tel" value={venioNum} onChange={(e) => setVenioNum(e.target.value)} placeholder="01 59 00 00 00" />
+              </Field>
+              <Button variant="secondary" onClick={() => add("forward")} loading={busy === "forward"} disabled={!venioNum.trim()}>Activer le renvoi d&apos;appel</Button>
+            </div>
+          </details>
         </div>
       )}
       {(!hasPhone || !hasTest) && (

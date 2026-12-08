@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, Building2, History, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, Building2, History, LayoutDashboard, LogOut, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -14,6 +14,7 @@ export const useStaff = () => useContext(StaffContext)!;
 const NAV = [
   { href: "/crm", label: "Tableau de bord", Icon: LayoutDashboard, min: 0 },
   { href: "/crm/comptes", label: "Comptes clients", Icon: Building2, min: 0 },
+  { href: "/crm/numeros", label: "Numéros Veanio", Icon: Phone, min: 1 },
   { href: "/crm/equipe", label: "Équipe & accès", Icon: ShieldCheck, min: 1 },
   { href: "/crm/journal", label: "Journal", Icon: History, min: 1 },
 ];
