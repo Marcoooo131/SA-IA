@@ -18,7 +18,7 @@ export const GUIDES: Guide[] = [
       { title: "Rappeler vite, et seulement quand c'est utile", paragraphs: [
         "Gardez un créneau dans la journée pour rappeler les appels sans demande associée. Pour les autres, la demande écrite (besoin, photos, adresse) vous permet de rappeler en sachant déjà de quoi il s'agit, ou de ne pas rappeler du tout si le rendez-vous est déjà pris." ] },
       { title: "Mesurer", paragraphs: [
-        "Comptez sur un mois les appels manqués, les demandes obtenues et les rendez-vous qui en découlent. C'est le seul moyen de savoir si vos réglages fonctionnent : Venio affiche ces chiffres pour la récupération des appels manqués." ] },
+        "Comptez sur un mois les appels manqués, les demandes obtenues et les rendez-vous qui en découlent. C'est le seul moyen de savoir si vos réglages fonctionnent : Veanio affiche ces chiffres pour la récupération des appels manqués." ] },
     ],
   },
   {

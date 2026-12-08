@@ -3,7 +3,7 @@ import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageHero } from "@/components/site/SiteChrome";
 
-export const metadata: Metadata = { title: "Questions fréquentes", description: "Fonctionnement, appels manqués, SMS, données personnelles, abonnement : les réponses aux questions fréquentes sur Venio." };
+export const metadata: Metadata = { title: "Questions fréquentes", description: "Fonctionnement, appels manqués, SMS, données personnelles, abonnement : les réponses aux questions fréquentes sur Veanio." };
 
 const FAQ: { group: string; items: [string, string][] }[] = [
   { group: "Fonctionnement", items: [
@@ -12,14 +12,14 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     ["Comment sont calculés les créneaux ?", "À partir des horaires de chaque collaborateur, de vos pauses, absences et jours fériés, du délai minimum et du temps de trajet entre deux rendez-vous. Un créneau réservé n'est plus proposé à personne d'autre."],
   ] },
   { group: "Appels manqués et SMS", items: [
-    ["Comment Venio sait-il qu'un appel n'a pas été pris ?", "Votre ligne renvoie les appels sans réponse vers un numéro Venio : si l'appel arrive chez nous, c'est que vous n'avez pas décroché. Vous gardez votre numéro et vous n'installez aucune application."],
+    ["Comment Veanio sait-il qu'un appel n'a pas été pris ?", "Votre ligne renvoie les appels sans réponse vers un numéro Veanio : si l'appel arrive chez nous, c'est que vous n'avez pas décroché. Vous gardez votre numéro et vous n'installez aucune application."],
     ["La fonction est-elle disponible ?", "Elle est en version pilote : le traitement complet fonctionne et peut être essayé avec une ligne de test ; l'envoi réel de SMS est activé avec chaque entreprise pilote après branchement de sa ligne."],
     ["Un prospect peut-il recevoir plusieurs SMS ?", "Non : un seul SMS pour des appels rapprochés, un plafond par numéro sur 30 jours, jamais la nuit, jamais vers un numéro masqué, exclu, de démarchage, ni vers un client qui a déjà un rendez-vous ou qui a demandé à ne plus en recevoir. Depuis le SMS, l'appelant peut aussi simplement demander à être rappelé."],
     ["Combien coûtent les SMS ?", "L'abonnement inclut 100 SMS par mois ; au-delà, des packs prépayés (100 SMS pour 10 € HT, 500 pour 40 € HT). Un SMS simulé ou qui ne part pas ne consomme aucun crédit."],
   ] },
   { group: "Données et sécurité", items: [
     ["Où sont hébergées les données ?", "Dans l'Union européenne. Les données de chaque entreprise sont isolées au niveau de la base de données elle-même."],
-    ["Qui est responsable des données de mes clients ?", "Vous êtes responsable du traitement des données de vos clients ; Venio agit comme sous-traitant, pour votre compte uniquement. Vos clients ne sont jamais contactés par Venio pour autre chose que leur rendez-vous avec vous."],
+    ["Qui est responsable des données de mes clients ?", "Vous êtes responsable du traitement des données de vos clients ; Veanio agit comme sous-traitant, pour votre compte uniquement. Vos clients ne sont jamais contactés par Veanio pour autre chose que leur rendez-vous avec vous."],
     ["Les photos envoyées par les clients sont-elles protégées ?", "Elles sont accessibles uniquement à votre entreprise, et les images sont ré-encodées pour supprimer les métadonnées, dont la position GPS."],
   ] },
   { group: "Abonnement", items: [

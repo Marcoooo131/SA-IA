@@ -21,7 +21,7 @@ export function Logo({ className, inverted, animated }: { className?: string; in
   return (
     <span className={cx("inline-flex items-center gap-[0.4em]", inverted ? "text-white" : "text-ink", className)}>
       <LogoMark inverted={inverted} animated={animated} className="h-[1.45em] w-[1.45em]" />
-      <span className="font-display text-[1.35em] font-semibold leading-none tracking-tight">Venio</span>
+      <span className="font-display text-[1.35em] font-semibold leading-none tracking-tight">Veanio</span>
     </span>
   );
 }

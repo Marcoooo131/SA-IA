@@ -221,7 +221,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         known_contact = bool(matches)
         upcoming_booking = any(m["upcoming"] for m in matches)
     # Durée de sonnerie : seulement quand on voit l'appel du début à la fin. Avec un renvoi sur non-réponse, le
-    # téléphone de l'entreprise a déjà sonné avant le renvoi ; la partie vue par Venio peut être très courte.
+    # téléphone de l'entreprise a déjà sonné avant le renvoi ; la partie vue par Veanio peut être très courte.
     # Le téléphone de l'entreprise (MacroDroid) ne signale que la fin de l'appel manqué : durée inconnue.
     on_phone = line["provider"] == PHONE_PROVIDER
     ring_seconds = None
@@ -244,7 +244,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         sent_30d=await count_sent(now - timedelta(days=30)) if number else 0,
         called_back=called_back, recent_request=recent_request, has_page=has_page,
         local_now=now.astimezone(tz), call_ended_local=ended.astimezone(tz),
-        # Envoyé par le téléphone de l'entreprise, avec son forfait : aucun crédit SMS Venio consommé.
+        # Envoyé par le téléphone de l'entreprise, avec son forfait : aucun crédit SMS Veanio consommé.
         credits_needed=0 if on_phone else credits_needed,
         credits_left=None if on_phone else sum(await _credit_balances(conn, month_start)),
         sent_today=sent_today, daily_limit=DAILY_SAFETY_LIMIT, config=cfg, ignore_hours=bool(tenant["is_demo"]),

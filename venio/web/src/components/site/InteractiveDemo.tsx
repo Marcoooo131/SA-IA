@@ -125,7 +125,7 @@ export function InteractiveDemo() {
               <div className="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
                 <PhoneMissed aria-hidden className="h-10 w-10 text-signal-strong" strokeWidth={1.5} />
                 <p className="font-medium text-ink">Appel vers Rénovation Exemple…</p>
-                <p className="text-sm text-ink-muted">Pas de réponse. Venio valide que l&apos;appel n&apos;a pas été pris (délai raccourci pour la démonstration).</p>
+                <p className="text-sm text-ink-muted">Pas de réponse. Veanio valide que l&apos;appel n&apos;a pas été pris (délai raccourci pour la démonstration).</p>
                 <Spinner />
               </div>
             )}

@@ -37,7 +37,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     # Documentation interactive : jamais en production (elle cartographie toute l'API pour un attaquant).
     docs = settings.environment != "production"
-    app = FastAPI(title="Venio API", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="Veanio API", version="0.1.0", lifespan=lifespan,
                   docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,

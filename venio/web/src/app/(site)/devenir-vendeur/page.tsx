@@ -4,14 +4,14 @@ import { ResellerForm } from "@/components/site/LeadForms";
 import { PageHero, Section } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Devenir vendeur indépendant Venio",
-  description: "Vendez Venio aux artisans, salons de coiffure et prothésistes ongulaires de votre secteur : 80 € par client, 120 € avec engagement d'un an.",
+  title: "Devenir vendeur indépendant Veanio",
+  description: "Vendez Veanio aux artisans, salons de coiffure et prothésistes ongulaires de votre secteur : 80 € par client, 120 € avec engagement d'un an.",
   alternates: { canonical: "/devenir-vendeur" },
 };
 
 const STEPS = [
   { Icon: UserCheck, title: "Candidatez", text: "Envoyez le formulaire. Nous vous appelons pour faire connaissance et signer un contrat d'apporteur indépendant." },
-  { Icon: Presentation, title: "Présentez Venio", text: "Démonstration, vidéos et argumentaire fournis. Vous créez l'espace du professionnel avec lui, en quelques minutes." },
+  { Icon: Presentation, title: "Présentez Veanio", text: "Démonstration, vidéos et argumentaire fournis. Vous créez l'espace du professionnel avec lui, en quelques minutes." },
   { Icon: Handshake, title: "Le client s'abonne", text: "Vous nous signalez chaque professionnel inscrit grâce à vous : il vous est attribué dans notre suivi des commissions." },
   { Icon: BadgeEuro, title: "Vous êtes payé", text: "Votre commission est versée sur ses deux premiers mois d'abonnement payés." },
 ];
@@ -19,7 +19,7 @@ const STEPS = [
 export default function ResellerPage() {
   return (
     <>
-      <PageHero eyebrow="Vendeurs indépendants" title="Vendez Venio près de chez vous."
+      <PageHero eyebrow="Vendeurs indépendants" title="Vendez Veanio près de chez vous."
         intro="Artisans, salons de coiffure, prothésistes ongulaires : tous perdent des clients sur appel manqué. Vous leur apportez la solution, nous vous rémunérons pour chaque abonnement." />
 
       <Section eyebrow="Rémunération" title="Le prix de l'abonnement, reversé sur deux mois." tone="surface">
@@ -54,7 +54,7 @@ export default function ResellerPage() {
         </ol>
       </Section>
 
-      <Section id="candidature" eyebrow="Candidature" title="Rejoignez le réseau Venio." tone="surface"
+      <Section id="candidature" eyebrow="Candidature" title="Rejoignez le réseau Veanio." tone="surface"
         intro="Expérience de la vente terrain appréciée, mais pas obligatoire : ce qui compte, c'est votre réseau local et l'envie d'aider les indépendants.">
         <div className="max-w-3xl"><ResellerForm /></div>
       </Section>

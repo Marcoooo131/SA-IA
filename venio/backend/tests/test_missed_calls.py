@@ -149,7 +149,7 @@ async def test_settings_validation_and_line_limit(client_factory):
     prev = (await pro.post("/api/missed-calls/preview", json={"tone": "court", "stop_mention": "STOP au 36173"})).json()
     assert prev["segments"] == 1 and prev["text"].endswith("STOP au 36173")
     # Offre Pro (essai) : une seule ligne de test ; standard (hosted) pas encore disponible ;
-    # renvoi d'appel Twilio : numéro Venio obligatoire.
+    # renvoi d'appel Twilio : numéro Veanio obligatoire.
     assert (await pro.post("/api/missed-calls/lines", json={"label": "Deuxième"})).status_code == 409
     real = await pro.post("/api/missed-calls/lines", json={"label": "Standard", "mode": "hosted"})
     assert real.status_code == 422 and real.json()["detail"]["code"] == "provider_not_available"

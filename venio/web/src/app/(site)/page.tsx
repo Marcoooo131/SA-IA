@@ -24,10 +24,10 @@ const SECTORS = [
 ];
 
 const LD = [
-  { "@context": "https://schema.org", "@type": "Organization", name: "Venio", url: SITE, logo: `${SITE}/icons/icon-512.png` },
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Venio", url: SITE, inLanguage: "fr-FR",
+  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png` },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Veanio", url: SITE, inLanguage: "fr-FR",
     potentialAction: { "@type": "SearchAction", target: `${SITE}/trouver?nom={search_term_string}`, "query-input": "required name=search_term_string" } },
-  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Venio", applicationCategory: "BusinessApplication",
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
     operatingSystem: "Web", url: SITE, description: SITE_DESCRIPTION, inLanguage: "fr-FR",
     offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
 ];
@@ -46,7 +46,7 @@ export default function Home() {
             Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">
-            Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Venio envoie le lien de réservation à l&apos;appelant,
+            Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie le lien de réservation à l&apos;appelant,
             prend le rendez-vous, le confirme et le rappelle la veille. Votre page reste ouverte jour et nuit.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
@@ -57,7 +57,7 @@ export default function Home() {
         </div>
         <div className="relative md:pb-24 md:pr-24">
           <BrowserFrame url="venio — appels manqués" className="hidden md:block">
-            <Capture src="app-appels.jpg" alt="Espace entreprise Venio : appels manqués, SMS envoyés et rendez-vous récupérés (données de démonstration)" width={1280} height={800} />
+            <Capture src="app-appels.jpg" alt="Espace entreprise Veanio : appels manqués, SMS envoyés et rendez-vous récupérés (données de démonstration)" width={1280} height={800} />
           </BrowserFrame>
           <ol aria-label="Ce qui se passe après un appel manqué" className="pointer-events-none absolute -left-4 top-6 z-10 hidden w-64 space-y-2 md:block">
             {[
@@ -76,7 +76,7 @@ export default function Home() {
           </ol>
           <div className="md:absolute md:bottom-0 md:right-0">
             <PhoneFrame size="sm" label="Parcours de réservation sur mobile">
-              <Capture src="mobile-parcours.jpg" alt="Parcours de réservation Venio sur téléphone : une question à la fois (données de démonstration)" width={390} height={844} />
+              <Capture src="mobile-parcours.jpg" alt="Parcours de réservation Veanio sur téléphone : une question à la fois (données de démonstration)" width={390} height={844} />
             </PhoneFrame>
           </div>
         </div>
@@ -98,16 +98,16 @@ export default function Home() {
         </ol>
       </Section>
 
-      <Section tone="ink" eyebrow="Le film" title="Une minute pour comprendre Venio."
+      <Section tone="ink" eyebrow="Le film" title="Une minute pour comprendre Veanio."
         intro="Le téléphone sonne pendant que vous travaillez. Voici ce qui se passe ensuite, pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
         <Reveal><AdPlayer /></Reveal>
       </Section>
 
-      <Section eyebrow="Votre secrétaire pour les rendez-vous" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Venio le fait seul."
-        intro="Pour un artisan, les rendez-vous se perdent surtout quand personne ne peut décrocher. Venio s'occupe de cette partie pour 39 € par mois, et votre page de réservation reste ouverte jour et nuit.">
+      <Section eyebrow="Votre secrétaire pour les rendez-vous" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Veanio le fait seul."
+        intro="Pour un artisan, les rendez-vous se perdent surtout quand personne ne peut décrocher. Veanio s'occupe de cette partie pour 39 € par mois, et votre page de réservation reste ouverte jour et nuit.">
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-card border border-line bg-surface p-6">
-            <p className="font-semibold text-ink">Ce que Venio fait à votre place</p>
+            <p className="font-semibold text-ink">Ce que Veanio fait à votre place</p>
             <ul className="mt-4 space-y-3 text-ink-muted">
               {[
                 "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
@@ -135,11 +135,11 @@ export default function Home() {
       </Section>
 
       <Section eyebrow="Récupération des appels manqués" title="Vous êtes sur un chantier, le téléphone sonne. Le prospect, lui, ne rappellera peut-être pas."
-        intro="Venio repère l'appel sans réponse, attend quelques instants pour être sûr qu'il n'a pas été pris, puis envoie un SMS court avec le lien de votre parcours. Le prospect décrit son besoin et réserve ; vous voyez le rendez-vous apparaître, rattaché à l'appel.">
+        intro="Veanio repère l'appel sans réponse, attend quelques instants pour être sûr qu'il n'a pas été pris, puis envoie un SMS court avec le lien de votre parcours. Le prospect décrit son besoin et réserve ; vous voyez le rendez-vous apparaître, rattaché à l'appel.">
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.2fr]">
           <ol className="space-y-6">
             {[
-              ["Un appel n'est pas pris", "Votre ligne renvoie les appels sans réponse vers Venio : aucune application à installer, vous gardez votre numéro."],
+              ["Un appel n'est pas pris", "Votre ligne renvoie les appels sans réponse vers Veanio : aucune application à installer, vous gardez votre numéro."],
               ["Un SMS part, au bon moment", "Jamais la nuit, jamais deux fois pour des appels rapprochés, jamais vers un numéro masqué ou exclu."],
               ["Le prospect réserve seul", "Il décrit son besoin, ajoute des photos et choisit un créneau libre dans votre agenda."],
               ["Vous mesurez ce qui est récupéré", "Appels manqués, SMS, liens ouverts, rendez-vous obtenus : des chiffres réels, pas des estimations."],
@@ -176,7 +176,7 @@ export default function Home() {
       <Section eyebrow="Dans l'espace entreprise" title="Un dossier complet à chaque demande.">
         <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:items-center">
           <BrowserFrame url="venio — dossier client">
-            <Capture src="app-dossier.jpg" alt="Dossier d'une demande dans Venio : réponses, photos, rendez-vous et historique (données de démonstration)" width={1280} height={800} />
+            <Capture src="app-dossier.jpg" alt="Dossier d'une demande dans Veanio : réponses, photos, rendez-vous et historique (données de démonstration)" width={1280} height={800} />
           </BrowserFrame>
           <ul className="space-y-5">
             {[
@@ -192,7 +192,7 @@ export default function Home() {
       </Section>
 
       <Section tone="surface" eyebrow="Votre page et l'annuaire" title="Vos clients réservent en ligne, et de nouveaux clients vous trouvent."
-        intro="Créez votre page de réservation en quelques minutes depuis « Ma page » : photos, prestations, prix. Partagez-la partout, et apparaissez si vous le souhaitez dans l'annuaire Venio.">
+        intro="Créez votre page de réservation en quelques minutes depuis « Ma page » : photos, prestations, prix. Partagez-la partout, et apparaissez si vous le souhaitez dans l'annuaire Veanio.">
         <ul className="grid gap-5 md:grid-cols-3">
           {[
             [Store, "Votre page en 4 étapes", "Vitrine, infos pratiques, prestations et prix, partage. Un aperçu en direct pendant que vous la créez."],

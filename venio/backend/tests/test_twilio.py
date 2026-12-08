@@ -1,4 +1,4 @@
-"""Renvoi d'appel vers un numéro Venio chez Twilio : l'appel qui arrive est un appel manqué."""
+"""Renvoi d'appel vers un numéro Veanio chez Twilio : l'appel qui arrive est un appel manqué."""
 import uuid
 
 import pytest

@@ -58,14 +58,14 @@ export function MissedCallSettings() {
   return (
     <div className="space-y-5">
       {lines.some((l) => l.is_forward) ? (
-        <Alert kind="success" title="Les SMS partent automatiquement depuis Venio">
-          Vos appels non répondus sont renvoyés vers votre numéro Venio : l&apos;appelant entend un court message, puis reçoit
+        <Alert kind="success" title="Les SMS partent automatiquement depuis Veanio">
+          Vos appels non répondus sont renvoyés vers votre numéro Veanio : l&apos;appelant entend un court message, puis reçoit
           le SMS avec votre lien de réservation, selon les réglages ci-dessous. Aucune application à installer.
         </Alert>
       ) : lines.some((l) => l.is_phone) ? (
         <Alert kind="success" title="Les SMS partent depuis votre téléphone Android">
-          Quand MacroDroid signale un appel manqué, Venio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
-          Aucun envoi payant depuis Venio : les lignes de test restent simulées.
+          Quand MacroDroid signale un appel manqué, Veanio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
+          Aucun envoi payant depuis Veanio : les lignes de test restent simulées.
         </Alert>
       ) : (
         <Alert kind="info" title="Aucun SMS ne part pour l'instant">
@@ -222,7 +222,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
   };
   return (
     <Card>
-      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Venio (tous téléphones, sans application), ou votre téléphone Android avec MacroDroid (SMS envoyé avec votre forfait)." />
+      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec MacroDroid (SMS envoyé avec votre forfait)." />
       {lines.length > 0 && (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.map((l) => (
@@ -243,7 +243,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
                 </p>
                 {l.forward_codes && (
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer font-medium">Activer le renvoi sur votre mobile (numéro Venio : {l.provider_number})</summary>
+                    <summary className="cursor-pointer font-medium">Activer le renvoi sur votre mobile (numéro Veanio : {l.provider_number})</summary>
                     <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-muted">
                       <li>Si vous ne répondez pas (après 20 secondes) : composez <code className="text-ink">{l.forward_codes.no_answer}</code> puis appelez.</li>
                       <li>Si vous êtes déjà en ligne : <code className="text-ink">{l.forward_codes.busy}</code></li>
@@ -276,7 +276,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
       )}
       {!hasForward && (
         <div className="mb-4 grid gap-3 rounded-card border border-line p-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field label="Votre numéro Venio" hint="Communiqué par Venio à l'activation. Vos appels non répondus y seront renvoyés.">
+          <Field label="Votre numéro Veanio" hint="Communiqué par Veanio à l'activation. Vos appels non répondus y seront renvoyés.">
             <Input type="tel" value={venioNum} onChange={(e) => setVenioNum(e.target.value)} placeholder="01 59 00 00 00" />
           </Field>
           <Button onClick={() => add("forward")} loading={busy === "forward"} disabled={!venioNum.trim()} icon={<Plus aria-hidden className="h-4 w-4" />}>Activer le renvoi d&apos;appel</Button>

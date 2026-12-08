@@ -1,9 +1,9 @@
-"""Back-office interne (CRM Venio) : suivi des comptes clients de Venio.
+"""Back-office interne (CRM Veanio) : suivi des comptes clients de Veanio.
 
-Réservé à l'équipe Venio (table staff_member, rôles viewer < support < admin < owner) :
+Réservé à l'équipe Veanio (table staff_member, rôles viewer < support < admin < owner) :
 - tableau de bord : MRR, CA encaissé, essais, conversions, résiliations, taux d'attrition, fidélité moyenne ;
 - liste des comptes avec santé du compte (risque de résiliation) et filtres ;
-- fiche détaillée : abonnement, utilisation, consommation SMS / emails, comparaison avec la moyenne Venio,
+- fiche détaillée : abonnement, utilisation, consommation SMS / emails, comparaison avec la moyenne Veanio,
   accès (membres, sessions, suspension), notes et historique, gestes commerciaux, résiliation ;
 - équipe : qui a accès au back-office, avec quel rôle ; journal de toutes les actions de l'équipe.
 
@@ -156,7 +156,7 @@ def _avg(values: list[float]) -> float | None:
 
 
 def benchmarks(accounts: list[dict[str, Any]], now: datetime | None = None) -> dict[str, Any]:
-    """Moyennes Venio servant de référence dans chaque fiche (calculées sur les comptes payants)."""
+    """Moyennes Veanio servant de référence dans chaque fiche (calculées sur les comptes payants)."""
     now = now or _now()
     paying = [a for a in accounts if a.get("sub_status") in PAYING]
     ever = [tenure_months(a, now) for a in accounts if a.get("started_at")]
@@ -457,7 +457,7 @@ async def update_crm(tenant_id: UUID, body: CrmIn, staff: Staff = Depends(suppor
     if body.owner_user_id:
         async with tx() as conn:
             if not await fetch_one(conn, "SELECT 1 FROM staff_member WHERE user_id = :u AND active", u=body.owner_user_id):
-                raise api_error(422, "invalid_owner", "Le chargé de compte doit faire partie de l'équipe Venio.")
+                raise api_error(422, "invalid_owner", "Le chargé de compte doit faire partie de l'équipe Veanio.")
     tags = [t.strip()[:30] for t in body.tags if t.strip()] if body.tags is not None else None
     changes = body.model_dump(exclude_none=True, mode="json")
     async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
@@ -642,7 +642,7 @@ async def member_revoke(tenant_id: UUID, user_id: UUID, staff: Staff = Depends(s
     return {"revoked": row["n"]}
 
 
-# ----------------------------------------------------------------------------- équipe Venio
+# ----------------------------------------------------------------------------- équipe Veanio
 
 class StaffIn(BaseModel):
     email: EmailStr
@@ -675,7 +675,7 @@ async def staff_add(body: StaffIn, staff: Staff = Depends(admin)) -> dict:
     async with tx(user_id=staff.user_id) as conn:
         user = await fetch_one(conn, "SELECT id FROM app_user WHERE email = :e", e=body.email)
         if not user:
-            raise api_error(404, "user_not_found", "Aucun compte Venio avec cet email : la personne doit d'abord créer un compte.")
+            raise api_error(404, "user_not_found", "Aucun compte Veanio avec cet email : la personne doit d'abord créer un compte.")
         await execute(
             conn, "INSERT INTO staff_member (user_id, role, created_by) VALUES (:u, :r, :c)"
                   " ON CONFLICT (user_id) DO UPDATE SET role = :r, active = true, updated_at = now()",

@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   // Les recherches par nom, disponibilité, exclusion ou page suivante ne sont pas indexées (contenu dupliqué).
   const variant = Boolean(clean(q.nom) || q.dispo || q.exclure || (q.page && q.page !== "1"));
   return {
-    title: { absolute: `${title} — réservez en ligne · Venio` },
+    title: { absolute: `${title} — réservez en ligne · Veanio` },
     description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
     alternates: { canonical: `/trouver${canon.size ? `?${canon}` : ""}` },
     robots: variant ? { index: false, follow: true } : undefined,

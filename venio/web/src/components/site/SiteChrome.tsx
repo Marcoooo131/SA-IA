@@ -18,7 +18,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur supports-[backdrop-filter]:bg-paper/75">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
-        <Link href="/" aria-label="Venio, accueil"><Logo className="text-lg" /></Link>
+        <Link href="/" aria-label="Veanio, accueil"><Logo className="text-lg" /></Link>
         <nav aria-label="Navigation principale" className="hidden items-center gap-1 text-sm lg:flex">
           {NAV.map((n) => <Link key={n.href} href={n.href} className="rounded-control px-3 py-2 text-ink-muted transition-colors hover:text-ink">{n.label}</Link>)}
         </nav>
@@ -62,7 +62,7 @@ export function SiteFooter() {
           <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
           <p className="mt-4 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/trouver">Particulier ? Trouvez un professionnel et réservez</Link></p>
-          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Venio</Link></p>
+          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Veanio</Link></p>
         </div>
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>

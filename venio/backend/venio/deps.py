@@ -62,7 +62,7 @@ async def current_auth(request: Request) -> Auth:
     if not member:
         raise api_error(403, "forbidden", "Vous n'avez plus accès à cet espace.")
     if member["status"] == "suspended":
-        raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Venio.")
+        raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Veanio.")
     if blocked:
         raise api_error(402, "subscription_required",
                         "Votre abonnement n'est pas actif : choisissez une offre dans Abonnement pour accéder à votre espace.")
@@ -78,7 +78,7 @@ def require_role(minimum: str):
     return dependency
 
 
-# ----------------------------------------------------------------------------- équipe Venio (back-office)
+# ----------------------------------------------------------------------------- équipe Veanio (back-office)
 STAFF_LEVEL = {"viewer": 1, "support": 2, "admin": 3, "owner": 4}
 
 
@@ -91,7 +91,7 @@ class Staff:
 
 
 async def staff_role_for(conn, user_id: UUID, email: str) -> str | None:
-    """Rôle d'un utilisateur dans l'équipe Venio. Les adresses de VENIO_STAFF_OWNER_EMAILS sont toujours
+    """Rôle d'un utilisateur dans l'équipe Veanio. Les adresses de VENIO_STAFF_OWNER_EMAILS sont toujours
     propriétaires (premier accès, avant que quiconque ait été ajouté depuis le back-office)."""
     owners = {e.strip().lower() for e in get_settings().staff_owner_emails.split(",") if e.strip()}
     if email.lower() in owners:
@@ -105,7 +105,7 @@ async def staff_role_for(conn, user_id: UUID, email: str) -> str | None:
 
 
 async def current_staff(request: Request) -> Staff:
-    """Membre de l'équipe Venio connecté (indépendant de l'espace entreprise ouvert dans la session)."""
+    """Membre de l'équipe Veanio connecté (indépendant de l'espace entreprise ouvert dans la session)."""
     token = request.cookies.get(COOKIE)
     if not token:
         raise api_error(401, "unauthenticated", "Connexion requise.")
@@ -120,7 +120,7 @@ async def current_staff(request: Request) -> Staff:
     if not sess:
         raise api_error(401, "unauthenticated", "Session expirée, reconnectez-vous.")
     if not role:
-        raise api_error(403, "not_staff", "Le back-office est réservé à l'équipe Venio.")
+        raise api_error(403, "not_staff", "Le back-office est réservé à l'équipe Veanio.")
     return Staff(sess["user_id"], role, sess["email"], sess["full_name"])
 
 

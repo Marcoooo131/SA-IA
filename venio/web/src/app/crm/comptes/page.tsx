@@ -56,7 +56,7 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-5">
-      <PageTitle title="Comptes clients" sub={bench && <>Moyenne Venio (abonnés) : {months(bench.avg_tenure_months)} de fidélité · {num(bench.avg_bookings_30d)} RDV / 30 j · {num(bench.avg_sms_month)} SMS et {num(bench.avg_emails_month)} emails / mois</>}
+      <PageTitle title="Comptes clients" sub={bench && <>Moyenne Veanio (abonnés) : {months(bench.avg_tenure_months)} de fidélité · {num(bench.avg_bookings_30d)} RDV / 30 j · {num(bench.avg_sms_month)} SMS et {num(bench.avg_emails_month)} emails / mois</>}
         action={!DEMO && <a href="/api/crm/accounts.csv" className="inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium hover:bg-sunken"><Download aria-hidden className="h-4 w-4" />Exporter (CSV)</a>} />
 
       <div className="grid gap-3 sm:grid-cols-[1fr_240px]">

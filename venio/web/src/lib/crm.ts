@@ -1,4 +1,4 @@
-// Back-office interne (CRM Venio) : types et libellés partagés par les écrans /crm.
+// Back-office interne (CRM Veanio) : types et libellés partagés par les écrans /crm.
 import type { BadgeTone } from "@/components/ui";
 import { euros } from "./format";
 

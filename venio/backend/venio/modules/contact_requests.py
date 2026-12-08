@@ -55,8 +55,8 @@ async def create_request(slug: str, body: RequestIn, background: BackgroundTasks
         contact = " · ".join(x for x in (body.email or "", phone) if x)
         background.add_task(
             account_mail.send, info["notification_email"], f"{KIND_LABELS[body.kind]} : {name}",
-            f"Nouvelle demande reçue depuis votre page Venio.\n\nType : {KIND_LABELS[body.kind]}\nDe : {name}"
-            f"\nContact : {contact}\n\n{message}\n\nRetrouvez-la dans Venio, rubrique Messages.",
+            f"Nouvelle demande reçue depuis votre page Veanio.\n\nType : {KIND_LABELS[body.kind]}\nDe : {name}"
+            f"\nContact : {contact}\n\n{message}\n\nRetrouvez-la dans Veanio, rubrique Messages.",
         )
     return {"id": str(row["id"]), "ok": True}
 

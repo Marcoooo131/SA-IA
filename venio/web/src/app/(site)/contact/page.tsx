@@ -4,8 +4,8 @@ import { MeetingForm } from "@/components/site/LeadForms";
 import { PageHero } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Prendre rendez-vous avec Venio",
-  description: "Un conseiller Venio vous appelle ou vous rencontre dans votre entreprise pour vous montrer comment ne plus perdre de clients sur appel manqué.",
+  title: "Prendre rendez-vous avec Veanio",
+  description: "Un conseiller Veanio vous appelle ou vous rencontre dans votre entreprise pour vous montrer comment ne plus perdre de clients sur appel manqué.",
   alternates: { canonical: "/contact" },
 };
 
@@ -20,7 +20,7 @@ export default function ContactPage() {
   return (
     <>
       <PageHero eyebrow="Rendez-vous" title="Parlons de votre entreprise."
-        intro="Par téléphone ou en personne : un conseiller vous montre Venio sur votre propre activité et répond à vos questions." />
+        intro="Par téléphone ou en personne : un conseiller vous montre Veanio sur votre propre activité et répond à vos questions." />
       <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[1fr_1.4fr]">
         <ul className="space-y-6">
           {POINTS.map(({ Icon, title, text }) => (

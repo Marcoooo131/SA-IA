@@ -21,7 +21,7 @@ export default function CrmDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Tableau de bord" sub="Chiffre d'affaires, abonnements, résiliations et fidélité des clients Venio (hors espaces de démonstration)." />
+      <PageTitle title="Tableau de bord" sub="Chiffre d'affaires, abonnements, résiliations et fidélité des clients Veanio (hors espaces de démonstration)." />
 
       <section aria-label="Revenus" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card><Kpi label="MRR (revenu mensuel récurrent)" value={eur(k.mrr_cents)} delta={delta(cur?.mrr_cents, prev?.mrr_cents)} hint={`ARR : ${eur(k.arr_cents)}`} /></Card>

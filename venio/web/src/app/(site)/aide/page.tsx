@@ -24,7 +24,7 @@ const Code = ({ children }: { children: React.ReactNode }) => <code className="r
 export default function HelpPage() {
   return (
     <>
-      <PageHero eyebrow="Aide" title="Bien démarrer avec Venio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous." />
+      <PageHero eyebrow="Aide" title="Bien démarrer avec Veanio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous." />
 
       <Section eyebrow="1" title="Préparer votre espace (5 minutes)">
         <Steps items={[
@@ -66,9 +66,9 @@ export default function HelpPage() {
       </Section>
 
       <Section id="macrodroid" tone="surface" eyebrow="Option gratuite" title="Envoyer le SMS depuis votre téléphone Android">
-        <p className="max-w-2xl text-ink-muted">Sans renvoi d&apos;appel ni abonnement : l&apos;application gratuite <strong>MacroDroid</strong> prévient Venio de chaque appel manqué. Venio applique vos réglages (horaires, numéros exclus, démarchage, clients déjà connus…) et renvoie le texte du SMS ; votre téléphone l&apos;envoie avec votre forfait. Aucun crédit SMS n&apos;est utilisé.</p>
+        <p className="max-w-2xl text-ink-muted">Sans renvoi d&apos;appel ni abonnement : l&apos;application gratuite <strong>MacroDroid</strong> prévient Veanio de chaque appel manqué. Veanio applique vos réglages (horaires, numéros exclus, démarchage, clients déjà connus…) et renvoie le texte du SMS ; votre téléphone l&apos;envoie avec votre forfait. Aucun crédit SMS n&apos;est utilisé.</p>
         <Alert kind="warning" title="À savoir" className="mt-6 max-w-2xl">Android uniquement (un iPhone ne permet pas l&apos;envoi automatique de SMS). Le téléphone doit être allumé et connecté. Les forfaits « SMS illimités » excluent en principe les envois massifs : cette solution convient à quelques appels manqués par jour.</Alert>
-        <h3 className="mt-8 text-lg font-semibold text-ink">1. Dans Venio (1 minute)</h3>
+        <h3 className="mt-8 text-lg font-semibold text-ink">1. Dans Veanio (1 minute)</h3>
         <Steps items={[
           <>Ouvrez <strong>Paramètres → Appels manqués</strong>, activez le module et vérifiez vos horaires d&apos;envoi.</>,
           <>Dans <strong>Lignes suivies</strong>, saisissez votre numéro de mobile puis <strong>Connecter mon téléphone Android</strong>.</>,
@@ -79,22 +79,22 @@ export default function HelpPage() {
         <Steps items={[
           <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Vecall ».</>,
           <><strong>Déclencheur</strong> : catégorie Appels → <strong>Appel manqué</strong> → <em>Tous les numéros</em>.</>,
-          <><strong>Action</strong> : <strong>Requête HTTP</strong> (catégorie Web / Connectivité). Méthode <Code>GET</Code>. Dans l&apos;adresse (URL), collez l&apos;adresse copiée depuis Venio, qui se termine par <Code>?from=</Code>, puis ajoutez juste derrière, avec le bouton <strong>…</strong> (texte magique), <strong>Numéro de l&apos;appel</strong>, qui s&apos;écrit <Code>[call_number]</Code>.</>,
+          <><strong>Action</strong> : <strong>Requête HTTP</strong> (catégorie Web / Connectivité). Méthode <Code>GET</Code>. Dans l&apos;adresse (URL), collez l&apos;adresse copiée depuis Veanio, qui se termine par <Code>?from=</Code>, puis ajoutez juste derrière, avec le bouton <strong>…</strong> (texte magique), <strong>Numéro de l&apos;appel</strong>, qui s&apos;écrit <Code>[call_number]</Code>.</>,
           <>Toujours dans la requête HTTP, onglet <strong>Réponse</strong> : cochez l&apos;enregistrement de la réponse dans une <strong>variable texte</strong> ; créez une variable locale nommée <Code>sms</Code>. Laissez cochée l&apos;option qui attend la fin de la requête avant l&apos;action suivante.</>,
-          <><strong>Action</strong> : <strong>Si (condition)</strong> (catégorie Conditions / Boucles) → <strong>Valeur de variable</strong> → <Code>sms</Code> <strong>contient</strong> <Code>http</Code>. Venio ne renvoie un lien que lorsqu&apos;un SMS doit partir.</>,
+          <><strong>Action</strong> : <strong>Si (condition)</strong> (catégorie Conditions / Boucles) → <strong>Valeur de variable</strong> → <Code>sms</Code> <strong>contient</strong> <Code>http</Code>. Veanio ne renvoie un lien que lorsqu&apos;un SMS doit partir.</>,
           <>À l&apos;intérieur du « Si » : action <strong>Envoyer un SMS</strong> → destinataire : texte magique <strong>Numéro de l&apos;appel</strong> <Code>[call_number]</Code> ; message : la variable <Code>sms</Code> (texte magique, variables locales, qui s&apos;écrit <Code>[lv=sms]</Code>). Fermez avec <strong>Fin du Si</strong>.</>,
           <>Enregistrez la macro. Acceptez les autorisations demandées (téléphone, journal d&apos;appels, SMS) et, dans les réglages Android, retirez MacroDroid de l&apos;<strong>optimisation de la batterie</strong>, sinon le téléphone peut la mettre en veille.</>,
         ]} />
         <h3 className="mt-8 text-lg font-semibold text-ink">3. Tester</h3>
         <Steps items={[
-          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Venio répond « Connexion Vecall OK » et la ligne affiche un « Dernier signal » dans Venio.</>,
+          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Vecall OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
           <>Appelez votre mobile depuis un autre téléphone mobile, en journée, et raccrochez après quelques sonneries sans décrocher : le SMS arrive sur l&apos;autre téléphone en quelques secondes et l&apos;appel apparaît dans <strong>Appels manqués</strong>.</>,
           <>Un même numéro ne reçoit qu&apos;un SMS par 24 heures : pour refaire l&apos;essai, utilisez un autre téléphone.</>,
         ]} />
       </Section>
 
       <Section eyebrow="Besoin d'aide ?" title="Une question, un blocage ?">
-        <p className="max-w-2xl text-ink-muted">Pendant le pilote, vous avez un contact direct avec l&apos;équipe Venio. Consultez aussi les <Link href="/faq" className="font-medium text-signal-strong underline underline-offset-2">questions fréquentes</Link>.</p>
+        <p className="max-w-2xl text-ink-muted">Pendant le pilote, vous avez un contact direct avec l&apos;équipe Veanio. Consultez aussi les <Link href="/faq" className="font-medium text-signal-strong underline underline-offset-2">questions fréquentes</Link>.</p>
       </Section>
     </>
   );

@@ -10,7 +10,7 @@ CREATE TABLE telephony_line (
   business_number text,                       -- numéro de l'entreprise (E.164), exclu des envois (anti-boucle)
   mode            text NOT NULL CHECK (mode IN ('forward_no_answer','hosted','pbx','simulator')),
   provider        text NOT NULL,              -- 'simulator', puis 'twilio', 'telnyx', 'aircall'…
-  provider_number text,                       -- numéro Venio chez le fournisseur (modes 1 et 2)
+  provider_number text,                       -- numéro Veanio chez le fournisseur (modes 1 et 2)
   status          text NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused')),
   last_event_at   timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now()

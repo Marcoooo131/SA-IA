@@ -108,7 +108,7 @@ function Compare({ label, value, avg, fmt, ratio }: { label: string; value: numb
     <Card>
       <p className="text-sm text-ink-muted">{label}</p>
       <p className="tabular mt-1 text-2xl font-semibold">{fmt(value)}</p>
-      <p className="mt-1 text-xs text-ink-subtle">Moyenne Venio : {fmt(avg)}</p>
+      <p className="mt-1 text-xs text-ink-subtle">Moyenne Veanio : {fmt(avg)}</p>
       {diff != null && (
         <p className={`mt-1 text-xs font-medium ${diff >= 0 ? "text-success" : "text-danger"}`}>
           {diff >= 0 ? "+" : ""}{diff} % par rapport à la moyenne
@@ -124,8 +124,8 @@ function Overview({ d, canEdit, act, id }: { d: AccountDetail; canEdit: boolean;
   const a = d.account;
   return (
     <div className="space-y-6">
-      <section aria-label="Comparaison avec la moyenne Venio">
-        <h2 className="mb-3 font-semibold">Ce client par rapport à la moyenne Venio</h2>
+      <section aria-label="Comparaison avec la moyenne Veanio">
+        <h2 className="mb-3 font-semibold">Ce client par rapport à la moyenne Veanio</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Compare label="Fidélité (abonné depuis)" {...c.tenure_months} fmt={months} />
           <Compare label="Rendez-vous (30 j)" {...c.bookings_30d} fmt={num} />
@@ -316,7 +316,7 @@ function Access({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
                     {staff.can.edit && <Button size="sm" variant="ghost" icon={<LogOut className="h-4 w-4" />} disabled={!m.sessions}
                       onClick={() => setConfirm({ title: "Déconnecter cet utilisateur ?", body: `${m.full_name} sera déconnecté de tous ses appareils (${m.sessions} session(s)). Il pourra se reconnecter avec son mot de passe.`, label: "Déconnecter partout", ok: "Utilisateur déconnecté", run: () => api(`/crm/accounts/${id}/members/${m.id}/revoke-sessions`, { method: "POST" }) })}>Déconnecter</Button>}
                     {staff.can.manage_access && <Button size="sm" variant="ghost" icon={<UserX className="h-4 w-4" />}
-                      onClick={() => setConfirm({ title: "Retirer l'accès ?", body: `${m.full_name} n'aura plus accès à l'espace « ${d.account.name} ». Son compte Venio est conservé.`, label: "Retirer l'accès", ok: "Accès retiré", run: () => api(`/crm/accounts/${id}/members/${m.id}`, { method: "DELETE" }) })}>Retirer</Button>}
+                      onClick={() => setConfirm({ title: "Retirer l'accès ?", body: `${m.full_name} n'aura plus accès à l'espace « ${d.account.name} ». Son compte Veanio est conservé.`, label: "Retirer l'accès", ok: "Accès retiré", run: () => api(`/crm/accounts/${id}/members/${m.id}`, { method: "DELETE" }) })}>Retirer</Button>}
                   </div>
                 </td>
               </tr>
@@ -435,7 +435,7 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
               <p><Badge tone="warning">{a.canceled_at ? `Résilié le ${shortDate(a.canceled_at)}` : `Résiliation au ${shortDate(sub?.current_period_end)}`}</Badge></p>
               <p>Motif : <strong>{a.cancel_reason_label ?? "non renseigné"}</strong></p>
               {sub?.cancel_comment && <p className="text-ink-muted">« {sub.cancel_comment} »</p>}
-              <p className="text-ink-muted">Fidélité : {months(a.tenure_months)} (moyenne Venio : {months(d.benchmarks.avg_tenure_months)})</p>
+              <p className="text-ink-muted">Fidélité : {months(a.tenure_months)} (moyenne Veanio : {months(d.benchmarks.avg_tenure_months)})</p>
             </div>
           ) : <p className="text-sm text-ink-muted">Aucune résiliation.</p>}
           {staff.can.manage_access && (

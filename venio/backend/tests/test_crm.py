@@ -1,4 +1,4 @@
-"""Back-office interne (CRM) : accès réservé à l'équipe Venio, indicateurs, fiche, accès des comptes, équipe."""
+"""Back-office interne (CRM) : accès réservé à l'équipe Veanio, indicateurs, fiche, accès des comptes, équipe."""
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -21,17 +21,17 @@ async def _sql(database, sql, *args, fetch=False):
 
 
 async def _staff(client_factory, database, role="owner", with_workspace=False):
-    """Membre de l'équipe Venio connecté. Sans espace entreprise par défaut (cas réel de l'équipe)."""
+    """Membre de l'équipe Veanio connecté. Sans espace entreprise par défaut (cas réel de l'équipe)."""
     c = client_factory()
     email = f"staff-{secrets.token_hex(4)}@venio-tests.fr"
     if with_workspace:
-        r = await c.post("/api/auth/signup", json={"email": email, "password": "motdepasse-solide", "full_name": "Équipe Venio",
-                                                  "company_name": "Venio interne", "vertical": "generique", "accept_terms": True})
+        r = await c.post("/api/auth/signup", json={"email": email, "password": "motdepasse-solide", "full_name": "Équipe Veanio",
+                                                  "company_name": "Veanio interne", "vertical": "generique", "accept_terms": True})
         assert r.status_code == 201
         uid = (await _sql(database, "SELECT id FROM app_user WHERE email = $1", email, fetch=True))[0]["id"]
     else:
         from venio.security import hash_password
-        uid = (await _sql(database, "INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Alex Venio', $2) RETURNING id",
+        uid = (await _sql(database, "INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Alex Veanio', $2) RETURNING id",
                           email, hash_password("motdepasse-solide"), fetch=True))[0]["id"]
     await _sql(database, "INSERT INTO staff_member (user_id, role) VALUES ($1, $2)", uid, role)
     r = await c.post("/api/auth/login", json={"email": email, "password": "motdepasse-solide"})

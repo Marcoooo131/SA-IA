@@ -88,7 +88,7 @@ export default function SectorsPage() {
               <p className="mt-6 font-semibold text-ink">Rendez-vous proposés</p>
               <p className="mt-1 text-ink-muted">{appointments}</p>
               <p className="mt-6 border-l-2 border-signal pl-4 text-ink">{example}</p>
-              {LANDING[id] && <Link href={`/${LANDING[id]}`} className="mt-6 inline-block font-medium text-ink underline underline-offset-2">Tout savoir sur Venio pour ce métier</Link>}
+              {LANDING[id] && <Link href={`/${LANDING[id]}`} className="mt-6 inline-block font-medium text-ink underline underline-offset-2">Tout savoir sur Veanio pour ce métier</Link>}
             </div>
             <div className="rounded-frame border border-line bg-paper p-6">
               <p className="text-sm font-semibold text-ink">Exemple de parcours (modèle livré)</p>

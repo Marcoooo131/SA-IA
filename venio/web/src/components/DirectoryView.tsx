@@ -20,7 +20,7 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
     <div className="min-h-dvh bg-paper">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-          <Link href="/trouver" aria-label="Annuaire Venio"><Logo className="text-lg" /></Link>
+          <Link href="/trouver" aria-label="Annuaire Veanio"><Logo className="text-lg" /></Link>
           <Link href="/" className="text-sm text-ink-muted underline-offset-2 hover:underline">Vous êtes professionnel ?</Link>
         </div>
       </header>
