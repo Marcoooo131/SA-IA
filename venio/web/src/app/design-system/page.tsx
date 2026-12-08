@@ -291,7 +291,7 @@ function Catalogue() {
               <div style={brandStyle("#14213d")} className="space-y-4"><ThreadProgress value={20} /><ThreadProgress value={60} /><ThreadProgress value={100} /></div>
             </Specimen>
             <Specimen label="BrowserFrame — capture de l'espace entreprise">
-              <BrowserFrame url="venio-rdv.netlify.app/app">
+              <BrowserFrame url="veanio.fr/app">
                 <div className="grid grid-cols-3 gap-3 p-4">
                   <Card><Kpi label="Appels manqués" value={23} /></Card>
                   <Card><Kpi label="SMS envoyés" value={17} /></Card>

@@ -7,7 +7,7 @@ export default function DemoPage() {
     <>
       <PageHero eyebrow="Démonstration" title="De l'appel manqué au rendez-vous, en deux minutes." />
       <div className="mx-auto max-w-3xl px-5 pb-24">
-        <Alert kind="info">La démonstration interactive est disponible sur la version en ligne : <a href="https://venio-rdv.netlify.app/demo">venio-rdv.netlify.app/demo</a>.</Alert>
+        <Alert kind="info">La démonstration interactive est disponible sur la version en ligne : <a href="https://veanio.fr/demo">veanio.fr/demo</a>.</Alert>
       </div>
     </>
   );
