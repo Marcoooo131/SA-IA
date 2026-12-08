@@ -166,7 +166,16 @@ async def process_event(event: dict[str, Any]) -> str:
     try:
         if etype == "checkout.session.completed":
             ref = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("tenant_id")
-            if obj.get("mode") == "subscription" and obj.get("subscription"):
+            if (obj.get("metadata") or {}).get("venio_deposit"):
+                from ..modules.booking_core import load_public_tenant
+                from ..modules.public import settle_deposit
+                tid = obj["metadata"]["tenant_id"]
+                async with tx(tenant_id=tid) as conn:
+                    slug = (await fetch_one(conn, "SELECT slug FROM tenant WHERE id = :t", t=tid))["slug"]
+                async with tx(public_slug=slug) as conn:
+                    t = await load_public_tenant(conn, slug)
+                tenant, result = UUID(tid), await settle_deposit(t, obj)
+            elif obj.get("mode") == "subscription" and obj.get("subscription"):
                 tenant = await sync_subscription(await asyncio.to_thread(request, "GET", f"/subscriptions/{obj['subscription']}"), ref)
                 result = "subscription_synced"
             elif obj.get("mode") == "payment" and (obj.get("metadata") or {}).get("venio_pack"):

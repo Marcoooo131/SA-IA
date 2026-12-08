@@ -15,7 +15,7 @@ from .. import storage
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
-from . import notifications
+from . import deposits, notifications
 from .booking_core import SlotUnavailable, log_booking_event, reschedule
 from .privacy import audit
 
@@ -184,6 +184,10 @@ async def patch_booking(booking_id: UUID, body: BookingPatch, auth: Auth = Depen
             case_status = {"cancelled": "cancelled", "completed": "done", "no_show": "no_show"}[body.status]
             if booking["case_file_id"]:
                 await execute(conn, "UPDATE case_file SET status = :s WHERE id = :c", s=case_status, c=booking["case_file_id"])
+            if body.status == "cancelled":
+                await deposits.refund(conn, booking_id)       # annulé par l'entreprise : acompte remboursé
+            elif body.status in ("completed", "no_show"):
+                await deposits.mark_kept(conn, booking_id)
             if body.status == "cancelled":
                 await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business")
         row = await fetch_one(conn, "SELECT id, starts_at, ends_at, status FROM booking WHERE id = :b", b=booking_id)
