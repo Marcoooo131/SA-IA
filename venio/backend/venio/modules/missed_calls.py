@@ -170,6 +170,65 @@ def _norm_business(raw: str | None) -> str | None:
     return n
 
 
+async def add_twilio_line(conn, tenant_id, label: str, business_number: str | None, e164: str) -> dict:
+    """Ligne « renvoi d'appel » sur un numéro Veanio (Twilio), dans la transaction de l'entreprise.
+
+    Le numéro est routé vers une seule ligne, toutes entreprises confondues, et marqué attribué dans le stock.
+    """
+    if await fetch_one(conn, "SELECT 1 FROM telephony_endpoint WHERE token_hash = :h", h=_twilio_key(e164)):
+        raise api_error(409, "provider_number_taken", "Ce numéro Veanio est déjà utilisé par une autre ligne.")
+    row = await fetch_one(
+        conn,
+        "INSERT INTO telephony_line (tenant_id, label, business_number, mode, provider, provider_number)"
+        " VALUES (:t, :l, :b, 'forward_no_answer', :p, :n) RETURNING *", t=tenant_id, l=label, b=business_number, p=TWILIO, n=e164)
+    await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
+                  h=_twilio_key(e164), t=tenant_id, l=row["id"])
+    await execute(
+        conn, "INSERT INTO twilio_number (e164, tenant_id, line_id, assigned_at) VALUES (:n, :t, :l, now())"
+              " ON CONFLICT (e164) DO UPDATE SET tenant_id = :t, line_id = :l, assigned_at = now()",
+        n=e164, t=tenant_id, l=row["id"])
+    return row
+
+
+PAID_STATES = ("active", "trial_paid", "past_due")
+
+
+class AutoLineIn(BaseModel):
+    business_number: str | None = Field(default=None, max_length=30)
+
+
+@router.post("/lines/automatic", status_code=201)
+async def claim_number(body: AutoLineIn, background: BackgroundTasks, auth: Auth = Depends(admin)) -> dict:
+    """Attribue automatiquement un numéro Veanio du stock, une fois l'abonnement souscrit."""
+    from ..billing.service import access_state, load_subscription
+    business = _norm_business(body.business_number)
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        if access_state(await load_subscription(conn))["state"] not in PAID_STATES:
+            raise api_error(402, "subscription_required",
+                            "Le numéro Veanio est inclus dans l'abonnement : souscrivez dans l'onglet Abonnement pour l'obtenir.")
+        if await fetch_one(conn, "SELECT 1 FROM telephony_line WHERE provider = :p", p=TWILIO):
+            raise api_error(409, "already_has_number", "Vous avez déjà un numéro Veanio.")
+        max_lines = await _entitlement(conn, "limit.phone_lines")
+        count = (await fetch_one(conn, "SELECT count(*) AS n FROM telephony_line WHERE provider <> 'simulator'"))["n"]
+        if max_lines is not None and count >= int(max_lines):
+            raise api_error(409, "limit_reached", f"Votre offre comprend {max_lines} ligne(s) suivie(s).")
+        free = await fetch_one(conn, "SELECT e164 FROM twilio_number WHERE line_id IS NULL ORDER BY created_at"
+                                     " LIMIT 1 FOR UPDATE SKIP LOCKED")
+        if not free:
+            tenant = await fetch_one(conn, "SELECT name, slug FROM tenant WHERE id = :t", t=auth.tenant_id)
+        else:
+            row = await add_twilio_line(conn, auth.tenant_id, "Numéro Veanio", business, free["e164"])
+            return {**_line_out(row), "twilio_webhook_url": twilio_webhook_url()}
+    s = get_settings()
+    if s.sales_inbox:
+        from . import account_mail
+        background.add_task(account_mail.send, s.sales_inbox, f"Numéro Veanio demandé : {tenant['name']}",
+                            f"L'entreprise {tenant['name']} ({tenant['slug']}) a demandé un numéro Veanio, mais le stock est vide.\n\n"
+                            "Ajoutez un numéro dans le back-office (Numéros Veanio) puis attribuez-le depuis la fiche du compte.")
+    raise api_error(409, "no_number_available",
+                    "Aucun numéro n'est disponible pour l'instant : l'équipe Veanio est prévenue et vous en attribue un sous 24 h ouvrées.")
+
+
 @router.get("/lines")
 async def list_lines(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id) as conn:
@@ -197,20 +256,18 @@ async def create_line(body: LineIn, auth: Auth = Depends(admin)) -> dict:
             count = (await fetch_one(conn, "SELECT count(*) AS n FROM telephony_line WHERE provider <> 'simulator'"))["n"]
             if max_lines is not None and count >= int(max_lines):
                 raise api_error(409, "limit_reached", f"Votre offre comprend {max_lines} ligne(s) suivie(s).")
+        if provider == TWILIO:
+            if await fetch_one(conn, "SELECT 1 FROM twilio_number WHERE e164 = :n", n=venio_number):
+                raise api_error(409, "provider_number_taken",
+                                "Ce numéro fait partie du stock Veanio : utilisez « Obtenir mon numéro Veanio ».")
+            row = await add_twilio_line(conn, auth.tenant_id, body.label.strip(), _norm_business(body.business_number), venio_number)
+            return {**_line_out(row), "twilio_webhook_url": twilio_webhook_url()}
         row = await fetch_one(
             conn,
             "INSERT INTO telephony_line (tenant_id, label, business_number, mode, provider, provider_number)"
-            " VALUES (:t, :l, :b, :m, :p, :n) RETURNING *", t=auth.tenant_id, l=body.label.strip(),
-            b=_norm_business(body.business_number), m=body.mode, p=provider, n=venio_number)
+            " VALUES (:t, :l, :b, :m, :p, NULL) RETURNING *", t=auth.tenant_id, l=body.label.strip(),
+            b=_norm_business(body.business_number), m=body.mode, p=provider)
         token = new_token()
-        if provider == TWILIO:
-            # Routage par numéro appelé : un numéro Veanio ne peut appartenir qu'à une seule ligne.
-            taken = await fetch_one(conn, "SELECT 1 FROM telephony_endpoint WHERE token_hash = :h", h=_twilio_key(venio_number))
-            if taken:
-                raise api_error(409, "provider_number_taken", "Ce numéro Veanio est déjà utilisé par une autre ligne.")
-            await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
-                          h=_twilio_key(venio_number), t=auth.tenant_id, l=row["id"])
-            return {**_line_out(row), "twilio_webhook_url": twilio_webhook_url()}
         await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
                       h=token_hash(token), t=auth.tenant_id, l=row["id"])
     # L'adresse du webhook (avec son jeton secret) n'est affichée qu'une fois ; elle peut être régénérée.

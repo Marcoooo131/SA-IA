@@ -13,7 +13,7 @@ import {
 import { NOTIF_STATUS, TEMPLATE_LABELS } from "@/lib/format";
 import { publicPagePath, withBase } from "@/lib/routes";
 
-type Tab = "overview" | "usage" | "access" | "follow" | "billing";
+type Tab = "overview" | "usage" | "access" | "phone" | "follow" | "billing";
 
 export default function AccountPage() {
   const staff = useStaff();
@@ -66,13 +66,14 @@ export default function AccountPage() {
 
       <Tabs label="Sections de la fiche" value={tab} onChange={setTab} items={[
         { value: "overview", label: "Vue d'ensemble" }, { value: "usage", label: "Utilisation & consommation" },
-        { value: "access", label: "Accès", count: d.members.length }, { value: "follow", label: "Suivi & notes", count: d.notes.length },
+        { value: "access", label: "Accès", count: d.members.length }, { value: "phone", label: "Numéro Veanio" }, { value: "follow", label: "Suivi & notes", count: d.notes.length },
         { value: "billing", label: "Abonnement & CA" },
       ]} />
 
       {tab === "overview" && <Overview d={d} canEdit={staff.can.edit} act={act} id={id} />}
       {tab === "usage" && <Usage d={d} />}
       {tab === "access" && <Access d={d} act={act} id={id} />}
+      {tab === "phone" && id && <AccountNumber id={id} canAssign={staff.can.manage_access} />}
       {tab === "follow" && <Follow d={d} act={act} id={id} />}
       {tab === "billing" && <Billing d={d} act={act} id={id} />}
     </div>
@@ -503,3 +504,48 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
   );
 }
 
+
+type CrmLine = { id: string; label: string; mode: string; provider: string; provider_number: string | null; business_number: string | null; status: string; created_at: string };
+
+function AccountNumber({ id, canAssign }: { id: string; canAssign: boolean }) {
+  const toast = useToast();
+  const [lines, setLines] = useState<CrmLine[] | null>(null);
+  const [e164, setE164] = useState("");
+  const [business, setBusiness] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api<{ lines: CrmLine[] }>(`/crm/accounts/${id}/lines`).then((r) => setLines(r.lines)).catch((e) => toast(errorMessage(e), "error")), [id, toast]);
+  useEffect(() => { load(); }, [load]);
+  const assign = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ e164: string }>(`/crm/accounts/${id}/lines`, { method: "POST", body: { e164: e164.trim() || null, business_number: business.trim() || null } });
+      toast(`Numéro ${r.e164} attribué`); setE164(""); setBusiness(""); await load();
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
+  const twilio = (lines ?? []).filter((l) => l.provider === "twilio");
+  return (
+    <Card>
+      <CardHeader title="Numéro Veanio (Twilio)" description="Le client renvoie ses appels non répondus vers ce numéro ; Veanio envoie alors le SMS de rappel." />
+      {!lines ? <Spinner /> : (
+        <ul className="mb-4 divide-y divide-line rounded-card border border-line">
+          {lines.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">Aucune ligne pour ce compte.</li>}
+          {lines.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <span className="font-medium">{l.label} {l.provider_number && <code className="ml-1">{l.provider_number}</code>}</span>
+              <span className="text-ink-muted">{l.provider === "twilio" ? "Renvoi d'appel" : l.provider === "simulator" ? "Test" : "Téléphone Android"} · {l.status === "active" ? "active" : "en pause"} · {shortDate(l.created_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAssign && twilio.length === 0 && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <Field label="Numéro Twilio" optional hint="Vide : premier numéro libre du stock."><Input type="tel" value={e164} onChange={(e) => setE164(e.target.value)} placeholder="+33 9 70 00 00 00" /></Field>
+          <Field label="Numéro du client" optional hint="Exclu des envois."><Input type="tel" value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="06 12 34 56 78" /></Field>
+          <Button onClick={assign} loading={busy}>Attribuer</Button>
+        </div>
+      )}
+      {!canAssign && <p className="text-sm text-ink-muted">L&apos;attribution est réservée aux administrateurs.</p>}
+    </Card>
+  );
+}
