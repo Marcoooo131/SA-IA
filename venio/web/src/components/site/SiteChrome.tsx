@@ -72,7 +72,7 @@ export function SiteFooter() {
           <p className="mb-3 font-semibold text-ink">Par métier</p>
           <ul className="space-y-2">
             {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
-              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
+              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
               ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
               <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
           </ul>

@@ -39,3 +39,25 @@ export function directoryTitle(metier?: string | null, ville?: string | null, no
   const place = ville ? ville.charAt(0).toUpperCase() + ville.slice(1) : "";
   return place ? `${what} à ${place}` : t ? `${what} près de chez vous` : "Trouver un professionnel et réserver en ligne";
 }
+
+// Adresses lisibles de l'annuaire (référencement) : /trouver/coiffeur/lyon plutôt que /trouver?metier=coiffure&ville=lyon.
+export const TRADE_SLUGS: Record<string, string> = {
+  coiffure: "coiffeur", ongles: "prothesiste-ongulaire", menage: "menage-a-domicile", garde_enfants: "baby-sitter",
+  renovation: "artisan-renovation", garage: "garage", demenagement: "demenageur", immobilier: "agence-immobiliere",
+};
+
+export function slugify(v: string) {
+  return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+
+export function tradeFromSlug(slug: string) {
+  return Object.keys(TRADE_SLUGS).find((k) => TRADE_SLUGS[k] === slug) ?? null;
+}
+
+/** Adresse lisible d'une page d'annuaire, ou null si le métier n'a pas d'adresse dédiée. */
+export function directoryPath(metier: string, ville?: string | null) {
+  const t = TRADE_SLUGS[metier];
+  if (!t) return null;
+  const v = ville ? slugify(ville) : "";
+  return v ? `/trouver/${t}/${v}` : `/trouver/${t}`;
+}

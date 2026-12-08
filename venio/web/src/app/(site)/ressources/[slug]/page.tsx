@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonClass } from "@/components/ui";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { GUIDES } from "@/content/guides";
+import { SITE, SITE_NAME } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -14,7 +16,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const g = GUIDES.find((x) => x.slug === slug);
-  return g ? { title: g.title, description: g.summary } : {};
+  return g ? { title: g.title, description: g.summary, alternates: { canonical: `/ressources/${g.slug}` }, openGraph: { type: "article", title: g.title, description: g.summary, url: `${SITE}/ressources/${g.slug}` } } : {};
 }
 
 export default async function GuidePage({ params }: Props) {
@@ -23,6 +25,9 @@ export default async function GuidePage({ params }: Props) {
   if (!g) notFound();
   return (
     <article className="mx-auto max-w-2xl px-5 pb-24 pt-14">
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "Article", headline: g.title, description: g.summary, inLanguage: "fr-FR",
+        mainEntityOfPage: `${SITE}/ressources/${g.slug}`, author: { "@type": "Organization", name: SITE_NAME, url: SITE },
+        publisher: { "@type": "Organization", name: SITE_NAME, url: SITE } }} />
       <Link href="/ressources" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Ressources</Link>
       <h1 className="mt-6 font-display text-4xl font-semibold leading-tight text-ink md:text-5xl">{g.title}</h1>
       <p className="mt-5 text-lg text-ink-muted">{g.summary}</p>

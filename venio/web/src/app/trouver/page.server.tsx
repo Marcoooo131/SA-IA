@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DirectoryView } from "@/components/DirectoryView";
-import { directoryTitle, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
+import { permanentRedirect } from "next/navigation";
+import { directoryPath, directoryTitle, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
 import { searchDirectory } from "@/lib/server";
 
 type Props = { searchParams: Promise<{ metier?: string; ville?: string; nom?: string; dispo?: string; exclure?: string; page?: string }> };
@@ -18,13 +19,17 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title: { absolute: `${title} — réservez en ligne · Veanio` },
     description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
-    alternates: { canonical: `/trouver${canon.size ? `?${canon}` : ""}` },
+    alternates: { canonical: (clean(q.metier) && directoryPath(clean(q.metier), clean(q.ville))) || `/trouver${canon.size ? `?${canon}` : ""}` },
     robots: variant ? { index: false, follow: true } : undefined,
   };
 }
 
 export default async function DirectoryPage({ searchParams }: Props) {
   const q = await searchParams;
+  // Recherche par métier (et ville) seulement : redirection vers l'adresse lisible.
+  const simple = !clean(q.nom) && !q.dispo && !clean(q.exclure) && (!q.page || q.page === "1");
+  const path = simple && clean(q.metier) ? directoryPath(clean(q.metier), clean(q.ville)) : null;
+  if (path) permanentRedirect(path);
   const query: DirectoryQuery = {
     metier: clean(q.metier), ville: clean(q.ville), nom: clean(q.nom),
     dispo: ["48h", "7j"].includes(q.dispo ?? "") ? q.dispo! : "", exclure: clean(q.exclure).slice(0, 60),

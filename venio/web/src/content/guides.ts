@@ -51,4 +51,109 @@ export const GUIDES: Guide[] = [
         "Marquez les rendez-vous « absent » dans votre agenda : sur quelques mois, vous verrez si vos rappels fonctionnent, et pour quelles prestations." ] },
     ],
   },
+  {
+    slug: "codes-renvoi-appel-non-reponse",
+    title: "Renvoi d'appel sur non-réponse : les codes à taper sur votre mobile",
+    summary: "Les codes standard pour renvoyer vos appels quand vous ne décrochez pas, êtes occupé ou injoignable, et comment les annuler.",
+    minutes: 4,
+    sections: [
+      { title: "Trois renvois conditionnels", paragraphs: [
+        "Le renvoi conditionnel ne transfère l'appel que dans une situation précise. Vos clients appellent toujours votre numéro habituel ; si vous décrochez, rien ne change.",
+        "Sur la plupart des mobiles et des opérateurs français, ces codes se tapent comme un numéro, puis on appuie sur la touche d'appel :" ],
+        list: ["Sur non-réponse : **61*numéro#", "Si occupé : **67*numéro#", "Si injoignable (éteint, sans réseau) : **62*numéro#", "Les trois à la fois : **004*numéro#"] },
+      { title: "Choisir le délai avant le renvoi", paragraphs: [
+        "Pour le renvoi sur non-réponse, on peut souvent préciser le nombre de secondes avant le transfert : **61*numéro**20# renvoie après 20 secondes. Les valeurs acceptées vont en général de 5 à 30 secondes, par pas de 5.",
+        "Trop court, vous n'avez pas le temps de décrocher ; trop long, l'appelant raccroche. Une vingtaine de secondes est un bon point de départ." ] },
+      { title: "Vérifier et annuler", paragraphs: ["Pour savoir si un renvoi est actif, ou l'annuler :"],
+        list: ["Vérifier le renvoi sur non-réponse : *#61#", "Annuler le renvoi sur non-réponse : ##61#", "Annuler tous les renvois : ##002#"] },
+      { title: "Bon à savoir", paragraphs: [
+        "Certains opérateurs facturent les appels renvoyés vers un numéro extérieur, et certaines offres ne permettent pas tous les renvois : vérifiez votre forfait. Les réglages du téléphone (menu Téléphone, puis Renvoi d'appel) font la même chose que ces codes.",
+        "Avec Veanio, le numéro vers lequel renvoyer vos appels est indiqué dans les réglages des appels manqués de votre espace." ] },
+    ],
+  },
+  {
+    slug: "message-repondeur-professionnel",
+    title: "Message de répondeur professionnel : exemples pour artisans et salons",
+    summary: "Ce qu'un bon message d'annonce doit dire, et des exemples à reprendre pour un artisan, un salon de coiffure ou une prothésiste ongulaire.",
+    minutes: 4,
+    sections: [
+      { title: "Ce que le message doit dire", paragraphs: ["Un appelant qui tombe sur votre messagerie veut savoir trois choses, en moins de quinze secondes :"],
+        list: ["Qu'il a appelé la bonne entreprise.", "Pourquoi vous ne répondez pas (sur un chantier, avec un client), sans vous excuser trop longtemps.", "Ce qu'il doit faire maintenant, et ce qui va se passer ensuite."] },
+      { title: "Exemple pour un artisan", paragraphs: [
+        "« Bonjour, vous êtes bien chez Martin Rénovation. Je suis sur un chantier et ne peux pas décrocher. Vous allez recevoir un SMS avec un lien pour décrire votre projet et choisir un rendez-vous. Pour une urgence, laissez votre nom et votre numéro, je vous rappelle dans la journée. »" ] },
+      { title: "Exemple pour un salon de coiffure", paragraphs: [
+        "« Bonjour, Salon Clara, nous sommes avec une cliente. Pour prendre rendez-vous, ouvrez le lien que vous allez recevoir par SMS : vous verrez nos créneaux libres et nos prix. À très vite ! »" ] },
+      { title: "Exemple pour une prothésiste ongulaire", paragraphs: [
+        "« Bonjour, c'est Léa, je suis en pleine pose. Vous recevez un SMS avec mon lien de réservation : choisissez votre prestation et votre créneau, vous pouvez même joindre une photo d'inspiration. Merci ! »" ] },
+      { title: "Les erreurs à éviter", paragraphs: [],
+        list: ["Un message de plus de 20 secondes : l'appelant raccroche avant la fin.", "« Laissez un message » sans dire quand vous rappellerez.", "Annoncer un SMS qui n'arrive pas : testez en appelant votre propre ligne.", "Un fond sonore de chantier ou de salon : enregistrez au calme."] },
+    ],
+  },
+  {
+    slug: "fiche-google-lien-de-reservation",
+    title: "Fiche Google de votre entreprise : ajouter votre lien de réservation",
+    summary: "Bien remplir sa fiche Google Business Profile et y placer son lien de prise de rendez-vous, pour que les clients réservent directement depuis Google.",
+    minutes: 5,
+    sections: [
+      { title: "Pourquoi c'est la première chose à faire", paragraphs: [
+        "Quand un client cherche « coiffeur » ou « plombier » près de chez lui, Google affiche d'abord des fiches d'entreprises sur la carte. Une fiche complète, avec des avis et un lien pour réserver, inspire confiance et évite un appel." ] },
+      { title: "Les informations à compléter", paragraphs: [],
+        list: ["Le nom exact de l'entreprise, sans mots-clés ajoutés (Google peut suspendre une fiche pour cela).", "La catégorie principale la plus précise possible : « Plombier » plutôt que « Entrepreneur ».", "Les horaires, y compris les fermetures exceptionnelles.", "La zone d'intervention si vous vous déplacez chez les clients.", "Des photos récentes : devanture, réalisations, équipe.", "Vos prestations, avec un prix si vous le souhaitez."] },
+      { title: "Ajouter le lien de réservation", paragraphs: [
+        "Dans la gestion de votre fiche, la rubrique « Réservations » ou « Lien de prise de rendez-vous » accepte l'adresse de votre page de réservation. Collez-y votre lien Veanio : un bouton apparaît sur la fiche.",
+        "Ajoutez aussi ce lien dans le champ « Site web » si vous n'avez pas de site : votre page Veanio présente vos prestations, vos horaires et votre adresse." ] },
+      { title: "Les avis", paragraphs: [
+        "Les avis comptent beaucoup dans le classement local. Demandez-en simplement après un rendez-vous réussi, et répondez à chacun, y compris aux avis négatifs, calmement et sans détail personnel sur le client.",
+        "N'achetez jamais d'avis et n'en rédigez pas vous-même : c'est interdit et Google les supprime." ] },
+    ],
+  },
+  {
+    slug: "lien-de-reservation-instagram-facebook",
+    title: "Mettre son lien de réservation sur Instagram, Facebook et WhatsApp",
+    summary: "Où placer votre lien de prise de rendez-vous sur les réseaux sociaux pour que vos clients réservent sans vous écrire.",
+    minutes: 3,
+    sections: [
+      { title: "Instagram", paragraphs: ["Instagram est souvent la vitrine principale des salons et des prothésistes ongulaires. Votre lien peut y apparaître à plusieurs endroits :"],
+        list: ["Dans la bio : modifiez votre profil, rubrique « Liens », et collez votre lien Veanio.", "Avec le bouton d'action d'un compte professionnel (« Réserver ») si votre compte le propose.", "Dans vos stories, avec l'autocollant « Lien », par exemple quand des créneaux se libèrent.", "En réponse automatique aux messages : « Pour réserver, c'est ici » suivi du lien."] },
+      { title: "Facebook", paragraphs: [
+        "Sur une page professionnelle, le bouton principal peut renvoyer vers votre lien (« Réserver » ou « En savoir plus »). Épinglez aussi une publication qui présente vos prestations avec le lien." ] },
+      { title: "WhatsApp et SMS", paragraphs: [
+        "Avec WhatsApp Business, ajoutez le lien dans votre profil et dans le message d'absence. Pour les clients qui vous écrivent par SMS, gardez une réponse type prête à copier." ] },
+      { title: "Un QR code pour le comptoir et le camion", paragraphs: [
+        "Veanio génère un QR code de votre page : imprimez-le sur vos cartes de visite, votre vitrine, votre devis ou le véhicule. Le client le scanne et réserve sans chercher votre numéro." ] },
+    ],
+  },
+  {
+    slug: "organiser-son-agenda-creneaux-durees",
+    title: "Organiser son agenda : durées, battements et temps de trajet",
+    summary: "Comment régler la durée des prestations, les pauses et les déplacements pour proposer en ligne des créneaux qui tiennent vraiment.",
+    minutes: 4,
+    sections: [
+      { title: "Partir de la durée réelle", paragraphs: [
+        "Chronométrez vos prestations sur une semaine. Une couleur qui « prend une heure » en prend souvent davantage avec l'installation et l'encaissement. Une durée juste évite les retards en cascade." ] },
+      { title: "Prévoir un battement", paragraphs: [
+        "Un battement de 5 à 15 minutes après chaque rendez-vous absorbe les petits retards, le nettoyage ou une note à prendre. Pour les interventions à domicile, il doit inclure le trajet vers le client suivant." ] },
+      { title: "Limiter les créneaux proposés", paragraphs: ["Proposer tout votre agenda n'est pas toujours une bonne idée. Quelques règles simples :"],
+        list: ["Un délai minimum avant un rendez-vous (par exemple 2 heures ou la veille), pour ne pas être surpris.", "Un horizon maximum (par exemple 6 semaines), pour garder de la souplesse.", "Des plages réservées à certaines prestations longues, le matin par exemple.", "Vos congés et absences saisis à l'avance."] },
+      { title: "Revoir ses réglages chaque trimestre", paragraphs: [
+        "Regardez quelles prestations débordent, quels créneaux restent vides et quand les clients réservent. Ajustez les durées et les horaires : un agenda bien réglé se remplit mieux qu'un agenda trop ouvert." ] },
+    ],
+  },
+  {
+    slug: "sms-clients-ce-que-dit-la-loi",
+    title: "Envoyer des SMS à ses clients : ce que dit la loi",
+    summary: "Confirmation, rappel, promotion : quels SMS vous pouvez envoyer, avec quel accord du client, et les précautions à prendre.",
+    minutes: 5,
+    sections: [
+      { title: "SMS de service et SMS de prospection", paragraphs: [
+        "La règle n'est pas la même selon le contenu du message. Un SMS lié à un rendez-vous que le client a lui-même demandé (confirmation, rappel, report) est un message de service. Un SMS qui fait la promotion de vos offres est de la prospection commerciale, encadrée plus strictement.",
+        "Ce guide donne des repères généraux ; il ne remplace pas un conseil juridique adapté à votre situation." ] },
+      { title: "La prospection par SMS", paragraphs: ["Pour un particulier, la prospection par SMS suppose en principe son accord préalable (article L34-5 du Code des postes et des communications électroniques). Une exception existe pour vos propres clients, pour des produits ou services analogues, s'ils ont pu s'y opposer simplement. Dans tous les cas :"],
+        list: ["Identifiez clairement votre entreprise dans le message.", "Donnez un moyen simple et gratuit de ne plus recevoir de SMS (par exemple « STOP »).", "Tenez à jour la liste des personnes qui se sont opposées.", "Évitez les envois le soir, la nuit, le dimanche et les jours fériés."] },
+      { title: "Le SMS après un appel manqué", paragraphs: [
+        "Répondre par SMS à une personne qui vient de vous appeler, pour lui proposer de décrire son besoin ou de réserver, reste une réponse à sa démarche. Gardez ce message court, factuel et sans promotion, et envoyez-le seulement pendant vos horaires." ] },
+      { title: "Les données personnelles", paragraphs: [
+        "Les numéros de vos clients sont des données personnelles : ne les gardez que le temps nécessaire, ne les partagez pas, et informez vos clients de leur utilisation. Veanio supprime ou exporte ces données à votre demande, et ne les utilise jamais pour son propre compte." ] },
+    ],
+  },
 ];

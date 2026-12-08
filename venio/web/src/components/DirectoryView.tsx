@@ -1,7 +1,7 @@
 import { CalendarClock, MapPin, Search } from "lucide-react";
 import Link from "next/link";
 import { Logo, buttonClass, controlClass, cx } from "@/components/ui";
-import { TRADES, directoryTitle, slotLabel, type DirectoryItem, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
+import { TRADES, directoryPath, directoryTitle, slotLabel, type DirectoryItem, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
 const img = (i: DirectoryItem, kind: "logo" | "cover") =>
@@ -55,7 +55,7 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
       <main className="mx-auto max-w-6xl px-5 py-8">
         <nav aria-label="Métiers" className="mb-6 flex flex-wrap gap-2">
           {TRADES.map((t) => (
-            <Link key={t.key} href={`/trouver${params({ metier: t.key, page: "" })}`}
+            <Link key={t.key} href={(!DEMO && !nom && !dispo && !exclure && directoryPath(t.key, ville)) || `/trouver${params({ metier: t.key, page: "" })}`}
               className={cx("rounded-full border px-3 py-1.5 text-sm", metier === t.key ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink/40")}>
               {t.plural}
             </Link>
