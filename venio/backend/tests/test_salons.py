@@ -144,3 +144,17 @@ async def test_works_before_price_migration(client_factory, monkeypatch):
     assert page["services"][0]["price_label"] is None
     s = (await visitor.post(f"/api/public/{tenant['slug']}/sessions", json={})).json()
     assert s["definition"]["steps"][0]["options"][0]["description"] == "45 min"
+
+
+async def test_cleaning_and_babysitting_templates(client_factory):
+    for vertical, company, first, n, days in (("menage", "Ménage Nadia", "Ménage 2 heures", 6, {1, 2, 3, 4, 5, 6}),
+                                               ("garde_enfants", "Baby-sitting Léa", "Garde à domicile (3 heures)", 5, {1, 2, 3, 4, 5, 6, 7})):
+        pro, visitor = client_factory(), client_factory()
+        t = await signup(pro, vertical, company)
+        hours = (await pro.get("/api/settings/resources")).json()[0]["rules"]
+        assert {r["weekday"] for r in hours} == days
+        services = (await pro.get("/api/settings/services")).json()
+        assert len(services) == n and all(s["meeting_type"] == "on_site" for s in services)
+        s = (await visitor.post(f"/api/public/{t['slug']}/sessions", json={})).json()
+        step = s["definition"]["steps"][0]
+        assert step["type"] == "service" and step["options"][0]["label"] == first

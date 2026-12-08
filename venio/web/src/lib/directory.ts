@@ -24,6 +24,8 @@ export type DirectoryResult = { items: DirectoryItem[]; page: number; has_more: 
 export const TRADES: { key: string; label: string; plural: string }[] = [
   { key: "coiffure", label: "Coiffeur", plural: "Coiffeurs" },
   { key: "ongles", label: "Prothésiste ongulaire", plural: "Prothésistes ongulaires" },
+  { key: "menage", label: "Femme de ménage", plural: "Ménage à domicile" },
+  { key: "garde_enfants", label: "Baby-sitter", plural: "Baby-sitters" },
   { key: "renovation", label: "Artisan rénovation", plural: "Artisans rénovation" },
   { key: "garage", label: "Garage", plural: "Garages" },
   { key: "demenagement", label: "Déménageur", plural: "Déménageurs" },

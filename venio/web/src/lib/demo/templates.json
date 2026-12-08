@@ -835,6 +835,216 @@
     }
    ]
   },
+  "garde_enfants": {
+   "code": "garde_enfants",
+   "flow": {
+    "intro": "Bonjour ! Choisissez le type de garde, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "garde_3h"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "enfants",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "De quel type de garde avez-vous besoin ?",
+      "type": "service"
+     },
+     {
+      "id": "enfants",
+      "max": 6.0,
+      "max_files": 5,
+      "min": 1.0,
+      "next": "ages",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Combien d'enfants faut-il garder ?",
+      "type": "number",
+      "unit": "enfant(s)"
+     },
+     {
+      "id": "ages",
+      "max_files": 5,
+      "next": "regulier",
+      "options": [
+       {
+        "icon": "baby",
+        "label": "Moins de 1 an",
+        "value": "bebe"
+       },
+       {
+        "icon": "baby",
+        "label": "1 à 3 ans",
+        "value": "1_3"
+       },
+       {
+        "icon": "smile",
+        "label": "3 à 6 ans",
+        "value": "3_6"
+       },
+       {
+        "icon": "smile",
+        "label": "6 à 10 ans",
+        "value": "6_10"
+       },
+       {
+        "icon": "smile",
+        "label": "Plus de 10 ans",
+        "value": "10_plus"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quel âge ont-ils ?",
+      "type": "multi_choice"
+     },
+     {
+      "id": "regulier",
+      "max_files": 5,
+      "next": "animaux",
+      "options": [
+       {
+        "icon": "calendar",
+        "label": "Une garde ponctuelle",
+        "value": "ponctuel"
+       },
+       {
+        "icon": "calendar",
+        "label": "Une garde régulière",
+        "value": "regulier"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "C'est pour…",
+      "type": "single_choice"
+     },
+     {
+      "id": "animaux",
+      "max_files": 5,
+      "next": "infos",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Y a-t-il des animaux à la maison ?",
+      "type": "yes_no"
+     },
+     {
+      "id": "infos",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Habitudes, repas, sortie d'école à prévoir, consignes…",
+      "required": false,
+      "routes": [],
+      "title": "Des informations utiles pour la garde ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "07:00",
+     "23:00"
+    ],
+    [
+     2,
+     "07:00",
+     "23:00"
+    ],
+    [
+     3,
+     "07:00",
+     "23:00"
+    ],
+    [
+     4,
+     "07:00",
+     "23:00"
+    ],
+    [
+     5,
+     "07:00",
+     "23:00"
+    ],
+    [
+     6,
+     "07:00",
+     "23:00"
+    ],
+    [
+     7,
+     "07:00",
+     "23:00"
+    ]
+   ],
+   "label": "Baby-sitting et garde d'enfants",
+   "services": [
+    {
+     "buffer_after_min": 30,
+     "description": "Garde des enfants à la maison : jeux, repas, coucher.",
+     "duration_min": 180,
+     "key": "garde_3h",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Garde à domicile (3 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Récupération à l'école, goûter, devoirs.",
+     "duration_min": 120,
+     "key": "sortie_ecole",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Sortie d'école et goûter (2 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Garde en soirée, repas et coucher des enfants.",
+     "duration_min": 240,
+     "key": "soiree",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Soirée baby-sitting (4 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Garde sur la journée, vacances ou jour sans école.",
+     "duration_min": 480,
+     "key": "journee",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Journée complète (8 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Faire connaissance avant une première garde.",
+     "duration_min": 30,
+     "key": "rencontre",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Rencontre avec la famille (30 min)",
+     "slot_interval_min": 30
+    }
+   ]
+  },
   "generique": {
    "code": "generique",
    "flow": {
@@ -1309,6 +1519,239 @@
      "meeting_type": "phone",
      "min_notice_min": 120,
      "name": "Appel avec un conseiller"
+    }
+   ]
+  },
+  "menage": {
+   "code": "menage",
+   "flow": {
+    "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "menage_2h"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "frequence",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle prestation souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "frequence",
+      "max_files": 5,
+      "next": "surface",
+      "options": [
+       {
+        "icon": "calendar",
+        "label": "Une seule fois",
+        "value": "une_fois"
+       },
+       {
+        "icon": "calendar",
+        "label": "Chaque semaine",
+        "value": "hebdo"
+       },
+       {
+        "icon": "calendar",
+        "label": "Toutes les deux semaines",
+        "value": "quinzaine"
+       },
+       {
+        "icon": "calendar",
+        "label": "Une fois par mois",
+        "value": "mensuel"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "À quelle fréquence ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "surface",
+      "max": 300.0,
+      "max_files": 5,
+      "min": 10.0,
+      "next": "logement",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "step": 5.0,
+      "title": "Quelle est la surface du logement ?",
+      "type": "slider",
+      "unit": "m²"
+     },
+     {
+      "id": "logement",
+      "max_files": 5,
+      "next": "produits",
+      "options": [
+       {
+        "icon": "building",
+        "label": "D'un appartement",
+        "value": "appartement"
+       },
+       {
+        "icon": "house",
+        "label": "D'une maison",
+        "value": "maison"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Il s'agit…",
+      "type": "single_choice"
+     },
+     {
+      "id": "produits",
+      "max_files": 5,
+      "next": "animaux",
+      "options": [
+       {
+        "icon": "house",
+        "label": "J'ai tout sur place",
+        "value": "client"
+       },
+       {
+        "icon": "package",
+        "label": "Merci d'apporter les vôtres",
+        "value": "pro"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Pour les produits et le matériel…",
+      "type": "single_choice"
+     },
+     {
+      "id": "animaux",
+      "max_files": 5,
+      "next": "precisions",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Y a-t-il des animaux dans le logement ?",
+      "type": "yes_no"
+     },
+     {
+      "id": "precisions",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Accès, code, pièces prioritaires, remise des clés…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "08:00",
+     "19:00"
+    ],
+    [
+     2,
+     "08:00",
+     "19:00"
+    ],
+    [
+     3,
+     "08:00",
+     "19:00"
+    ],
+    [
+     4,
+     "08:00",
+     "19:00"
+    ],
+    [
+     5,
+     "08:00",
+     "19:00"
+    ],
+    [
+     6,
+     "08:00",
+     "19:00"
+    ]
+   ],
+   "label": "Ménage à domicile",
+   "services": [
+    {
+     "buffer_after_min": 30,
+     "description": "Entretien courant : sols, poussière, cuisine, salle de bain.",
+     "duration_min": 120,
+     "key": "menage_2h",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Ménage 2 heures",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Entretien complet d'un logement familial.",
+     "duration_min": 180,
+     "key": "menage_3h",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Ménage 3 heures",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Nettoyage en profondeur : vitres, placards, électroménager.",
+     "duration_min": 240,
+     "key": "grand_menage",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Grand ménage (4 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Repassage du linge au domicile.",
+     "duration_min": 120,
+     "key": "repassage",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Repassage (2 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Logement vide remis propre pour l'état des lieux.",
+     "duration_min": 300,
+     "key": "fin_de_bail",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Ménage de fin de bail (5 heures)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Rencontre et visite du logement avant une prestation régulière.",
+     "duration_min": 30,
+     "key": "visite",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Première visite (30 min)",
+     "slot_interval_min": 30
     }
    ]
   },
