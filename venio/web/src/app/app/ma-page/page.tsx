@@ -138,7 +138,7 @@ export default function MyPage() {
               <Field label="Adresse"><Input value={pp.address} onChange={setPP("address")} placeholder="12 rue de la République" autoComplete="street-address" /></Field>
               <div className="grid grid-cols-[140px_1fr] gap-3">
                 <Field label="Code postal"><Input inputMode="numeric" maxLength={10} value={p.postal_code ?? ""} onChange={(e) => setP({ ...p, postal_code: e.target.value })} /></Field>
-                <Field label="Ville" hint="Utilisée par l'annuaire Venio."><Input maxLength={80} value={p.city ?? ""} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>
+                <Field label="Ville" hint="Utilisée par l'annuaire Veanio."><Input maxLength={80} value={p.city ?? ""} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Téléphone"><Input type="tel" value={pp.phone} onChange={setPP("phone")} /></Field>
@@ -199,7 +199,7 @@ export default function MyPage() {
               <Card className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="flex items-center gap-2 font-semibold">Annuaire Venio {p.directory_listed && <Badge tone="good">Visible</Badge>}</h2>
+                    <h2 className="flex items-center gap-2 font-semibold">Annuaire Veanio {p.directory_listed && <Badge tone="good">Visible</Badge>}</h2>
                     <p className="mt-1 text-sm text-ink-muted">Les particuliers qui cherchent un professionnel de votre métier dans votre ville vous trouvent et réservent directement.</p>
                   </div>
                 </div>

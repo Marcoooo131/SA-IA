@@ -1,11 +1,11 @@
--- Back-office interne (CRM Venio) : suivi des comptes clients, consommation, accès, chiffre d'affaires, résiliations.
+-- Back-office interne (CRM Veanio) : suivi des comptes clients, consommation, accès, chiffre d'affaires, résiliations.
 --
 -- Principe de sécurité : le rôle applicatif reste sans BYPASSRLS. Les écrans d'un compte précis lisent ses données
 -- en se plaçant dans le contexte de cette entreprise (RLS normale), après vérification par l'API que l'utilisateur
--- est membre actif de l'équipe Venio. Seules les vues transverses (liste des comptes, agrégats mensuels) passent par
+-- est membre actif de l'équipe Veanio. Seules les vues transverses (liste des comptes, agrégats mensuels) passent par
 -- des fonctions SECURITY DEFINER, qui revérifient elles-mêmes l'appartenance à l'équipe (défense en profondeur).
 
--- ---------------------------------------------------------------- Équipe Venio (accès au back-office)
+-- ---------------------------------------------------------------- Équipe Veanio (accès au back-office)
 -- Table plateforme (niveau du compte utilisateur, comme app_user) : pas de tenant_id.
 CREATE TABLE staff_member (
   user_id    uuid PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
@@ -99,7 +99,7 @@ CREATE OR REPLACE FUNCTION crm_require_staff() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF crm_staff_role() IS NULL THEN
-    RAISE EXCEPTION 'réservé à l''équipe Venio' USING ERRCODE = '42501';
+    RAISE EXCEPTION 'réservé à l''équipe Veanio' USING ERRCODE = '42501';
   END IF;
 END $$;
 

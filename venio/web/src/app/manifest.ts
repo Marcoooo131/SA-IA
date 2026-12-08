@@ -6,8 +6,8 @@ export const dynamic = "force-static"; // requis pour la démonstration statique
 // « Sur l'écran d'accueil ») : l'espace professionnel s'ouvre comme une application, sans barre du navigateur.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Venio — rendez-vous et appels manqués",
-    short_name: "Venio",
+    name: "Veanio — rendez-vous et appels manqués",
+    short_name: "Veanio",
     description: "Vos demandes, votre agenda et vos appels manqués.",
     id: "/app",
     start_url: "/app",

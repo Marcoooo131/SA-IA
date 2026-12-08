@@ -27,7 +27,7 @@ export default function TeamPage() {
   if (!me.can.manage_staff) return <Alert>Réservé aux administrateurs du back-office.</Alert>;
   return (
     <div className="space-y-6">
-      <PageTitle title="Équipe & accès" sub="Qui peut ouvrir le back-office Venio, et ce que chaque rôle autorise." />
+      <PageTitle title="Équipe & accès" sub="Qui peut ouvrir le back-office Veanio, et ce que chaque rôle autorise." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card padded={false} className="overflow-x-auto">
           {error && <div className="p-5"><Alert>{error}</Alert></div>}
@@ -64,7 +64,7 @@ export default function TeamPage() {
         </Card>
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Donner accès" description="La personne doit déjà avoir un compte Venio (inscription ou invitation)." />
+            <CardHeader title="Donner accès" description="La personne doit déjà avoir un compte Veanio (inscription ou invitation)." />
             <form className="space-y-3" onSubmit={async (e) => {
               e.preventDefault(); setBusy(true);
               if (await act(() => api("/crm/staff", { method: "POST", body: { email, role } }), "Accès donné")) setEmail("");

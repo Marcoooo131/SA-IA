@@ -504,7 +504,7 @@ function ContactForm({ contact, setContact, meetingType, tenantName, hold, timez
 
 function icsFile(done: Done, tenantName: string): string {
   const fmt = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Venio//FR", "BEGIN:VEVENT",
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Veanio//FR", "BEGIN:VEVENT",
     `UID:${fmt(done.booking.starts_at)}-${Math.random().toString(36).slice(2)}@venio`, `DTSTAMP:${fmt(new Date().toISOString())}`,
     `DTSTART:${fmt(done.booking.starts_at)}`, `DTEND:${fmt(done.booking.ends_at)}`,
     `SUMMARY:${done.booking.service_name} — ${tenantName}`, `DESCRIPTION:Gérer le rendez-vous : ${done.manage_url}`,

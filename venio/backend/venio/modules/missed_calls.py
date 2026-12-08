@@ -117,7 +117,7 @@ class LineIn(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     business_number: str | None = Field(default=None, max_length=30)
     mode: Literal["simulator", "phone", "forward_no_answer", "hosted", "pbx"] = "simulator"
-    # Renvoi d'appel (Twilio) : numéro Venio vers lequel l'entreprise renvoie ses appels non répondus.
+    # Renvoi d'appel (Twilio) : numéro Veanio vers lequel l'entreprise renvoie ses appels non répondus.
     provider_number: str | None = Field(default=None, max_length=30)
 
 
@@ -146,7 +146,7 @@ def _twilio_key(e164: str) -> str:
 
 
 def twilio_webhook_url() -> str:
-    """Adresse à indiquer dans Twilio (« A call comes in », HTTP POST) pour chaque numéro Venio."""
+    """Adresse à indiquer dans Twilio (« A call comes in », HTTP POST) pour chaque numéro Veanio."""
     return f"{get_settings().public_base_url.rstrip('/')}{TWILIO_PATH}"
 
 
@@ -186,7 +186,7 @@ async def create_line(body: LineIn, auth: Auth = Depends(admin)) -> dict:
     if provider == TWILIO:
         venio_number = phone.normalize(body.provider_number or "")
         if not venio_number:
-            raise api_error(422, "provider_number_required", "Indiquez le numéro Venio vers lequel renvoyer vos appels.")
+            raise api_error(422, "provider_number_required", "Indiquez le numéro Veanio vers lequel renvoyer vos appels.")
     async with tx(tenant_id=auth.tenant_id) as conn:
         if provider == "simulator":
             # Une seule ligne de test, qui ne compte pas dans les lignes de l'offre.
@@ -204,10 +204,10 @@ async def create_line(body: LineIn, auth: Auth = Depends(admin)) -> dict:
             b=_norm_business(body.business_number), m=body.mode, p=provider, n=venio_number)
         token = new_token()
         if provider == TWILIO:
-            # Routage par numéro appelé : un numéro Venio ne peut appartenir qu'à une seule ligne.
+            # Routage par numéro appelé : un numéro Veanio ne peut appartenir qu'à une seule ligne.
             taken = await fetch_one(conn, "SELECT 1 FROM telephony_endpoint WHERE token_hash = :h", h=_twilio_key(venio_number))
             if taken:
-                raise api_error(409, "provider_number_taken", "Ce numéro Venio est déjà utilisé par une autre ligne.")
+                raise api_error(409, "provider_number_taken", "Ce numéro Veanio est déjà utilisé par une autre ligne.")
             await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
                           h=_twilio_key(venio_number), t=auth.tenant_id, l=row["id"])
             return {**_line_out(row), "twilio_webhook_url": twilio_webhook_url()}
@@ -486,7 +486,7 @@ async def link_callback(code: str, body: CallbackIn, background: BackgroundTasks
         background.add_task(
             account_mail.send, tenant["notification_email"], f"Demande de rappel : {body.name.strip()}",
             f"{body.name.strip()} ({phone.display(row['from_number'])}) vous a appelé sans réussir à vous joindre et demande à "
-            f"être rappelé.{note}\n\nHistorique des appels : {get_settings().public_base_url}/app/appels\n\n— Venio")
+            f"être rappelé.{note}\n\nHistorique des appels : {get_settings().public_base_url}/app/appels\n\n— Veanio")
     return {"ok": True, "company": tenant["name"]}
 
 
@@ -567,7 +567,7 @@ def _twiml(text: str | None) -> Response:
 
 @public_router.post(TWILIO_PATH, dependencies=[Depends(limit("telephony_webhook", 600, 60))])
 async def twilio_voice(request: Request) -> Response:
-    """Appel renvoyé vers un numéro Venio chez Twilio : l'entreprise n'a pas décroché.
+    """Appel renvoyé vers un numéro Veanio chez Twilio : l'entreprise n'a pas décroché.
 
     Vérifie la signature Twilio, retrouve la ligne par le numéro appelé, enregistre l'appel manqué (le SMS part
     ensuite selon les réglages de l'entreprise), et répond à l'appelant par un court message vocal."""

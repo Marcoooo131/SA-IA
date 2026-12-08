@@ -57,7 +57,7 @@ def ensure_prices(plans: list[dict[str, Any]]) -> dict[str, str]:
                 continue
             # Prix absent, ou montant changé en base : nouveau prix Stripe, qui reprend la clé (les abonnements
             # déjà souscrits gardent leur ancien prix jusqu'à ce qu'ils changent d'offre).
-            product = product or _product(f"Venio {p['name']}", f"plan_{p['code']}")
+            product = product or _product(f"Veanio {p['name']}", f"plan_{p['code']}")
             out[key] = request("POST", "/prices", {
                 "product": product, "currency": CURRENCY, "unit_amount": cents, "lookup_key": key,
                 "recurring": {"interval": interval}, "tax_behavior": "exclusive",
@@ -94,7 +94,7 @@ def ensure_portal(plans: list[dict[str, Any]], prices: dict[str, str]) -> str:
         product = request("GET", f"/prices/{price_ids[0]}")["product"]
         products[product] = price_ids
     return request("POST", "/billing_portal/configurations", {
-        "business_profile": {"headline": "Venio — gérez votre abonnement"},
+        "business_profile": {"headline": "Veanio — gérez votre abonnement"},
         "features": {
             "invoice_history": {"enabled": True},
             "payment_method_update": {"enabled": True},

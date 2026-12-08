@@ -17,11 +17,11 @@ from . import notifications
 log = logging.getLogger("venio.account_mail")
 outbox: deque[dict[str, str]] = deque(maxlen=50)
 
-SIGNATURE = "\n\n— L'équipe Venio\nCet email est envoyé automatiquement, merci de ne pas y répondre."
+SIGNATURE = "\n\n— L'équipe Veanio\nCet email est envoyé automatiquement, merci de ne pas y répondre."
 
 
 def reset_message(full_name: str, link: str) -> tuple[str, str]:
-    return ("Réinitialisation de votre mot de passe Venio",
+    return ("Réinitialisation de votre mot de passe Veanio",
             f"Bonjour {full_name},\n\nVous avez demandé à réinitialiser votre mot de passe. Ce lien est valable 30 minutes "
             f"et ne fonctionne qu'une fois :\n\n{link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet email : "
             f"votre mot de passe actuel reste valable.{SIGNATURE}")
@@ -29,7 +29,7 @@ def reset_message(full_name: str, link: str) -> tuple[str, str]:
 
 def verify_message(full_name: str, link: str) -> tuple[str, str]:
     return ("Confirmez votre adresse email",
-            f"Bonjour {full_name},\n\nPour confirmer l'adresse email de votre compte Venio, ouvrez ce lien (valable 48 heures) :"
+            f"Bonjour {full_name},\n\nPour confirmer l'adresse email de votre compte Veanio, ouvrez ce lien (valable 48 heures) :"
             f"\n\n{link}\n\nCette confirmation nous permet de vous joindre en cas de besoin et de sécuriser votre compte.{SIGNATURE}")
 
 
@@ -37,24 +37,24 @@ def welcome_message(full_name: str, company: str, app_link: str, page_link: str,
                     trial_days: int) -> tuple[str, str]:
     trial = (f"Votre essai gratuit de {trial_days} jours commence maintenant, avec toutes les fonctions et sans carte "
              f"bancaire.") if trial_days else "Choisissez une offre dans l'onglet Abonnement pour activer votre espace."
-    return (f"Bienvenue sur Venio : votre espace {company} est prêt",
-            f"Bonjour {full_name},\n\nVotre espace Venio est créé. {trial}\n\nVotre espace (agenda, demandes, réglages) :\n"
+    return (f"Bienvenue sur Veanio : votre espace {company} est prêt",
+            f"Bonjour {full_name},\n\nVotre espace Veanio est créé. {trial}\n\nVotre espace (agenda, demandes, réglages) :\n"
             f"{app_link}\n\nVotre page de réservation, à partager avec vos clients :\n{page_link}\n\n"
             f"Pour sécuriser votre compte, confirmez votre adresse email (lien valable 48 heures) :\n{verify_link}{SIGNATURE}")
 
 
 def signup_alert(full_name: str, email: str, company: str, vertical: str, page_link: str, trial_days: int) -> tuple[str, str]:
-    """Prévient l'équipe Venio (boîte commerciale) de chaque nouvelle inscription."""
+    """Prévient l'équipe Veanio (boîte commerciale) de chaque nouvelle inscription."""
     return (f"Nouvelle inscription : {company}",
-            f"Un nouveau professionnel vient de s'inscrire sur Venio.\n\nEntreprise : {company}\nMétier : {vertical}\n"
+            f"Un nouveau professionnel vient de s'inscrire sur Veanio.\n\nEntreprise : {company}\nMétier : {vertical}\n"
             f"Nom : {full_name}\nEmail : {email}\nPage de réservation : {page_link}\n"
             f"Essai gratuit : {trial_days} jours\n\nRépondez à cet email pour écrire directement à la personne.")
 
 
 def password_changed_message(full_name: str) -> tuple[str, str]:
     return ("Votre mot de passe a été modifié",
-            f"Bonjour {full_name},\n\nLe mot de passe de votre compte Venio vient d'être modifié. Par sécurité, vos sessions "
-            f"ouvertes sur d'autres appareils ont été fermées. Si vous n'êtes pas à l'origine de ce changement, répondez à votre contact Venio ou réinitialisez "
+            f"Bonjour {full_name},\n\nLe mot de passe de votre compte Veanio vient d'être modifié. Par sécurité, vos sessions "
+            f"ouvertes sur d'autres appareils ont été fermées. Si vous n'êtes pas à l'origine de ce changement, répondez à votre contact Veanio ou réinitialisez "
             f"immédiatement votre mot de passe.{SIGNATURE}")
 
 

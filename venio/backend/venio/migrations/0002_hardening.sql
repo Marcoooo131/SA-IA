@@ -1,6 +1,6 @@
 -- Durcissement des tables plateforme et compatibilité Supabase.
 -- Supabase expose le schéma public via une API REST aux rôles anon/authenticated.
--- Venio n'utilise pas cette API : on retire tous leurs droits, et la RLS est activée partout.
+-- Veanio n'utilise pas cette API : on retire tous leurs droits, et la RLS est activée partout.
 
 DO $$
 DECLARE r text;

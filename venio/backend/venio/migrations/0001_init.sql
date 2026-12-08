@@ -1,4 +1,4 @@
--- Venio — schéma initial (PostgreSQL 16).
+-- Veanio — schéma initial (PostgreSQL 16).
 -- Exécuté par le rôle propriétaire (migrations). L'application se connecte avec un rôle
 -- membre de "venio_app" : ni propriétaire des tables, ni BYPASSRLS.
 

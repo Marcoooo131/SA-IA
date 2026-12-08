@@ -8,7 +8,7 @@ const ADS = [
   { key: "ongles", label: "Prothésistes ongulaires" },
 ] as const;
 
-/** Les films publicitaires Venio, chargés seulement au clic sur lecture (preload="none"). */
+/** Les films publicitaires Veanio, chargés seulement au clic sur lecture (preload="none"). */
 export function AdPlayer() {
   const [ad, setAd] = useState<(typeof ADS)[number]["key"]>("artisan");
   const video = useRef<HTMLVideoElement>(null);
@@ -26,7 +26,7 @@ export function AdPlayer() {
       </div>
       <div className="overflow-hidden rounded-frame border border-white/15 bg-black shadow-float">
         <video ref={video} key={ad} controls preload="none" playsInline poster={`${base}/video/pub-${ad}.jpg`} className="aspect-video w-full"
-          aria-label={`Film Venio pour les ${ADS.find((a) => a.key === ad)!.label.toLowerCase()}`}>
+          aria-label={`Film Veanio pour les ${ADS.find((a) => a.key === ad)!.label.toLowerCase()}`}>
           <source src={`${base}/video/pub-${ad}.mp4`} type="video/mp4" />
         </video>
       </div>

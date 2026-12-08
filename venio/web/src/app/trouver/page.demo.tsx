@@ -11,7 +11,7 @@ export default function Page() {
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
     const q: DirectoryQuery = { metier: u.get("metier") ?? "", ville: u.get("ville") ?? "", nom: u.get("nom") ?? "", dispo: u.get("dispo") ?? "", exclure: u.get("exclure") ?? "" };
-    document.title = `${directoryTitle(q.metier, q.ville, q.nom)} — Venio (démonstration)`;
+    document.title = `${directoryTitle(q.metier, q.ville, q.nom)} — Veanio (démonstration)`;
     api<DirectoryResult>(`/directory/search?${new URLSearchParams(Object.entries(q).filter(([, v]) => v))}`)
       .then((result) => setState({ result, q, error: "" }))
       .catch((e) => setState({ result: null, q, error: errorMessage(e) }));

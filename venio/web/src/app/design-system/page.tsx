@@ -284,7 +284,7 @@ function Catalogue() {
         </Card>
       </Section>
 
-      <Section title="Spécifiques" intro="Composants propres à Venio : progression en fil, cadres de présentation du produit, aperçu de SMS.">
+      <Section title="Spécifiques" intro="Composants propres à Veanio : progression en fil, cadres de présentation du produit, aperçu de SMS.">
         <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
           <div className="space-y-8">
             <Specimen label="ThreadProgress — progression d'un parcours (couleur de l'entreprise)">

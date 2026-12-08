@@ -80,7 +80,7 @@ export function PublicPage({ page }: { page: PublicPageData }) {
               </ul>
             </section>
           )}
-          <p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" />Réservation propulsée par Venio. Vos informations sont transmises uniquement à {page.name}.</p>
+          <p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" />Réservation propulsée par Veanio. Vos informations sont transmises uniquement à {page.name}.</p>
         </aside>
       </main>
     </div>

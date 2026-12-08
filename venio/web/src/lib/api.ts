@@ -8,7 +8,7 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; headers?: Record<string, string>; form?: FormData };
 
-/** Appel à l'API Venio (même origine : /api, cookie de session HttpOnly). */
+/** Appel à l'API Veanio (même origine : /api, cookie de session HttpOnly). */
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
   const headers: Record<string, string> = { ...(opts.headers ?? {}) };
   if (DEMO) {

@@ -1,4 +1,4 @@
-"""Formulaires du site vitrine adressés à l'équipe Venio (et non à une entreprise cliente).
+"""Formulaires du site vitrine adressés à l'équipe Veanio (et non à une entreprise cliente).
 
 - demande de rendez-vous commercial, en personne ou par téléphone ;
 - candidature pour devenir vendeur indépendant.
@@ -97,8 +97,8 @@ async def request_meeting(body: MeetingIn) -> dict:
     ])
     if body.message.strip():
         text += f"\n\nMessage :\n{body.message.strip()}"
-    await _deliver(f"[Venio] {MODE_LABELS[body.mode]} : {name}",
-                   f"Nouvelle demande de rendez-vous depuis le site Venio.\n\n{text}\n\nRépondez directement à cet email pour joindre la personne.",
+    await _deliver(f"[Veanio] {MODE_LABELS[body.mode]} : {name}",
+                   f"Nouvelle demande de rendez-vous depuis le site Veanio.\n\n{text}\n\nRépondez directement à cet email pour joindre la personne.",
                    str(body.email))
     return {"ok": True}
 
@@ -114,7 +114,7 @@ async def apply_reseller(body: ResellerIn) -> dict:
     ])
     if body.experience.strip():
         text += f"\n\nExpérience et motivation :\n{body.experience.strip()}"
-    await _deliver(f"[Venio] Candidature vendeur indépendant : {name}",
-                   f"Nouvelle candidature de vendeur indépendant depuis le site Venio.\n\n{text}\n\nRépondez directement à cet email pour joindre la personne.",
+    await _deliver(f"[Veanio] Candidature vendeur indépendant : {name}",
+                   f"Nouvelle candidature de vendeur indépendant depuis le site Veanio.\n\n{text}\n\nRépondez directement à cet email pour joindre la personne.",
                    str(body.email))
     return {"ok": True}

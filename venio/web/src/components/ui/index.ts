@@ -1,4 +1,4 @@
-// Design system Venio : un seul jeu de composants pour la vitrine, l'espace entreprise
+// Design system Veanio : un seul jeu de composants pour la vitrine, l'espace entreprise
 // et les pages de réservation. Catalogue visuel : /design-system.
 export { cx } from "./cx";
 export { Button, ButtonLink, IconButton, Spinner, TextLink, buttonClass, type ButtonSize, type ButtonVariant } from "./actions";

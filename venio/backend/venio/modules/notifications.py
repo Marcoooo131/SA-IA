@@ -133,7 +133,7 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
         contact_line += f" · {c.get('email') or ''} · {c.get('phone') or ''}"
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
-    signature = f"\n\n— {t['name']}\n(Message envoyé via Venio)"
+    signature = f"\n\n— {t['name']}\n(Message envoyé via Veanio)"
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
                 f"Bonjour {first},\n\nVotre rendez-vous « {service} » {where} est confirmé pour le {when}.\n\n"
@@ -206,7 +206,7 @@ def _send_brevo(to: str, subject: str, body: str, reply_to: str | None = None) -
     if not s.brevo_api_key:
         raise RuntimeError("VENIO_BREVO_API_KEY manquante.")
     name, address = parseaddr(s.email_from)
-    payload = {"sender": {"name": name or "Venio", "email": address}, "to": [{"email": to}],
+    payload = {"sender": {"name": name or "Veanio", "email": address}, "to": [{"email": to}],
                "subject": subject, "textContent": body}
     if reply_to:
         payload["replyTo"] = {"email": reply_to}

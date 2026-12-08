@@ -1,5 +1,5 @@
 // Pages d'atterrissage par métier (référencement) : une page = une recherche cible.
-// Uniquement des fonctions réellement disponibles dans Venio ; aucun avis ni chiffre inventé.
+// Uniquement des fonctions réellement disponibles dans Veanio ; aucun avis ni chiffre inventé.
 export type Metier = {
   slug: string;
   sector: string;            // ancre de /secteurs
@@ -15,7 +15,7 @@ export type Metier = {
 };
 
 const COMMON_FAQ = [
-  { q: "Combien coûte Venio ?", a: "Une seule offre à 39 € HT par mois et par entreprise, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire." },
+  { q: "Combien coûte Veanio ?", a: "Une seule offre à 39 € HT par mois et par entreprise, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire." },
   { q: "Faut-il installer une application ?", a: "Non. Votre espace s'utilise depuis le navigateur de votre téléphone ou de votre ordinateur, et peut être ajouté à l'écran d'accueil comme une application. Vos clients réservent depuis un simple lien, sans compte à créer." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
@@ -28,7 +28,7 @@ export const METIERS: Metier[] = [
     description: "Agenda et réservation en ligne pour salon de coiffure : vos clients choisissent la prestation, voient le prix et la durée, et réservent seuls. Essai gratuit 14 jours.",
     keywords: ["logiciel rendez-vous coiffeur", "réservation en ligne salon de coiffure", "agenda en ligne coiffure", "prise de rendez-vous coiffeur"],
     h1: "La réservation en ligne pour votre salon de coiffure.",
-    intro: "Vos clients choisissent leur prestation, voient le prix et la durée, puis prennent un créneau libre. Vous coupez, Venio répond.",
+    intro: "Vos clients choisissent leur prestation, voient le prix et la durée, puis prennent un créneau libre. Vous coupez, Veanio répond.",
     capture: { src: "mobile-coiffure-prestations.jpg", alt: "Réservation en ligne d'un salon de coiffure sur téléphone : choix de la prestation avec durée et prix (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Coupe, couleur, mèches, brushing : chaque prestation affiche sa durée et son prix, « à partir de » si besoin. Vous ajoutez les vôtres en quelques secondes." },
@@ -97,7 +97,7 @@ export const METIERS: Metier[] = [
     slug: "sms-appel-manque",
     sector: "artisans",
     title: "SMS automatique après un appel manqué : ne perdez plus de clients",
-    description: "Un appel sans réponse ? Venio envoie un SMS avec votre lien de réservation : le client choisit un nouveau projet, un rendez-vous ou un rappel. Essai gratuit 14 jours.",
+    description: "Un appel sans réponse ? Veanio envoie un SMS avec votre lien de réservation : le client choisit un nouveau projet, un rendez-vous ou un rappel. Essai gratuit 14 jours.",
     keywords: ["SMS appel manqué", "réponse automatique appel manqué", "SMS automatique appel en absence", "appel manqué client perdu"],
     h1: "Un appel manqué n'est plus un client perdu.",
     intro: "Quand vous ne pouvez pas décrocher, l'appelant reçoit un SMS avec votre lien. Il réserve seul, ou demande à être rappelé.",
@@ -106,7 +106,7 @@ export const METIERS: Metier[] = [
       { title: "Un SMS dans la minute", text: "L'appelant reçoit un message court avec votre lien de réservation, pendant qu'il pense encore à vous." },
       { title: "Trois choix simples", text: "Nouveau projet, question sur un rendez-vous existant, ou demande de rappel : chaque demande arrive au bon endroit." },
       { title: "Filtrage des appels", text: "Démarchage, appels raccrochés aussitôt, clients ayant déjà un rendez-vous : les règles évitent les SMS inutiles." },
-      { title: "Vos horaires respectés", text: "Hors de vos horaires, aucun SMS n'est envoyé : vous choisissez quand Venio répond pour vous." },
+      { title: "Vos horaires respectés", text: "Hors de vos horaires, aucun SMS n'est envoyé : vous choisissez quand Veanio répond pour vous." },
       { title: "Suivi des appels récupérés", text: "Appels manqués, SMS envoyés, rendez-vous obtenus : vous voyez ce que la fonction vous rapporte." },
       { title: "Avec votre numéro actuel", text: "Vous gardez votre numéro : un renvoi d'appel sur non-réponse ou une application sur votre téléphone Android suffit." },
     ],

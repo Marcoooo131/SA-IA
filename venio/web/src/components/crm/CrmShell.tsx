@@ -34,7 +34,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   if (denied) return (
     <main className="mx-auto max-w-md px-5 py-20">
       <Logo />
-      <h1 className="mt-8 text-2xl font-semibold">Back-office réservé à l&apos;équipe Venio</h1>
+      <h1 className="mt-8 text-2xl font-semibold">Back-office réservé à l&apos;équipe Veanio</h1>
       <p className="mt-2 text-ink-muted">Votre compte n&apos;a pas accès au back-office. Un administrateur peut vous l&apos;ouvrir depuis « Équipe & accès ».</p>
       <Link href="/app" className="mt-6 inline-block font-medium text-signal-strong underline underline-offset-2">Retour à mon espace</Link>
     </main>
@@ -53,7 +53,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
         <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
           <aside className="border-b border-line bg-ink text-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-b-0">
             <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-              <Link href="/crm" aria-label="Back-office Venio"><Logo inverted /></Link>
+              <Link href="/crm" aria-label="Back-office Veanio"><Logo inverted /></Link>
               <span className="rounded bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide">CRM</span>
             </div>
             <nav aria-label="Back-office" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">

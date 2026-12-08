@@ -16,7 +16,7 @@ def _token(mail: dict) -> str:
 
 
 def _mine(outbox, email: str) -> list[dict]:
-    """Emails reçus par le pro (l'alerte d'inscription envoyée à l'équipe Venio est mise de côté)."""
+    """Emails reçus par le pro (l'alerte d'inscription envoyée à l'équipe Veanio est mise de côté)."""
     return [m for m in outbox if m["to"] == email]
 
 

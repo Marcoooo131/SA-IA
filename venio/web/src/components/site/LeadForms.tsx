@@ -18,7 +18,7 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
 
 const Privacy = ({ checked, onChange, purpose }: { checked: boolean; onChange: (v: boolean) => void; purpose: string }) => (
   <Checkbox required checked={checked} onChange={(e) => onChange(e.target.checked)}
-    label={<>J&apos;accepte que Venio utilise ces informations pour {purpose}. Elles ne sont ni revendues ni partagées
+    label={<>J&apos;accepte que Veanio utilise ces informations pour {purpose}. Elles ne sont ni revendues ni partagées
       (<Link className="underline" href="/legal/confidentialite">confidentialité</Link>).</>} />
 );
 

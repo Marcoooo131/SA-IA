@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <ToastProvider>
         <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
           <aside className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-b-0 md:border-r">
-            <div className="px-4 pt-4 pb-3"><Link href="/app" aria-label="Venio, tableau de bord"><Logo /></Link></div>
+            <div className="px-4 pt-4 pb-3"><Link href="/app" aria-label="Veanio, tableau de bord"><Logo /></Link></div>
             <div className="mx-3 mb-3 rounded-control border border-line px-2.5 py-2">
               <p className="truncate text-sm font-medium text-ink">{me.tenant.name}</p>
               <p className="truncate text-xs text-ink-subtle">{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</p>
@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </a>
               {me.staff_role && (
                 <Link href="/crm" className={linkClass}>
-                  <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Back-office Venio
+                  <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Back-office Veanio
                 </Link>
               )}
               <a href={withBase("/aide")} target="_blank" rel="noreferrer" className={linkClass}>

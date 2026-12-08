@@ -17,7 +17,7 @@ const LABELS: Record<string, string> = {
 
 export function metierMetadata(m: Metier): Metadata {
   return {
-    title: { absolute: `${m.title} · Venio` },
+    title: { absolute: `${m.title} · Veanio` },
     description: m.description,
     keywords: m.keywords,
     alternates: { canonical: `/${m.slug}` },
@@ -32,7 +32,7 @@ export function MetierLanding({ m }: { m: Metier }) {
       { "@type": "ListItem", position: 2, name: m.h1, item: `${SITE}/${m.slug}` }] },
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: m.faq.map((f) => ({
       "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
-    { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Venio", applicationCategory: "BusinessApplication",
+    { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
       operatingSystem: "Web", url: `${SITE}/${m.slug}`, description: m.description, inLanguage: "fr-FR",
       offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
   ];
@@ -57,7 +57,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} />
         </div>
       </div>
-      <Section tone="surface" eyebrow="Ce que Venio fait pour vous" title="Tout ce qu'il faut, rien de plus.">
+      <Section tone="surface" eyebrow="Ce que Veanio fait pour vous" title="Tout ce qu'il faut, rien de plus.">
         <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {m.benefits.map((b) => (
             <li key={b.title} className="rounded-frame border border-line bg-paper p-6">
@@ -88,7 +88,7 @@ export function MetierLanding({ m }: { m: Metier }) {
         </div>
       </Section>
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
-        <h2 className="font-display text-4xl font-semibold text-ink">Essayez Venio gratuitement pendant 14 jours.</h2>
+        <h2 className="font-display text-4xl font-semibold text-ink">Essayez Veanio gratuitement pendant 14 jours.</h2>
         <ul className="mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-x-6 gap-y-2 text-ink-muted">
           {["Sans carte bancaire", "Sans engagement", "Données hébergées en Europe"].map((t) => (
             <li key={t} className="flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4 text-signal-strong" />{t}</li>
@@ -96,7 +96,7 @@ export function MetierLanding({ m }: { m: Metier }) {
         </ul>
         <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-8")}>Créer ma page de réservation</Link>
         <nav aria-label="Autres métiers" className="mt-12 text-sm text-ink-muted">
-          <p className="mb-2 font-semibold text-ink">Venio pour d&apos;autres métiers</p>
+          <p className="mb-2 font-semibold text-ink">Veanio pour d&apos;autres métiers</p>
           <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {others.map((o) => <li key={o.slug}><Link href={`/${o.slug}`} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
           </ul>

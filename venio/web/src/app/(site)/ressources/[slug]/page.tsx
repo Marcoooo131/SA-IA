@@ -34,7 +34,7 @@ export default async function GuidePage({ params }: Props) {
         </section>
       ))}
       <div className="mt-14 rounded-frame border border-line bg-surface p-6">
-        <p className="font-semibold text-ink">Voir comment Venio applique ces conseils</p>
+        <p className="font-semibold text-ink">Voir comment Veanio applique ces conseils</p>
         <p className="mt-1 text-sm text-ink-muted">La démonstration montre le parcours complet, de l&apos;appel manqué au rendez-vous.</p>
         <Link href="/demo" className={`${buttonClass("primary")} mt-4`}>Lancer la démonstration</Link>
       </div>

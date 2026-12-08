@@ -155,7 +155,7 @@ async def login(body: LoginIn, response: Response) -> dict:
             conn, "SELECT tenant_id FROM membership WHERE user_id = :u ORDER BY created_at LIMIT 1", u=user["id"]
         )
     if not first:
-        # Membre de l'équipe Venio sans espace entreprise : session ouverte pour le back-office uniquement.
+        # Membre de l'équipe Veanio sans espace entreprise : session ouverte pour le back-office uniquement.
         async with tx() as conn:
             row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
             role = await staff_role_for(conn, user["id"], row["email"])

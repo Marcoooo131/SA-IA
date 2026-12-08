@@ -29,9 +29,9 @@ class Settings(BaseSettings):
 
     # Notifications : "log" (enregistrées et visibles, non envoyées), "smtp" ou "brevo" (API web, HTTPS).
     email_provider: str = "log"
-    # Boîte de l'équipe Venio : demandes de rendez-vous commercial et candidatures de vendeurs indépendants.
+    # Boîte de l'équipe Veanio : demandes de rendez-vous commercial et candidatures de vendeurs indépendants.
     sales_inbox: str = "veniopro.contact@gmail.com"
-    email_from: str = "Venio <no-reply@venio.local>"
+    email_from: str = "Veanio <no-reply@venio.local>"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # Fournisseur des SMS réels (utilisé seulement si paid_sending_enabled) et expéditeur par défaut
     # (nom alphanumérique de 11 caractères maximum, à enregistrer chez Brevo).
     sms_provider: str = "brevo"
-    sms_default_sender: str = "Venio"
+    sms_default_sender: str = "Veanio"
 
     # Stripe (abonnements, packs de SMS). Mode test uniquement tant que stripe_live_enabled vaut False :
     # une clé réelle (sk_live_…) est alors refusée au démarrage et à chaque appel.
@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # Envoi des notifications dans le processus de l'API (une seule instance, ex. offre gratuite).
     run_worker: bool = False
 
-    # Back-office : adresses toujours propriétaires de l'équipe Venio (premier accès). Les autres membres de
+    # Back-office : adresses toujours propriétaires de l'équipe Veanio (premier accès). Les autres membres de
     # l'équipe sont ajoutés depuis le back-office (table staff_member).
     staff_owner_emails: str = ""   # séparées par des virgules
 

@@ -13,7 +13,7 @@ export default function ResourcesPage() {
   return (
     <>
       <PageHero eyebrow="Ressources" title="Des conseils concrets pour ne plus perdre de rendez-vous."
-        intro="Des guides courts, issus du terrain, à appliquer avec ou sans Venio." />
+        intro="Des guides courts, issus du terrain, à appliquer avec ou sans Veanio." />
       <div className="mx-auto grid max-w-6xl gap-4 px-5 pb-24 md:grid-cols-3">
         {GUIDES.map((g) => (
           <Link key={g.slug} href={`/ressources/${g.slug}`} className="group flex flex-col rounded-frame border border-line bg-surface p-6 transition-colors hover:border-ink/40">

@@ -1,4 +1,4 @@
-"""Ligne « téléphone de l'entreprise » : MacroDroid signale l'appel manqué, Venio renvoie le SMS à envoyer."""
+"""Ligne « téléphone de l'entreprise » : MacroDroid signale l'appel manqué, Veanio renvoie le SMS à envoyer."""
 import uuid
 
 import asyncpg
@@ -51,7 +51,7 @@ async def test_missed_call_returns_sms_text_once(client_factory, no_network, dat
     phone_calls = [c for c in calls if not c["is_test"]]
     assert len(phone_calls) == 1 and phone_calls[0]["decision"] == "sent"
     assert phone_calls[0]["sms_provider"] == "phone" and phone_calls[0]["sms_status"] == "sent" and phone_calls[0]["credits"] == 0
-    # Aucun crédit SMS Venio consommé, aucun envoi programmé côté serveur.
+    # Aucun crédit SMS Veanio consommé, aucun envoi programmé côté serveur.
     conn = await asyncpg.connect(database["admin_url"])
     try:
         used = await conn.fetchval("SELECT coalesce(sum(value), 0) FROM usage_counter WHERE key = 'sms_credits'"
