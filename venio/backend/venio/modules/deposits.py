@@ -14,6 +14,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.exc import DBAPIError
 from pydantic import BaseModel, Field
 
 from ..billing.stripe_api import BillingNotConfigured, StripeError, request as stripe
@@ -50,7 +51,12 @@ def amount_for(cfg: dict[str, Any] | None, service: dict[str, Any]) -> int | Non
 
 
 async def load_config(conn) -> dict[str, Any] | None:
-    return await fetch_one(conn, "SELECT * FROM tenant_payment")
+    # Tolère une base où la migration 0020 n'est pas encore passée : pas d'acompte, la réservation continue.
+    try:
+        async with conn.begin_nested():
+            return await fetch_one(conn, "SELECT * FROM tenant_payment")
+    except DBAPIError:
+        return None
 
 
 async def _stripe(*args, **kwargs) -> dict:
