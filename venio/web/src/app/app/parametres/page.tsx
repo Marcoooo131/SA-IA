@@ -3,6 +3,7 @@ import { ExternalLink, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { AccountSettings } from "@/components/AccountSettings";
+import { DepositSettings } from "@/components/DepositSettings";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Spinner, Textarea, cx } from "@/components/ui";
@@ -10,7 +11,7 @@ import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
-const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["compte", "Mon compte"]] as const;
+const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["compte", "Mon compte"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function SettingsPage() {
@@ -32,6 +33,7 @@ export default function SettingsPage() {
       {tab === "prestations" && <ServicesTab />}
       {tab === "absences" && <TimeOffTab />}
       {tab === "appels" && <MissedCallSettings />}
+      {tab === "acomptes" && <DepositSettings />}
       {tab === "compte" && <AccountSettings />}
     </div>
   );

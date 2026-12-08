@@ -5,7 +5,7 @@ import { FlowIcon } from "@/lib/icons";
 import { Alert, Button, Checkbox, buttonClass, Field, Input, Spinner, Textarea, ThreadProgress, cx } from "@/components/ui";
 import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { MEETING_LABELS, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
+import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
 
@@ -13,7 +13,8 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 const SMS_REMINDERS_AVAILABLE = false;
 
 type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string } | null;
-type Service = Priced & { key: string; name: string; meeting_type: string };
+type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null };
+type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
   first_name: string; last_name: string; email: string; phone: string;
@@ -27,8 +28,8 @@ const emptyContact: Contact = {
   consent_sms_reminders: false, accept_privacy: false,
 };
 
-export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
-  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string;
+export function BookingFlow({ slug, tenantName, timezone, services, intro, cancelNoticeMin = 120 }: {
+  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string; cancelNoticeMin?: number;
 }) {
   const storageKey = `venio:${slug}`;
   const [session, setSession] = useState<{ id: string; token: string } | null>(null);
@@ -86,7 +87,22 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
           try {
             const d = await api<{ status: string; definition: FlowDefinition; answers: Answers; state: FlowState; hold: Hold; files: { id: string; original_name: string }[] }>(
               `/public/${slug}/sessions/${s.id}`, { headers: { "X-Resume-Token": s.token } });
+            const paid = new URLSearchParams(window.location.search).get("paiement");
+            if (paid) window.history.replaceState(null, "", window.location.pathname);
+            if (paid === "ok" && d.status === "in_progress") {
+              // Retour de Stripe : l'acompte est vérifié puis le rendez-vous confirmé (quelques essais si besoin).
+              for (let i = 0; i < 5; i++) {
+                try {
+                  const r = await api<Done | { payment: Payment }>(`/public/${slug}/sessions/${s.id}/payment`,
+                    { method: "POST", headers: { "X-Resume-Token": s.token } });
+                  if ("booking" in r) { setDone(r); setPhase("done"); localStorage.removeItem(storageKey); return; }
+                } catch (e) { setError(errorMessage(e)); break; }
+                await new Promise((res) => setTimeout(res, 2000));
+              }
+              setError((prev) => prev || "Le paiement est en cours de vérification. Rechargez la page dans un instant.");
+            }
             if (d.status === "in_progress") {
+              if (paid === "annule") setError("Paiement annulé : votre rendez-vous n'est pas encore confirmé.");
               setSession(s);
               applyServer(d);
               setFiles(d.files);
@@ -173,10 +189,11 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
     setError("");
     try {
       const needsAddress = service?.meeting_type === "on_site";
-      const d = await api<Done>(`${base}/confirm`, {
+      const d = await api<Done | { payment: Payment }>(`${base}/confirm`, {
         method: "POST", headers,
         body: { ...contact, address: needsAddress ? contact.address : null, preferred_channel: "email" },
       });
+      if ("payment" in d) { window.location.assign(d.payment.checkout_url); return; }
       setDone(d);
       setPhase("done");
       localStorage.removeItem(storageKey);
@@ -267,7 +284,16 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro }: {
             <p className="text-sm text-ink-muted">{contact.email}{contact.phone && ` · ${contact.phone}`}</p>
             {service?.meeting_type === "on_site" && <p className="text-sm text-ink-muted">{contact.address.line}, {contact.address.postal_code} {contact.address.city}</p>}
           </RecapBlock>
-          <Button onClick={confirm} loading={busy} variant="brand" size="lg" className="w-full">Confirmer le rendez-vous</Button>
+          {service?.deposit_cents ? (
+            <>
+              <Alert kind="info" title={`Acompte de ${euros(service.deposit_cents)} pour confirmer`}>
+                Le rendez-vous est confirmé dès le paiement sécurisé par carte (Stripe). L&apos;acompte est déduit du prix de la prestation.
+                Il vous est remboursé si vous annulez au moins {noticeLabel(cancelNoticeMin)} avant, ou si {tenantName} annule ;
+                il reste acquis à {tenantName} en cas d&apos;annulation plus tardive ou d&apos;absence.
+              </Alert>
+              <Button onClick={confirm} loading={busy} variant="brand" size="lg" className="w-full">Payer {euros(service.deposit_cents)} et confirmer</Button>
+            </>
+          ) : <Button onClick={confirm} loading={busy} variant="brand" size="lg" className="w-full">Confirmer le rendez-vous</Button>}
         </div>
       )}
 
@@ -526,4 +552,10 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
       </div>
     </div>
   );
+}
+
+function noticeLabel(min: number): string {
+  if (min >= 1440 && min % 1440 === 0) return `${min / 1440} jour${min >= 2880 ? "s" : ""}`;
+  if (min >= 60 && min % 60 === 0) return `${min / 60} heure${min >= 120 ? "s" : ""}`;
+  return `${min} minutes`;
 }

@@ -26,7 +26,8 @@ from ..flows.schema import FlowDefinition
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import notifications
+from . import deposits, notifications
+from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
 from ..billing import service as billing_service
 from .booking_core import (
@@ -122,6 +123,10 @@ async def public_page(slug: str) -> dict:
             "SELECT key, name, description, meeting_type, duration_min, price_display,"
             f" {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
         )]
+        dep_cfg = await deposits.load_config(conn)
+        for svc in services:
+            svc["deposit_cents"] = deposits.amount_for(dep_cfg, svc)
+        cancel_notice = int((tenant.get("settings") or {}).get("cancel_notice_min", 120))
         await _track(conn, tenant["id"], None, flow[0] if flow else None, "page_view")
         billing_blocked = await billing_service.public_blocked(conn)
     return {
@@ -138,6 +143,7 @@ async def public_page(slug: str) -> dict:
         "services": services if (tenant["branding"] or {}).get("show_prices", True) is not False
         else [{**x, "price_label": None, "price_cents": None, "price_display": None} for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
+        "cancel_notice_min": cancel_notice,
     }
 
 
@@ -380,10 +386,15 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
         defn, service = await _qualified_service(conn, sess)
         held = await fetch_one(
             conn,
-            "SELECT id, starts_at, ends_at, service_id FROM booking WHERE intake_session_id = :s AND status = 'held'"
+            "SELECT id, starts_at, ends_at, service_id, case_file_id FROM booking WHERE intake_session_id = :s AND status = 'held'"
             " AND hold_expires_at > now() FOR UPDATE",
             s=session_id,
         )
+        if held and held["case_file_id"]:   # acompte déjà demandé : on renvoie vers le même paiement
+            pending = await fetch_one(conn, "SELECT checkout_url, amount_cents FROM booking_deposit"
+                                            " WHERE booking_id = :b AND status = 'pending'", b=held["id"])
+            if pending:
+                return {"payment": {"checkout_url": pending["checkout_url"], "amount_cents": pending["amount_cents"]}}
         if not held or held["service_id"] != service["id"]:
             raise api_error(409, "hold_expired", "Le créneau n'est plus réservé pour vous. Merci d'en choisir un nouveau.")
         if service["meeting_type"] == "on_site":
@@ -429,27 +440,97 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
                 t=tenant["id"], c=contact["id"], g=body.consent_sms_reminders,
                 p=j({"text": "Recevoir les rappels de rendez-vous par SMS", "at": utcnow().isoformat()}),
             )
-        booking = await fetch_one(
-            conn,
-            "UPDATE booking SET status = 'confirmed', hold_expires_at = NULL, case_file_id = :c, location = CAST(:l AS jsonb)"
-            " WHERE id = :b RETURNING id, starts_at, ends_at",
-            c=case["id"], l=j(address), b=held["id"],
-        )
-        await missed_call_service.attach_booking(conn, tenant["id"], session_id, booking["id"])
-        await execute(
-            conn, "UPDATE intake_session SET status = 'completed', case_file_id = :c, updated_at = now() WHERE id = :i",
-            c=case["id"], i=session_id,
-        )
-        await log_booking_event(conn, tenant["id"], booking["id"], "client", "confirmed")
-        await execute(
-            conn,
-            "INSERT INTO usage_counter (tenant_id, key, period, value) VALUES (:t, 'bookings', date_trunc('month', now())::date, 1)"
-            " ON CONFLICT (tenant_id, key, period) DO UPDATE SET value = usage_counter.value + 1",
-            t=tenant["id"],
-        )
-        await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "booking")
-        await notifications.on_booking_confirmed(conn, tenant, booking, contact)
-        return await _booking_view(conn, tenant, booking["id"], include_link=True)
+        amount = deposits.amount_for(await deposits.load_config(conn), service)
+        if amount:
+            # Acompte demandé : le rendez-vous sera confirmé au retour du paiement (créneau gardé 35 minutes).
+            await execute(conn, "UPDATE booking SET case_file_id = :c, location = CAST(:l AS jsonb) WHERE id = :b",
+                          c=case["id"], l=j(address), b=held["id"])
+            await execute(conn, "UPDATE intake_session SET case_file_id = :c, updated_at = now() WHERE id = :i",
+                          c=case["id"], i=session_id)
+            cfg = await deposits.load_config(conn)
+            return {"payment": await deposits.start_checkout(conn, tenant, held["id"], service, amount, body.email, cfg)}
+        await execute(conn, "UPDATE booking SET case_file_id = :c, location = CAST(:l AS jsonb) WHERE id = :b",
+                      c=case["id"], l=j(address), b=held["id"])
+        return await _finalize(conn, tenant, session_id, held["id"])
+
+
+async def _finalize(conn, tenant: dict[str, Any], session_id: UUID, booking_id: UUID) -> dict[str, Any]:
+    """Confirme le rendez-vous bloqué (directement, ou après paiement de l'acompte)."""
+    booking = await fetch_one(
+        conn,
+        "UPDATE booking SET status = 'confirmed', hold_expires_at = NULL WHERE id = :b"
+        " RETURNING id, starts_at, ends_at, case_file_id",
+        b=booking_id,
+    )
+    case_id = booking["case_file_id"]
+    contact = await fetch_one(conn, "SELECT c.id, c.first_name, c.last_name, c.email, c.phone FROM contact c"
+                                    " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=case_id)
+    flow_version = (await fetch_one(conn, "SELECT flow_version_id FROM intake_session WHERE id = :i", i=session_id))["flow_version_id"]
+    await missed_call_service.attach_booking(conn, tenant["id"], session_id, booking["id"])
+    await execute(
+        conn, "UPDATE intake_session SET status = 'completed', case_file_id = :c, updated_at = now() WHERE id = :i",
+        c=case_id, i=session_id,
+    )
+    await log_booking_event(conn, tenant["id"], booking["id"], "client", "confirmed")
+    await execute(
+        conn,
+        "INSERT INTO usage_counter (tenant_id, key, period, value) VALUES (:t, 'bookings', date_trunc('month', now())::date, 1)"
+        " ON CONFLICT (tenant_id, key, period) DO UPDATE SET value = usage_counter.value + 1",
+        t=tenant["id"],
+    )
+    await _track(conn, tenant["id"], session_id, flow_version, "booking")
+    await notifications.on_booking_confirmed(conn, tenant, booking, contact)
+    return await _booking_view(conn, tenant, booking["id"], include_link=True)
+
+
+async def settle_deposit(tenant: dict[str, Any], checkout: dict[str, Any]) -> str:
+    """Session Stripe payée : confirme le rendez-vous, ou rembourse si le créneau a été perdu entre-temps."""
+    if checkout.get("payment_status") != "paid":
+        return "not_paid"
+    async with tx(tenant_id=tenant["id"]) as conn:
+        dep = await fetch_one(conn, "SELECT d.*, b.status AS booking_status, b.intake_session_id FROM booking_deposit d"
+                                    " JOIN booking b ON b.id = d.booking_id WHERE d.checkout_session_id = :s FOR UPDATE",
+                              s=checkout["id"])
+        if not dep:
+            return "unknown"
+        if dep["status"] != "pending":
+            return "already_settled"
+        await execute(conn, "UPDATE booking_deposit SET status = 'paid', paid_at = now(), payment_intent_id = :p"
+                            " WHERE booking_id = :b", p=checkout.get("payment_intent"), b=dep["booking_id"])
+        if dep["booking_status"] == "held":
+            await _finalize(conn, tenant, dep["intake_session_id"], dep["booking_id"])
+            return "confirmed"
+        await deposits.refund(conn, dep["booking_id"])
+        return "refunded_slot_lost"
+
+
+@router.post("/{slug}/sessions/{session_id}/payment", dependencies=[Depends(limit("payment_check", 60, 600))])
+async def payment_status(slug: str, session_id: UUID, x_resume_token: str | None = Header(default=None)) -> dict:
+    """Retour du paiement : vérifie l'acompte auprès de Stripe (sans attendre le webhook) et confirme."""
+    async with tx(public_slug=slug) as conn:
+        tenant = await _tenant_or_404(conn, slug)
+    async with tx(tenant_id=tenant["id"]) as conn:
+        await _session(conn, session_id, x_resume_token)
+        dep = await fetch_one(conn, "SELECT d.checkout_session_id, d.status, d.booking_id, d.checkout_url, d.amount_cents"
+                                    " FROM booking_deposit d JOIN booking b ON b.id = d.booking_id"
+                                    " WHERE b.intake_session_id = :s ORDER BY d.created_at DESC LIMIT 1", s=session_id)
+    if not dep:
+        raise api_error(404, "not_found", "Aucun acompte en cours pour cette demande.")
+    if dep["status"] == "pending":
+        try:
+            checkout = await asyncio.to_thread(stripe_request, "GET", f"/checkout/sessions/{dep['checkout_session_id']}")
+        except StripeError:
+            checkout = {}
+        if checkout:
+            await settle_deposit(tenant, checkout)
+    async with tx(tenant_id=tenant["id"]) as conn:
+        b = await fetch_one(conn, "SELECT b.status, d.status AS deposit_status FROM booking b JOIN booking_deposit d"
+                                  " ON d.booking_id = b.id WHERE b.id = :b", b=dep["booking_id"])
+        if b["status"] == "confirmed":
+            return await _booking_view(conn, tenant, dep["booking_id"], include_link=True)
+    if b["deposit_status"] == "refunded":
+        raise api_error(409, "slot_taken", "Le créneau a été pris pendant le paiement : votre acompte est remboursé. Choisissez un autre créneau.")
+    return {"payment": {"checkout_url": dep["checkout_url"], "amount_cents": dep["amount_cents"], "pending": True}}
 
 
 # ----------------------------------------------------------------------------- lien de gestion
@@ -522,6 +603,7 @@ async def cancel(slug: str, token: str) -> dict:
         if not view["can_modify"]:
             raise api_error(409, "too_late", "Ce rendez-vous ne peut plus être modifié en ligne. Contactez l'entreprise.")
         await execute(conn, "UPDATE booking SET status = 'cancelled', cancelled_by = 'client' WHERE id = :b", b=booking["id"])
+        await deposits.refund(conn, booking["id"])   # annulation dans les délais : acompte remboursé
         if booking["case_file_id"]:
             await execute(conn, "UPDATE case_file SET status = 'cancelled' WHERE id = :c", c=booking["case_file_id"])
         await log_booking_event(conn, tenant["id"], booking["id"], "client", "cancelled")

@@ -51,7 +51,7 @@ export function PublicPage({ page }: { page: PublicPageData }) {
         <div className="min-w-0 space-y-6">
         <section className="rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
           {page.accepting_bookings
-            ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} />
+            ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
             : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
         </section>
         <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />
