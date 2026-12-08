@@ -2057,7 +2057,7 @@
       "id": "precisions",
       "max_files": 5,
       "options": [],
-      "placeholder": "Forme souhaitée, longueur, allergie…",
+      "placeholder": "Forme souhaitée, longueur, couleur…",
       "required": false,
       "routes": [],
       "title": "Souhaitez-vous ajouter une précision ?",

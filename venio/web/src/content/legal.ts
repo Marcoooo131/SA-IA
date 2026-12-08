@@ -5,11 +5,12 @@
 // « [À compléter : …] » et est surligné à l'écran tant qu'il n'est pas renseigné.
 export type LegalDoc = { slug: string; title: string; version: string; sections: { title: string; paragraphs: string[] }[] };
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const TBD = (what: string) => `[À compléter : ${what}]`;
 const BRAND = "Veanio";   // nom commercial provisoire (décision D1 en cours : « Vecall » envisagé)
-const VERSION = "7 décembre 2026";
-const PROVIDER = `${TBD("prénom et nom")}, entrepreneur individuel (EI), exerçant sous le nom commercial ${BRAND}`;
-const CONTACT = TBD("adresse email de contact");
+const VERSION = "8 décembre 2026";
+const PROVIDER = `Marc-Antoine Briand, entrepreneur individuel (EI), exerçant sous le nom commercial ${BRAND}`;
+const CONTACT = "veniopro.contact@gmail.com";
 
 export const LEGAL_DOCS: LegalDoc[] = [
   {
@@ -17,13 +18,13 @@ export const LEGAL_DOCS: LegalDoc[] = [
     sections: [
       { title: "Éditeur", paragraphs: [
         `Le site et le service ${BRAND} sont édités par ${PROVIDER}.`,
-        `Adresse : ${TBD("adresse de l'entreprise")}. Numéro SIREN : ${TBD("SIREN")}. Immatriculation : ${TBD("registre d'immatriculation")}.`,
-        `TVA : ${TBD("« TVA non applicable, art. 293 B du CGI » en cas de franchise en base, sinon numéro de TVA intracommunautaire")}.`,
-        `Directeur de la publication : ${TBD("prénom et nom")}. Contact : ${CONTACT}.` ] },
+        "Adresse : 6 allée du Clos Tord, 35310 Mordelles (France). SIREN : 933 176 141 — SIRET : 933 176 141 00010. Immatriculation : Registre national des entreprises (RNE).",
+        "TVA non applicable, art. 293 B du CGI (franchise en base de TVA).",
+        `Directeur de la publication : Marc-Antoine Briand. Contact : ${CONTACT}.` ] },
       { title: "Hébergement", paragraphs: [
-        `Site internet et application : Render Services, Inc., serveurs situés à Francfort (Allemagne). ${TBD("adresse du siège")}.`,
-        `Version de démonstration statique : Netlify, Inc. ${TBD("adresse du siège")}.`,
-        `Base de données et fichiers : Supabase, Inc., serveurs situés à Paris (France). ${TBD("adresse du siège")}.` ] },
+        "Site internet et application : Render Services, Inc., 525 Brannan Street, Suite 300, San Francisco, CA 94107 (États-Unis) ; serveurs situés à Francfort (Allemagne).",
+        "Version de démonstration statique : Netlify, Inc., 101 2nd Street, Suite 575, San Francisco, CA 94105 (États-Unis).",
+        "Base de données et fichiers : Supabase Pte. Ltd., 65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513 ; serveurs situés à Paris (France)." ] },
       { title: "Propriété intellectuelle", paragraphs: [
         `Les textes, éléments graphiques, vidéos, le logo et le logiciel ${BRAND} sont protégés par le droit d'auteur. Toute reproduction ou réutilisation sans autorisation écrite est interdite.`,
         "Les noms, logos, photos et descriptions affichés sur les pages de réservation et dans l'annuaire appartiennent aux entreprises qui les publient, sous leur responsabilité." ] },
@@ -40,7 +41,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Les CGV, les conditions générales d'utilisation et le contrat de sous-traitance des données forment ensemble le contrat entre le Client et le Prestataire. Ils prévalent sur tout autre document du Client." ] },
       { title: "2. Description du Service", paragraphs: [
         "Le Service permet au Client de publier une page de réservation en ligne, de poser à ses prospects des questions adaptées à son métier, de leur proposer des créneaux disponibles, d'envoyer par email les confirmations et rappels de rendez-vous, et de consulter les demandes reçues dans un espace sécurisé.",
-        "La récupération des appels manqués (envoi d'un SMS contenant le lien de réservation après un appel non décroché) est proposée en version pilote : elle nécessite le renvoi des appels sans réponse du Client vers un numéro fourni par le Prestataire, et son activation se fait avec chaque Client, après vérification de sa ligne.",
+        "La récupération des appels manqués envoie un SMS contenant le lien de réservation après un appel non décroché. Elle fonctionne soit avec le téléphone Android du Client (application MacroDroid, SMS envoyés avec son forfait), soit par le renvoi de ses appels sans réponse vers un numéro Veanio.",
+        "Le numéro Veanio est inclus dans l'abonnement payant (il n'est pas proposé pendant l'essai gratuit). Il est attribué depuis l'espace du Client, ou par le Prestataire, dans la limite des numéros disponibles ; à défaut, il est attribué dans les meilleurs délais, en principe sous 24 heures ouvrées. Le numéro reste la propriété du Prestataire, qui le met à disposition du Client pendant la durée de son abonnement et peut le réattribuer après la fin du contrat. Le Client active lui-même le renvoi d'appel auprès de son opérateur, à l'aide des codes indiqués dans son espace, et peut le désactiver à tout moment.",
         "Seules les fonctions décrites sur la page Tarifs à la date de la souscription sont dues. Les fonctions annoncées comme « à venir » ne font pas partie de l'offre." ] },
       { title: "3. Inscription et acceptation", paragraphs: [
         "La création d'un espace vaut acceptation des CGV, des conditions générales d'utilisation et du contrat de sous-traitance, matérialisée par une case à cocher. La date et la version acceptées sont enregistrées.",
@@ -50,7 +52,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "À la fin de l'essai sans abonnement, l'espace du Client n'est plus accessible que pour souscrire, exporter ses données ou demander leur suppression (article 15) ; la page de réservation n'accepte plus de nouvelles demandes et aucun SMS n'est envoyé. Les rendez-vous déjà confirmés sont maintenus et les données sont conservées. L'accès complet revient dès le paiement de l'abonnement." ] },
       { title: "5. Prix", paragraphs: [
         "Le prix de l'abonnement et des packs de crédits SMS est celui affiché sur la page Tarifs et rappelé lors du paiement. Il est exprimé hors taxes, par entreprise, avec une facturation mensuelle ou annuelle au choix du Client.",
-        `Si le Prestataire bénéficie de la franchise en base de TVA, ses factures portent la mention « TVA non applicable, art. 293 B du CGI ». Dans le cas contraire, la TVA au taux en vigueur s'ajoute au prix hors taxes.`,
+        "Le Prestataire bénéficie de la franchise en base de TVA : ses factures portent la mention « TVA non applicable, art. 293 B du CGI ». S'il cesse d'en bénéficier, la TVA au taux en vigueur s'ajoute au prix hors taxes, ce dont le Client est informé à l'avance.",
         "Le Prestataire peut modifier ses prix. Le Client en est informé par email au moins 30 jours avant leur application, qui ne prend effet qu'au renouvellement suivant ; il peut résilier avant cette date sans frais." ] },
       { title: "6. Paiement et factures", paragraphs: [
         "Le paiement se fait par carte bancaire, d'avance pour chaque période, par l'intermédiaire du prestataire de paiement Stripe. Le Prestataire n'a jamais accès aux numéros de carte.",
@@ -137,7 +139,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Pour les données des prospects et clients qui réservent un rendez-vous ou dont l'appel a été manqué, le responsable du traitement est l'entreprise concernée. Le Prestataire agit alors comme sous-traitant, uniquement sur ses instructions (voir le contrat de sous-traitance). Pour exercer vos droits sur ces données, adressez-vous en priorité à cette entreprise." ] },
       { title: "2. Données traitées, finalités et bases légales", paragraphs: [
         "Comptes clients : nom, email, mot de passe chiffré (jamais lisible), entreprise, abonnement. Finalités : fournir le Service, facturer, assister, sécuriser. Base légale : exécution du contrat ; obligations légales pour la facturation.",
-        "Prospects (pour le compte des entreprises) : prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau choisi ; pour un appel manqué : numéro appelant, date, SMS envoyé, ouverture du lien. Finalités : organiser le rendez-vous demandé, le confirmer et le rappeler, permettre à l'entreprise de le préparer.",
+        "Prospects (pour le compte des entreprises) : prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau choisi ; pour un appel manqué : numéro appelant, date, SMS envoyé, ouverture du lien. Pour la garde d'enfants et les crèches : nombre et âge des enfants, renseignés par le parent. Aucune donnée de santé n'est demandée : les champs libres ne doivent pas servir à transmettre des informations médicales. Finalités : organiser le rendez-vous demandé, le confirmer et le rappeler, permettre à l'entreprise de le préparer.",
         "Demandes, réclamations et SAV envoyées depuis une page (pour le compte de l'entreprise) : type de demande, nom, email et/ou téléphone, message. Finalité : permettre à l'entreprise d'y répondre. Base légale (pour l'entreprise) : mesures précontractuelles ou exécution du contrat, ou intérêt légitime à traiter les réclamations.",
         "Demandes de rendez-vous et candidatures de vendeurs indépendants envoyées depuis le site (Veanio responsable) : nom, entreprise, métier, ville, email, téléphone, disponibilités, message ou expérience, statut professionnel. Finalités : organiser un rendez-vous commercial ; étudier une candidature et, le cas échéant, conclure un contrat d'apporteur. Base légale : mesures précontractuelles prises à votre demande. Ces demandes sont transmises par email à la boîte de l'équipe commerciale (messagerie Google Gmail) et ne sont pas stockées dans la base du Service.",
         "Annuaire et pages publiques (Veanio responsable) : informations professionnelles que l'entreprise choisit de publier (nom, métier, ville, code postal, logo, photo, description, prestations, prix, prochain créneau). Finalité : permettre aux particuliers de trouver un professionnel et de réserver. Base légale : exécution du contrat et choix de l'entreprise (inscription facultative, retrait à tout moment). Si l'entreprise est une personne physique (entrepreneur individuel), seules les informations qu'elle a elle-même saisies sont publiées.",
@@ -146,7 +148,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { title: "3. Destinataires et sous-traitants", paragraphs: [
         "Les données ne sont accessibles qu'à l'entreprise concernée et, si nécessaire, au Prestataire pour assurer le Service ou l'assistance.",
         "Sous-traitants techniques : Supabase (base de données et fichiers, serveurs à Paris), Render (application, serveurs à Francfort), Netlify (site internet), Brevo (emails et SMS, France), Stripe (paiements des abonnements), Twilio (réception des appels renvoyés vers les numéros Veanio : numéro de l'appelant, numéro appelé, date et durée ; aucun enregistrement de la conversation).",
-        `Plusieurs de ces sociétés ont leur siège aux États-Unis. Garanties encadrant un éventuel transfert : ${TBD("à vérifier pour chaque prestataire (Data Privacy Framework ou clauses contractuelles types)")}.` ] },
+        "Render, Netlify, Stripe et Twilio ont leur siège aux États-Unis, Supabase à Singapour ; la messagerie de l'équipe commerciale est Google Gmail (États-Unis). Les données des entreprises et de leurs prospects sont stockées dans l'Union européenne (Paris et Francfort). Tout accès ou transfert hors de l'Union européenne est encadré par le Data Privacy Framework UE–États-Unis lorsque la société y est certifiée et, à défaut ou en complément, par les clauses contractuelles types de la Commission européenne prévues dans les accords de traitement des données de ces prestataires." ] },
       { title: "4. Durées de conservation", paragraphs: [
         "Comptes clients : pendant le contrat, puis 3 ans (prescription). Factures : 10 ans (obligation comptable), chez le prestataire de paiement.",
         "Demandes de rendez-vous commercial : 3 ans après le dernier échange. Candidatures de vendeurs non retenues : 2 ans au plus, sauf demande de suppression plus tôt.",

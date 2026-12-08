@@ -428,7 +428,7 @@ ONGLES: dict[str, Any] = {
              "help": "Facultatif : la forme, la couleur ou le décor que vous aimeriez.", "next": "precisions"},
             {"id": "precisions", "type": "long_text", "required": False,
              "title": "Souhaitez-vous ajouter une précision ?",
-             "placeholder": "Forme souhaitée, longueur, allergie…"},
+             "placeholder": "Forme souhaitée, longueur, couleur…"},
         ],
         "service_rules": [{"service": "semi_permanent"}],
     },
