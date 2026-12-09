@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # une clé réelle (sk_live_…) est alors refusée au démarrage et à chaque appel.
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+    stripe_connect_webhook_secret: str = ""   # point de réception « comptes connectés » (acomptes)
     stripe_live_enabled: bool = False
     billing_grace_days: int = 14   # impayé : accès maintenu ce nombre de jours, puis nouvelles réservations suspendues
 

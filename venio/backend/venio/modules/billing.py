@@ -192,10 +192,18 @@ async def public_plans() -> dict:
 @public_router.post("/api/billing/webhook")
 async def webhook(request: Request) -> dict:
     payload = await request.body()
-    try:
-        verify_signature(payload, request.headers.get("stripe-signature"), get_settings().stripe_webhook_secret)
-        event = json.loads(payload)
-    except (StripeError, ValueError):
+    s = get_settings()
+    event = None
+    for secret in (s.stripe_webhook_secret, s.stripe_connect_webhook_secret):
+        if not secret:
+            continue
+        try:
+            verify_signature(payload, request.headers.get("stripe-signature"), secret)
+            event = json.loads(payload)
+            break
+        except (StripeError, ValueError):
+            continue
+    if event is None:
         raise api_error(400, "invalid_signature", "Signature Stripe invalide.")
     if bool(event.get("livemode")) and not get_settings().stripe_live_enabled:
         raise api_error(400, "live_refused", "Événement réel refusé : Stripe est en mode test uniquement.")

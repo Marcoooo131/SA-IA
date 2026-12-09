@@ -1,8 +1,8 @@
 """Acomptes à la réservation, encaissés via Stripe Connect sur le compte de l'entreprise.
 
 L'entreprise relie son compte Stripe (Express) puis choisit un acompte (pourcentage du prix ou montant fixe).
-Le client paie sur Stripe ; le rendez-vous n'est confirmé qu'une fois l'acompte payé. Paiement « destination » :
-l'argent part directement sur le compte de l'entreprise, Veanio ne retient que l'estimation des frais Stripe.
+Le client paie sur Stripe ; le rendez-vous n'est confirmé qu'une fois l'acompte payé. Paiement « direct » sur le compte
+Stripe de l'entreprise (Managed Risk : Stripe porte le risque et prélève ses frais à l'entreprise ; Veanio ne prend rien).
 Annulation dans les délais (par le client) ou par l'entreprise : remboursement intégral automatique.
 """
 from __future__ import annotations
@@ -78,7 +78,7 @@ def _out(cfg: dict[str, Any] | None) -> dict[str, Any]:
     cfg = cfg or {}
     return {"connected": bool(cfg.get("stripe_account_id")), "charges_enabled": bool(cfg.get("charges_enabled")),
             "enabled": bool(cfg.get("deposit_enabled")), "mode": cfg.get("deposit_mode", "percent"),
-            "value": cfg.get("deposit_value", 30), "fee_note": "Frais Stripe déduits de chaque acompte : 1,5 % + 0,25 €."}
+            "value": cfg.get("deposit_value", 30), "fee_note": "Frais Stripe prélevés par Stripe sur chaque acompte (environ 1,5 % + 0,25 € par carte européenne)."}
 
 
 @router.get("")
@@ -132,7 +132,10 @@ async def connect(auth: Auth = Depends(admin)) -> dict:
     account_id = cfg and cfg["stripe_account_id"]
     if not account_id:
         acct = await _stripe("POST", "/accounts", {
-            "type": "express", "country": "FR", "email": auth.email, "default_currency": "eur",
+            "country": "FR", "email": auth.email, "default_currency": "eur",
+            # Plateforme SaaS en « Managed Risk » : Stripe porte les pertes et facture ses frais au compte de l'entreprise.
+            "controller": {"fees": {"payer": "account"}, "losses": {"payments": "stripe"},
+                           "requirement_collection": "stripe", "stripe_dashboard": {"type": "full"}},
             "capabilities": {"card_payments": {"requested": True}, "transfers": {"requested": True}},
             "business_profile": {"name": tenant["name"], "product_description": "Acomptes de rendez-vous"},
             "metadata": {"tenant_id": str(auth.tenant_id)},
@@ -156,8 +159,7 @@ async def dashboard(auth: Auth = Depends(admin)) -> dict:
         cfg = await load_config(conn)
     if not (cfg and cfg["charges_enabled"]):
         raise api_error(409, "stripe_not_ready", "Votre compte Stripe n'est pas encore activé.")
-    link = await _stripe("POST", f"/accounts/{cfg['stripe_account_id']}/login_links")
-    return {"url": link["url"]}
+    return {"url": "https://dashboard.stripe.com/"}   # compte Stripe complet : l'entreprise s'y connecte elle-même
 
 
 # ----------------------------------------------------------------------------- paiement (page publique)
@@ -165,20 +167,18 @@ async def dashboard(auth: Auth = Depends(admin)) -> dict:
 async def start_checkout(conn, tenant: dict[str, Any], booking_id: UUID, service: dict[str, Any], amount: int,
                          email: str, cfg: dict[str, Any]) -> dict[str, Any]:
     """Session de paiement Stripe pour l'acompte ; le créneau reste bloqué pendant le paiement."""
-    fee = min(fee_estimate(amount), amount - 1)
+    fee = 0   # frais Stripe prélevés directement à l'entreprise par Stripe
     session = await _stripe("POST", "/checkout/sessions", {
         "mode": "payment", "customer_email": email, "locale": "fr",
         "line_items": [{"quantity": 1, "price_data": {
             "currency": "eur", "unit_amount": amount,
             "product_data": {"name": f"Acompte — {service['name']}", "description": tenant["name"]}}}],
-        "payment_intent_data": {"application_fee_amount": fee, "on_behalf_of": cfg["stripe_account_id"],
-                                "transfer_data": {"destination": cfg["stripe_account_id"]},
-                                "metadata": {"venio_deposit": "1", "booking_id": str(booking_id), "tenant_id": str(tenant["id"])}},
+        "payment_intent_data": {"metadata": {"venio_deposit": "1", "booking_id": str(booking_id), "tenant_id": str(tenant["id"])}},
         "metadata": {"venio_deposit": "1", "booking_id": str(booking_id), "tenant_id": str(tenant["id"])},
         "expires_at": int((utcnow() + timedelta(minutes=30)).timestamp()) + 60,
         "success_url": _url(f"/r/{tenant['slug']}?paiement=ok"),
         "cancel_url": _url(f"/r/{tenant['slug']}?paiement=annule"),
-    }, idempotency_key=f"deposit-{booking_id}")
+    }, idempotency_key=f"deposit-{booking_id}", account=cfg["stripe_account_id"])
     await execute(conn, "UPDATE booking SET hold_expires_at = now() + make_interval(mins => :m) WHERE id = :b",
                   m=PAY_WINDOW_MIN, b=booking_id)
     await execute(
@@ -194,10 +194,10 @@ async def refund(conn, booking_id: UUID) -> bool:
     dep = await fetch_one(conn, "SELECT * FROM booking_deposit WHERE booking_id = :b AND status = 'paid' FOR UPDATE", b=booking_id)
     if not dep or not dep["payment_intent_id"]:
         return False
+    cfg = await load_config(conn)
     try:
-        await asyncio.to_thread(stripe, "POST", "/refunds", {
-            "payment_intent": dep["payment_intent_id"], "reverse_transfer": True, "refund_application_fee": True,
-        }, idempotency_key=f"refund-{booking_id}")
+        await asyncio.to_thread(stripe, "POST", "/refunds", {"payment_intent": dep["payment_intent_id"]},
+                                idempotency_key=f"refund-{booking_id}", account=cfg["stripe_account_id"])
     except StripeError as exc:
         raise api_error(502, "refund_failed", f"Le remboursement de l'acompte a échoué, réessayez dans un instant : {exc}")
     await execute(conn, "UPDATE booking_deposit SET status = 'refunded', refunded_at = now() WHERE booking_id = :b", b=booking_id)

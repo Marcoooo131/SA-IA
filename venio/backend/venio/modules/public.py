@@ -518,7 +518,10 @@ async def payment_status(slug: str, session_id: UUID, x_resume_token: str | None
         raise api_error(404, "not_found", "Aucun acompte en cours pour cette demande.")
     if dep["status"] == "pending":
         try:
-            checkout = await asyncio.to_thread(stripe_request, "GET", f"/checkout/sessions/{dep['checkout_session_id']}")
+            async with tx(tenant_id=tenant["id"]) as conn:
+                cfg = await deposits.load_config(conn)
+            checkout = await asyncio.to_thread(stripe_request, "GET", f"/checkout/sessions/{dep['checkout_session_id']}",
+                                               account=cfg["stripe_account_id"] if cfg else None)
         except StripeError:
             checkout = {}
         if checkout:
