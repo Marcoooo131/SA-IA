@@ -2,6 +2,7 @@
 import uuid
 
 import httpx
+from urllib.parse import parse_qsl
 import pytest
 
 from conftest import next_open_day, qualified_session, signup
@@ -15,7 +16,10 @@ class ConnectStripe(FakeStripe):
         self.sessions: dict[str, dict] = {}
         self.refunds: list[dict] = []
 
-    def post(self, url, data=None, headers=None, timeout=None):
+    def post(self, url, data=None, headers=None, timeout=None, content=None):
+        if content is not None:
+            assert isinstance(content, str) and headers["Content-Type"] == "application/x-www-form-urlencoded"
+            data = parse_qsl(content, keep_blank_values=True)
         params = dict(data or [])
         path = url.split("/v1")[1]
         if path == "/accounts":

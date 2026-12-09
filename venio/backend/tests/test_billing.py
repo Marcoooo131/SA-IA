@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import asyncpg
 import httpx
+from urllib.parse import parse_qsl
 import pytest
 
 from conftest import signup
@@ -31,7 +32,10 @@ class FakeStripe:
     def _resp(self, url, body, status=200):
         return httpx.Response(status, json=body, request=httpx.Request("POST", url))
 
-    def post(self, url, data=None, headers=None, timeout=None):
+    def post(self, url, data=None, headers=None, timeout=None, content=None):
+        if content is not None:
+            assert isinstance(content, str) and headers["Content-Type"] == "application/x-www-form-urlencoded"
+            data = parse_qsl(content, keep_blank_values=True)
         params = dict(data or [])
         path = url.split("/v1")[1]
         self.calls.append(("POST", path, params))

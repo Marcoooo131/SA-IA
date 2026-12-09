@@ -11,6 +11,7 @@ import time
 from typing import Any
 
 import httpx
+from urllib.parse import urlencode
 
 from ..config import get_settings
 
@@ -75,7 +76,9 @@ def request(method: str, path: str, params: dict[str, Any] | None = None, idempo
     if method == "GET":
         r = httpx.get(f"{API}{path}", params=data, headers=headers, timeout=20)
     else:
-        r = httpx.post(f"{API}{path}", data=data, headers=headers, timeout=20)
+        # Corps encodé à la main : httpx n'accepte pas une liste de paires (clés répétées a[0], a[1]…) dans data.
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+        r = httpx.post(f"{API}{path}", content=urlencode(data), headers=headers, timeout=20)
     body = r.json() if r.content else {}
     if r.status_code >= 300:
         err = body.get("error", {}) if isinstance(body, dict) else {}
