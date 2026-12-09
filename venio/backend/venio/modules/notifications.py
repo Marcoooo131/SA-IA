@@ -25,6 +25,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
@@ -74,12 +75,19 @@ async def on_booking_confirmed(conn: AsyncConnection, tenant: dict, booking: dic
     await schedule_reminders(conn, tenant, booking, contact)
 
 
+REVIEW_DELAY = timedelta(hours=2)
+RESCHEDULABLE = ("client_reminder", "client_review_request")
+
+
 async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict) -> None:
     now = datetime.now(timezone.utc)
     for template_key, before in (("client_reminder", timedelta(hours=24)),):
         when = booking["starts_at"] - before
         if when > now + timedelta(minutes=30):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], template_key, contact.get("email"), when)
+    # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
+    await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
+                   max(booking["ends_at"], now) + REVIEW_DELAY)
 
 
 async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only: bool = False) -> None:
@@ -88,7 +96,7 @@ async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only
     ids = await fetch_all(
         conn,
         "UPDATE notification SET status = 'cancelled' WHERE booking_id = :b AND status = 'scheduled'"
-        " AND (NOT :ro OR template_key = 'client_reminder') RETURNING id",
+        " AND (NOT :ro OR template_key IN ('client_reminder', 'client_review_request')) RETURNING id",
         b=booking_id, ro=reminders_only,
     )
     if ids:
@@ -142,6 +150,12 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
         return (f"Rappel : votre rendez-vous {when}",
                 f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} » {where} le {when}.\n\n"
                 f"Un empêchement ? Reportez ou annulez ici : {manage}{signature}")
+    if template_key == "client_review_request":
+        return (f"Votre avis sur {t['name']} ?",
+                f"Bonjour {first},\n\nMerci pour votre rendez-vous « {service} » du {when}.\n\n"
+                f"Votre avis aide les autres clients et {t['name']} : 30 secondes, une note de 1 à 5 étoiles.\n"
+                f"{ctx.get('review_url', '')}\n\n"
+                f"Ce lien est personnel : un seul avis par rendez-vous.{signature}")
     if template_key == "client_cancellation":
         return ("Rendez-vous annulé",
                 f"Bonjour {first},\n\nVotre rendez-vous « {service} » du {when} est annulé.\n\n"
@@ -289,6 +303,16 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
         if notif["template_key"].startswith("client_reminder") and ctx["booking"]["status"] != "confirmed":
             await execute(conn, "UPDATE notification SET status = 'skipped' WHERE id = :n", n=notification_id)
             return "skipped"
+        if notif["template_key"] == "client_review_request":
+            from .reviews import create_request
+            try:
+                async with conn.begin_nested():
+                    ctx["review_url"] = await create_request(conn, ctx["tenant"]["slug"], ctx["booking"]["id"])
+            except DBAPIError:   # table des avis absente (migration 0021 non passée)
+                ctx["review_url"] = None
+            if not ctx["review_url"]:
+                await execute(conn, "UPDATE notification SET status = 'skipped' WHERE id = :n", n=notification_id)
+                return "skipped"
         subject, body = render(notif["template_key"], ctx)
     settings = get_settings()
     if notif["channel"] != "email":

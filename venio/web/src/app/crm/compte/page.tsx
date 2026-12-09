@@ -13,7 +13,7 @@ import {
 import { NOTIF_STATUS, TEMPLATE_LABELS } from "@/lib/format";
 import { publicPagePath, withBase } from "@/lib/routes";
 
-type Tab = "overview" | "usage" | "access" | "phone" | "follow" | "billing";
+type Tab = "overview" | "usage" | "access" | "phone" | "reviews" | "follow" | "billing";
 
 export default function AccountPage() {
   const staff = useStaff();
@@ -66,7 +66,7 @@ export default function AccountPage() {
 
       <Tabs label="Sections de la fiche" value={tab} onChange={setTab} items={[
         { value: "overview", label: "Vue d'ensemble" }, { value: "usage", label: "Utilisation & consommation" },
-        { value: "access", label: "Accès", count: d.members.length }, { value: "phone", label: "Numéro Veanio" }, { value: "follow", label: "Suivi & notes", count: d.notes.length },
+        { value: "access", label: "Accès", count: d.members.length }, { value: "phone", label: "Numéro Veanio" }, { value: "reviews", label: "Avis" }, { value: "follow", label: "Suivi & notes", count: d.notes.length },
         { value: "billing", label: "Abonnement & CA" },
       ]} />
 
@@ -74,6 +74,7 @@ export default function AccountPage() {
       {tab === "usage" && <Usage d={d} />}
       {tab === "access" && <Access d={d} act={act} id={id} />}
       {tab === "phone" && id && <AccountNumber id={id} canAssign={staff.can.manage_access} />}
+      {tab === "reviews" && id && <AccountReviews id={id} />}
       {tab === "follow" && <Follow d={d} act={act} id={id} />}
       {tab === "billing" && <Billing d={d} act={act} id={id} />}
     </div>
@@ -546,6 +547,48 @@ function AccountNumber({ id, canAssign }: { id: string; canAssign: boolean }) {
         </div>
       )}
       {!canAssign && <p className="text-sm text-ink-muted">L&apos;attribution est réservée aux administrateurs.</p>}
+    </Card>
+  );
+}
+
+type CrmReview = { id: string; author_name: string; rating: number; comment: string | null; reply: string | null; status: string;
+  reported_at: string | null; report_reason: string | null; submitted_at: string; service_name: string | null };
+
+function AccountReviews({ id }: { id: string }) {
+  const toast = useToast();
+  const [rows, setRows] = useState<CrmReview[] | null>(null);
+  const load = useCallback(() => api<{ reviews: CrmReview[] }>(`/crm/accounts/${id}/reviews`).then((r) => setRows(r.reviews))
+    .catch((e) => toast(errorMessage(e), "error")), [id, toast]);
+  useEffect(() => { load(); }, [load]);
+  const set = async (rid: string, status: "published" | "hidden") => {
+    try { await api(`/crm/accounts/${id}/reviews/${rid}`, { method: "POST", body: { status } }); toast(status === "hidden" ? "Avis masqué" : "Avis rétabli"); await load(); }
+    catch (e) { toast(errorMessage(e), "error"); }
+  };
+  return (
+    <Card>
+      <CardHeader title="Avis clients" description="Masquer uniquement un avis contraire aux règles (injurieux, hors sujet, faux client). Les avis signalés apparaissent en premier." />
+      {!rows ? <Spinner /> : rows.length === 0 ? <p className="text-sm text-ink-muted">Aucun avis.</p> : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={r.id} className="space-y-1 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{r.rating}/5</span><span>{r.author_name}</span>
+                <span className="text-ink-muted">· {r.service_name} · {shortDate(r.submitted_at)}</span>
+                {r.status === "hidden" && <Badge tone="bad">Masqué</Badge>}
+                {r.reported_at && <Badge tone="warning">Signalé</Badge>}
+              </div>
+              {r.comment && <p>« {r.comment} »</p>}
+              {r.report_reason && <p className="text-ink-muted">Motif du signalement : {r.report_reason}</p>}
+              <div className="flex gap-2 pt-1">
+                {r.status === "published"
+                  ? <Button size="sm" variant="secondary" onClick={() => set(r.id, "hidden")}>Masquer</Button>
+                  : <Button size="sm" variant="secondary" onClick={() => set(r.id, "published")}>Rétablir</Button>}
+                {r.reported_at && r.status === "published" && <Button size="sm" variant="ghost" onClick={() => set(r.id, "published")}>Classer le signalement</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

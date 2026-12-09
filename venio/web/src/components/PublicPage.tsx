@@ -1,5 +1,7 @@
 import { BookingFlow } from "@/components/BookingFlow";
 import { PublicHelp } from "@/components/PublicHelp";
+import { PublicReviews } from "@/components/PublicReviews";
+import { RatingBadge } from "@/components/Stars";
 import { Check, Clock, Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
 import { LogoMark } from "@/components/ui";
@@ -36,7 +38,10 @@ export function PublicPage({ page }: { page: PublicPageData }) {
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={page.branding.logo_url} alt={`Logo ${page.name}`} className="h-16 w-16 shrink-0 rounded-card bg-white object-contain p-1.5 shadow-float md:h-20 md:w-20" />
               : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-card bg-[var(--brand-fg)]/15 text-2xl font-semibold">{page.name.slice(0, 1)}</span>}
-            <h1 className="text-2xl font-semibold tracking-tight md:text-4xl">{page.name}</h1>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight md:text-4xl">{page.name}</h1>
+              {page.rating && <a href="#avis" className="mt-1 inline-block text-sm hover:underline"><RatingBadge rating={page.rating} /></a>}
+            </div>
           </div>
           {p.tagline && <p className="mt-3 max-w-2xl text-lg text-[var(--brand-fg)]/85">{p.tagline}</p>}
           {!!p.reassurance?.length && (
@@ -54,6 +59,7 @@ export function PublicPage({ page }: { page: PublicPageData }) {
             ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
             : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
         </section>
+        <PublicReviews slug={page.slug} tenantName={page.name} />
         <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />
         </div>
 
