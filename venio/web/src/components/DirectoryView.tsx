@@ -1,5 +1,6 @@
 import { CalendarClock, MapPin, Search } from "lucide-react";
 import Link from "next/link";
+import { RatingBadge } from "@/components/Stars";
 import { Logo, buttonClass, controlClass, cx } from "@/components/ui";
 import { TRADES, directoryPath, directoryTitle, slotLabel, type DirectoryItem, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
@@ -86,6 +87,7 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
                     <div className="space-y-1.5 p-4 pt-8">
                       <h2 className="font-semibold text-ink group-hover:underline">{i.name}</h2>
                       <p className="text-sm text-ink-muted">{TRADES.find((t) => t.key === i.vertical)?.label ?? i.trade}</p>
+                      {i.rating && <RatingBadge rating={i.rating} className="text-sm text-ink" />}
                       {i.tagline && <p className="line-clamp-2 text-sm text-ink">{i.tagline}</p>}
                       <p className={cx("flex items-center gap-1.5 text-sm font-medium", i.next_slot ? "text-success" : "text-ink-muted")}>
                         <CalendarClock aria-hidden className="h-4 w-4" />

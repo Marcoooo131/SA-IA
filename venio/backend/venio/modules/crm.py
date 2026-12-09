@@ -801,3 +801,32 @@ async def account_assign_number(tenant_id: UUID, body: AssignIn, staff: Staff = 
         row = await add_twilio_line(conn, tenant_id, "Numéro Veanio", business, n)
     await _audit(staff, "number_assign", tenant_id, {"e164": n})
     return {"line_id": str(row["id"]), "e164": n}
+
+
+# ----------------------------------------------------------------------------- avis clients (modération)
+
+@router.get("/accounts/{tenant_id}/reviews")
+async def account_reviews(tenant_id: UUID, staff: Staff = Depends(viewer)) -> dict:
+    await _account_or_404(staff, tenant_id)
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        rows = await fetch_all(conn, "SELECT id, author_name, rating, comment, reply, status, reported_at, report_reason,"
+                                     " submitted_at, service_name FROM review WHERE tenant_id = :t AND status <> 'requested'"
+                                     " ORDER BY (reported_at IS NULL), submitted_at DESC LIMIT 200", t=tenant_id)
+    return {"reviews": [{k: _iso(v) for k, v in r.items()} for r in rows]}
+
+
+class ModerateIn(BaseModel):
+    status: Literal["published", "hidden"]
+
+
+@router.post("/accounts/{tenant_id}/reviews/{review_id}")
+async def moderate_review(tenant_id: UUID, review_id: UUID, body: ModerateIn, staff: Staff = Depends(support)) -> dict:
+    """Masque un avis contraire aux règles (injurieux, hors sujet, faux) ou le rétablit. Le signalement est clos."""
+    await _account_or_404(staff, tenant_id)
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        row = await fetch_one(conn, "UPDATE review SET status = :s, reported_at = NULL WHERE id = :i AND tenant_id = :t"
+                                    " AND status <> 'requested' RETURNING id", s=body.status, i=review_id, t=tenant_id)
+    if not row:
+        raise api_error(404, "not_found", "Avis introuvable.")
+    await _audit(staff, "review_" + body.status, tenant_id, {"review_id": str(review_id)})
+    return {"ok": True}

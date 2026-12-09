@@ -24,6 +24,7 @@ from ..images import DATA_URL_RE
 from ..pricing import euros
 from ..ratelimit import limit
 from .booking_core import SERVICE_COLUMNS, price_columns, service_slots
+from . import reviews
 from .public import _tenant_or_404
 
 router = APIRouter(prefix="/api/directory", tags=["annuaire"])
@@ -94,9 +95,10 @@ async def search(metier: str | None = Query(default=None, max_length=40), ville:
             if await billing_service.public_blocked(conn):
                 continue
             next_at, next_service = await _next_slot(conn, r)
+            rating = await reviews.summary(conn)
         if dispo and (not next_at or datetime.fromisoformat(next_at) > now + timedelta(days=DISPO_DAYS[dispo])):
             continue
-        items.append({**_item(r), "next_slot": next_at, "next_service": next_service})
+        items.append({**_item(r), "next_slot": next_at, "next_service": next_service, "rating": rating})
     return {"items": items, "page": page, "has_more": len(rows) > PAGE,
             "trade": TRADES.get(vertical) if vertical else None, "place": place}
 

@@ -1,8 +1,9 @@
 export type DirectoryItem = {
   slug: string; name: string; vertical: string; trade: string; city: string | null; postal_code: string | null; tagline: string;
   has_logo: boolean; has_cover: boolean; services: number; price_from: string | null; logo_url?: string | null; cover_url?: string | null;
-  next_slot?: string | null; next_service?: string | null;
+  next_slot?: string | null; next_service?: string | null; rating?: Rating | null;
 };
+export type Rating = { average: number; count: number };
 export type DirectoryQuery = { metier: string; ville: string; nom: string; dispo: string; exclure: string };
 
 /** « Aujourd'hui 14:30 », « Demain 9:00 », « Jeudi 12 déc. 10:15 » (heure de Paris). */
