@@ -72,11 +72,14 @@ def request(method: str, path: str, params: dict[str, Any] | None = None, idempo
             account: str | None = None) -> dict:
     """Appel à l'API Stripe ; ``account`` agit au nom d'un compte connecté (en-tête Stripe-Account)."""
     headers = {"Authorization": f"Bearer {_key()}", "Stripe-Version": "2024-06-20"}
+    data = form(params or {})
     if idempotency_key:
-        headers["Idempotency-Key"] = idempotency_key
+        # La clé inclut une empreinte des paramètres : une demande corrigée (paramètres différents) ne réutilise pas
+        # la clé d'un essai précédent refusé par Stripe, tandis qu'un vrai doublon reste dédoublonné.
+        digest = hashlib.sha256(f"{account}|{urlencode(data)}".encode()).hexdigest()[:12]
+        headers["Idempotency-Key"] = f"{idempotency_key}-{digest}"
     if account:
         headers["Stripe-Account"] = account
-    data = form(params or {})
     if method == "GET":
         r = httpx.get(f"{API}{path}", params=data, headers=headers, timeout=20)
     else:
