@@ -1,0 +1,55 @@
+# Construit l'application Android Veanio (APK signé) et la publie dans la release « veanio-android ».
+# Lien de téléchargement stable : https://github.com/Marcoooo131/SA-IA/releases/download/veanio-android/veanio.apk
+name: Veanio Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/saas-booking-platform-xvbma3]
+    paths: ["venio/android/**", ".github/workflows/veanio-android.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.VEANIO_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/veanio.jks"
+            echo "PUBLISH=1" >> "$GITHUB_ENV"
+          else
+            # Sans clé officielle : construction d'essai signée avec une clé jetable, non publiée.
+            echo "::warning::Secret VEANIO_KEYSTORE_B64 absent : APK d'essai seulement (non publié)."
+            echo "KEYSTORE_PASSWORD=essai-temporaire" >> "$GITHUB_ENV"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/veanio.jks" -alias veanio -keyalg RSA -keysize 2048 -validity 365 \
+              -storepass essai-temporaire -keypass essai-temporaire -dname "CN=Veanio essai"
+          fi
+      - name: Construction
+        working-directory: venio/android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/veanio.jks
+          KEYSTORE_PASSWORD: ${{ secrets.VEANIO_KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Empreinte du certificat (pour assetlinks.json)
+        run: keytool -list -v -keystore "$RUNNER_TEMP/veanio.jks" -storepass "${{ secrets.VEANIO_KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}" | grep SHA256
+      - uses: actions/upload-artifact@v4
+        with: { name: veanio-apk, path: venio/android/app/build/outputs/apk/release/app-release.apk }
+      - name: Publication
+        if: env.PUBLISH == '1' && github.ref == 'refs/heads/claude/saas-booking-platform-xvbma3'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp venio/android/app/build/outputs/apk/release/app-release.apk veanio.apk
+          gh release view veanio-android >/dev/null 2>&1 || gh release create veanio-android --title "Application Android Veanio" --notes "Application Android de Veanio (veanio.fr). Téléchargez veanio.apk." --target "$GITHUB_SHA"
+          gh release upload veanio-android veanio.apk --clobber

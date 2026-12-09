@@ -1,0 +1,44 @@
+// Application Android Veanio : « Trusted Web Activity » qui ouvre https://veanio.fr/app en plein écran,
+// avec le moteur de Chrome (connexion, paiements Stripe, envoi de photos identiques au site).
+plugins { id "com.android.application" }
+
+def hostName = "veanio.fr"
+def startPath = "/app"
+
+android {
+    namespace "fr.veanio.app"
+    compileSdk 34
+    defaultConfig {
+        applicationId "fr.veanio.app"
+        minSdk 21
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
+        versionName System.getenv("VERSION_NAME") ?: "1.0"
+        manifestPlaceholders = [hostName: hostName, defaultUrl: "https://${hostName}${startPath}"]
+        resValue "string", "app_name", "Veanio"
+        // Guillemets échappés (\") : la valeur devient une ressource XML <string>.
+        resValue "string", "asset_statements", '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://veanio.fr\\" } }]'
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KEYSTORE_FILE") ?: "release.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias "veanio"
+            keyPassword System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}
