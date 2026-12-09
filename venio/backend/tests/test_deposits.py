@@ -23,6 +23,7 @@ class ConnectStripe(FakeStripe):
         params = dict(data or [])
         path = url.split("/v1")[1]
         if path == "/accounts":
+            assert "type" not in params and params["controller[losses][payments]"] == "stripe"
             aid = f"acct_{uuid.uuid4().hex[:8]}"
             self.accounts[aid] = {"id": aid, "charges_enabled": False}
             return self._resp(url, self.accounts[aid])
@@ -32,10 +33,10 @@ class ConnectStripe(FakeStripe):
             sid = f"cs_dep_{uuid.uuid4().hex[:8]}"
             self.sessions[sid] = {"id": sid, "url": f"https://checkout.stripe.test/{sid}", "payment_status": "unpaid",
                                   "payment_intent": f"pi_{sid}", "metadata": {k[9:-1]: v for k, v in params.items() if k.startswith("metadata[")},
-                                  "params": params}
+                                  "params": params, "account": (headers or {}).get("Stripe-Account")}
             return self._resp(url, self.sessions[sid])
         if path == "/refunds":
-            self.refunds.append(params)
+            self.refunds.append({**params, "_account": (headers or {}).get("Stripe-Account")})
             return self._resp(url, {"id": f"re_{len(self.refunds)}"})
         return super().post(url, data, headers, timeout)
 
@@ -97,8 +98,8 @@ async def test_deposit_paid_before_confirmation_and_refunded_on_cancel(client_fa
     assert pay["amount_cents"] == 2000 and pay["checkout_url"].startswith("https://checkout.stripe.test/")
     sid = pay["checkout_url"].rsplit("/", 1)[-1]
     sent = connect.sessions[sid]["params"]
-    assert sent["payment_intent_data[transfer_data][destination]"] == acct
-    assert sent["payment_intent_data[application_fee_amount]"] == "55"            # 1,5 % + 0,25 €
+    assert connect.sessions[sid]["account"] == acct                               # paiement direct sur le compte du pro
+    assert "payment_intent_data[application_fee_amount]" not in sent
     again = (await visitor.post(f"{base}/confirm", headers=sess["headers"], json=contact)).json()
     assert again["payment"]["checkout_url"] == pay["checkout_url"]                # double clic : même paiement
     pending = (await visitor.post(f"{base}/payment", headers=sess["headers"])).json()
@@ -111,7 +112,7 @@ async def test_deposit_paid_before_confirmation_and_refunded_on_cancel(client_fa
     r = await visitor.post(f"/api/public/{slug}/manage/{view['manage_token']}/cancel")
     assert r.status_code == 200, r.text
     assert connect.refunds and connect.refunds[0]["payment_intent"] == f"pi_{sid}"
-    assert connect.refunds[0]["reverse_transfer"] == "true"
+    assert connect.refunds[0]["_account"] == acct
 
 
 async def test_deposit_confirmed_by_webhook_and_percent_needs_price(client_factory, connect):

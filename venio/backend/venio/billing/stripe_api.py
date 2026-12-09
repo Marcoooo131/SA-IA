@@ -68,10 +68,14 @@ def _scalar(v: Any) -> str:
     return "true" if v is True else "false" if v is False else str(v)
 
 
-def request(method: str, path: str, params: dict[str, Any] | None = None, idempotency_key: str | None = None) -> dict:
+def request(method: str, path: str, params: dict[str, Any] | None = None, idempotency_key: str | None = None,
+            account: str | None = None) -> dict:
+    """Appel à l'API Stripe ; ``account`` agit au nom d'un compte connecté (en-tête Stripe-Account)."""
     headers = {"Authorization": f"Bearer {_key()}", "Stripe-Version": "2024-06-20"}
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key
+    if account:
+        headers["Stripe-Account"] = account
     data = form(params or {})
     if method == "GET":
         r = httpx.get(f"{API}{path}", params=data, headers=headers, timeout=20)
