@@ -5,7 +5,7 @@ name: Veanio Android
 on:
   workflow_dispatch:
   push:
-    branches: [claude/saas-booking-platform-xvbma3]
+    branches: [claude/saas-booking-platform-xvbma3, app-android]
     paths: ["venio/android/**", ".github/workflows/veanio-android.yml"]
 
 permissions:
