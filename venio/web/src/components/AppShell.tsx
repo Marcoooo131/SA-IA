@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Star, Workflow } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -93,6 +93,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link href="/crm" className={linkClass}>
                   <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Back-office Veanio
                 </Link>
+              )}
+              {!DEMO && (
+                <a href="/application" target="_blank" rel="noreferrer" className={linkClass}>
+                  <Smartphone aria-hidden className="h-4 w-4" strokeWidth={1.75} />Application Android
+                </a>
               )}
               <a href={withBase("/aide")} target="_blank" rel="noreferrer" className={linkClass}>
                 <LifeBuoy aria-hidden className="h-4 w-4" strokeWidth={1.75} />Aide

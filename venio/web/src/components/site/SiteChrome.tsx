@@ -11,6 +11,7 @@ export const NAV = [
   { href: "/ressources", label: "Ressources" },
   { href: "/faq", label: "FAQ" },
   { href: "/aide", label: "Aide" },
+  { href: "/application", label: "Appli" },
   { href: "/contact", label: "Rendez-vous" },
 ];
 

@@ -1,0 +1,44 @@
+# Construit l'application Android Veanio (APK signé) et la publie dans la release « veanio-android ».
+# Lien de téléchargement stable : https://github.com/Marcoooo131/SA-IA/releases/download/veanio-android/veanio.apk
+name: Veanio Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/saas-booking-platform-xvbma3]
+    paths: ["venio/android/**", ".github/workflows/veanio-android.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.VEANIO_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "::error::Secret VEANIO_KEYSTORE_B64 manquant"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/veanio.jks"
+      - name: Construction
+        working-directory: venio/android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/veanio.jks
+          KEYSTORE_PASSWORD: ${{ secrets.VEANIO_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Empreinte du certificat (pour assetlinks.json)
+        run: keytool -list -v -keystore "$RUNNER_TEMP/veanio.jks" -storepass "${{ secrets.VEANIO_KEYSTORE_PASSWORD }}" | grep SHA256
+      - name: Publication
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp venio/android/app/build/outputs/apk/release/app-release.apk veanio.apk
+          gh release view veanio-android >/dev/null 2>&1 || gh release create veanio-android --title "Application Android Veanio" --notes "Application Android de Veanio (veanio.fr). Téléchargez veanio.apk." --target "$GITHUB_SHA"
+          gh release upload veanio-android veanio.apk --clobber
