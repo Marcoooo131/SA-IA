@@ -13,7 +13,7 @@ const FAQ: { group: string; items: [string, string][] }[] = [
   ] },
   { group: "Appels manqués et SMS", items: [
     ["Comment Veanio sait-il qu'un appel n'a pas été pris ?", "Votre ligne renvoie les appels sans réponse vers un numéro Veanio : si l'appel arrive chez nous, c'est que vous n'avez pas décroché. Vous gardez votre numéro et vous n'installez aucune application."],
-    ["La fonction est-elle disponible ?", "Elle est en version pilote : le traitement complet fonctionne et peut être essayé avec une ligne de test ; l'envoi réel de SMS est activé avec chaque entreprise pilote après branchement de sa ligne."],
+    ["La fonction est-elle disponible ?", "Oui. Votre conseiller vous attribue un numéro Veanio vers lequel renvoyer vos appels non répondus ; sur Android, une option gratuite envoie le SMS depuis votre propre téléphone. Une ligne de test permet d'essayer sans envoyer de SMS."],
     ["Un prospect peut-il recevoir plusieurs SMS ?", "Non : un seul SMS pour des appels rapprochés, un plafond par numéro sur 30 jours, jamais la nuit, jamais vers un numéro masqué, exclu, de démarchage, ni vers un client qui a déjà un rendez-vous ou qui a demandé à ne plus en recevoir. Depuis le SMS, l'appelant peut aussi simplement demander à être rappelé."],
     ["Combien coûtent les SMS ?", "L'abonnement inclut 100 SMS par mois ; au-delà, des packs prépayés (100 SMS pour 10 € HT, 500 pour 40 € HT). Un SMS simulé ou qui ne part pas ne consomme aucun crédit."],
   ] },

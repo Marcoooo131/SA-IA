@@ -201,8 +201,16 @@ export function demoCrm(method: string, path: string): unknown {
   if (path === "/crm/me") return DEMO_STAFF;
   if (path === "/crm/overview") return overview(cache);
   if (path === "/crm/accounts") return { accounts: cache.map(strip), benchmarks: bench(cache) };
-  if (path.startsWith("/crm/accounts/")) return detail(cache, path.split("/")[3]);
+  if (/^\/crm\/accounts\/[^/]+$/.test(path)) return detail(cache, path.split("/")[3]);
   if (path === "/crm/staff") return { staff: [{ user_id: "demo-staff", full_name: "Alex (démo)", email: DEMO_STAFF.email, role: "owner", active: true, created_at: new Date().toISOString(), last_login_at: new Date().toISOString(), created_by: null }] };
   if (path === "/crm/audit") return { events: [] };
+  const iso = new Date().toISOString();
+  if (path === "/crm/numbers") return { webhook_url: "https://venio-api-ife2.onrender.com/api/telephony/twilio/sms", free: 2, numbers: [
+    { e164: "+33757000101", label: "Lot décembre", tenant_id: null, line_id: null, assigned_at: null, tenant_name: null, created_at: iso },
+    { e164: "+33757000102", label: "Lot décembre", tenant_id: null, line_id: null, assigned_at: null, tenant_name: null, created_at: iso },
+    { e164: "+33757000099", label: "Lot novembre", tenant_id: cache[0].id, line_id: "l1", assigned_at: iso, tenant_name: cache[0].name, created_at: iso },
+  ] };
+  if (/^\/crm\/accounts\/[^/]+\/lines$/.test(path)) return { lines: [] };
+  if (/^\/crm\/accounts\/[^/]+\/reviews$/.test(path)) return { reviews: [] };
   return null;
 }

@@ -100,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Smartphone aria-hidden className="h-4 w-4" strokeWidth={1.75} />Application Android
                 </a>
               )}
-              <a href={withBase("/aide")} target="_blank" rel="noreferrer" className={linkClass}>
+              <a href={withBase("/guide")} target="_blank" rel="noreferrer" className={linkClass}>
                 <LifeBuoy aria-hidden className="h-4 w-4" strokeWidth={1.75} />Aide
               </a>
               {DEMO && (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BadgeEuro, Handshake, Presentation, UserCheck } from "lucide-react";
 import { ResellerForm } from "@/components/site/LeadForms";
 import { PageHero, Section } from "@/components/site/SiteChrome";
@@ -57,6 +58,7 @@ export default function ResellerPage() {
       <Section id="candidature" eyebrow="Candidature" title="Rejoignez le réseau Veanio." tone="surface"
         intro="Expérience de la vente terrain appréciée, mais pas obligatoire : ce qui compte, c'est votre réseau local et l'envie d'aider les indépendants.">
         <div className="max-w-3xl"><ResellerForm /></div>
+        <p className="mt-6 text-sm text-ink-muted">Déjà vendeur ? <Link className="underline underline-offset-2" href="/guide-vendeur">Ouvrir le guide du vendeur illustré</Link>.</p>
       </Section>
     </>
   );

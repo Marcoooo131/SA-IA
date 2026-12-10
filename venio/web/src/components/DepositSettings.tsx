@@ -14,11 +14,11 @@ export function DepositSettings() {
   const [busy, setBusy] = useState(false);
   const [amount, setAmount] = useState("");
   useEffect(() => {
-    if (DEMO) { setCfg({ connected: false, charges_enabled: false, enabled: false, mode: "percent", value: 30, fee_note: "" }); return; }
     api<Cfg>("/deposits").then((c) => { setCfg(c); setAmount(c.mode === "fixed" ? String(c.value / 100) : String(c.value)); })
       .catch((e) => setError(errorMessage(e)));
   }, []);
   const go = async (path: string) => {
+    if (DEMO) { toast("Démonstration : la page Stripe s'ouvrirait ici."); return; }
     setBusy(true);
     try { const r = await api<{ url: string }>(path, { method: "POST" }); window.location.assign(r.url); }
     catch (e) { toast(errorMessage(e), "error"); setBusy(false); }
@@ -37,7 +37,7 @@ export function DepositSettings() {
     <div className="space-y-5">
       <Card>
         <CardHeader title="Acompte à la réservation" description="Vos clients paient un acompte par carte pour confirmer leur rendez-vous. L'argent arrive directement sur votre compte bancaire, via Stripe." />
-        {DEMO && <Alert kind="info">Indisponible dans la démonstration.</Alert>}
+        {DEMO && <Alert kind="info" className="mb-4">Démonstration : compte Stripe fictif, aucun paiement réel.</Alert>}
         {!DEMO && !cfg.charges_enabled && (
           <div className="space-y-3">
             <p className="text-sm text-ink-muted">Étape 1 : reliez votre compte Stripe (gratuit, 5 minutes : identité, IBAN). {cfg.connected && "Votre inscription n'est pas terminée."}</p>
