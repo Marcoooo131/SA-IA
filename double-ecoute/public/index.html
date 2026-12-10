@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Double écoute · Notation</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+<style>
+:root{
+  --bg:#f4f5f7;--card:#fff;--ink:#14161c;--muted:#6b7280;--line:#e5e7eb;
+  --accent:#d6001c;--accent-soft:#fde8eb;
+  --g:#16a34a;--g-soft:#dcfce7;--y:#ca8a04;--y-soft:#fef9c3;--o:#ea580c;--o-soft:#ffedd5;--r:#dc2626;--r-soft:#fee2e2;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:10;background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;font-weight:650;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .back{background:none;border:0;color:#fff;font-size:22px;padding:0 6px 0 0;cursor:pointer;display:none}
+main{max-width:860px;margin:0 auto;padding:16px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{flex:1;background:none;border:0;padding:9px 2px 8px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--accent);font-weight:600}
+nav button.new span{background:var(--accent);color:#fff;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;margin-top:-14px;box-shadow:0 4px 12px rgba(214,0,28,.35)}
+.card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border-radius:var(--radius);padding:14px}
+.kpi b{display:block;font-size:24px;font-weight:700}
+.kpi small{color:var(--muted);font-size:12px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--ink);color:#fff}
+.btn.accent{background:var(--accent)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:#fff;color:var(--r);border:1px solid var(--r-soft)}
+.btn.small{padding:7px 11px;font-size:13px}
+.btn.block{width:100%}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.list .item:last-child{border-bottom:0}
+.item .main{flex:1;min-width:0}
+.item .main b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .main small{color:var(--muted)}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.score{font-weight:700;border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.s-g{background:var(--g-soft);color:var(--g)}.s-y{background:var(--y-soft);color:var(--y)}.s-o{background:var(--o-soft);color:var(--o)}.s-r{background:var(--r-soft);color:var(--r)}.s-n{background:var(--line);color:var(--muted)}
+.trend{font-size:12px;margin-left:4px}
+.crit{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.crit-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.crit-head b{font-weight:600}
+.crit-head small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.weight{font-size:11px;color:var(--muted);white-space:nowrap}
+.pills{display:flex;gap:6px;margin-top:10px}
+.pills button{flex:1;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 0;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.pills button.na{flex:1.3;font-size:12px;color:var(--muted)}
+.pills button.on[data-v="1"]{background:var(--r);border-color:var(--r);color:#fff}
+.pills button.on[data-v="2"]{background:var(--o);border-color:var(--o);color:#fff}
+.pills button.on[data-v="3"]{background:var(--y);border-color:var(--y);color:#fff}
+.pills button.on[data-v="4"],.pills button.on[data-v="5"]{background:var(--g);border-color:var(--g);color:#fff}
+.pills button.on.na{background:var(--muted);border-color:var(--muted);color:#fff}
+.crit .note{margin-top:8px;min-height:44px;font-size:14px;padding:8px 10px}
+.legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px}
+.live{position:sticky;top:56px;z-index:5;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;border-radius:var(--radius);padding:12px 16px;margin-bottom:14px}
+.live b{font-size:26px}
+.live .lvl{font-size:13px;opacity:.85}
+.action-row{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.action-row .row{margin-top:8px}
+.bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;border-radius:999px}
+.bars .b{margin-bottom:10px;font-size:13px}
+.bars .b div:first-child{display:flex;justify-content:space-between}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--line);color:var(--muted)}
+.tag.a_faire{background:var(--r-soft);color:var(--r)}.tag.en_cours{background:var(--y-soft);color:var(--y)}.tag.fait{background:var(--g-soft);color:var(--g)}
+.tag.late{background:var(--r);color:#fff}
+.empty{color:var(--muted);text-align:center;padding:18px 8px}
+.muted{color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pre{white-space:pre-wrap}
+.detail-score{text-align:center;padding:18px}
+.detail-score b{font-size:42px;display:block}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.login{max-width:360px;margin:12vh auto;padding:0 16px}
+.login .card{padding:24px}
+.login h2{font-size:20px}
+svg.chart{width:100%;height:150px;display:block}
+.actions-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media print{header,nav,.no-print{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header><button class="back" id="back" aria-label="Retour">‹</button><h1 id="title">Double écoute</h1></header>
+<main id="app"></main>
+<nav id="nav" hidden>
+  <button data-go="home"><span>📊</span>Tableau</button>
+  <button data-go="colleagues"><span>👥</span>Collègues</button>
+  <button data-go="new" class="new"><span>＋</span>Écoute</button>
+  <button data-go="actions"><span>✅</span>Actions</button>
+  <button data-go="settings"><span>⚙️</span>Réglages</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const $app = document.getElementById('app');
+const $title = document.getElementById('title');
+const $back = document.getElementById('back');
+const $nav = document.getElementById('nav');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+const fmtDate = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {day:'2-digit', month:'short', year:'numeric'}) : '';
+const initials = (n) => String(n || '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+const STATUS = {a_faire:'À faire', en_cours:'En cours', fait:'Fait'};
+const CALL_TYPES = ['Appel entrant', 'Appel sortant', 'Movers / déménagement', 'Rétention / résiliation', 'Prise de RDV', 'Réclamation', 'Autre'];
+
+function level(score) {
+  if (score === null || score === undefined) return {cls:'s-n', txt:'—', label:'Non noté'};
+  if (score >= 16) return {cls:'s-g', txt:score.toFixed(1), label:'Excellent'};
+  if (score >= 13) return {cls:'s-y', txt:score.toFixed(1), label:'Bon'};
+  if (score >= 10) return {cls:'s-o', txt:score.toFixed(1), label:'À consolider'};
+  return {cls:'s-r', txt:score.toFixed(1), label:'Prioritaire'};
+}
+const badge = (s) => { const l = level(s); return `<span class="score ${l.cls}">${l.txt}${s != null ? '/20' : ''}</span>`; };
+const barColor = (avg5) => avg5 >= 4 ? 'var(--g)' : avg5 >= 3.25 ? 'var(--y)' : avg5 >= 2.5 ? 'var(--o)' : 'var(--r)';
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    method: opts.method || 'GET',
+    headers: opts.body ? {'Content-Type':'application/json'} : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    credentials: 'same-origin',
+  });
+  if (res.status === 401 && path !== '/login') { renderLogin(); throw new Error('auth'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erreur');
+  return data;
+}
+
+function setHeader(title, backTo) {
+  $title.textContent = title;
+  $back.style.display = backTo ? 'block' : 'none';
+  $back.onclick = backTo ? () => go(backTo) : null;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', location.hash.replace('#','').split('/')[0] === b.dataset.go));
+}
+
+function go(hash) { location.hash = hash; }
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => go(b.dataset.go));
+window.addEventListener('hashchange', route);
+
+async function route() {
+  const [view, id] = (location.hash.replace('#', '') || 'home').split('/');
+  window.scrollTo(0, 0);
+  try {
+    if (view === 'home') await viewHome();
+    else if (view === 'colleagues') await viewColleagues();
+    else if (view === 'colleague') await viewColleague(id);
+    else if (view === 'new') await viewForm(null, id);
+    else if (view === 'edit') await viewForm(id);
+    else if (view === 'eval') await viewEval(id);
+    else if (view === 'actions') await viewActions();
+    else if (view === 'settings') await viewSettings();
+    else go('home');
+  } catch (e) {
+    if (e.message !== 'auth') $app.innerHTML = `<div class="card empty">Erreur : ${esc(e.message)}</div>`;
+  }
+}
+
+// ---------- Login ----------
+function renderLogin() {
+  $nav.hidden = true;
+  setHeader('Double écoute');
+  $app.innerHTML = `<div class="login"><div class="card">
+    <h2>🎧 Double écoute</h2><p class="muted">Espace privé de notation. Entrez le mot de passe de l'équipe.</p>
+    <form id="lf"><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
+    <p id="lerr" style="color:var(--r);min-height:1.2em;margin:8px 0"></p>
+    <button class="btn accent block">Se connecter</button></form></div></div>`;
+  document.getElementById('lf').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/login', {method:'POST', body:{password: document.getElementById('pw').value}});
+      start();
+    } catch (err) { document.getElementById('lerr').textContent = err.message; }
+  };
+}
+
+// ---------- Tableau de bord ----------
+async function viewHome() {
+  setHeader('Tableau de bord');
+  const [stats, cols, evals] = await Promise.all([api('/stats'), api('/colleagues'), api('/evaluations')]);
+  const active = cols.filter((c) => c.active);
+  const ranked = [...active].filter((c) => c.avg_score != null).sort((a, b) => b.avg_score - a.avg_score);
+  $app.innerHTML = `
+    <div class="grid" style="margin-bottom:14px">
+      <div class="kpi"><b>${stats.evals}</b><small>écoutes notées</small></div>
+      <div class="kpi"><b>${stats.avg != null ? stats.avg.toFixed(1) : '—'}<span class="muted" style="font-size:14px">/20</span></b><small>moyenne équipe</small></div>
+      <div class="kpi"><b>${stats.this_month}</b><small>ce mois-ci</small></div>
+      <div class="kpi"><b>${stats.actions.open}</b><small>actions ouvertes${stats.actions.late ? ` · <span style="color:var(--r)">${stats.actions.late} en retard</span>` : ''}</small></div>
+    </div>
+    ${!active.length ? `<div class="card"><h2>Bienvenue 👋</h2><p class="muted">Commencez par ajouter vos collègues, puis notez votre première double écoute.</p><button class="btn accent" onclick="location.hash='colleagues'">Ajouter des collègues</button></div>` : ''}
+    ${stats.reviews.length ? `<div class="card"><h2>🔔 Prochaines écoutes à faire</h2><div class="list">${stats.reviews.map((r) => `
+      <div class="item" onclick="location.hash='eval/${r.id}'"><div class="main"><b>${esc(r.colleague_name)}</b><small>prévue le ${fmtDate(r.next_review)}</small></div>
+      ${r.next_review < today() ? '<span class="tag late">En retard</span>' : '<span class="tag">Bientôt</span>'}</div>`).join('')}</div></div>` : ''}
+    ${ranked.length ? `<div class="card"><h2>Classement</h2><div class="list">${ranked.map((c, i) => colleagueItem(c, i + 1)).join('')}</div></div>` : ''}
+    ${stats.criteria.length ? `<div class="card"><h2>Critères de l'équipe (moyenne /5)</h2><p class="muted" style="margin-top:-6px;font-size:13px">Du plus faible au plus fort : les premiers sont les axes de travail collectifs.</p><div class="bars">${stats.criteria.map((c) => `
+      <div class="b"><div><span>${esc(c.label)}</span><b>${c.avg.toFixed(1)}</b></div><div class="bar"><i style="width:${c.avg / 5 * 100}%;background:${barColor(c.avg)}"></i></div></div>`).join('')}</div></div>` : ''}
+    <div class="card"><h2>Dernières écoutes</h2>${evals.length ? `<div class="list">${evals.slice(0, 8).map(evalItem).join('')}</div>` : '<div class="empty">Aucune écoute pour le moment.</div>'}</div>`;
+}
+
+function colleagueItem(c, rank) {
+  let trend = '';
+  if (c.last_score != null && c.prev_score != null) {
+    const d = c.last_score - c.prev_score;
+    trend = d > 0.2 ? `<span class="trend" style="color:var(--g)">▲ ${d.toFixed(1)}</span>` : d < -0.2 ? `<span class="trend" style="color:var(--r)">▼ ${Math.abs(d).toFixed(1)}</span>` : '<span class="trend muted">＝</span>';
+  }
+  return `<div class="item" onclick="location.hash='colleague/${c.id}'">
+    <div class="avatar">${rank ? rank : esc(initials(c.name))}</div>
+    <div class="main"><b>${esc(c.name)}${c.active ? '' : ' <span class="tag">archivé</span>'}</b>
+    <small>${c.eval_count} écoute${c.eval_count > 1 ? 's' : ''}${c.team ? ' · ' + esc(c.team) : ''}${c.open_actions ? ` · ${c.open_actions} action${c.open_actions > 1 ? 's' : ''}` : ''}</small></div>
+    ${badge(c.avg_score)}${trend}</div>`;
+}
+
+function evalItem(e) {
+  return `<div class="item" onclick="location.hash='eval/${e.id}'">
+    <div class="avatar">${esc(initials(e.colleague_name))}</div>
+    <div class="main"><b>${esc(e.colleague_name)}</b><small>${fmtDate(e.eval_date)}${e.call_type ? ' · ' + esc(e.call_type) : ''}${e.evaluator ? ' · par ' + esc(e.evaluator) : ''}</small></div>
+    ${badge(e.global_score)}</div>`;
+}
+
+// ---------- Collègues ----------
+async function viewColleagues() {
+  setHeader('Collègues');
+  const cols = await api('/colleagues');
+  $app.innerHTML = `
+    <div class="card"><h2>Ajouter un collègue</h2>
+      <form id="cf"><div class="row"><input id="cn" placeholder="Prénom Nom" required><input id="ct" placeholder="Équipe (optionnel)"></div>
+      <button class="btn accent block" style="margin-top:10px">Ajouter</button></form></div>
+    <div class="card"><h2>${cols.length} collègue${cols.length > 1 ? 's' : ''}</h2>
+      ${cols.length ? `<div class="list">${cols.map((c) => colleagueItem(c)).join('')}</div>` : '<div class="empty">Aucun collègue.</div>'}</div>`;
+  document.getElementById('cf').onsubmit = async (e) => {
+    e.preventDefault();
+    await api('/colleagues', {method:'POST', body:{name: document.getElementById('cn').value, team: document.getElementById('ct').value}});
+    toast('Collègue ajouté'); viewColleagues();
+  };
+}
+
+function chart(evals) {
+  const pts = [...evals].filter((e) => e.global_score != null).reverse();
+  if (pts.length < 2) return '';
+  const W = 600, H = 150, P = 22;
+  const x = (i) => P + i * (W - 2 * P) / (pts.length - 1);
+  const y = (v) => H - P - (v / 20) * (H - 2 * P);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.global_score).toFixed(1)}`).join(' ');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    ${[0, 10, 20].map((v) => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="2" y="${y(v) + 4}" font-size="11" fill="#6b7280">${v}</text>`).join('')}
+    <path d="${line}" fill="none" stroke="#d6001c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.global_score)}" r="4" fill="#d6001c"/>`).join('')}
+  </svg>`;
+}
+
+async function viewColleague(id) {
+  const [cols, evals] = await Promise.all([api('/colleagues'), api('/evaluations?colleague_id=' + id)]);
+  const c = cols.find((x) => String(x.id) === String(id));
+  if (!c) return go('colleagues');
+  setHeader(c.name, 'colleagues');
+  const per = {};
+  evals.forEach((e) => (e.scores || []).forEach((s) => { if (s.score != null) { (per[s.label] = per[s.label] || []).push(s.score); } }));
+  const perList = Object.entries(per).map(([label, arr]) => ({label, avg: arr.reduce((a, b) => a + b, 0) / arr.length})).sort((a, b) => a.avg - b.avg);
+  const acts = evals.flatMap((e) => e.actions.map((a) => ({...a, eval_date: e.eval_date})));
+  const lv = level(c.avg_score);
+  $app.innerHTML = `
+    <div class="card detail-score"><span class="score ${lv.cls}" style="font-size:15px">${lv.label}</span>
+      <b>${c.avg_score != null ? c.avg_score.toFixed(1) : '—'}<span class="muted" style="font-size:18px">/20</span></b>
+      <span class="muted">moyenne sur ${c.eval_count} écoute${c.eval_count > 1 ? 's' : ''}${c.team ? ' · ' + esc(c.team) : ''}</span>
+      <div style="margin-top:14px"><button class="btn accent" onclick="location.hash='new/${c.id}'">＋ Nouvelle écoute</button></div></div>
+    ${chart(evals) ? `<div class="card"><h2>Évolution de la note</h2>${chart(evals)}</div>` : ''}
+    ${perList.length ? `<div class="card"><h2>Par critère (moyenne /5)</h2><div class="bars">${perList.map((p) => `
+      <div class="b"><div><span>${esc(p.label)}</span><b>${p.avg.toFixed(1)}</b></div><div class="bar"><i style="width:${p.avg / 5 * 100}%;background:${barColor(p.avg)}"></i></div></div>`).join('')}</div></div>` : ''}
+    ${acts.length ? `<div class="card"><h2>Plan d'actions</h2>${actionList(acts, false)}</div>` : ''}
+    <div class="card"><h2>Historique</h2>${evals.length ? `<div class="list">${evals.map(evalItem).join('')}</div>` : '<div class="empty">Aucune écoute.</div>'}</div>
+    <div class="card no-print"><h2>Fiche collègue</h2>
+      <div class="row"><input id="en" value="${esc(c.name)}"><input id="et" value="${esc(c.team || '')}" placeholder="Équipe"></div>
+      <div class="actions-bar" style="margin-top:10px">
+        <button class="btn small" id="save">Enregistrer</button>
+        <button class="btn ghost small" id="arch">${c.active ? 'Archiver' : 'Réactiver'}</button>
+        <button class="btn danger small" id="del">Supprimer</button></div></div>`;
+  bindActionToggles();
+  const upd = (active) => api('/colleagues/' + id, {method:'PUT', body:{name: document.getElementById('en').value, team: document.getElementById('et').value, active}});
+  document.getElementById('save').onclick = async () => { await upd(c.active); toast('Enregistré'); viewColleague(id); };
+  document.getElementById('arch').onclick = async () => { await upd(!c.active); toast(c.active ? 'Archivé' : 'Réactivé'); viewColleague(id); };
+  document.getElementById('del').onclick = async () => {
+    if (!confirm(`Supprimer ${c.name} et toutes ses écoutes ? Cette action est définitive.`)) return;
+    await api('/colleagues/' + id, {method:'DELETE'}); toast('Supprimé'); go('colleagues');
+  };
+}
+
+// ---------- Formulaire d'écoute ----------
+let draft = null;
+async function viewForm(evalId, presetColleague) {
+  const [cols, criteria] = await Promise.all([api('/colleagues'), api('/criteria')]);
+  const activeCrit = criteria.filter((c) => c.active);
+  if (evalId) {
+    const e = await api('/evaluations/' + evalId);
+    draft = JSON.parse(JSON.stringify(e));
+    setHeader('Modifier l\'écoute', 'eval/' + evalId);
+  } else {
+    setHeader('Nouvelle double écoute');
+    draft = {colleague_id: presetColleague ? Number(presetColleague) : '', evaluator: localStorageGet('evaluator'), eval_date: today(), call_type: '', call_ref: '',
+      scores: activeCrit.map((c) => ({criterion_id: c.id, label: c.label, description: c.description, weight: c.weight, score: null, comment: ''})),
+      strengths: '', improvements: '', comment: '', next_review: '', actions: []};
+  }
+  // Ajoute la description courante des critères pour l'affichage.
+  draft.scores.forEach((s) => { const c = criteria.find((x) => x.id === s.criterion_id); if (c && !s.description) s.description = c.description; });
+  const activeCols = cols.filter((c) => c.active || c.id === draft.colleague_id);
+  if (!activeCols.length) {
+    $app.innerHTML = `<div class="card empty">Ajoutez d'abord un collègue.<br><br><button class="btn accent" onclick="location.hash='colleagues'">Ajouter un collègue</button></div>`;
+    return;
+  }
+  $app.innerHTML = `
+    <div class="live"><div><div class="lvl" id="lvl">Note globale</div><b id="gs">—</b></div><div class="lvl" id="cnt"></div></div>
+    <div class="card"><h2>L'appel</h2>
+      <label>Collègue écouté</label><select id="f-col"><option value="">— Choisir —</option>${activeCols.map((c) => `<option value="${c.id}" ${c.id === draft.colleague_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <div class="row"><div><label>Date</label><input type="date" id="f-date" value="${esc(draft.eval_date)}"></div>
+      <div><label>Évaluateur</label><input id="f-ev" value="${esc(draft.evaluator)}" placeholder="Votre nom"></div></div>
+      <div class="row"><div><label>Type d'appel</label><select id="f-type"><option value="">—</option>${CALL_TYPES.map((t) => `<option ${t === draft.call_type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div><label>Réf. client / case</label><input id="f-ref" value="${esc(draft.call_ref)}" placeholder="Optionnel"></div></div></div>
+    <div class="card"><h2>Critères</h2>
+      <div class="legend"><span>1 Insuffisant</span><span>2 À améliorer</span><span>3 Correct</span><span>4 Bien</span><span>5 Excellent</span></div>
+      <div id="crits">${draft.scores.map((s, i) => `
+        <div class="crit"><div class="crit-head"><div><b>${esc(s.label)}</b>${s.description ? `<small>${esc(s.description)}</small>` : ''}</div>${s.weight !== 1 ? `<span class="weight">coef. ${s.weight}</span>` : ''}</div>
+          <div class="pills" data-i="${i}">${[1, 2, 3, 4, 5].map((v) => `<button type="button" data-v="${v}" class="${s.score === v ? 'on' : ''}">${v}</button>`).join('')}<button type="button" data-v="na" class="na ${s.score === null ? 'on' : ''}">N/A</button></div>
+          <textarea class="note" data-i="${i}" placeholder="Remarque sur ce critère (optionnel)">${esc(s.comment)}</textarea></div>`).join('')}</div></div>
+    <div class="card"><h2>Bilan</h2>
+      <label>👍 Points forts</label><textarea id="f-str" placeholder="Ce qui a bien fonctionné">${esc(draft.strengths)}</textarea>
+      <label>🎯 Axes d'amélioration</label><textarea id="f-imp" placeholder="Ce qu'il faut travailler en priorité">${esc(draft.improvements)}</textarea>
+      <label>💬 Commentaire général</label><textarea id="f-com" placeholder="Contexte, ressenti, retour du collègue…">${esc(draft.comment)}</textarea></div>
+    <div class="card"><h2>🛠️ Actions mises en place</h2><div id="acts"></div>
+      <button type="button" class="btn ghost block" id="add-act">＋ Ajouter une action</button>
+      <label>📅 Prochaine double écoute</label><input type="date" id="f-next" value="${esc(draft.next_review || '')}">
+      <div class="actions-bar" style="margin-top:6px">${[7, 14, 30].map((d) => `<button type="button" class="btn ghost small" data-plus="${d}">+${d} j</button>`).join('')}</div></div>
+    <button class="btn accent block" id="save" style="padding:15px;font-size:16px">💾 Enregistrer l'écoute</button>`;
+
+  const sync = () => {
+    draft.colleague_id = Number(document.getElementById('f-col').value) || '';
+    draft.eval_date = document.getElementById('f-date').value;
+    draft.evaluator = document.getElementById('f-ev').value;
+    draft.call_type = document.getElementById('f-type').value;
+    draft.call_ref = document.getElementById('f-ref').value;
+    draft.strengths = document.getElementById('f-str').value;
+    draft.improvements = document.getElementById('f-imp').value;
+    draft.comment = document.getElementById('f-com').value;
+    draft.next_review = document.getElementById('f-next').value;
+  };
+  const updateLive = () => {
+    let sum = 0, w = 0, n = 0;
+    draft.scores.forEach((s) => { if (s.score != null) { sum += s.score * s.weight; w += s.weight; n++; } });
+    const g = w ? Math.round(sum / w / 5 * 200) / 10 : null;
+    const l = level(g);
+    document.getElementById('gs').innerHTML = g != null ? `${g.toFixed(1)}<span style="font-size:15px;opacity:.7">/20</span>` : '—';
+    document.getElementById('lvl').textContent = g != null ? l.label : 'Note globale';
+    document.getElementById('cnt').textContent = `${n}/${draft.scores.length} critères notés`;
+    const colors = {'s-g':'#16a34a','s-y':'#ca8a04','s-o':'#ea580c','s-r':'#dc2626','s-n':'#14161c'};
+    document.querySelector('.live').style.background = colors[l.cls];
+  };
+  document.querySelectorAll('.pills').forEach((p) => p.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = Number(p.dataset.i);
+    draft.scores[i].score = b.dataset.v === 'na' ? null : Number(b.dataset.v);
+    p.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    updateLive();
+  });
+  document.querySelectorAll('textarea.note').forEach((t) => t.oninput = () => { draft.scores[Number(t.dataset.i)].comment = t.value; });
+
+  const renderActs = () => {
+    const box = document.getElementById('acts');
+    box.innerHTML = draft.actions.length ? draft.actions.map((a, i) => `
+      <div class="action-row"><textarea data-k="description" data-i="${i}" placeholder="Ex. : réécouter 3 appels de référence, jeu de rôle objection prix…" style="min-height:56px">${esc(a.description)}</textarea>
+        <div class="row"><input type="date" data-k="due_date" data-i="${i}" value="${esc(a.due_date || '')}" title="Échéance">
+        <select data-k="status" data-i="${i}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${a.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <button type="button" class="btn danger small" data-rm="${i}" style="flex:0 0 auto">✕</button></div></div>`).join('')
+      : '<p class="muted" style="margin-top:0">Aucune action pour l\'instant.</p>';
+    box.querySelectorAll('[data-k]').forEach((el) => el.oninput = el.onchange = () => { draft.actions[Number(el.dataset.i)][el.dataset.k] = el.value; });
+    box.querySelectorAll('[data-rm]').forEach((el) => el.onclick = () => { draft.actions.splice(Number(el.dataset.rm), 1); renderActs(); });
+  };
+  document.getElementById('add-act').onclick = () => { draft.actions.push({description:'', due_date:'', status:'a_faire'}); renderActs(); };
+  document.querySelectorAll('[data-plus]').forEach((b) => b.onclick = () => {
+    const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.plus));
+    document.getElementById('f-next').value = d.toISOString().slice(0, 10);
+  });
+  renderActs(); updateLive();
+
+  document.getElementById('save').onclick = async (ev) => {
+    sync();
+    if (!draft.colleague_id) { toast('Choisissez le collègue écouté'); document.getElementById('f-col').focus(); return; }
+    if (!draft.scores.some((s) => s.score != null)) { toast('Notez au moins un critère'); return; }
+    ev.target.disabled = true;
+    try {
+      localStorageSet('evaluator', draft.evaluator);
+      const body = {...draft, scores: draft.scores.map(({criterion_id, label, weight, score, comment}) => ({criterion_id, label, weight, score, comment}))};
+      const saved = evalId ? await api('/evaluations/' + evalId, {method:'PUT', body}) : await api('/evaluations', {method:'POST', body});
+      toast('Écoute enregistrée ✔');
+      go('eval/' + saved.id);
+    } catch (e) { toast(e.message); ev.target.disabled = false; }
+  };
+}
+
+function localStorageGet(k) { try { return localStorage.getItem('de_' + k) || ''; } catch { return ''; } }
+function localStorageSet(k, v) { try { localStorage.setItem('de_' + k, v || ''); } catch {} }
+
+// ---------- Détail d'une écoute ----------
+async function viewEval(id) {
+  const e = await api('/evaluations/' + id);
+  setHeader('Écoute · ' + e.colleague_name, 'colleague/' + e.colleague_id);
+  const lv = level(e.global_score);
+  $app.innerHTML = `
+    <div class="card detail-score"><span class="score ${lv.cls}" style="font-size:15px">${lv.label}</span>
+      <b>${e.global_score != null ? e.global_score.toFixed(1) : '—'}<span class="muted" style="font-size:18px">/20</span></b>
+      <span class="muted">${esc(e.colleague_name)} · ${fmtDate(e.eval_date)}${e.call_type ? ' · ' + esc(e.call_type) : ''}</span><br>
+      <small class="muted">${e.evaluator ? 'Écouté par ' + esc(e.evaluator) : ''}${e.call_ref ? ' · Réf. ' + esc(e.call_ref) : ''}</small></div>
+    <div class="card"><h2>Détail des critères</h2><div class="bars">${e.scores.map((s) => `
+      <div class="b"><div><span>${esc(s.label)}${s.weight !== 1 ? ` <span class="weight">×${s.weight}</span>` : ''}</span><b>${s.score != null ? s.score + '/5' : 'N/A'}</b></div>
+      <div class="bar"><i style="width:${(s.score || 0) / 5 * 100}%;background:${barColor(s.score || 0)}"></i></div>
+      ${s.comment ? `<div class="muted pre" style="margin-top:4px">${esc(s.comment)}</div>` : ''}</div>`).join('')}</div></div>
+    ${e.strengths ? `<div class="card"><h2>👍 Points forts</h2><div class="pre">${esc(e.strengths)}</div></div>` : ''}
+    ${e.improvements ? `<div class="card"><h2>🎯 Axes d'amélioration</h2><div class="pre">${esc(e.improvements)}</div></div>` : ''}
+    ${e.comment ? `<div class="card"><h2>💬 Commentaire</h2><div class="pre">${esc(e.comment)}</div></div>` : ''}
+    <div class="card"><h2>🛠️ Actions mises en place</h2>${e.actions.length ? actionList(e.actions, false) : '<p class="muted">Aucune action.</p>'}
+      ${e.next_review ? `<p style="margin-bottom:0">📅 Prochaine écoute : <b>${fmtDate(e.next_review)}</b></p>` : ''}</div>
+    <div class="actions-bar no-print">
+      <button class="btn" onclick="location.hash='edit/${e.id}'">✏️ Modifier</button>
+      <button class="btn ghost" id="share">📤 Partager</button>
+      <button class="btn ghost" onclick="window.print()">🖨️ Imprimer / PDF</button>
+      <button class="btn danger" id="del">Supprimer</button></div>`;
+  bindActionToggles();
+  document.getElementById('del').onclick = async () => {
+    if (!confirm('Supprimer cette écoute ?')) return;
+    await api('/evaluations/' + id, {method:'DELETE'}); toast('Supprimée'); go('colleague/' + e.colleague_id);
+  };
+  document.getElementById('share').onclick = async () => {
+    const txt = [`Double écoute – ${e.colleague_name} – ${fmtDate(e.eval_date)}`, `Note globale : ${e.global_score != null ? e.global_score.toFixed(1) + '/20 (' + lv.label + ')' : '—'}`, '',
+      ...e.scores.map((s) => `• ${s.label} : ${s.score != null ? s.score + '/5' : 'N/A'}${s.comment ? ' – ' + s.comment : ''}`),
+      e.strengths ? `\nPoints forts :\n${e.strengths}` : '', e.improvements ? `\nAxes d'amélioration :\n${e.improvements}` : '',
+      e.actions.length ? `\nActions :\n${e.actions.map((a) => `• ${a.description}${a.due_date ? ' (avant le ' + fmtDate(a.due_date) + ')' : ''}`).join('\n')}` : '',
+      e.next_review ? `\nProchaine écoute : ${fmtDate(e.next_review)}` : ''].filter((x) => x !== '').join('\n');
+    if (navigator.share) { try { await navigator.share({title: 'Double écoute', text: txt}); } catch {} }
+    else { await navigator.clipboard.writeText(txt); toast('Résumé copié'); }
+  };
+}
+
+// ---------- Actions ----------
+function actionList(acts, showName) {
+  return `<div class="list">${acts.map((a) => {
+    const late = a.status !== 'fait' && a.due_date && a.due_date < today();
+    return `<div class="item" style="cursor:default">
+      <div class="main"><b style="white-space:normal">${esc(a.description)}</b>
+      <small>${showName ? esc(a.colleague_name) + ' · ' : ''}${a.due_date ? 'avant le ' + fmtDate(a.due_date) : 'sans échéance'}${late ? ' · <span style="color:var(--r)">en retard</span>' : ''}</small></div>
+      <button class="tag ${a.status}" data-act="${a.id}" data-st="${a.status}" style="border:0;cursor:pointer;padding:6px 10px">${STATUS[a.status]}</button></div>`;
+  }).join('')}</div>`;
+}
+function bindActionToggles() {
+  document.querySelectorAll('[data-act]').forEach((b) => b.onclick = async (ev) => {
+    ev.stopPropagation();
+    const order = ['a_faire', 'en_cours', 'fait'];
+    const next = order[(order.indexOf(b.dataset.st) + 1) % 3];
+    await api('/actions/' + b.dataset.act, {method:'PATCH', body:{status: next}});
+    b.dataset.st = next; b.className = 'tag ' + next; b.textContent = STATUS[next];
+  });
+}
+
+let actFilter = 'open';
+async function viewActions() {
+  setHeader('Actions mises en place');
+  const acts = await api('/actions');
+  const filters = {open:'En cours / à faire', late:'En retard', fait:'Faites', all:'Toutes'};
+  const list = acts.filter((a) => actFilter === 'all' ? true : actFilter === 'fait' ? a.status === 'fait' : actFilter === 'late' ? (a.status !== 'fait' && a.due_date && a.due_date < today()) : a.status !== 'fait');
+  $app.innerHTML = `<div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${k === actFilter ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="card">${list.length ? actionList(list, true) : '<div class="empty">Aucune action ici.</div>'}
+    <p class="muted" style="font-size:12px;margin-bottom:0">Touchez le statut pour le faire avancer : À faire → En cours → Fait.</p></div>`;
+  document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { actFilter = b.dataset.f; viewActions(); });
+  bindActionToggles();
+}
+
+// ---------- Réglages ----------
+async function viewSettings() {
+  setHeader('Réglages');
+  const [criteria, session] = await Promise.all([api('/criteria'), api('/session')]);
+  let list = criteria.filter((c) => c.active).map((c) => ({...c}));
+  $app.innerHTML = `
+    <div class="card"><h2>Grille de critères</h2>
+      <p class="muted" style="margin-top:-6px;font-size:13px">Chaque critère est noté de 1 à 5. Le coefficient donne plus de poids à un critère dans la note /20. Les écoutes déjà faites gardent leur grille d'origine.</p>
+      <div id="clist"></div>
+      <button class="btn ghost block" id="cadd">＋ Ajouter un critère</button>
+      <button class="btn accent block" id="csave" style="margin-top:10px">Enregistrer la grille</button></div>
+    <div class="card"><h2>Barème de la note globale</h2>
+      <div class="list">
+        <div class="item" style="cursor:default"><div class="main">16 à 20</div><span class="score s-g">Excellent</span></div>
+        <div class="item" style="cursor:default"><div class="main">13 à 15,9</div><span class="score s-y">Bon</span></div>
+        <div class="item" style="cursor:default"><div class="main">10 à 12,9</div><span class="score s-o">À consolider</span></div>
+        <div class="item" style="cursor:default"><div class="main">moins de 10</div><span class="score s-r">Prioritaire</span></div></div>
+      <p class="muted" style="font-size:13px;margin-bottom:0">Note /20 = moyenne pondérée des critères notés (/5) × 4. Les critères « N/A » ne comptent pas.</p></div>
+    <div class="card"><h2>Données</h2>
+      <a class="btn ghost block" href="/api/export.csv">⬇️ Exporter toutes les écoutes (Excel / CSV)</a>
+      ${session.protected ? '<button class="btn danger block" id="logout" style="margin-top:10px">Se déconnecter</button>' : ''}</div>`;
+  const render = () => {
+    document.getElementById('clist').innerHTML = list.map((c, i) => `
+      <div class="crit"><div class="row"><input data-k="label" data-i="${i}" value="${esc(c.label)}" placeholder="Nom du critère">
+        <input data-k="weight" data-i="${i}" type="number" min="0.5" max="5" step="0.5" value="${c.weight}" style="flex:0 0 76px" title="Coefficient"></div>
+        <textarea data-k="description" data-i="${i}" class="note" placeholder="Ce qu'on attend (aide à la notation)">${esc(c.description || '')}</textarea>
+        <div class="actions-bar"><button class="btn ghost small" data-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn ghost small" data-down="${i}" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="btn danger small" data-rm="${i}">Retirer</button></div></div>`).join('');
+    document.querySelectorAll('#clist [data-k]').forEach((el) => el.oninput = () => { list[Number(el.dataset.i)][el.dataset.k] = el.dataset.k === 'weight' ? Number(el.value) : el.value; });
+    document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { list.splice(Number(b.dataset.rm), 1); render(); });
+    document.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = Number(b.dataset.up); [list[i - 1], list[i]] = [list[i], list[i - 1]]; render(); });
+    document.querySelectorAll('[data-down]').forEach((b) => b.onclick = () => { const i = Number(b.dataset.down); [list[i + 1], list[i]] = [list[i], list[i + 1]]; render(); });
+  };
+  render();
+  document.getElementById('cadd').onclick = () => { list.push({label:'', description:'', weight:1}); render(); };
+  document.getElementById('csave').onclick = async () => {
+    if (!list.some((c) => c.label.trim())) { toast('Gardez au moins un critère'); return; }
+    list = (await api('/criteria', {method:'PUT', body:list})).map((c) => ({...c}));
+    render(); toast('Grille enregistrée');
+  };
+  const lo = document.getElementById('logout');
+  if (lo) lo.onclick = async () => { await fetch('/api/logout', {method:'POST'}); renderLogin(); };
+}
+
+async function start() {
+  const s = await fetch('/api/session').then((r) => r.json()).catch(() => ({authed:false}));
+  if (!s.authed) return renderLogin();
+  $nav.hidden = false;
+  route();
+}
+start();
+})();
+</script>
+</body>
+</html>
