@@ -377,6 +377,39 @@ app.get('/api/stats', wrap(async (req, res) => {
   res.json({ ...totals.rows[0], actions: acts.rows[0], criteria: crit.rows, reviews: reviews.rows });
 }));
 
+// ---------- Synthèse hebdomadaire ----------
+function mondayOf(dateStr) {
+  const d = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? new Date(dateStr + 'T12:00:00Z') : new Date();
+  const day = (d.getUTCDay() + 6) % 7; // lundi = 0
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+app.get('/api/weekly', wrap(async (req, res) => {
+  const start = mondayOf(req.query.start);
+  const end = addDays(start, 6);
+  const prevStart = addDays(start, -7);
+  const { rows: evals } = await pool.query(`${EVAL_SELECT} WHERE e.eval_date BETWEEN $1 AND $2 ORDER BY c.name, e.eval_date`, [start, end]);
+  const acts = await actionsFor(evals.map((e) => e.id));
+  evals.forEach((e) => { e.actions = acts[e.id] || []; });
+  const { rows: prev } = await pool.query(`SELECT colleague_id, ROUND(AVG(global_score)::numeric,1)::float AS avg, COUNT(*)::int AS n
+    FROM evaluations WHERE eval_date BETWEEN $1 AND $2 GROUP BY colleague_id`, [prevStart, addDays(start, -1)]);
+  const prevAll = await pool.query(`SELECT ROUND(AVG(global_score)::numeric,1)::float AS avg, COUNT(*)::int AS n FROM evaluations WHERE eval_date BETWEEN $1 AND $2`, [prevStart, addDays(start, -1)]);
+  const { rows: actionsStatus } = await pool.query(`SELECT
+      COUNT(*) FILTER (WHERE status<>'fait')::int AS open,
+      COUNT(*) FILTER (WHERE status<>'fait' AND due_date < CURRENT_DATE)::int AS late,
+      COUNT(*) FILTER (WHERE status='fait')::int AS done FROM actions`);
+  const { rows: openActions } = await pool.query(`SELECT a.description, c.name AS colleague_name, to_char(a.due_date,'YYYY-MM-DD') AS due_date, a.status
+    FROM actions a JOIN colleagues c ON c.id = a.colleague_id WHERE a.status <> 'fait' ORDER BY a.due_date NULLS LAST, a.id LIMIT 50`);
+  const { rows: upcoming } = await pool.query(`SELECT c.name AS colleague_name, to_char(e.next_review,'YYYY-MM-DD') AS next_review
+    FROM evaluations e JOIN colleagues c ON c.id = e.colleague_id
+    WHERE e.next_review BETWEEN $1 AND $2
+      AND NOT EXISTS (SELECT 1 FROM evaluations e2 WHERE e2.colleague_id = e.colleague_id AND e2.eval_date > e.eval_date)
+    ORDER BY e.next_review`, [addDays(start, 7), addDays(start, 13)]);
+  res.json({ start, end, evaluations: evals, previous: prev, previousTeam: prevAll.rows[0], actions: actionsStatus[0], openActions, upcoming });
+}));
+
 app.get('/api/export.csv', wrap(async (req, res) => {
   const { rows } = await pool.query(`${EVAL_SELECT} ORDER BY e.eval_date DESC, e.id DESC`);
   const labels = [];
