@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161c">
-<title>Double écoute · Notation</title>
+<title>Double écoute · Notation (local)</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
 <style>
 :root{
@@ -95,6 +95,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .login h2{font-size:20px}
 svg.chart{width:100%;height:150px;display:block}
 .actions-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media(min-width:900px){
+  body{padding-bottom:0;padding-left:220px;font-size:15.5px}
+  nav{top:0;bottom:0;right:auto;width:220px;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:76px 12px 12px;gap:4px;background:#fff}
+  nav button{flex:0;flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:11px 14px;border-radius:10px;color:var(--ink)}
+  nav button span{font-size:18px;width:22px;text-align:center}
+  nav button.on{background:var(--accent-soft)}
+  nav button.new{order:-1;background:var(--accent);color:#fff;margin-bottom:10px;font-weight:600}
+  nav button.new span{background:none;box-shadow:none;width:auto;height:auto;margin:0}
+  nav button.new.on{background:var(--accent);color:#fff}
+  header{padding-left:24px}
+  main{max-width:1000px;padding:24px}
+  .live{top:64px}
+  .toast{bottom:30px}
+}
 @media print{header,nav,.no-print{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid var(--line)}}
 </style>
 </head>
@@ -104,7 +118,7 @@ svg.chart{width:100%;height:150px;display:block}
 <nav id="nav" hidden>
   <button data-go="home"><span>📊</span>Tableau</button>
   <button data-go="colleagues"><span>👥</span>Collègues</button>
-  <button data-go="new" class="new"><span>＋</span>Écoute</button>
+  <button data-go="new" class="new"><span>＋</span>Nouvelle écoute</button>
   <button data-go="actions"><span>✅</span>Actions</button>
   <button data-go="synthese"><span>📧</span>Synthèse</button>
   <button data-go="settings"><span>⚙️</span>Réglages</button>
@@ -141,17 +155,251 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+// ================== Stockage local (navigateur du PC) ==================
+const DB_KEY = 'de_db_v1';
+const DEFAULT_CRITERIA = [
+  ['Accueil & présentation', "Salutation, présentation de soi et de Sector Alarm, ton souriant, vérification de l'identité du client."],
+  ['Découverte du besoin', 'Questions ouvertes, reformulation, compréhension de la situation (déménagement, logement, habitudes).'],
+  ['Écoute active', 'Laisse parler le client, ne coupe pas, rebondit sur ce qui est dit.'],
+  ['Argumentation & valeur', 'Présente la solution en lien avec les besoins exprimés, met en avant les bénéfices plutôt que les caractéristiques.'],
+  ['Traitement des objections', "Accueille l'objection, questionne, répond avec des arguments adaptés sans se braquer."],
+  ['Conclusion & engagement', "Propose clairement la suite (RDV, transfert, validation), obtient l'accord du client."],
+  ['Respect du process', 'Étapes obligatoires, informations légales, saisie CRM / case correctement complétée.'],
+  ['Posture & ton', 'Courtoisie, assurance, rythme, vocabulaire professionnel, gestion des silences.'],
+];
+function emptyDb() {
+  return {version: 1, seq: {colleagues: 0, criteria: DEFAULT_CRITERIA.length, evaluations: 0, actions: 0},
+    colleagues: [], evaluations: [], actions: [],
+    criteria: DEFAULT_CRITERIA.map((c, i) => ({id: i + 1, label: c[0], description: c[1], weight: 1, position: i, active: true})),
+    lastBackup: null};
+}
+let DB;
+try { DB = JSON.parse(localStorage.getItem(DB_KEY)) || emptyDb(); } catch { DB = emptyDb(); }
+const nextId = (t) => (DB.seq[t] = (DB.seq[t] || 0) + 1);
+function persist() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) { toast('Impossible d\'enregistrer : stockage du navigateur plein ou bloqué'); }
+  autoSave();
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// --- Sauvegarde automatique dans un fichier du PC (Chrome / Edge) ---
+const FS_OK = 'showSaveFilePicker' in window;
+let fileHandle = null, fileState = 'none'; // none | ok | needs-permission | error
+function idb() {
+  return new Promise((res, rej) => { const r = indexedDB.open('de_files', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+async function idbSet(v) { const db = await idb(); return new Promise((res) => { const tx = db.transaction('h', 'readwrite'); v ? tx.objectStore('h').put(v, 'backup') : tx.objectStore('h').delete('backup'); tx.oncomplete = res; }); }
+async function idbGet() { const db = await idb(); return new Promise((res) => { const r = db.transaction('h').objectStore('h').get('backup'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
+async function initFileBackup() {
+  if (!FS_OK) return;
+  try {
+    fileHandle = await idbGet();
+    if (!fileHandle) return;
+    const p = await fileHandle.queryPermission({mode: 'readwrite'});
+    fileState = p === 'granted' ? 'ok' : 'needs-permission';
+  } catch { fileState = 'error'; }
+}
+let saveTimer = null;
+function autoSave() {
+  if (!fileHandle || fileState !== 'ok') return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const w = await fileHandle.createWritable();
+      DB.lastBackup = new Date().toISOString();
+      localStorage.setItem(DB_KEY, JSON.stringify(DB));
+      await w.write(JSON.stringify(DB, null, 1)); await w.close();
+    } catch { fileState = 'needs-permission'; }
+  }, 400);
+}
+async function linkBackupFile() {
+  fileHandle = await window.showSaveFilePicker({suggestedName: 'double-ecoute-sauvegarde.json', types: [{description: 'Sauvegarde double écoute', accept: {'application/json': ['.json']}}]});
+  await idbSet(fileHandle); fileState = 'ok'; autoSave(); toast('Sauvegarde automatique activée');
+}
+async function reconnectBackup() {
+  if (!fileHandle) return;
+  const p = await fileHandle.requestPermission({mode: 'readwrite'});
+  fileState = p === 'granted' ? 'ok' : 'needs-permission';
+  if (fileState === 'ok') { autoSave(); toast('Sauvegarde automatique reconnectée'); }
+}
+async function unlinkBackup() { fileHandle = null; fileState = 'none'; await idbSet(null); }
+function downloadFile(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function downloadBackup() {
+  DB.lastBackup = new Date().toISOString(); localStorage.setItem(DB_KEY, JSON.stringify(DB));
+  downloadFile(`double-ecoute-sauvegarde-${today()}.json`, JSON.stringify(DB, null, 1), 'application/json');
+}
+async function restoreFromFile(file) {
+  const data = JSON.parse(await file.text());
+  if (!data || !Array.isArray(data.colleagues) || !Array.isArray(data.evaluations) || !Array.isArray(data.criteria)) throw new Error('Fichier non reconnu');
+  data.actions = data.actions || []; data.seq = data.seq || {};
+  for (const t of ['colleagues', 'criteria', 'evaluations', 'actions']) data.seq[t] = Math.max(data.seq[t] || 0, ...data[t].map((x) => x.id), 0);
+  DB = data; persist();
+}
+const daysSinceBackup = () => DB.lastBackup ? Math.floor((Date.now() - new Date(DB.lastBackup)) / 864e5) : null;
+
+// --- Logique métier (même calcul que la version serveur) ---
+function computeGlobal(scores) {
+  let sum = 0, w = 0;
+  for (const s of scores) { const v = Number(s.score); if (!Number.isFinite(v) || v < 1 || v > 5 || s.score === null) continue; const k = Number(s.weight) > 0 ? Number(s.weight) : 1; sum += v * k; w += k; }
+  return w ? Math.round((sum / w / 5) * 200) / 10 : null;
+}
+const STATUSES = ['a_faire', 'en_cours', 'fait'];
+const dOrNull = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const s = (v, max = 5000) => (v == null ? '' : String(v).slice(0, max));
+const round1 = (v) => Math.round(v * 10) / 10;
+const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const colName = (id) => (DB.colleagues.find((c) => c.id === id) || {}).name || '?';
+const evalDesc = (a, b) => (b.eval_date.localeCompare(a.eval_date)) || (b.id - a.id);
+const addD = (str, n) => { const d = new Date(str + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function mondayOf(str) { const d = str && /^\d{4}-\d{2}-\d{2}$/.test(str) ? new Date(str + 'T12:00:00Z') : new Date(today() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+function fullEval(e) {
+  return {...e, colleague_name: colName(e.colleague_id), scores: JSON.parse(JSON.stringify(e.scores)),
+    actions: DB.actions.filter((a) => a.evaluation_id === e.id).sort((a, b) => a.id - b.id).map((a) => ({...a}))};
+}
+function latestNextReviews(from, to) {
+  return DB.evaluations.filter((e) => e.next_review && e.next_review >= from && e.next_review <= to
+    && !DB.evaluations.some((e2) => e2.colleague_id === e.colleague_id && e2.eval_date > e.eval_date))
+    .sort((a, b) => a.next_review.localeCompare(b.next_review)).map((e) => ({id: e.id, colleague_name: colName(e.colleague_id), next_review: e.next_review}));
+}
+function err(msg) { throw new Error(msg); }
+
+function localApi(path, method, body) {
+  const [p, qs] = path.split('?');
+  const q = new URLSearchParams(qs || '');
+  const parts = p.split('/').filter(Boolean);
+  const [res, idStr] = parts; const id = Number(idStr);
+  const t = today();
+
+  if (res === 'session') return {authed: true, protected: false};
+
+  if (res === 'colleagues') {
+    if (method === 'GET') {
+      return DB.colleagues.map((c) => {
+        const ev = DB.evaluations.filter((e) => e.colleague_id === c.id).sort(evalDesc);
+        const sc = ev.map((e) => e.global_score).filter((v) => v != null);
+        return {...c, eval_count: ev.length, avg_score: sc.length ? round1(avg(sc)) : null, last_eval: ev[0] ? ev[0].eval_date : null,
+          last_score: ev[0] ? ev[0].global_score : null, prev_score: ev[1] ? ev[1].global_score : null,
+          open_actions: DB.actions.filter((a) => a.colleague_id === c.id && a.status !== 'fait').length};
+      }).sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'fr'));
+    }
+    if (method === 'POST' || method === 'PUT') {
+      const name = s(body.name, 120).trim(); if (!name) err('Nom obligatoire');
+      if (method === 'POST') { const c = {id: nextId('colleagues'), name, team: s(body.team, 120).trim(), active: true, created_at: new Date().toISOString()}; DB.colleagues.push(c); persist(); return c; }
+      const c = DB.colleagues.find((x) => x.id === id); if (!c) err('Introuvable');
+      Object.assign(c, {name, team: s(body.team, 120).trim(), active: body.active !== false}); persist(); return c;
+    }
+    if (method === 'DELETE') {
+      const evIds = DB.evaluations.filter((e) => e.colleague_id === id).map((e) => e.id);
+      DB.colleagues = DB.colleagues.filter((c) => c.id !== id);
+      DB.evaluations = DB.evaluations.filter((e) => e.colleague_id !== id);
+      DB.actions = DB.actions.filter((a) => a.colleague_id !== id && !evIds.includes(a.evaluation_id));
+      persist(); return {ok: true};
+    }
+  }
+
+  if (res === 'criteria') {
+    if (method === 'GET') return DB.criteria.slice().sort((a, b) => a.position - b.position || a.id - b.id).map((c) => ({...c}));
+    const keep = [];
+    (Array.isArray(body) ? body : []).forEach((c) => {
+      const label = s(c.label, 200).trim(); if (!label) return;
+      const weight = Number(c.weight) > 0 ? Number(c.weight) : 1;
+      let row = c.id && DB.criteria.find((x) => x.id === Number(c.id));
+      if (!row) { row = {id: nextId('criteria')}; DB.criteria.push(row); }
+      Object.assign(row, {label, description: s(c.description, 1000), weight, position: keep.length, active: true});
+      keep.push(row.id);
+    });
+    DB.criteria.forEach((c) => { if (!keep.includes(c.id)) c.active = false; });
+    persist();
+    return DB.criteria.filter((c) => c.active).sort((a, b) => a.position - b.position).map((c) => ({...c}));
+  }
+
+  if (res === 'evaluations') {
+    if (method === 'GET' && idStr) { const e = DB.evaluations.find((x) => x.id === id); if (!e) err('Introuvable'); return fullEval(e); }
+    if (method === 'GET') {
+      const cid = Number(q.get('colleague_id'));
+      return DB.evaluations.filter((e) => !cid || e.colleague_id === cid).sort(evalDesc).slice(0, 500).map(fullEval);
+    }
+    if (method === 'DELETE') { DB.evaluations = DB.evaluations.filter((e) => e.id !== id); DB.actions = DB.actions.filter((a) => a.evaluation_id !== id); persist(); return {ok: true}; }
+    const b = body || {};
+    const colleague_id = Number(b.colleague_id); if (!colleague_id) err('Choisissez un collègue');
+    const scores = (Array.isArray(b.scores) ? b.scores : []).map((x) => ({criterion_id: Number(x.criterion_id) || null, label: s(x.label, 200), weight: Number(x.weight) > 0 ? Number(x.weight) : 1,
+      score: x.score === null || x.score === '' || x.score === undefined ? null : Math.min(5, Math.max(1, Math.round(Number(x.score)))), comment: s(x.comment, 2000)}));
+    let e = method === 'PUT' ? DB.evaluations.find((x) => x.id === id) : null;
+    if (method === 'PUT' && !e) err('Introuvable');
+    if (!e) { e = {id: nextId('evaluations'), created_at: new Date().toISOString()}; DB.evaluations.push(e); }
+    Object.assign(e, {colleague_id, evaluator: s(b.evaluator, 120), eval_date: dOrNull(b.eval_date) || t, call_type: s(b.call_type, 120), call_ref: s(b.call_ref, 120),
+      scores, global_score: computeGlobal(scores), strengths: s(b.strengths), improvements: s(b.improvements), comment: s(b.comment), next_review: dOrNull(b.next_review)});
+    const keep = [];
+    (Array.isArray(b.actions) ? b.actions : []).forEach((a) => {
+      const description = s(a.description, 1000).trim(); if (!description) return;
+      let row = a.id && DB.actions.find((x) => x.id === Number(a.id) && x.evaluation_id === e.id);
+      if (!row) { row = {id: nextId('actions'), evaluation_id: e.id, created_at: new Date().toISOString()}; DB.actions.push(row); }
+      Object.assign(row, {colleague_id, description, due_date: dOrNull(a.due_date), status: STATUSES.includes(a.status) ? a.status : 'a_faire'});
+      keep.push(row.id);
+    });
+    DB.actions = DB.actions.filter((a) => a.evaluation_id !== e.id || keep.includes(a.id));
+    persist();
+    return fullEval(e);
+  }
+
+  if (res === 'actions') {
+    if (method === 'PATCH') {
+      if (!STATUSES.includes(body.status)) err('Statut invalide');
+      const a = DB.actions.find((x) => x.id === id); if (a) { a.status = body.status; persist(); }
+      return a ? {id: a.id, status: a.status} : null;
+    }
+    return DB.actions.map((a) => ({...a, colleague_name: colName(a.colleague_id), eval_date: (DB.evaluations.find((e) => e.id === a.evaluation_id) || {}).eval_date}))
+      .sort((a, b) => ((a.status === 'fait') - (b.status === 'fait')) || ((a.due_date || '9999').localeCompare(b.due_date || '9999')) || (b.id - a.id));
+  }
+
+  if (res === 'stats') {
+    const sc = DB.evaluations.map((e) => e.global_score).filter((v) => v != null);
+    const month = t.slice(0, 7);
+    const crit = {};
+    DB.evaluations.forEach((e) => e.scores.forEach((x) => { if (x.score != null) (crit[x.label] = crit[x.label] || []).push(x.score); }));
+    return {evals: DB.evaluations.length, avg: sc.length ? round1(avg(sc)) : null, this_month: DB.evaluations.filter((e) => e.eval_date.slice(0, 7) === month).length,
+      actions: {open: DB.actions.filter((a) => a.status !== 'fait').length, late: DB.actions.filter((a) => a.status !== 'fait' && a.due_date && a.due_date < t).length, done: DB.actions.filter((a) => a.status === 'fait').length},
+      criteria: Object.entries(crit).map(([label, a]) => ({label, avg: Math.round(avg(a) * 100) / 100, n: a.length})).sort((a, b) => a.avg - b.avg),
+      reviews: latestNextReviews('0000-01-01', addD(t, 14))};
+  }
+
+  if (res === 'weekly') {
+    const start = mondayOf(q.get('start')), end = addD(start, 6), ps = addD(start, -7), pe = addD(start, -1);
+    const evaluations = DB.evaluations.filter((e) => e.eval_date >= start && e.eval_date <= end).map(fullEval)
+      .sort((a, b) => a.colleague_name.localeCompare(b.colleague_name, 'fr') || a.eval_date.localeCompare(b.eval_date));
+    const prevEv = DB.evaluations.filter((e) => e.eval_date >= ps && e.eval_date <= pe && e.global_score != null);
+    const byC = {}; prevEv.forEach((e) => (byC[e.colleague_id] = byC[e.colleague_id] || []).push(e.global_score));
+    return {start, end, evaluations,
+      previous: Object.entries(byC).map(([cid, a]) => ({colleague_id: Number(cid), avg: round1(avg(a)), n: a.length})),
+      previousTeam: {avg: prevEv.length ? round1(avg(prevEv.map((e) => e.global_score))) : null, n: prevEv.length},
+      actions: localApi('/stats', 'GET').actions,
+      openActions: DB.actions.filter((a) => a.status !== 'fait').map((a) => ({...a, colleague_name: colName(a.colleague_id)})),
+      upcoming: latestNextReviews(addD(start, 7), addD(start, 13))};
+  }
+  err('Introuvable');
+}
+
 async function api(path, opts = {}) {
-  const res = await fetch('/api' + path, {
-    method: opts.method || 'GET',
-    headers: opts.body ? {'Content-Type':'application/json'} : {},
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-    credentials: 'same-origin',
+  return localApi(path, opts.method || 'GET', opts.body ? JSON.parse(JSON.stringify(opts.body)) : undefined);
+}
+
+function exportCsv() {
+  const rows = DB.evaluations.slice().sort(evalDesc).map(fullEval);
+  const labels = [];
+  rows.forEach((r) => r.scores.forEach((x) => { if (!labels.includes(x.label)) labels.push(x.label); }));
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Date', 'Collègue', 'Évaluateur', "Type d'appel", 'Référence', 'Note /20', ...labels, 'Points forts', "Axes d'amélioration", 'Commentaire', 'Prochaine écoute'].map(q).join(';')];
+  rows.forEach((r) => {
+    const by = {}; r.scores.forEach((x) => { by[x.label] = x.score; });
+    lines.push([r.eval_date, r.colleague_name, r.evaluator, r.call_type, r.call_ref, r.global_score == null ? '' : String(r.global_score).replace('.', ','),
+      ...labels.map((l) => by[l] == null ? '' : by[l]), r.strengths, r.improvements, r.comment, r.next_review].map(q).join(';'));
   });
-  if (res.status === 401 && path !== '/login') { renderLogin(); throw new Error('auth'); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Erreur');
-  return data;
+  downloadFile(`double-ecoute-${today()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
 
 function setHeader(title, backTo) {
@@ -184,31 +432,23 @@ async function route() {
   }
 }
 
-// ---------- Login ----------
-function renderLogin() {
-  $nav.hidden = true;
-  setHeader('Double écoute');
-  $app.innerHTML = `<div class="login"><div class="card">
-    <h2>🎧 Double écoute</h2><p class="muted">Espace privé de notation. Entrez le mot de passe de l'équipe.</p>
-    <form id="lf"><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
-    <p id="lerr" style="color:var(--r);min-height:1.2em;margin:8px 0"></p>
-    <button class="btn accent block">Se connecter</button></form></div></div>`;
-  document.getElementById('lf').onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await api('/login', {method:'POST', body:{password: document.getElementById('pw').value}});
-      start();
-    } catch (err) { document.getElementById('lerr').textContent = err.message; }
-  };
-}
-
 // ---------- Tableau de bord ----------
+function backupBanner() {
+  if (!DB.evaluations.length && !DB.colleagues.length) return '';
+  if (fileState === 'ok') return '';
+  const d = daysSinceBackup();
+  if (fileState === 'needs-permission') return `<div class="card" style="border:2px solid var(--y)"><b>💾 Sauvegarde automatique en pause</b><p class="muted" style="margin:4px 0 10px;font-size:13px">Le navigateur demande ton accord à chaque ouverture.</p><button class="btn accent small" onclick="window.__reconnect()">Réactiver</button></div>`;
+  if (d !== null && d < 7) return '';
+  return `<div class="card" style="border:2px solid var(--o)"><b>💾 ${d === null ? 'Aucune sauvegarde pour le moment' : 'Dernière sauvegarde il y a ' + d + ' jours'}</b><p class="muted" style="margin:4px 0 10px;font-size:13px">Tes écoutes ne sont que dans ce navigateur. Active la sauvegarde automatique pour ne rien perdre.</p><button class="btn accent small" onclick="location.hash='settings'">Configurer la sauvegarde</button></div>`;
+}
+window.__reconnect = async () => { try { await reconnectBackup(); } catch {} route(); };
 async function viewHome() {
   setHeader('Tableau de bord');
   const [stats, cols, evals] = await Promise.all([api('/stats'), api('/colleagues'), api('/evaluations')]);
   const active = cols.filter((c) => c.active);
   const ranked = [...active].filter((c) => c.avg_score != null).sort((a, b) => b.avg_score - a.avg_score);
   $app.innerHTML = `
+    ${backupBanner()}
     <button class="btn ghost block" style="margin-bottom:14px" onclick="location.hash='synthese'">📧 Synthèse de la semaine pour mon manager</button>
     <div class="grid" style="margin-bottom:14px">
       <div class="kpi"><b>${stats.evals}</b><small>écoutes notées</small></div>
@@ -613,9 +853,17 @@ async function viewWeekly(start) {
 // ---------- Réglages ----------
 async function viewSettings() {
   setHeader('Réglages');
-  const [criteria, session] = await Promise.all([api('/criteria'), api('/session')]);
+  const criteria = await api('/criteria');
   let list = criteria.filter((c) => c.active).map((c) => ({...c}));
   $app.innerHTML = `
+    <div class="card"><h2>💾 Sauvegarde de tes données</h2>
+      <p class="muted" style="margin-top:-6px;font-size:13px">Les écoutes sont enregistrées dans ce navigateur, sur ce PC uniquement. Rien n'est envoyé sur Internet.
+      Garde une sauvegarde en fichier pour ne jamais rien perdre (nettoyage du navigateur, changement de PC…).</p>
+      <div id="bk"></div>
+      <button class="btn ghost block" id="dl" style="margin-top:10px">⬇️ Télécharger une sauvegarde maintenant</button>
+      <button class="btn ghost block" id="rs" style="margin-top:10px">⬆️ Restaurer depuis un fichier de sauvegarde</button>
+      <input type="file" id="rsf" accept=".json,application/json" hidden>
+      <button class="btn ghost block" id="csv" style="margin-top:10px">📊 Exporter les écoutes pour Excel (CSV)</button></div>
     <div class="card"><h2>Grille de critères</h2>
       <p class="muted" style="margin-top:-6px;font-size:13px">Chaque critère est noté de 1 à 5. Le coefficient donne plus de poids à un critère dans la note /20. Les écoutes déjà faites gardent leur grille d'origine.</p>
       <div id="clist"></div>
@@ -628,9 +876,7 @@ async function viewSettings() {
         <div class="item" style="cursor:default"><div class="main">10 à 12,9</div><span class="score s-o">À consolider</span></div>
         <div class="item" style="cursor:default"><div class="main">moins de 10</div><span class="score s-r">Prioritaire</span></div></div>
       <p class="muted" style="font-size:13px;margin-bottom:0">Note /20 = moyenne pondérée des critères notés (/5) × 4. Les critères « N/A » ne comptent pas.</p></div>
-    <div class="card"><h2>Données</h2>
-      <a class="btn ghost block" href="/api/export.csv">⬇️ Exporter toutes les écoutes (Excel / CSV)</a>
-      ${session.protected ? '<button class="btn danger block" id="logout" style="margin-top:10px">Se déconnecter</button>' : ''}</div>`;
+`;
   const render = () => {
     document.getElementById('clist').innerHTML = list.map((c, i) => `
       <div class="crit"><div class="row"><input data-k="label" data-i="${i}" value="${esc(c.label)}" placeholder="Nom du critère">
@@ -651,13 +897,31 @@ async function viewSettings() {
     list = (await api('/criteria', {method:'PUT', body:list})).map((c) => ({...c}));
     render(); toast('Grille enregistrée');
   };
-  const lo = document.getElementById('logout');
-  if (lo) lo.onclick = async () => { await fetch('/api/logout', {method:'POST'}); renderLogin(); };
+  const renderBk = () => {
+    const d = daysSinceBackup();
+    const box = document.getElementById('bk');
+    let h = `<p style="margin:0 0 10px">Dernière sauvegarde : <b>${DB.lastBackup ? (d === 0 ? "aujourd'hui" : 'il y a ' + d + ' jour' + (d > 1 ? 's' : '')) : 'jamais'}</b></p>`;
+    if (!FS_OK) h += '<p class="muted" style="font-size:13px">La sauvegarde automatique demande Chrome ou Edge. Ici, pense à télécharger une sauvegarde chaque semaine.</p>';
+    else if (fileState === 'ok') h += `<p style="color:var(--g);font-weight:600;margin:0 0 8px">✔ Sauvegarde automatique active (fichier « ${esc(fileHandle.name)} »)</p><button class="btn ghost small" id="unl">Désactiver</button>`;
+    else if (fileState === 'needs-permission') h += '<button class="btn accent block" id="rec">🔄 Réactiver la sauvegarde automatique</button>';
+    else h += '<button class="btn accent block" id="lnk">✨ Activer la sauvegarde automatique dans un fichier</button><p class="muted" style="font-size:12px;margin:6px 0 0">Choisis un dossier (ex. Documents ou OneDrive) : le fichier sera mis à jour à chaque modification.</p>';
+    box.innerHTML = h;
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = async () => { try { await fn(); } catch (e) { if (e.name !== 'AbortError') toast(e.message); } renderBk(); }; };
+    on('lnk', linkBackupFile); on('rec', reconnectBackup); on('unl', unlinkBackup);
+  };
+  renderBk();
+  document.getElementById('dl').onclick = () => { downloadBackup(); renderBk(); toast('Sauvegarde téléchargée'); };
+  document.getElementById('csv').onclick = exportCsv;
+  document.getElementById('rs').onclick = () => document.getElementById('rsf').click();
+  document.getElementById('rsf').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!confirm('Remplacer toutes les données actuelles par celles de ce fichier ?')) return;
+    try { await restoreFromFile(f); toast('Données restaurées'); go('home'); } catch (err) { toast('Restauration impossible : ' + err.message); }
+  };
 }
 
 async function start() {
-  const s = await fetch('/api/session').then((r) => r.json()).catch(() => ({authed:false}));
-  if (!s.authed) return renderLogin();
+  await initFileBackup();
   $nav.hidden = false;
   route();
 }
