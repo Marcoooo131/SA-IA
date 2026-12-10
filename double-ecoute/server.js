@@ -15,10 +15,17 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'false' ? false : (process.env.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false }),
-});
+// SSL pour les URL externes (hôte avec un point, ex. *.render.com) ; pas de SSL pour
+// l'URL interne Render (hôte « dpg-…-a ») ni pour localhost.
+function useSsl(url) {
+  if (process.env.DATABASE_SSL === 'false') return false;
+  if (process.env.DATABASE_SSL === 'true') return { rejectUnauthorized: false };
+  try {
+    const host = new URL(url).hostname;
+    return host.includes('.') && host !== '127.0.0.1' ? { rejectUnauthorized: false } : false;
+  } catch { return false; }
+}
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: useSsl(process.env.DATABASE_URL) });
 
 const DEFAULT_CRITERIA = [
   ['Accueil & présentation', "Salutation, présentation de soi et de Sector Alarm, ton souriant, vérification de l'identité du client."],
