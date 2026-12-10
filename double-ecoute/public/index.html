@@ -106,6 +106,7 @@ svg.chart{width:100%;height:150px;display:block}
   <button data-go="colleagues"><span>👥</span>Collègues</button>
   <button data-go="new" class="new"><span>＋</span>Écoute</button>
   <button data-go="actions"><span>✅</span>Actions</button>
+  <button data-go="synthese"><span>📧</span>Synthèse</button>
   <button data-go="settings"><span>⚙️</span>Réglages</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -176,6 +177,7 @@ async function route() {
     else if (view === 'eval') await viewEval(id);
     else if (view === 'actions') await viewActions();
     else if (view === 'settings') await viewSettings();
+    else if (view === 'synthese') await viewWeekly(id);
     else go('home');
   } catch (e) {
     if (e.message !== 'auth') $app.innerHTML = `<div class="card empty">Erreur : ${esc(e.message)}</div>`;
@@ -207,6 +209,7 @@ async function viewHome() {
   const active = cols.filter((c) => c.active);
   const ranked = [...active].filter((c) => c.avg_score != null).sort((a, b) => b.avg_score - a.avg_score);
   $app.innerHTML = `
+    <button class="btn ghost block" style="margin-bottom:14px" onclick="location.hash='synthese'">📧 Synthèse de la semaine pour mon manager</button>
     <div class="grid" style="margin-bottom:14px">
       <div class="kpi"><b>${stats.evals}</b><small>écoutes notées</small></div>
       <div class="kpi"><b>${stats.avg != null ? stats.avg.toFixed(1) : '—'}<span class="muted" style="font-size:14px">/20</span></b><small>moyenne équipe</small></div>
@@ -494,6 +497,117 @@ async function viewActions() {
     <p class="muted" style="font-size:12px;margin-bottom:0">Touchez le statut pour le faire avancer : À faire → En cours → Fait.</p></div>`;
   document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { actFilter = b.dataset.f; viewActions(); });
   bindActionToggles();
+}
+
+// ---------- Synthèse hebdomadaire ----------
+const shiftWeek = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + 7 * n); return d.toISOString().slice(0, 10); };
+const short = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {day:'numeric', month:'long'});
+const num = (v) => v == null ? '—' : v.toFixed(1).replace('.', ',');
+
+function buildWeekly(w) {
+  const evals = w.evaluations;
+  const prevBy = Object.fromEntries(w.previous.map((p) => [p.colleague_id, p]));
+  const byCol = {};
+  evals.forEach((e) => { (byCol[e.colleague_id] = byCol[e.colleague_id] || {name: e.colleague_name, id: e.colleague_id, list: []}).list.push(e); });
+  const people = Object.values(byCol).map((p) => {
+    const sc = p.list.map((e) => e.global_score).filter((v) => v != null);
+    const avg = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length * 10) / 10 : null;
+    const prev = prevBy[p.id] ? prevBy[p.id].avg : null;
+    return {...p, avg, prev, delta: avg != null && prev != null ? Math.round((avg - prev) * 10) / 10 : null};
+  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  const all = evals.map((e) => e.global_score).filter((v) => v != null);
+  const teamAvg = all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length * 10) / 10 : null;
+  const crit = {};
+  evals.forEach((e) => (e.scores || []).forEach((s) => { if (s.score != null) (crit[s.label] = crit[s.label] || []).push(s.score); }));
+  const critList = Object.entries(crit).map(([label, a]) => ({label, avg: a.reduce((x, y) => x + y, 0) / a.length})).sort((a, b) => b.avg - a.avg);
+  const newActions = evals.flatMap((e) => e.actions.map((a) => ({...a, colleague_name: e.colleague_name})));
+  const k = critList.length === 1 ? 1 : Math.min(2, Math.floor(critList.length / 2));
+  return {people, teamAvg, critList, strong: critList.slice(0, k), weak: critList.length > 1 ? critList.slice(critList.length - k).reverse() : [], newActions};
+}
+
+function weeklyText(w, b, author) {
+  const L = [];
+  const delta = (d) => d == null ? '' : d > 0 ? ` (▲ +${num(d)})` : d < 0 ? ` (▼ ${num(d)})` : ' (＝)';
+  L.push('Bonjour,', '', `Voici la synthèse des doubles écoutes de la semaine du ${short(w.start)} au ${short(w.end)}.`, '');
+  L.push('CHIFFRES CLÉS');
+  L.push(`• ${w.evaluations.length} écoute${w.evaluations.length > 1 ? 's' : ''} réalisée${w.evaluations.length > 1 ? 's' : ''} sur ${b.people.length} collègue${b.people.length > 1 ? 's' : ''}`);
+  L.push(`• Note moyenne de l'équipe : ${num(b.teamAvg)}/20${w.previousTeam && w.previousTeam.avg != null && b.teamAvg != null ? delta(Math.round((b.teamAvg - w.previousTeam.avg) * 10) / 10) + ' vs semaine précédente' : ''}`);
+  L.push(`• Actions en cours : ${w.actions.open}${w.actions.late ? ` dont ${w.actions.late} en retard` : ''} · ${w.actions.done} terminée${w.actions.done > 1 ? 's' : ''} au total`, '');
+  if (b.people.length) {
+    L.push('RÉSULTATS PAR COLLÈGUE');
+    b.people.forEach((p) => L.push(`• ${p.name} : ${num(p.avg)}/20 – ${level(p.avg).label} (${p.list.length} écoute${p.list.length > 1 ? 's' : ''})${delta(p.delta)}`));
+    L.push('');
+  }
+  if (b.strong.length) { L.push('POINTS FORTS DE L\'ÉQUIPE'); b.strong.forEach((c) => L.push(`• ${c.label} : ${num(c.avg)}/5`)); L.push(''); }
+  if (b.weak.length) { L.push('POINTS DE VIGILANCE'); b.weak.forEach((c) => L.push(`• ${c.label} : ${num(c.avg)}/5`)); L.push(''); }
+  const details = b.people.map((p) => {
+    const imp = p.list.map((e) => e.improvements).filter(Boolean).join(' / ');
+    const str = p.list.map((e) => e.strengths).filter(Boolean).join(' / ');
+    if (!imp && !str) return null;
+    return `${p.name}\n${str ? '  + ' + str.replace(/\n+/g, ' ') + '\n' : ''}${imp ? '  → ' + imp.replace(/\n+/g, ' ') : ''}`.trimEnd();
+  }).filter(Boolean);
+  if (details.length) { L.push('DÉTAIL (+ points forts / → axes d\'amélioration)'); details.forEach((d) => L.push(d)); L.push(''); }
+  if (b.newActions.length) {
+    L.push('ACTIONS MISES EN PLACE CETTE SEMAINE');
+    b.newActions.forEach((a) => L.push(`• ${a.colleague_name} : ${a.description}${a.due_date ? ` (échéance ${short(a.due_date)})` : ''} – ${STATUS[a.status]}`));
+    L.push('');
+  }
+  const late = w.openActions.filter((a) => a.due_date && a.due_date < today());
+  if (late.length) { L.push('ACTIONS EN RETARD'); late.forEach((a) => L.push(`• ${a.colleague_name} : ${a.description} (prévue le ${short(a.due_date)})`)); L.push(''); }
+  if (w.upcoming.length) { L.push('PROCHAINES ÉCOUTES PRÉVUES'); w.upcoming.forEach((u) => L.push(`• ${u.colleague_name} : ${short(u.next_review)}`)); L.push(''); }
+  L.push('Bonne journée,', author || '');
+  return L.join('\n').trim();
+}
+
+async function viewWeekly(start) {
+  setHeader('Synthèse hebdomadaire');
+  const w = await api('/weekly' + (start ? '?start=' + start : ''));
+  const b = buildWeekly(w);
+  const author = localStorageGet('evaluator');
+  const lv = level(b.teamAvg);
+  const prevAvg = w.previousTeam && w.previousTeam.avg;
+  const d = b.teamAvg != null && prevAvg != null ? Math.round((b.teamAvg - prevAvg) * 10) / 10 : null;
+  const late = w.openActions.filter((a) => a.due_date && a.due_date < today());
+  $app.innerHTML = `
+    <div class="card no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <button class="btn ghost small" onclick="location.hash='synthese/${shiftWeek(w.start, -1)}'">‹</button>
+      <b style="text-align:center">Semaine du ${short(w.start)}<br><small class="muted">au ${short(w.end)}</small></b>
+      <button class="btn ghost small" onclick="location.hash='synthese/${shiftWeek(w.start, 1)}'">›</button></div>
+    <div class="grid" style="margin-bottom:14px">
+      <div class="kpi"><b>${w.evaluations.length}</b><small>écoutes</small></div>
+      <div class="kpi"><b>${num(b.teamAvg)}<span class="muted" style="font-size:14px">/20</span></b><small>${b.teamAvg != null ? lv.label : 'moyenne'}${d != null ? ` · ${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '＝ '}${d ? num(d) : ''}` : ''}</small></div>
+      <div class="kpi"><b>${b.newActions.length}</b><small>actions lancées</small></div>
+      <div class="kpi"><b>${w.actions.open}</b><small>actions ouvertes${w.actions.late ? ` · <span style="color:var(--r)">${w.actions.late} en retard</span>` : ''}</small></div></div>
+    ${!w.evaluations.length ? '<div class="card empty">Aucune écoute cette semaine.</div>' : `
+    <div class="card"><h2>Par collègue</h2><div class="list">${b.people.map((p) => `
+      <div class="item" onclick="location.hash='colleague/${p.id}'"><div class="avatar">${esc(initials(p.name))}</div>
+      <div class="main"><b>${esc(p.name)}</b><small>${p.list.length} écoute${p.list.length > 1 ? 's' : ''}${p.delta != null ? ` · ${p.delta > 0 ? '▲ +' : p.delta < 0 ? '▼ ' : '＝ '}${p.delta ? num(p.delta) : ''} vs sem. préc.` : ''}</small></div>${badge(p.avg)}</div>`).join('')}</div></div>
+    <div class="card"><h2>Critères de la semaine (moyenne /5)</h2><div class="bars">${b.critList.map((c) => `
+      <div class="b"><div><span>${esc(c.label)}</span><b>${c.avg.toFixed(1)}</b></div><div class="bar"><i style="width:${c.avg / 5 * 100}%;background:${barColor(c.avg)}"></i></div></div>`).join('')}</div></div>`}
+    ${b.newActions.length || late.length ? `<div class="card"><h2>Actions</h2>${b.newActions.length ? '<p class="muted" style="margin:0">Lancées cette semaine</p>' + actionList(b.newActions, true) : ''}
+      ${late.length ? '<p style="margin:10px 0 0;color:var(--r);font-weight:600">En retard</p>' + actionList(late, true) : ''}</div>` : ''}
+    <div class="card no-print"><h2>📧 Envoyer à mon manager</h2>
+      <label for="mgr">E-mail du manager</label><input id="mgr" type="email" inputmode="email" placeholder="prenom.nom@sectoralarm.fr" value="${esc(localStorageGet('manager'))}">
+      <label for="who">Signé par</label><input id="who" value="${esc(author)}" placeholder="Ton prénom">
+      <label for="txt">Message (modifiable avant envoi)</label><textarea id="txt" style="min-height:260px;font-size:13px"></textarea>
+      <button class="btn accent block" id="mail" style="margin-top:12px;padding:14px">📧 Ouvrir dans ma messagerie</button>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="copy">📋 Copier</button><button class="btn ghost" id="share">📤 Partager</button><button class="btn ghost" onclick="window.print()">🖨️ PDF</button></div></div>`;
+  bindActionToggles();
+  const txt = document.getElementById('txt');
+  const who = document.getElementById('who');
+  txt.value = weeklyText(w, b, author);
+  who.oninput = () => { localStorageSet('evaluator', who.value); txt.value = weeklyText(w, b, who.value); };
+  const subject = `Synthèse doubles écoutes – semaine du ${short(w.start)} au ${short(w.end)}`;
+  document.getElementById('mail').onclick = () => {
+    const to = document.getElementById('mgr').value.trim();
+    localStorageSet('manager', to);
+    location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(txt.value)}`;
+  };
+  document.getElementById('copy').onclick = async () => { await navigator.clipboard.writeText(subject + '\n\n' + txt.value); toast('Synthèse copiée'); };
+  document.getElementById('share').onclick = async () => {
+    if (navigator.share) { try { await navigator.share({title: subject, text: txt.value}); } catch {} }
+    else { await navigator.clipboard.writeText(txt.value); toast('Synthèse copiée'); }
+  };
 }
 
 // ---------- Réglages ----------

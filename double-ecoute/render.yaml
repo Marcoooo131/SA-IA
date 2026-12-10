@@ -12,6 +12,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
+    branch: main
     rootDir: double-ecoute
     buildCommand: npm ci
     startCommand: npm start
