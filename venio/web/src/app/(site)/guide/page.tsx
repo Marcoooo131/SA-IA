@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import { Code, GuideChapters, GuideToc, Key, type GuideChapter } from "@/components/site/Guide";
+import { PageHero } from "@/components/site/SiteChrome";
+
+export const metadata: Metadata = {
+  title: "Guide complet pas à pas",
+  description: "Le guide illustré de Veanio : chaque écran, chaque bouton, de la création du compte au premier rendez-vous, aux avis et aux acomptes.",
+};
+
+const CHAPTERS: GuideChapter[] = [
+  { id: "compte", title: "Créer votre compte", intro: "Deux minutes, sans carte bancaire. L'essai gratuit dure 14 jours.", steps: [
+    { title: "Choisissez votre métier", img: "c01-metier", text: <><p>Allez sur <strong>veanio.fr</strong> puis touchez <Key>Essai gratuit</Key> en haut à droite.</p><p>Touchez la carte qui correspond à votre activité (coiffure, ongles, artisan, ménage…). Veanio prépare alors vos prestations, vos horaires et les questions posées aux clients pour ce métier.</p></>,
+      tip: "Votre métier n'est pas dans la liste ? Choisissez « Autre activité » : tout est modifiable ensuite." },
+    { title: "Remplissez le formulaire", img: "c01-inscription", text: <><p>Saisissez le <strong>nom de votre entreprise</strong> (celui que verront vos clients), votre nom, votre email professionnel et un mot de passe de <strong>10 caractères minimum</strong>.</p><p>Cochez l&apos;acceptation des conditions puis touchez <Key>Créer mon espace</Key>. Vous arrivez directement sur votre tableau de bord.</p></> },
+  ] },
+  { id: "tableau", title: "Le tableau de bord", steps: [
+    { title: "Repérez le menu et votre lien", img: "c02-tableau", text: <><p>À gauche (ou derrière le bouton ☰ sur téléphone), le menu donne accès à tout : <strong>Demandes, Ma page, Appels manqués, Messages, Agenda, Clients, Parcours, Avis, Envois, Paramètres</strong>.</p><p>En haut à droite, <Key>Copier mon lien de réservation</Key> copie l&apos;adresse de votre page : c&apos;est ce lien que vous partagez à vos clients.</p></>,
+      tip: "Sur téléphone, installez l'application Veanio (chapitre 12) : le tableau de bord s'ouvre en un geste." },
+  ] },
+  { id: "ma-page", title: "Votre vitrine « Ma page » en 4 étapes", intro: "Ma page est un assistant : suivez les 4 étapes dans l'ordre, l'aperçu à droite se met à jour en direct.", steps: [
+    { title: "Étape 1 : votre vitrine", img: "c03-ma-page", text: <><p>Touchez <Key>Ma page</Key> dans le menu. Vérifiez le <strong>nom affiché</strong>, écrivez une <strong>accroche</strong> (ex. « Coiffure femme et homme à Rennes »), ajoutez votre logo, une photo et votre couleur.</p><p>Touchez <Key>Enregistrer et continuer</Key>.</p></> },
+    { title: "Étape 2 : infos pratiques", img: "c03-ma-page-infos", text: <p>Adresse, ville, code postal, téléphone et horaires affichés. Ces informations apparaissent sur votre page et dans l&apos;annuaire Veanio (recherche par métier et par ville). Puis <Key>Enregistrer et continuer</Key>.</p> },
+    { title: "Étape 3 : prestations et prix", img: "c03-ma-page-prestations", text: <p>Pour chaque prestation : durée, prix (ou « à partir de »), et la case pour la rendre réservable en ligne. Décochez ce que vous ne voulez pas proposer en ligne.</p> },
+    { title: "Étape 4 : partager", img: "c03-ma-page-partager", text: <><p>Votre lien, un <strong>QR code</strong> à imprimer, des messages tout prêts à copier (Instagram, Facebook, WhatsApp, Google) et l&apos;<strong>affiche A4</strong> à poser en boutique.</p><p>Touchez <Key>Copier</Key> à côté de chaque message puis collez-le dans l&apos;application voulue.</p></>,
+      tip: "Sur votre fiche Google, collez le lien dans « Prendre rendez-vous » : c'est là que vos clients le trouvent le plus." },
+  ] },
+  { id: "reglages", title: "Les réglages : horaires, prestations, absences", intro: <p>Tout se trouve dans <Key>Paramètres</Key>, en bas du menu. Les onglets en haut de la page changent de rubrique.</p>, steps: [
+    { title: "Onglet Page publique : apparence", img: "c04-page-publique", text: <p>Logo, photo de couverture, couleurs, présentation, points forts. Cochez <strong>Afficher les prix</strong> si vous voulez que vos tarifs soient visibles.</p> },
+    { title: "Onglet Page publique : rappels et annulation", img: "c04-page-publique-bas", text: <><p>Plus bas : l&apos;email qui reçoit les nouvelles demandes, le <strong>délai minimum pour annuler en ligne</strong> (ex. 24 h), les jours fériés et le <strong>rappel par SMS la veille</strong> du rendez-vous.</p><p>Touchez <Key>Enregistrer</Key> en bas de la page.</p></>,
+      tip: "Le SMS de rappel la veille réduit fortement les rendez-vous oubliés." },
+    { title: "Onglet Horaires", img: "c05-horaires", text: <><p>Pour chaque jour, indiquez vos plages de rendez-vous. Touchez <Key>+ Ajouter une plage</Key> pour couper la journée (ex. 9 h – 12 h puis 14 h – 19 h). Un jour sans plage = fermé.</p><p>Finissez par <Key>Enregistrer les horaires</Key>.</p></> },
+    { title: "Onglet Prestations", img: "c06-prestations", text: <><p>Pour ajouter une prestation : saisissez le <strong>nom</strong>, la <strong>durée</strong> et le <strong>prix</strong>, puis <Key>Ajouter</Key>.</p><p>Pour chaque prestation existante : activez/désactivez, cochez « prix à partir de », ajoutez une description, puis <Key>Enregistrer</Key>.</p></> },
+    { title: "Onglet Absences", img: "c07-absences", text: <p>Congés, formation, rendez-vous perso : choisissez la date et l&apos;heure de <strong>début</strong> et de <strong>fin</strong>, un motif (visible de vous seul), puis <Key>Bloquer</Key>. Aucun client ne pourra réserver sur cette période.</p> },
+  ] },
+  { id: "parcours", title: "Le parcours de réservation", steps: [
+    { title: "Relisez les questions posées au client", img: "c08-parcours", text: <><p>Menu <Key>Parcours</Key> : le message d&apos;accueil puis chaque question que le client voit avant de choisir son créneau (longueur de cheveux, première visite, photo…).</p><p>Modifiez un texte, rendez une réponse obligatoire ou non, puis touchez <Key>Publier</Key>. <Key>Enregistrer le brouillon</Key> garde vos modifications sans les mettre en ligne.</p></> },
+  ] },
+  { id: "client", title: "Ce que vit votre client", intro: "Voici, écran par écran, ce que voit la personne qui ouvre votre lien sur son téléphone. Faites le test vous-même avec « Ma page de réservation » en bas du menu.", steps: [
+    { title: "Votre page s'ouvre", img: "c09-page-client", mobile: true, text: <p>Votre nom, votre <strong>note moyenne</strong> (avis vérifiés) et la liste de vos prestations avec durée et prix. Le client touche la prestation voulue.</p> },
+    { title: "Il répond à vos questions", img: "c10-questions", mobile: true, text: <p>Une question par écran, en un geste. Les réponses arrivent dans la fiche de la demande : vous savez tout avant le rendez-vous.</p> },
+    { title: "Il choisit le jour et l'heure", img: "c10-creneau", mobile: true, text: <><p>Seuls vos créneaux réellement libres sont proposés (horaires, absences, rendez-vous existants et temps de préparation déduits).</p><p>Aucun créneau ne lui va ? Il peut s&apos;inscrire sur la <strong>liste d&apos;attente</strong> : il sera prévenu si une place se libère.</p></> },
+    { title: "Il laisse ses coordonnées", img: "c11-coordonnees", mobile: true, text: <p>Prénom, nom, email et téléphone, puis <Key>Vérifier ma demande</Key>.</p> },
+    { title: "Il vérifie et confirme", img: "c11-verifier", mobile: true, text: <p>Un récapitulatif complet. Il touche <Key>Confirmer le rendez-vous</Key>. Si vous avez activé l&apos;acompte, il paie à cette étape par carte.</p> },
+    { title: "C'est réservé", img: "c11-confirme", mobile: true, text: <p>Le client reçoit sa confirmation par email (et SMS), peut ajouter le rendez-vous à son agenda, le déplacer ou l&apos;annuler lui-même dans le délai que vous avez fixé.</p> },
+  ] },
+  { id: "rendez-vous", title: "Gérer vos demandes et votre agenda", steps: [
+    { title: "La demande arrive", img: "c21-tableau-demande", text: <p>Vous recevez un email (et une notification sur votre téléphone si vous l&apos;avez activée). Le tableau de bord affiche les nouvelles demandes et vos prochains rendez-vous.</p> },
+    { title: "Menu Demandes", img: "c21-demandes", text: <p>Toutes les demandes, avec des filtres (<strong>Nouvelles, À traiter, À recontacter, Terminées…</strong>) et une recherche par nom, email ou téléphone. Touchez une ligne pour l&apos;ouvrir.</p> },
+    { title: "La fiche de la demande", img: "c21-dossier", text: <><p>Les réponses du client, ses coordonnées (touchez le numéro pour appeler), vos notes internes et le rendez-vous.</p><p>Après le rendez-vous, touchez <Key>Terminé</Key> : le client reçoit automatiquement un email pour vous laisser un avis. <Key>Absent</Key> s&apos;il n&apos;est pas venu (l&apos;acompte éventuel est conservé).</p></> },
+    { title: "L'agenda", img: "c12-agenda", text: <p>Menu <Key>Agenda</Key> : votre semaine, jour par jour. Touchez un rendez-vous pour ouvrir son dossier. Les flèches changent de semaine.</p> },
+  ] },
+  { id: "appels", title: "Appels manqués : le SMS automatique", intro: "Quand vous ne pouvez pas décrocher, votre client reçoit un SMS à votre nom avec votre lien de réservation. Il réserve seul au lieu d'appeler un concurrent.", steps: [
+    { title: "Activez le module", img: "c13-appels-reglages", text: <><p><Key>Paramètres</Key> → onglet <Key>Appels manqués</Key> : activez l&apos;envoi, réglez vos horaires d&apos;envoi, le texte du SMS et les numéros à exclure (famille, fournisseurs).</p><p>Votre conseiller vous attribue un <strong>numéro Veanio</strong> : il apparaît dans <strong>Lignes suivies</strong>.</p></> },
+    { title: "Renvoyez vos appels non répondus", text: <><p>Sur votre portable, composez comme un numéro de téléphone (remplacez NUMÉRO par votre numéro Veanio, sans espaces) :</p>
+      <ul className="list-disc space-y-1 pl-5"><li>Activer, après 20 secondes de sonnerie : <Code>**61*NUMÉRO**20#</Code> puis appel</li><li>Vérifier : <Code>*#61#</Code></li><li>Désactiver : <Code>##61#</Code></li></ul>
+      <p>Ces codes fonctionnent chez Orange, SFR, Bouygues Telecom et Free. Ligne fixe ou box : réglage « renvoi sur non-réponse » dans l&apos;espace client de l&apos;opérateur.</p></>,
+      tip: "Pas de numéro Veanio ? Sur Android, l'option gratuite MacroDroid envoie le SMS depuis votre propre téléphone : voir la page Aide." },
+    { title: "Suivez les appels", img: "c14-appels", text: <p>Menu <Key>Appels manqués</Key> : chaque appel, le SMS envoyé, et les clients qui ont demandé à être rappelés. La ligne de test permet d&apos;essayer sans envoyer de SMS.</p> },
+  ] },
+  { id: "clients", title: "Fiches clients et liste d'attente", steps: [
+    { title: "Fiches clients", img: "c16-clients", text: <><p>Menu <Key>Clients</Key> : chaque client avec son nombre de visites, sa dernière et sa prochaine venue, ses absences.</p><p>Touchez un client : cochez <strong>Client fidèle</strong> (il remonte en tête de liste), écrivez vos <strong>notes privées</strong> (couleur, préférences…) puis <Key>Enregistrer</Key>. L&apos;historique de ses rendez-vous est en dessous.</p></> },
+    { title: "Liste d'attente", img: "c17-attente", text: <p>Onglet <Key>Liste d&apos;attente</Key> : les clients qui attendent une place, avec leur préférence (« le samedi matin »). Dès qu&apos;un rendez-vous est annulé, ils sont prévenus automatiquement. Touchez la corbeille pour retirer une inscription.</p> },
+  ] },
+  { id: "avis", title: "Les avis vérifiés", steps: [
+    { title: "Lisez et répondez", img: "c18-avis", text: <><p>Après chaque rendez-vous marqué <strong>Terminé</strong>, le client reçoit un email pour vous noter. Seuls de vrais clients peuvent laisser un avis.</p><p>Menu <Key>Avis</Key> : touchez <Key>Répondre</Key>, écrivez votre réponse (publique), puis <Key>Publier</Key>. Un avis abusif ? <Key>Signaler</Key> : l&apos;équipe Veanio l&apos;examine.</p></>,
+      tip: "Votre note moyenne s'affiche sur votre page et dans l'annuaire : répondre à chaque avis donne confiance." },
+  ] },
+  { id: "acomptes", title: "Les acomptes en ligne", intro: "Facultatif. L'argent arrive directement sur votre compte bancaire, via Stripe. Veanio ne prend aucune commission.", steps: [
+    { title: "Reliez Stripe puis réglez l'acompte", img: "c19-acomptes", text: <><p><Key>Paramètres</Key> → onglet <Key>Acomptes</Key>. La première fois, touchez <Key>Relier mon compte Stripe</Key> : Stripe vous demande votre identité et votre IBAN (5 minutes), puis vous ramène sur Veanio.</p>
+      <p>Ensuite : cochez <strong>Demander un acompte</strong>, choisissez un <strong>pourcentage</strong> du prix ou un <strong>montant fixe</strong>, puis <Key>Enregistrer</Key>.</p>
+      <p>Annulation dans les délais : remboursement automatique. Annulation tardive ou absence : l&apos;acompte vous reste. <Key>Mes versements Stripe</Key> ouvre vos paiements.</p></> },
+  ] },
+  { id: "notifications", title: "Notifications et application", steps: [
+    { title: "Notifications sur votre téléphone", img: "c20-compte", text: <p><Key>Paramètres</Key> → <Key>Mon compte</Key> → <strong>Notifications sur ce téléphone</strong> : activez-les pour être prévenu à chaque nouveau rendez-vous. Vous gérez aussi ici votre mot de passe et vos appareils connectés.</p> },
+    { title: "Installez l'application Android", img: "c25-application", mobile: true, text: <><p>Sur votre téléphone, ouvrez <strong>veanio.fr/application</strong> et touchez <Key>Télécharger l&apos;application</Key>.</p><p>Ouvrez le fichier <strong>veanio.apk</strong> téléchargé. Si Android le demande, autorisez « installer des applications inconnues » pour votre navigateur, puis <Key>Installer</Key>. Connectez-vous avec votre email et votre mot de passe.</p></> },
+  ] },
+  { id: "suivi", title: "Envois, abonnement et aide", steps: [
+    { title: "Historique des envois", img: "c22-envois", text: <p>Menu <Key>Envois</Key> : chaque email et SMS envoyé à vos clients (confirmations, rappels, appels manqués, demandes d&apos;avis) avec son statut. Le 1<sup>er</sup> de chaque mois, vous recevez aussi un bilan par email.</p> },
+    { title: "Votre abonnement", img: "c23-abonnement", text: <p>Menu <Key>Abonnement</Key> (en bas) : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € HT par mois, 100 SMS inclus, sans engagement.</p> },
+    { title: "Besoin d'aide ?", img: "c24-aide", text: <p>Le lien <Key>Aide</Key> en bas du menu ouvre ce guide à tout moment. Une question ? Écrivez-nous depuis la page <strong>Contact</strong> ou à veniopro.contact@gmail.com.</p> },
+  ] },
+];
+
+export default function GuidePage() {
+  return (
+    <>
+      <PageHero eyebrow="Guide complet" title="Veanio, écran par écran."
+        intro="Chaque étape avec une capture : les zones entourées en rouge et numérotées sont celles où toucher. Touchez une image pour l'agrandir." />
+      <div className="mx-auto max-w-6xl px-5 pb-24">
+        <GuideToc chapters={CHAPTERS} />
+        <div className="mt-16"><GuideChapters chapters={CHAPTERS} /></div>
+      </div>
+    </>
+  );
+}

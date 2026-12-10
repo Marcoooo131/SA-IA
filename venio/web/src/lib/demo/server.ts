@@ -239,6 +239,7 @@ on("POST", "/auth/signup", async (db, req) => {
   const user = { id: uuid(), email: b.email, full_name: b.full_name.trim(), password_hash: await sha(b.password) };
   db.users.push(user);
   const t = createTenant(db, user, b.company_name.trim(), b.vertical);
+  seedShowcase(t);
   db.session = { user_id: user.id, tenant_id: t.id };
   return { user_id: user.id, tenant_id: t.id, slug: t.slug };
 });
@@ -260,6 +261,101 @@ on("GET", "/auth/me", (db) => {
     workspaces: [{ id: t.id, name: t.name, slug: t.slug, role: "owner" }],
     public_url: `${location.origin}${BASE_PATH}/r/?slug=${encodeURIComponent(t.slug)}` };
 });
+
+/** Clients fictifs avec rendez-vous passés : fiches clients et historique visibles dès l'inscription. */
+function seedShowcase(t: Tenant) {
+  const svc = t.services.find((x) => x.is_active);
+  const res = t.resources[0];
+  if (!svc || !res) return;
+  DEMO_REVIEWS.forEach((r, i) => {
+    const [first, last] = r.author.replace(".", "").split(" ");
+    const contact = { id: uuid(), first_name: first, last_name: `${last}${["oux", "enali", "artin", "emoine", "errin"][i] ?? ""}`,
+      email: `${first.toLowerCase()}@exemple.fr`, phone: `06 12 34 56 7${i}`, address: null };
+    t.contacts.push(contact);
+    const c = { id: uuid(), contact_id: contact.id, service_id: svc.id, status: "done", summary: `${svc.name} (démonstration)`, answers: [],
+      completeness: 1, source: {}, created_at: now() - (r.days + 2) * 1440 * MIN, notes: [], consents: [] };
+    t.cases.push(c);
+    const start = now() - (r.days + 1) * 1440 * MIN;
+    t.bookings.push({ id: uuid(), session_id: null, case_file_id: c.id, service_id: svc.id, resource_id: res.id, starts_at: start,
+      ends_at: start + svc.duration_min * MIN, block: [start, start + svc.duration_min * MIN], status: "completed", hold_expires_at: null,
+      location: null, token: uuid(), events: [] });
+  });
+}
+
+// Nouveautés (démonstration) : avis vérifiés, fiches clients, liste d'attente, acomptes, notifications.
+const DEMO_REVIEWS = [
+  { author: "Camille R.", rating: 5, comment: "Réservé en deux minutes après un appel manqué, rendez-vous parfait. Je recommande !", days: 2, reply: "Merci Camille, à très vite !" },
+  { author: "Nadia B.", rating: 5, comment: "Très ponctuelle et à l'écoute. Le rappel la veille est pratique.", days: 6, reply: null },
+  { author: "Julien M.", rating: 4, comment: "Prestation soignée, prix clair dès la réservation.", days: 11, reply: null },
+  { author: "Sarah L.", rating: 5, comment: null, days: 17, reply: null },
+  { author: "Thomas P.", rating: 4, comment: "Bon accueil, un peu d'attente mais résultat au top.", days: 24, reply: "Merci Thomas, désolée pour l'attente ce jour-là." },
+];
+function demoRating() {
+  const sum = DEMO_REVIEWS.reduce((a, r) => a + r.rating, 0);
+  return { average: Math.round((sum / DEMO_REVIEWS.length) * 10) / 10, count: DEMO_REVIEWS.length };
+}
+function demoReviews(t: Tenant) {
+  const svc = t.services.find((x) => x.is_active)?.name ?? "Prestation";
+  return DEMO_REVIEWS.map((r, i) => ({ id: `rv${i}`, author: r.author, rating: r.rating, comment: r.comment, service: svc,
+    visit_at: isoOf(now() - (r.days + 1) * 1440 * MIN), submitted_at: isoOf(now() - r.days * 1440 * MIN), reply: r.reply,
+    replied_at: r.reply ? isoOf(now() - r.days * 1440 * MIN) : null, status: "published", reported: false }));
+}
+on("GET", "/public/:slug/reviews", (db, _req, [slug]) => ({ summary: demoRating(), reviews: demoReviews(publicTenant(db, slug)) }));
+on("POST", "/public/:slug/waitlist", (db, req, [slug]) => {
+  const t = publicTenant(db, slug) as Tenant & { waitlist?: unknown[] };
+  const b = req.body as { first_name: string; email: string; phone?: string | null; note?: string | null };
+  (t.waitlist ??= []).push({ id: uuid(), first_name: b.first_name, email: b.email, phone: b.phone ?? null, note: b.note ?? null,
+    service: null, created_at: isoOf(now()), notified_count: 0 });
+  return { ok: true };
+});
+on("GET", "/reviews", (db) => ({ summary: demoRating(), reviews: demoReviews(auth(db).t) }));
+on("PUT", "/reviews/:id/reply", (db, req, [id]) => ({ ...demoReviews(auth(db).t).find((r) => r.id === id), reply: (req.body as { reply: string }).reply }));
+on("POST", "/reviews/:id/report", (db, _req, [id]) => ({ ...demoReviews(auth(db).t).find((r) => r.id === id), reported: true }));
+function demoClients(t: Tenant) {
+  type Row = { key: string; first_name: string; last_name: string | null; email: string; phone: string | null; bookings: Booking[] };
+  const out = new Map<string, Row>();
+  const visible = t.bookings.filter((b) => !["held", "expired"].includes(b.status));
+  for (const c of t.contacts) {
+    const key = `e:${c.email.toLowerCase()}`;
+    const cases = t.cases.filter((x) => x.contact_id === c.id).map((x) => x.id);
+    const bk = visible.filter((b) => b.case_file_id && cases.includes(b.case_file_id));
+    const prev = out.get(key);
+    out.set(key, { key, first_name: c.first_name, last_name: c.last_name, email: c.email, phone: c.phone, bookings: [...(prev?.bookings ?? []), ...bk] });
+  }
+  return [...out.values()].map((c, i) => {
+    const { bookings: bk, ...base } = c;
+    const past = bk.filter((b) => ["confirmed", "completed"].includes(b.status) && b.starts_at < now());
+    const next = bk.filter((b) => b.status === "confirmed" && b.starts_at >= now()).sort((a, b) => a.starts_at - b.starts_at)[0];
+    return { ...base, _bookings: bk, visits: past.length, no_shows: bk.filter((b) => b.status === "no_show").length,
+      last_visit: past.length ? isoOf(Math.max(...past.map((b) => b.starts_at))) : null, next_visit: next ? isoOf(next.starts_at) : null,
+      favorite: i === 0, has_note: i === 0 };
+  });
+}
+on("GET", "/clients", (db) => ({ clients: demoClients(auth(db).t).map(({ _bookings, ...c }) => c) }));
+on("GET", "/clients/detail", (db, req) => {
+  const { t } = auth(db);
+  const key = req.query.get("key");
+  const c = demoClients(t).find((x) => x.key === key) ?? demoClients(t)[0];
+  if (!c) throw err(404, "not_found", "Client introuvable.");
+  const { _bookings, ...rest } = c;
+  return { ...rest, note: c.favorite ? "Préfère les rendez-vous du matin. Couleur : châtain 6.3." : "",
+    bookings: _bookings.sort((a, b) => b.starts_at - a.starts_at).map((b) => ({ id: b.id, starts_at: isoOf(b.starts_at), status: b.status,
+      service: t.services.find((s) => s.id === b.service_id)?.name ?? "", case_file_id: b.case_file_id })) };
+});
+on("PUT", "/clients/note", () => ({ ok: true }));
+on("GET", "/waitlist", (db) => {
+  const t = auth(db).t as Tenant & { waitlist?: unknown[] };
+  const seed = [
+    { id: "wl1", first_name: "Inès", email: "ines@exemple.fr", phone: "06 12 34 56 78", note: "Le samedi matin", service: t.services[0]?.name ?? null, created_at: isoOf(now() - 3 * 1440 * MIN), notified_count: 1 },
+    { id: "wl2", first_name: "Hugo", email: "hugo@exemple.fr", phone: null, note: "Après 18 h", service: null, created_at: isoOf(now() - 1440 * MIN), notified_count: 0 },
+  ];
+  return { entries: [...seed, ...((t.waitlist ?? []) as typeof seed)] };
+});
+on("DELETE", "/waitlist/:id", () => ({ ok: true }));
+on("GET", "/deposits", () => ({ connected: true, charges_enabled: true, enabled: true, mode: "percent", value: 30,
+  fee_note: "Frais Stripe prélevés par Stripe sur chaque acompte (environ 1,5 % + 0,25 € par carte européenne)." }));
+on("PUT", "/deposits", (_db, req) => ({ connected: true, charges_enabled: true, fee_note: "", ...(req.body as object) }));
+on("GET", "/push/key", () => ({ key: null }));
 
 // Espace entreprise
 on("GET", "/dashboard", (db) => {
@@ -487,6 +583,7 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   track(t, "page_view");
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
     directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null, alternatives: !!t.settings.show_alternatives } : null,
+    rating: demoRating(), cancel_notice_min: t.settings.cancel_notice_min,
     accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic)
       .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });

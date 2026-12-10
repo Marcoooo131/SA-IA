@@ -24,7 +24,9 @@ const Code = ({ children }: { children: React.ReactNode }) => <code className="r
 export default function HelpPage() {
   return (
     <>
-      <PageHero eyebrow="Aide" title="Bien démarrer avec Veanio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous." />
+      <PageHero eyebrow="Aide" title="Bien démarrer avec Veanio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous.">
+        <Link href="/guide" className="inline-flex items-center rounded-lg bg-ink px-5 py-3 font-semibold text-white hover:bg-ink/90">Ouvrir le guide complet illustré, écran par écran</Link>
+      </PageHero>
 
       <Section eyebrow="1" title="Préparer votre espace (5 minutes)">
         <Steps items={[
@@ -48,8 +50,8 @@ export default function HelpPage() {
         </ul>
       </Section>
 
-      <Section eyebrow="3" title="Récupérer vos appels manqués (pilote)">
-        <Alert kind="info" title="Fonction en version pilote">Le numéro vers lequel renvoyer vos appels vous est communiqué à l&apos;activation de votre pilote. Vous avez un téléphone Android ? L&apos;<a href="#macrodroid">option gratuite avec MacroDroid</a> fonctionne dès maintenant, sans renvoi d&apos;appel. Pour un simple essai, la ligne de test de <strong>Appels manqués</strong> n&apos;envoie aucun SMS.</Alert>
+      <Section eyebrow="3" title="Récupérer vos appels manqués">
+        <Alert kind="info" title="Votre numéro Veanio">Le numéro vers lequel renvoyer vos appels vous est communiqué par votre conseiller (il apparaît dans Paramètres → Appels manqués). Vous avez un téléphone Android ? L&apos;<a href="#macrodroid">option gratuite avec MacroDroid</a> fonctionne dès maintenant, sans renvoi d&apos;appel. Pour un simple essai, la ligne de test de <strong>Appels manqués</strong> n&apos;envoie aucun SMS.</Alert>
         <h3 className="mt-8 text-lg font-semibold text-ink">Sur un téléphone mobile</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Le « renvoi d&apos;appel sur non-réponse » se programme avec un code tapé comme un numéro de téléphone. Ces codes sont communs aux opérateurs mobiles (Orange, SFR, Bouygues Telecom, Free Mobile et la plupart des opérateurs virtuels).</p>
         <Steps items={[
@@ -60,7 +62,7 @@ export default function HelpPage() {
         ]} />
         <p className="mt-4 text-sm text-ink-muted">Vous pouvez aussi passer par les réglages de votre téléphone (Téléphone → Renvoi d&apos;appel, parfois appelé « Transfert d&apos;appel » → « Si pas de réponse ») ou par l&apos;espace client de votre opérateur.</p>
         <h3 className="mt-8 text-lg font-semibold text-ink">Sur une ligne fixe ou une box</h3>
-        <p className="mt-2 max-w-2xl text-ink-muted">Le renvoi sur non-réponse se règle dans l&apos;espace client de votre opérateur (rubrique téléphonie de la box) ou dans votre standard téléphonique. Nous le faisons avec vous lors de l&apos;activation du pilote.</p>
+        <p className="mt-2 max-w-2xl text-ink-muted">Le renvoi sur non-réponse se règle dans l&apos;espace client de votre opérateur (rubrique téléphonie de la box) ou dans votre standard téléphonique. Votre conseiller le fait avec vous lors de l&apos;activation.</p>
         <h3 className="mt-8 text-lg font-semibold text-ink">Ce que reçoit votre client</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Un seul SMS, à votre nom, en journée : il peut décrire son projet et réserver, signaler qu&apos;il a déjà un rendez-vous, ou demander à être rappelé. Les demandes de rappel apparaissent dans <strong>Appels manqués</strong> et vous sont envoyées par email.</p>
       </Section>
@@ -94,7 +96,7 @@ export default function HelpPage() {
       </Section>
 
       <Section eyebrow="Besoin d'aide ?" title="Une question, un blocage ?">
-        <p className="max-w-2xl text-ink-muted">Pendant le pilote, vous avez un contact direct avec l&apos;équipe Veanio. Consultez aussi les <Link href="/faq" className="font-medium text-signal-strong underline underline-offset-2">questions fréquentes</Link>.</p>
+        <p className="max-w-2xl text-ink-muted">Vous avez un contact direct avec l&apos;équipe Veanio. Consultez aussi les <Link href="/faq" className="font-medium text-signal-strong underline underline-offset-2">questions fréquentes</Link>.</p>
       </Section>
     </>
   );

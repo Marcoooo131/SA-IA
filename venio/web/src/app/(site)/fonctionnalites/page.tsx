@@ -15,8 +15,8 @@ type Feature = {
 
 const FEATURES: Feature[] = [
   {
-    id: "appels-manques", tag: "En version pilote", title: "Récupération des appels manqués",
-    what: "Les appels sans réponse sont renvoyés vers Veanio. Après un court délai de validation, un SMS d'un seul segment invite l'appelant à décrire son besoin et à réserver. Des règles évitent les envois inutiles : numéro masqué, fixe ou étranger, appels rapprochés, horaires de nuit, numéro exclu ou en opposition, prospect déjà rappelé.",
+    id: "appels-manques", title: "Récupération des appels manqués",
+    what: "Les appels sans réponse sont renvoyés vers votre numéro Veanio (ou captés gratuitement par votre téléphone Android). Après un court délai de validation, un SMS d'un seul segment invite l'appelant à décrire son besoin et à réserver. Des règles évitent les envois inutiles : numéro masqué, fixe ou étranger, appels rapprochés, horaires de nuit, numéro exclu ou en opposition, prospect déjà rappelé.",
     benefit: "Un appel manqué n'est plus un prospect perdu : il devient une demande, que vous retrouvez rattachée à l'appel.",
     example: "Un artisan sur un chantier ne décroche pas à 10 h 42. À 10 h 44, l'appelant reçoit le SMS ; à 10 h 50, il a réservé une visite technique pour jeudi.",
     capture: { src: "app-appels.jpg", alt: "Historique des appels manqués avec SMS, liens ouverts et rendez-vous récupérés (données de démonstration)" },
@@ -49,6 +49,34 @@ const FEATURES: Feature[] = [
     example: "Le client reporte lui-même son rendez-vous de mardi à jeudi : l'agenda et vos notifications sont mis à jour.",
     capture: { src: "app-tableau.jpg", alt: "Tableau de bord de l'espace entreprise (données de démonstration)" },
   },
+  {
+    id: "avis", tag: "Nouveau", title: "Avis clients vérifiés",
+    what: "Après chaque rendez-vous honoré, le client reçoit un email pour vous noter. Seuls de vrais clients peuvent laisser un avis. Votre note moyenne s'affiche sur votre page de réservation et dans l'annuaire ; vous répondez publiquement et signalez un avis abusif.",
+    benefit: "Une réputation qui se construit toute seule, et qui rassure les nouveaux clients au moment de réserver.",
+    example: "Lundi, Camille marque le rendez-vous de Léa comme terminé. Le soir même, Léa laisse 5 étoiles ; la note du salon passe à 4,7 dans l'annuaire.",
+    capture: { src: "mobile-avis.jpg", alt: "Note moyenne et avis vérifiés sur la page de réservation (données de démonstration)", mobile: true },
+  },
+  {
+    id: "clients", tag: "Nouveau", title: "Fiches clients et liste d'attente",
+    what: "Chaque client avec son historique, ses visites, ses absences, vos notes privées et un repère « client fidèle ». Quand aucun créneau ne convient, le client s'inscrit sur la liste d'attente et il est prévenu automatiquement dès qu'une place se libère.",
+    benefit: "Vous personnalisez l'accueil et vous remplissez les créneaux annulés sans passer un coup de fil.",
+    example: "Un rendez-vous du samedi est annulé : Inès, inscrite pour « le samedi matin », reçoit l'alerte et réserve la place en cinq minutes.",
+    capture: { src: "app-clients.jpg", alt: "Fiches clients avec notes privées et historique (données de démonstration)" },
+  },
+  {
+    id: "acomptes", tag: "Nouveau", title: "Acomptes en ligne",
+    what: "Demandez un acompte (pourcentage ou montant fixe) pour confirmer chaque rendez-vous. Le paiement par carte arrive directement sur votre compte bancaire via Stripe. Remboursement automatique en cas d'annulation dans les délais, acompte conservé en cas d'absence.",
+    benefit: "Les absences coûtent enfin quelque chose, sans aucune commission prélevée par Veanio.",
+    example: "Une coloration de 2 h à 90 € : la cliente règle 27 € d'acompte en réservant. Elle ne vient pas : le créneau perdu est en partie compensé.",
+    capture: { src: "app-acomptes.jpg", alt: "Réglage de l'acompte à la réservation (données de démonstration)" },
+  },
+  {
+    id: "application", tag: "Nouveau", title: "Application, notifications et bilan mensuel",
+    what: "Application Android à installer en un geste, notification à chaque nouveau rendez-vous, rappel SMS la veille, kit de partage (QR code, affiche A4, messages prêts à copier) et bilan de votre activité chaque mois par email.",
+    benefit: "Vous suivez tout depuis votre téléphone, entre deux clients.",
+    example: "Pendant une prestation, le téléphone vibre : « Nouveau rendez-vous — Coupe femme, samedi 10 h ».",
+    capture: { src: "mobile-application.jpg", alt: "Page de téléchargement de l'application Android Veanio", mobile: true },
+  },
 ];
 
 export default function FeaturesPage() {
@@ -72,7 +100,7 @@ export default function FeaturesPage() {
             </div>
             {f.capture.mobile
               ? <PhoneFrame label={f.capture.alt} className="w-[280px]"><Capture src={f.capture.src} alt={f.capture.alt} width={390} height={844} /></PhoneFrame>
-              : <BrowserFrame url={`venio — ${f.title.toLowerCase()}`}><Capture src={f.capture.src} alt={f.capture.alt} width={1280} height={800} /></BrowserFrame>}
+              : <BrowserFrame url={`veanio — ${f.title.toLowerCase()}`}><Capture src={f.capture.src} alt={f.capture.alt} width={1280} height={800} /></BrowserFrame>}
           </div>
         </section>
       ))}

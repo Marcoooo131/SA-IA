@@ -252,7 +252,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
           <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
-          {!DEMO && <WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
+          {<WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
         </div>
       )}
 

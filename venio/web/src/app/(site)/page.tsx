@@ -7,11 +7,18 @@ import { Reveal, RotatingWord } from "@/components/site/Motion";
 import { Capture, Section } from "@/components/site/SiteChrome";
 import { Badge, BrowserFrame, PhoneFrame, buttonClass } from "@/components/ui";
 
-const PILLARS = [
-  { Icon: PhoneMissed, title: "Ne plus perdre de prospects", text: "Un appel sans réponse devient une demande de rendez-vous : l'appelant reçoit un SMS avec le lien de votre parcours.", tag: "En version pilote" },
+const PILLARS: { Icon: typeof PhoneMissed; title: string; text: string; tag?: string }[] = [
+  { Icon: PhoneMissed, title: "Ne plus perdre de prospects", text: "Un appel sans réponse devient une demande de rendez-vous : l'appelant reçoit un SMS avec le lien de votre parcours." },
   { Icon: CalendarCheck, title: "Simplifier la prise de rendez-vous", text: "Votre client décrit son besoin en deux minutes, une question à la fois, et choisit un créneau réellement libre." },
   { Icon: BellRing, title: "Automatiser le suivi", text: "Confirmation, rappel la veille, lien pour reporter ou annuler : sans que vous ayez à relancer qui que ce soit." },
 ];
+
+const NEWS = [
+  ["/fonctionnalites#avis", "Avis vérifiés", "Une demande d'avis après chaque rendez-vous, votre note affichée sur votre page et dans l'annuaire."],
+  ["/fonctionnalites#acomptes", "Acomptes en ligne", "Un acompte par carte à la réservation, versé sur votre compte. Fini les absences gratuites."],
+  ["/fonctionnalites#clients", "Fiches clients et liste d'attente", "Historique, notes privées, clients fidèles ; les créneaux annulés se remplissent seuls."],
+  ["/fonctionnalites#application", "Application et rappels SMS", "Appli Android, notification à chaque rendez-vous, SMS la veille, bilan mensuel."],
+] as const;
 
 const SECTORS = [
   { Icon: Hammer, label: "Artisans du bâtiment", href: "/secteurs#artisans" },
@@ -159,8 +166,19 @@ export default function Home() {
           </BrowserFrame>
         </div>
         <p className="mt-8 text-sm text-ink-subtle">
-          Module en version pilote : l&apos;envoi réel de SMS est activé avec chaque entreprise pilote, après branchement de sa ligne.
+          Votre numéro Veanio est attribué à l&apos;activation ; sur Android, une option gratuite envoie le SMS depuis votre propre téléphone.
         </p>
+      </Section>
+
+      <Section eyebrow="Nouveau" title="Encore plus de rendez-vous honorés." tone="surface">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {NEWS.map(([href, title, text]) => (
+            <li key={href}><Link href={href} className="block h-full rounded-frame border border-line bg-paper p-5 transition-colors hover:border-ink/40">
+              <span className="font-semibold text-ink">{title}</span><span className="mt-2 block text-sm text-ink-muted">{text}</span>
+            </Link></li>
+          ))}
+        </ul>
+        <p className="mt-8"><Link href="/guide" className="font-medium text-signal-strong underline underline-offset-2">Voir le guide illustré, écran par écran</Link></p>
       </Section>
 
       <Section tone="surface" eyebrow="Des parcours par métier" title="Les bonnes questions, posées avant le rendez-vous."
