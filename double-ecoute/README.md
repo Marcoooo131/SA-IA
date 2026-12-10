@@ -1,6 +1,13 @@
 # 🎧 Double écoute – notation des collègues
 
-Application web (Node.js + Express + PostgreSQL) hébergée sur **Render** pour noter les collègues après une double écoute.
+Page web **local-first** pour noter les collègues après une double écoute, publiée sur GitHub Pages :
+**https://marcoooo131.github.io/SA-IA/double-ecoute/**
+
+Les données sont enregistrées **dans le navigateur du PC** (rien n'est envoyé sur Internet). Sauvegarde :
+- **automatique** dans un fichier choisi sur le PC (Chrome / Edge), mis à jour à chaque modification ;
+- **manuelle** : télécharger / restaurer un fichier `.json`, export CSV pour Excel.
+
+Toute l'appli tient dans `public/index.html`. Le serveur Node (`server.js`, Postgres, Render) est l'ancienne version hébergée, conservée pour mémoire.
 
 - **Grille de critères** notés de 1 à 5 (ou N/A), avec coefficient et remarque par critère — modifiable dans *Réglages*.
 - **Note globale /20** calculée en direct (moyenne pondérée × 4) et niveau : Excellent ≥ 16, Bon ≥ 13, À consolider ≥ 10, Prioritaire < 10.
@@ -9,7 +16,6 @@ Application web (Node.js + Express + PostgreSQL) hébergée sur **Render** pour 
 - **Prochaine double écoute** planifiée et rappelée sur le tableau de bord.
 - Tableau de bord : moyenne d'équipe, classement, tendance, critères les plus faibles ; fiche collègue avec courbe d'évolution.
 - Partage du résumé (WhatsApp, Teams, mail…), impression / PDF, export CSV (Excel).
-- Accès protégé par un mot de passe d'équipe.
 
 ## Variables d'environnement (Render)
 
