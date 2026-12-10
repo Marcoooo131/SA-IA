@@ -5,6 +5,7 @@ import { FlowIcon } from "@/lib/icons";
 import { Alert, Button, Checkbox, buttonClass, Field, Input, Spinner, Textarea, ThreadProgress, cx } from "@/components/ui";
 import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { WaitlistForm } from "@/components/WaitlistForm";
 import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
@@ -251,6 +252,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
           <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
+          {!DEMO && <WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
         </div>
       )}
 

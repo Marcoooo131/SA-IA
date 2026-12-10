@@ -53,14 +53,14 @@ def fr_datetime(dt: datetime, tz_name: str) -> str:
 
 
 async def _enqueue(conn: AsyncConnection, tenant_id, booking_id, contact_id, template_key: str, to: str | None,
-                   when: datetime) -> None:
+                   when: datetime, channel: str = "email") -> None:
     if not to:
         return
     row = await fetch_one(
         conn,
         "INSERT INTO notification (tenant_id, booking_id, contact_id, channel, template_key, to_address, scheduled_for)"
-        " VALUES (:t, :b, :c, 'email', :k, :to, :w) RETURNING id",
-        t=tenant_id, b=booking_id, c=contact_id, k=template_key, to=to, w=when,
+        " VALUES (:t, :b, :c, :ch, :k, :to, :w) RETURNING id",
+        t=tenant_id, b=booking_id, c=contact_id, ch=channel, k=template_key, to=to, w=when,
     )
     await execute(
         conn, "INSERT INTO job (tenant_id, kind, ref_id, run_at) VALUES (:t, 'send_notification', :r, :w)",
@@ -73,6 +73,8 @@ async def on_booking_confirmed(conn: AsyncConnection, tenant: dict, booking: dic
     await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_confirmation", contact.get("email"), now)
     await _enqueue(conn, tenant["id"], booking["id"], None, "business_new_booking", tenant.get("notification_email"), now)
     await schedule_reminders(conn, tenant, booking, contact)
+    from .push import queue_push
+    await queue_push(conn, tenant["id"], booking["id"], tenant["timezone"], contact.get("first_name"))
 
 
 REVIEW_DELAY = timedelta(hours=2)
@@ -85,6 +87,14 @@ async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict,
         when = booking["starts_at"] - before
         if when > now + timedelta(minutes=30):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], template_key, contact.get("email"), when)
+    # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi).
+    settings_row = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant["id"])
+    if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone"):
+        from ..telephony.phone import normalize
+        number = normalize(contact["phone"])
+        when = booking["starts_at"] - timedelta(hours=24)
+        if number and when > now + timedelta(minutes=30):
+            await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_reminder_sms", number, when, channel="sms")
     # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
     await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
                    max(booking["ends_at"], now) + REVIEW_DELAY)
@@ -96,7 +106,7 @@ async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only
     ids = await fetch_all(
         conn,
         "UPDATE notification SET status = 'cancelled' WHERE booking_id = :b AND status = 'scheduled'"
-        " AND (NOT :ro OR template_key IN ('client_reminder', 'client_review_request')) RETURNING id",
+        " AND (NOT :ro OR template_key IN ('client_reminder', 'client_reminder_sms', 'client_review_request')) RETURNING id",
         b=booking_id, ro=reminders_only,
     )
     if ids:
@@ -108,6 +118,8 @@ async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only
 
 async def on_booking_cancelled(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict | None, by: str) -> None:
     await cancel_pending(conn, booking["id"])
+    from .waitlist import on_slot_freed
+    await on_slot_freed(conn, tenant["id"], booking["id"])
     now = datetime.now(timezone.utc)
     if contact:
         await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_cancellation", contact.get("email"), now)
@@ -146,6 +158,9 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
         return (f"Rendez-vous confirmé — {when}",
                 f"Bonjour {first},\n\nVotre rendez-vous « {service} » {where} est confirmé pour le {when}.\n\n"
                 f"Pour le reporter ou l'annuler : {manage}{signature}")
+    if template_key == "client_reminder_sms":
+        short = fr_datetime(b["starts_at"], t["timezone"])
+        return (None, f"Rappel {t['name']} : RDV « {service} » le {short}. Empêchement ? {manage}")
     if template_key == "client_reminder":
         return (f"Rappel : votre rendez-vous {when}",
                 f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} » {where} le {when}.\n\n"
@@ -316,6 +331,22 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
         subject, body = render(notif["template_key"], ctx)
     settings = get_settings()
     if notif["channel"] != "email":
+        if notif["template_key"] == "client_reminder_sms":
+            # Rappel SMS : abonnement payé requis, puis crédits décomptés (forfait du mois, puis crédits achetés).
+            from ..billing.service import public_blocked
+            from ..telephony.service import consume_credits
+            if await public_blocked(conn):
+                await execute(conn, "UPDATE notification SET status = 'skipped', last_error = 'abonnement inactif' WHERE id = :n",
+                              n=notification_id)
+                return "skipped"
+            seg = sms_segments(body)["segments"]
+            extra = await consume_credits(conn, notif["tenant_id"], seg)
+            if extra is None:
+                await execute(conn, "UPDATE notification SET status = 'skipped', last_error = 'crédits SMS épuisés' WHERE id = :n",
+                              n=notification_id)
+                return "skipped"
+            notif = await fetch_one(conn, "UPDATE notification SET body = :b, segments = :s, extra_segments = :x"
+                                          " WHERE id = :n RETURNING *", b=body, s=seg, x=extra, n=notification_id)
         return await _deliver_sms(conn, notif, body)
     provider = settings.email_provider
     if provider == "smtp":
@@ -355,6 +386,15 @@ async def run_due_jobs(batch: int = 20) -> int:
                 elif job["kind"] == "missed_call_evaluate":
                     from ..telephony.service import evaluate
                     await evaluate(conn, job["ref_id"])
+                elif job["kind"] == "monthly_report":
+                    from .reports import run as run_report
+                    await run_report(conn, job["ref_id"])
+                elif job["kind"] == "waitlist_notify":
+                    from .waitlist import send_notice
+                    await send_notice(conn, job["ref_id"])
+                elif job["kind"] == "push_new_booking":
+                    from .push import send_booking
+                    await send_booking(conn, job["ref_id"])
             async with tx() as conn:
                 await execute(conn, "UPDATE job SET status = 'done' WHERE id = :i", i=job["id"])
         except Exception as exc:  # noqa: BLE001 — toute erreur est journalisée et réessayée

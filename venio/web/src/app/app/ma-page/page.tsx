@@ -196,6 +196,16 @@ export default function MyPage() {
                   </div>
                 </Card>
               )}
+              {!DEMO && (
+                <Card className="space-y-3">
+                  <h2 className="font-semibold">Affiche à imprimer</h2>
+                  <p className="text-sm text-ink-muted">Une affiche A4 avec votre nom et votre QR code, prête pour la vitrine, le comptoir ou la salle d&apos;attente.</p>
+                  <a className="inline-flex items-center gap-1.5 text-sm font-medium underline" href="/affiche" target="_blank" rel="noreferrer">
+                    <Download aria-hidden className="h-4 w-4" />Ouvrir l&apos;affiche
+                  </a>
+                </Card>
+              )}
+              <ShareKit url={pageUrl} name={p.name} />
               <Card className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -240,5 +250,32 @@ export default function MyPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function ShareKit({ url, name }: { url: string; name: string }) {
+  const toast = useToast();
+  const items = [
+    { title: "Bio Instagram / TikTok", text: `📅 Réservez en ligne 24h/24 👉 ${url}` },
+    { title: "Message WhatsApp ou SMS à vos clients", text: `Bonjour ! Vous pouvez désormais réserver directement en ligne avec ${name}, 24h/24 : ${url} À bientôt !` },
+    { title: "Signature d'e-mail", text: `${name}\nRéservez en ligne : ${url}` },
+    { title: "Fiche Google (Google Maps)", text: `Dans Google Business Profile › Modifier le profil › Lien de réservation (ou Site web), collez : ${url}` },
+  ];
+  const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); toast("Copié."); } catch { toast("Copie impossible.", "error"); } };
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">Messages prêts à copier</h2>
+      <ul className="space-y-3">
+        {items.map((i) => (
+          <li key={i.title} className="rounded-control border border-line p-3">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">{i.title}</span>
+              <Button size="sm" variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={() => copy(i.text)}>Copier</Button>
+            </div>
+            <p className="whitespace-pre-line text-sm text-ink-muted">{i.text}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

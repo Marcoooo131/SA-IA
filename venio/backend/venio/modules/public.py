@@ -482,6 +482,8 @@ async def _finalize(conn, tenant: dict[str, Any], session_id: UUID, booking_id: 
     )
     await _track(conn, tenant["id"], session_id, flow_version, "booking")
     await notifications.on_booking_confirmed(conn, tenant, booking, contact)
+    from .waitlist import mark_booked
+    await mark_booked(conn, contact["email"])
     return await _booking_view(conn, tenant, booking["id"], include_link=True)
 
 

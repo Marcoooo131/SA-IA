@@ -74,6 +74,8 @@ class TenantSettings(BaseModel):
     cancel_notice_min: int = Field(default=120, ge=0, le=10080)
     # Sur sa page, proposer d'autres professionnels disponibles à proximité (choix du pro, désactivé par défaut).
     show_alternatives: bool = False
+    # Rappel par SMS la veille du rendez-vous (décompte des crédits SMS ; désactivé par défaut).
+    sms_reminders: bool = False
 
 
 class ProfileIn(BaseModel):
