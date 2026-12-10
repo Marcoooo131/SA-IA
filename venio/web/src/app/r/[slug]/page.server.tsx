@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const path = `/r/${encodeURIComponent(page.slug)}`;
   const kind = page.branding.cover_url ? "cover" : page.branding.logo_url ? "logo" : null;
   return {
-    title: { absolute: `${page.name}${where} — prendre rendez-vous en ligne` },
+    title: { absolute: `${page.name}${trade ? ` · ${trade}` : ""}${where} — prendre rendez-vous en ligne` },
     description,
     alternates: { canonical: path },
     // Seules les entreprises qui ont choisi d'apparaître dans l'annuaire sont indexées par les moteurs de recherche.
@@ -53,6 +53,8 @@ function businessJsonLd(page: PublicPageData) {
       itemListElement: page.services.slice(0, 30).map((s) => ({ "@type": "Offer",
         itemOffered: { "@type": "Service", name: s.name, ...(s.description ? { description: s.description } : {}) },
         ...(page.branding.show_prices !== false && s.price_cents != null ? { price: (s.price_cents / 100).toFixed(2), priceCurrency: "EUR" } : {}) })) } } : {}),
+    ...(page.rating && page.rating.count > 0 ? { aggregateRating: { "@type": "AggregateRating",
+      ratingValue: page.rating.average.toFixed(1), reviewCount: page.rating.count, bestRating: 5, worstRating: 1 } } : {}),
     potentialAction: { "@type": "ReserveAction", target: url },
   };
 }
