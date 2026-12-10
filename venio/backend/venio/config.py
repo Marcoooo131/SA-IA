@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # Stripe (abonnements, packs de SMS). Mode test uniquement tant que stripe_live_enabled vaut False :
     # une clé réelle (sk_live_…) est alors refusée au démarrage et à chaque appel.
     stripe_secret_key: str = ""
+    # Notifications Web Push (clés VAPID) : sans elles, pas de notification sur le téléphone du pro.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_contact: str = "veniopro.contact@gmail.com"
     stripe_webhook_secret: str = ""
     stripe_connect_webhook_secret: str = ""   # point de réception « comptes connectés » (acomptes)
     stripe_live_enabled: bool = False

@@ -317,6 +317,27 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     return "sent"
 
 
+async def consume_credits(conn: AsyncConnection, tenant_id: UUID, seg: int) -> int | None:
+    """Décompte ``seg`` crédits SMS (forfait du mois d'abord, puis crédits achetés).
+    Renvoie le nombre pris sur les crédits achetés, ou None si le solde est insuffisant (rien n'est décompté)."""
+    tz = (await fetch_one(conn, "SELECT timezone FROM tenant WHERE id = :t", t=tenant_id))["timezone"]
+    month_start = utcnow().astimezone(ZoneInfo(tz)).date().replace(day=1)
+    monthly_left, extra_left = await _credit_balances(conn, month_start)
+    if monthly_left + extra_left < seg:
+        return None
+    from_monthly = min(seg, monthly_left)
+    from_extra = seg - from_monthly
+    await execute(
+        conn,
+        "INSERT INTO usage_counter (tenant_id, key, period, value) VALUES (:t, 'sms_credits', :p, :v)"
+        " ON CONFLICT (tenant_id, key, period) DO UPDATE SET value = usage_counter.value + :v",
+        t=tenant_id, p=month_start, v=from_monthly)
+    if from_extra:
+        await execute(conn, "UPDATE usage_counter SET value = value - :v WHERE key = 'sms_credits_extra' AND period = :p",
+                      v=from_extra, p=EXTRA_PERIOD)
+    return from_extra
+
+
 async def refund_credits(conn: AsyncConnection, notification: dict[str, Any]) -> None:
     """Un SMS qui ne part pas (simulé, envois payants désactivés) ne consomme pas de crédit."""
     seg = notification.get("segments") or 0

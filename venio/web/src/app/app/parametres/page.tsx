@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { AccountSettings } from "@/components/AccountSettings";
 import { DepositSettings } from "@/components/DepositSettings";
+import { PushToggle } from "@/components/PushToggle";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Spinner, Textarea, cx } from "@/components/ui";
@@ -34,7 +35,7 @@ export default function SettingsPage() {
       {tab === "absences" && <TimeOffTab />}
       {tab === "appels" && <MissedCallSettings />}
       {tab === "acomptes" && <DepositSettings />}
-      {tab === "compte" && <AccountSettings />}
+      {tab === "compte" && <div className="space-y-5"><PushToggle /><AccountSettings /></div>}
     </div>
   );
 }
@@ -53,7 +54,7 @@ type Profile = {
   name: string; slug: string; notification_email: string; timezone: string; holidays_country: string | null;
   branding: { primary_color: string; accent_color: string; logo_url: string | null; cover_url: string | null; show_prices: boolean };
   public_profile: { tagline: string; description: string; phone: string; email: string; address: string; service_area: string; opening_hours: string; reassurance: string[] };
-  settings: { postal_prefixes: string[]; cancel_notice_min: number };
+  settings: { postal_prefixes: string[]; cancel_notice_min: number; sms_reminders?: boolean };
 };
 
 type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
@@ -128,6 +129,9 @@ function ProfileTab() {
         </Field>
         <Checkbox checked={p.holidays_country === "FR"} onChange={(e) => setP({ ...p, holidays_country: e.target.checked ? "FR" : null })}
           label="Fermé les jours fériés (France)" />
+        <Checkbox checked={!!p.settings.sms_reminders} onChange={(e) => setP({ ...p, settings: { ...p.settings, sms_reminders: e.target.checked } })}
+          label="Rappel par SMS la veille du rendez-vous"
+          description="En plus de l'e-mail. Réduit fortement les oublis. 1 SMS = 1 crédit de votre forfait (abonnement payé requis)." />
       </Card>
       <div className="space-y-3 lg:col-span-2">{feedback}<Button type="submit" loading={busy}>Enregistrer</Button></div>
     </form>

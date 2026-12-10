@@ -57,6 +57,8 @@ async def create_tenant(
         " VALUES (:t, :p, 'trialing', now() + make_interval(days => :d))",
         t=tid, p=plan["id"], d=get_settings().trial_days,
     )
+    from .reports import schedule_next
+    await schedule_next(conn, tid)
 
     res = await fetch_one(
         conn, "INSERT INTO resource (tenant_id, user_id, name) VALUES (:t, :u, :n) RETURNING id",
