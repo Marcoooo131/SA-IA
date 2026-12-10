@@ -1,0 +1,16 @@
+{
+  "name": "double-ecoute",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Notation des collègues suite à la double écoute : critères, actions mises en place, axes d'amélioration, note globale.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
