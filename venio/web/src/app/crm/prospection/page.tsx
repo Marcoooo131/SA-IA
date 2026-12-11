@@ -160,6 +160,7 @@ export default function ProspectionPage() {
           : <ul className="divide-y divide-line border-t border-line">{list.prospects.map((p) => (
               <ProspectRow key={p.id} p={p} label={label[p.trade] ?? p.trade} team={list.team} canEdit={me.can.edit} enrichOn={enrichOn} onSaved={load} />))}</ul>}
       </Card>
+      <SignatureCard />
       <p className="text-xs text-ink-muted">Prospection entre professionnels : présentez-vous, proposez à chaque entreprise de ne plus être contactée (statut « Ne plus contacter »). Les fiches sans échange depuis 3 ans sont supprimées automatiquement.</p>
     </div>
   );
@@ -240,5 +241,28 @@ function ProspectRow({ p, label, team, canEdit, enrichOn, onSaved }:
         </div>
       )}
     </li>
+  );
+}
+
+function SignatureCard() {
+  const toast = useToast();
+  const [sig, setSig] = useState<{ name: string; title: string; phone: string; html: string } | null>(null);
+  useEffect(() => { api<{ name: string; title: string; phone: string; html: string }>("/crm/prospects/signature").then(setSig).catch(() => {}); }, []);
+  if (!sig) return null;
+  const save = async () => {
+    try { setSig(await api("/crm/prospects/signature", { method: "PUT", body: { name: sig.name, title: sig.title, phone: sig.phone } })); toast("Signature enregistrée"); }
+    catch (e) { toast(errorMessage(e), "error"); }
+  };
+  return (
+    <Card>
+      <CardHeader title="Ma signature email" description="Ajoutée en bas de chaque email de prospection que vous envoyez, avec le logo Veanio." />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Nom affiché"><Input value={sig.name} onChange={(e) => setSig({ ...sig, name: e.target.value })} /></Field>
+        <Field label="Fonction"><Input value={sig.title} onChange={(e) => setSig({ ...sig, title: e.target.value })} placeholder="Équipe Veanio" /></Field>
+        <Field label="Téléphone"><Input type="tel" value={sig.phone} onChange={(e) => setSig({ ...sig, phone: e.target.value })} placeholder="06 12 34 56 78" /></Field>
+      </div>
+      <div className="mt-4 overflow-x-auto rounded-card border border-line bg-white p-4" dangerouslySetInnerHTML={{ __html: sig.html }} />
+      <Button className="mt-4" onClick={save}>Enregistrer la signature</Button>
+    </Card>
   );
 }
