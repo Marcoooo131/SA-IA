@@ -102,6 +102,9 @@ jobs:
       # Double écoute (…/double-ecoute/) : notation des collègues, données dans le navigateur du PC
       - name: Double écoute
         run: mkdir -p dist/double-ecoute && cp double-ecoute/public/index.html dist/double-ecoute/index.html
+      # Signature e-mail Veanio (…/signature-veanio/) : page statique + logo servi pour les e-mails
+      - name: Signature Veanio
+        run: mkdir -p dist/signature-veanio && cp signature-veanio/index.html signature-veanio/logo-veanio.png dist/signature-veanio/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

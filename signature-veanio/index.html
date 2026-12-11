@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Signature e-mail Veanio</title>
+<style>
+  body{margin:0;background:#f4f2ec;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#141a2e}
+  main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:26px;margin:0 0 6px} p.sub{margin:0 0 22px;color:#555}
+  .carte{background:#fff;border-radius:18px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.08);margin-bottom:18px;overflow-x:auto}
+  .lab{font:700 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#999;margin-bottom:14px}
+  button{appearance:none;border:0;border-radius:999px;background:#f28c28;color:#fff;font:700 16px system-ui;padding:14px 22px;margin:6px 8px 0 0;cursor:pointer}
+  button.b2{background:#0c1229}
+  .ok{color:#1f8a4c;font-weight:700;margin-left:6px;opacity:0;transition:opacity .2s}
+  ol{padding-left:20px;line-height:1.6} li{margin:6px 0}
+  pre{white-space:pre-wrap;background:#f6f6f8;border-radius:12px;padding:14px;font:14px/1.5 ui-monospace,monospace;margin:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Signature e-mail Veanio</h1>
+  <p class="sub">Touche « Copier la signature », puis colle-la dans les réglages de signature de ta messagerie.</p>
+
+  <div class="carte">
+    <div class="lab">Aperçu</div>
+    <!-- SIGNATURE : tableau avec styles en ligne, compatible Gmail, Outlook et Apple Mail -->
+    <div id="signature">
+      <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#141a2e;">
+        <tr>
+          <td style="padding:0 18px 0 0;vertical-align:middle;">
+            <a href="https://veanio.fr" style="text-decoration:none;"><img src="https://marcoooo131.github.io/SA-IA/signature-veanio/logo-veanio.png" width="150" height="50" alt="Veanio" style="display:block;border:0;width:150px;height:50px;" /></a>
+          </td>
+          <td style="padding:0 0 0 18px;border-left:3px solid #f28c28;vertical-align:middle;">
+            <div style="font-size:17px;font-weight:bold;color:#141a2e;line-height:1.3;">Marc-Antoine Briand</div>
+            <div style="font-size:13px;color:#f28c28;font-weight:bold;line-height:1.4;">Fondateur · Veanio</div>
+            <div style="font-size:13px;color:#444;line-height:1.6;padding-top:4px;">
+              Tél. <a href="tel:+33762602249" style="color:#444;text-decoration:none;">07 62 60 22 49</a><br />
+              <a href="mailto:veniopro.contact@gmail.com" style="color:#444;text-decoration:none;">veniopro.contact@gmail.com</a><br />
+              <a href="https://veanio.fr" style="color:#0c1229;font-weight:bold;text-decoration:none;">veanio.fr</a>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" style="padding:12px 0 0 0;font-size:12px;color:#666;line-height:1.5;">
+            📞 Appel manqué ? Votre client reçoit un SMS et réserve tout seul.
+            <a href="https://veanio.fr" style="color:#f28c28;font-weight:bold;text-decoration:none;">Essai gratuit 14 jours →</a>
+          </td>
+        </tr>
+      </table>
+    </div>
+    <div>
+      <button id="copier">Copier la signature</button><span class="ok" id="ok1">Copiée ✓</span>
+    </div>
+  </div>
+
+  <div class="carte">
+    <div class="lab">Installer dans Gmail (sur ordinateur)</div>
+    <ol>
+      <li>Ouvre <b>gmail.com</b> sur ton PC, connecté à <b>veniopro.contact@gmail.com</b>.</li>
+      <li>Touche la <b>roue dentée</b> en haut à droite, puis <b>Voir tous les paramètres</b>.</li>
+      <li>Onglet <b>Général</b>, section <b>Signature</b> : <b>Créer</b>, nomme-la « Veanio ».</li>
+      <li>Clique dans la zone de texte, puis <b>Ctrl + V</b> pour coller la signature.</li>
+      <li>Juste en dessous, choisis « Veanio » pour les <b>nouveaux e-mails</b> et les <b>réponses</b>.</li>
+      <li>Tout en bas de la page : <b>Enregistrer les modifications</b>.</li>
+    </ol>
+    <p style="color:#666;margin:10px 0 0">La signature avec logo s'affiche ensuite aussi dans les e-mails envoyés depuis l'appli Gmail du téléphone, tant que la signature « mobile » de l'appli est désactivée.</p>
+  </div>
+
+  <div class="carte">
+    <div class="lab">Version texte (si la messagerie n'accepte pas le logo)</div>
+    <pre id="texte">Marc-Antoine Briand
+Fondateur · Veanio
+Tél. 07 62 60 22 49
+veniopro.contact@gmail.com
+veanio.fr
+Appel manqué ? Votre client reçoit un SMS et réserve tout seul. Essai gratuit 14 jours.</pre>
+    <button class="b2" id="copierTexte">Copier la version texte</button><span class="ok" id="ok2">Copiée ✓</span>
+  </div>
+</main>
+<script>
+  function flash(id){const e=document.getElementById(id);e.style.opacity=1;setTimeout(()=>e.style.opacity=0,1800)}
+  document.getElementById('copier').addEventListener('click',async()=>{
+    const el=document.getElementById('signature');
+    try{
+      await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([document.getElementById('texte').textContent],{type:'text/plain'})})]);
+    }catch(e){
+      const r=document.createRange();r.selectNode(el);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();
+    }
+    flash('ok1');
+  });
+  document.getElementById('copierTexte').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(document.getElementById('texte').textContent)}catch(e){}
+    flash('ok2');
+  });
+</script>
+</body>
+</html>
