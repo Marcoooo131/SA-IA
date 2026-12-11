@@ -211,7 +211,7 @@ export function demoCrm(method: string, path: string): unknown {
   if (path.startsWith("/crm/prospects")) return { prospects: [
     { id: "p1", siret: "12345678900011", siren: "123456789", name: "PLOMBERIE DUPONT", trade: "plombier", naf: "43.22A", address: "1 rue des Lilas 35310 Mordelles",
       postal_code: "35310", city: "Mordelles", lat: null, lng: null, manager: "Jean Dupont (Gérant)", created_on: "2015-03-01", headcount: "1 à 2 salariés",
-      phone: null, email: null, website: null, status: "a_visiter", assigned_to: null, assigned_name: null, notes: null, next_action_at: null, updated_at: iso }],
+      phone: null, email: null, website: null, status: "a_visiter", assigned_to: null, assigned_name: null, notes: null, next_action_at: null, updated_at: iso, emailed_at: null, followup_sent_at: null }],
     counts: { a_visiter: 1 }, team: [] };
   if (path === "/crm/numbers") return { webhook_url: "https://venio-api-ife2.onrender.com/api/telephony/twilio/sms", free: 2, numbers: [
     { e164: "+33757000101", label: "Lot décembre", tenant_id: null, line_id: null, assigned_at: null, tenant_name: null, created_at: iso },

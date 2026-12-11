@@ -27,9 +27,12 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Staff, require_staff
 from ..errors import api_error
+from ..security import signed_token, unsign_token
+from . import account_mail, notifications
 
 log = logging.getLogger("venio.prospection")
 router = APIRouter(prefix="/api/crm/prospects", tags=["back-office"])
+public_router = APIRouter(prefix="/api/public/prospects", tags=["public"])
 viewer, support, admin = (require_staff(r) for r in ("viewer", "support", "admin"))
 
 SIRENE_URL = "https://recherche-entreprises.api.gouv.fr/search"
@@ -60,7 +63,10 @@ HEADCOUNT = {"NN": None, "00": "0 salarié", "01": "1 à 2 salariés", "02": "3 
              "11": "10 à 19 salariés", "12": "20 à 49 salariés", "21": "50 à 99 salariés", "22": "100 à 199 salariés"}
 POSTAL_RE = re.compile(r"^\d{5}$")
 COLUMNS = ("id, siret, siren, name, trade, naf, address, postal_code, city, lat, lng, manager, created_on, headcount,"
-           " phone, email, website, status, assigned_to, notes, next_action_at, created_at, updated_at")
+           " phone, email, website, status, assigned_to, notes, next_action_at, emailed_at, followup_sent_at, created_at, updated_at")
+SITE = "https://veanio.fr"
+UNSUB_PURPOSE = "prospect-unsubscribe"
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _iso(v: Any) -> Any:
@@ -285,7 +291,10 @@ async def update(prospect_id: UUID, body: PatchIn, staff: Staff = Depends(suppor
             raise api_error(404, "not_found", "Prospect introuvable.")
         if fields.get("status") == "opposition":
             await execute(conn, "UPDATE prospect SET manager = NULL, lat = NULL, lng = NULL WHERE id = :id", id=prospect_id)
-    return {k: _iso(v) for k, v in row.items()}
+    out = {k: _iso(v) for k, v in row.items()}
+    if fields.get("status") in ("visite", "interesse") or ("email" in fields and row["status"] in ("visite", "interesse")):
+        out["followup_sent"] = await auto_followup(prospect_id, staff)
+    return out
 
 
 @router.delete("/{prospect_id}")
@@ -331,3 +340,149 @@ async def export_csv(status: str | None = Query(default=None), postal: str | Non
                     _iso(r["next_action_at"]) or "", (r["notes"] or "").replace("\n", " "), r["siret"]])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="prospects-veanio.csv"'})
+
+
+# ---------------------------------------------------------------- Emails de prospection
+# Prospection B2B par email : autorisée sans consentement préalable si le message concerne l'activité du
+# destinataire, à condition d'identifier l'expéditeur et d'offrir un moyen simple de s'opposer (lien en un clic).
+
+def _first_name(manager: str | None) -> str:
+    return (manager or "").split(" ")[0] if manager else ""
+
+
+def _signature(sender: str) -> str:
+    inbox = get_settings().sales_inbox
+    return f"\n\n{sender}\nVeanio · le secrétariat de vos rendez-vous\n{inbox} · veanio.fr"
+
+
+def _unsub_link(prospect_id: UUID) -> str:
+    token = signed_token(get_settings().secret_key, UNSUB_PURPOSE, str(prospect_id))
+    return f"{get_settings().public_base_url.rstrip('/')}/api/public/prospects/unsubscribe?t={token}"
+
+
+def _footer(p: dict[str, Any]) -> str:
+    activity = TRADES.get(p["trade"], ("votre activité",))[0].lower()
+    return (f"\n\n—\nVous recevez ce message car votre entreprise exerce une activité de {activity}. "
+            f"Pour ne plus recevoir de messages de Veanio : {_unsub_link(p['id'])}")
+
+
+def presentation_message(p: dict[str, Any], sender: str) -> tuple[str, str]:
+    hello = f"Bonjour {_first_name(p.get('manager'))}," if _first_name(p.get("manager")) else "Bonjour,"
+    me = sender.split(" ")[0] if sender else "l'équipe Veanio"
+    body = (f"{hello}\n\nJe suis {me}, de Veanio. Nous aidons les professionnels comme {p['name']} à ne plus perdre de clients "
+            "quand ils ne peuvent pas décrocher.\n\n"
+            "Concrètement :\n"
+            "- chaque appel manqué reçoit automatiquement un SMS avec votre lien de réservation ;\n"
+            "- vos clients réservent seuls en ligne, 24 h/24, uniquement sur vos créneaux libres ;\n"
+            "- rappel par SMS la veille, avis clients vérifiés, acompte en ligne si vous le souhaitez.\n\n"
+            "39 € HT par mois, sans engagement, 14 jours d'essai gratuit sans carte bancaire.\n\n"
+            f"Démonstration en 2 minutes : {SITE}/demo\n\n"
+            "Je peux aussi passer vous le montrer, ou vous appeler au moment qui vous arrange : il suffit de répondre à ce message."
+            + _signature(sender) + _footer(p))
+    return f"{p['name']} : vos rendez-vous pris même quand vous ne pouvez pas décrocher", body
+
+
+def followup_message(p: dict[str, Any], sender: str) -> tuple[str, str]:
+    hello = f"Bonjour {_first_name(p.get('manager'))}," if _first_name(p.get("manager")) else "Bonjour,"
+    body = (f"{hello}\n\nMerci pour votre accueil lors de mon passage. Comme promis, voici de quoi découvrir Veanio tranquillement :\n\n"
+            f"- la démonstration interactive : {SITE}/demo\n"
+            f"- le guide illustré, écran par écran : {SITE}/guide\n"
+            f"- l'essai gratuit de 14 jours, sans carte bancaire : {SITE}/inscription\n\n"
+            "Je reste disponible pour configurer votre page avec vous, en 10 minutes, sur place ou par téléphone. "
+            "Répondez simplement à ce message."
+            + _signature(sender) + _footer(p))
+    return "Suite à mon passage : Veanio", body
+
+
+async def _deliver(to: str, subject: str, body: str) -> None:
+    """Envoi qui remonte les erreurs (contrairement aux emails de compte) : l'équipe doit savoir si ça n'est pas parti."""
+    s = get_settings()
+    if s.email_provider == "smtp":
+        import asyncio
+        await asyncio.to_thread(notifications._send_smtp, to, subject, body, s.sales_inbox)
+    elif s.email_provider == "brevo":
+        import asyncio
+        await asyncio.to_thread(notifications._send_brevo, to, subject, body, s.sales_inbox)
+    else:
+        account_mail.outbox.append({"to": to, "subject": subject, "body": body, "reply_to": s.sales_inbox})
+
+
+async def _send_kind(conn, p: dict[str, Any], kind: str, staff: Staff) -> None:
+    subject, body = (presentation_message if kind == "presentation" else followup_message)(p, staff.full_name)
+    await _deliver(p["email"], subject, body)
+    col = "emailed_at" if kind == "presentation" else "followup_sent_at"
+    await execute(conn, f"UPDATE prospect SET {col} = now(), updated_at = now() WHERE id = :id", id=p["id"])
+
+
+def _sendable(p: dict[str, Any], kind: str) -> str | None:
+    if p["status"] == "opposition":
+        return "opposition"
+    if not p.get("email") or not EMAIL_RE.match(p["email"]):
+        return "no_email"
+    if p["emailed_at" if kind == "presentation" else "followup_sent_at"]:
+        return "already_sent"
+    return None
+
+
+class EmailIn(BaseModel):
+    ids: list[UUID] = Field(min_length=1, max_length=50)
+    kind: Literal["presentation", "followup"] = "presentation"
+
+
+@router.post("/email")
+async def send_emails(body: EmailIn, staff: Staff = Depends(support)) -> dict:
+    sent, skipped, failed = 0, {"opposition": 0, "no_email": 0, "already_sent": 0}, 0
+    async with tx(user_id=staff.user_id) as conn:
+        rows = await fetch_all(conn, f"SELECT {COLUMNS} FROM prospect WHERE id = ANY(:ids)", ids=body.ids)
+        for p in rows:
+            why = _sendable(p, body.kind)
+            if why:
+                skipped[why] += 1
+                continue
+            try:
+                await _send_kind(conn, p, body.kind, staff)
+                sent += 1
+            except Exception:
+                log.exception("Échec de l'email de prospection")
+                failed += 1
+    if failed and not sent:
+        raise api_error(502, "email_failed", "L'envoi a échoué. Vérifiez la configuration email puis réessayez.")
+    return {"sent": sent, "skipped": skipped, "failed": failed}
+
+
+async def auto_followup(prospect_id: UUID, staff: Staff) -> bool:
+    """Après une visite (statut « visité » ou « intéressé »), envoie une seule fois le message de suivi."""
+    async with tx(user_id=staff.user_id) as conn:
+        p = await fetch_one(conn, f"SELECT {COLUMNS} FROM prospect WHERE id = :id", id=prospect_id)
+        if not p or p["status"] not in ("visite", "interesse") or _sendable(p, "followup"):
+            return False
+        try:
+            await _send_kind(conn, p, "followup", staff)
+            return True
+        except Exception:
+            log.exception("Échec de l'email de suivi automatique")
+            return False
+
+
+UNSUB_PAGE = """<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veanio</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 20px;color:#1b2232">
+<h1 style="font-size:22px">{title}</h1><p>{text}</p><p><a href="https://veanio.fr">veanio.fr</a></p></body></html>"""
+
+
+@public_router.get("/unsubscribe")
+async def unsubscribe(t: str = Query(max_length=200)) -> Response:
+    value = unsign_token(get_settings().secret_key, UNSUB_PURPOSE, t)
+    ok = False
+    if value:
+        try:
+            pid = UUID(value)
+        except ValueError:
+            pid = None
+        if pid:
+            async with tx() as conn:
+                ok = bool((await fetch_one(conn, "SELECT prospect_unsubscribe(:id) AS ok", id=pid) or {}).get("ok"))
+    if ok:
+        html = UNSUB_PAGE.format(title="C'est noté.", text="Vous ne recevrez plus de messages de prospection de Veanio. Vos coordonnées ont été effacées de notre liste.")
+    else:
+        html = UNSUB_PAGE.format(title="Lien invalide", text="Ce lien de désinscription n'est pas valide. Écrivez-nous à veniopro.contact@gmail.com et nous vous retirerons de notre liste.")
+    return Response(html, media_type="text/html; charset=utf-8", status_code=200 if ok else 400)
