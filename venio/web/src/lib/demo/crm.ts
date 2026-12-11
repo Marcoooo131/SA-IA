@@ -208,6 +208,7 @@ export function demoCrm(method: string, path: string): unknown {
   if (path === "/crm/prospects/trades") return { trades: [
     { key: "plombier", label: "Plombier, chauffagiste", naf: ["43.22A"] }, { key: "electricien", label: "Électricien", naf: ["43.21A"] },
     { key: "coiffure", label: "Coiffeur", naf: ["96.02A"] }], statuses: [], enrich: false };
+  if (path === "/crm/prospects/signature") return { name: "Camille Dupont", title: "Équipe Veanio", phone: "", html: "<p>Camille Dupont · Équipe Veanio</p>" };
   if (path.startsWith("/crm/prospects")) return { prospects: [
     { id: "p1", siret: "12345678900011", siren: "123456789", name: "PLOMBERIE DUPONT", trade: "plombier", naf: "43.22A", address: "1 rue des Lilas 35310 Mordelles",
       postal_code: "35310", city: "Mordelles", lat: null, lng: null, manager: "Jean Dupont (Gérant)", created_on: "2015-03-01", headcount: "1 à 2 salariés",
