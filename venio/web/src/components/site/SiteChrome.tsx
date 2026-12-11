@@ -75,11 +75,17 @@ export function SiteFooter() {
             {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
               ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
               ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["logiciel-reservation-creche", "Crèches et micro-crèches"],
-              ["logiciel-reservation-pet-sitting", "Pet sitters"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
+              ["logiciel-reservation-pet-sitting", "Pet sitters"], ["logiciel-rendez-vous-garage", "Garages"], ["logiciel-rendez-vous-demenageur", "Déménageurs"],
+              ["logiciel-rendez-vous-agence-immobiliere", "Agences immobilières"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
               <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
           </ul>
         </nav>
         <nav aria-label="Informations légales" className="text-sm">
+          <p className="mb-3 font-semibold text-ink">Comparer</p>
+          <ul className="mb-8 space-y-2">
+            {[["logiciel-prise-de-rendez-vous", "Logiciel de prise de rendez-vous"], ["alternative-planity", "Alternative à Planity"], ["veanio-vs-calendly", "Veanio ou Calendly"]].map(([slug, label]) => (
+              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
+          </ul>
           <p className="mb-3 font-semibold text-ink">Légal</p>
           <ul className="space-y-2">{LEGAL.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
         </nav>

@@ -21,6 +21,10 @@ const LABELS: Record<string, string> = {
   "logiciel-reservation-baby-sitter": "Logiciel de réservation pour baby-sitter",
   "logiciel-reservation-creche": "Logiciel de rendez-vous pour crèche et micro-crèche",
   "logiciel-reservation-pet-sitting": "Logiciel de réservation pour pet sitter",
+  "logiciel-rendez-vous-garage": "Logiciel de rendez-vous pour garage",
+  "logiciel-rendez-vous-demenageur": "Logiciel de rendez-vous pour déménageur",
+  "logiciel-rendez-vous-agence-immobiliere": "Logiciel de rendez-vous pour agence immobilière",
+  "logiciel-prise-de-rendez-vous": "Logiciel de prise de rendez-vous en ligne",
   "sms-appel-manque": "SMS automatique après un appel manqué",
 };
 

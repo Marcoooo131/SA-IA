@@ -156,4 +156,36 @@ export const GUIDES: Guide[] = [
         "Les numéros de vos clients sont des données personnelles : ne les gardez que le temps nécessaire, ne les partagez pas, et informez vos clients de leur utilisation. Veanio supprime ou exporte ces données à votre demande, et ne les utilise jamais pour son propre compte." ] },
     ],
   },
+  {
+    slug: "bouton-reserver-fiche-google",
+    title: "Ajouter un lien de réservation sur sa fiche Google",
+    summary: "Votre fiche d'établissement Google est souvent le premier endroit où un client vous cherche. Voici comment y placer votre lien de prise de rendez-vous.",
+    minutes: 4,
+    sections: [
+      { title: "Pourquoi c'est la priorité", paragraphs: [
+        "Quand un client tape le nom de votre commerce ou « coiffeur près de chez moi », Google affiche votre fiche d'établissement avant votre site. Si un lien de réservation y figure, le client peut prendre rendez-vous sans appeler, même quand vous êtes occupé ou fermé." ] },
+      { title: "Les étapes", paragraphs: ["Depuis le compte Google qui gère votre fiche :"],
+        list: ["Ouvrez votre fiche d'établissement (recherchez le nom de votre entreprise une fois connecté, ou passez par business.google.com).", "Choisissez « Modifier le profil », puis la rubrique des liens (selon votre catégorie : « Réservations », « Rendez-vous » ou « Liens de prise de rendez-vous »).", "Collez votre lien de réservation Veanio (Tableau de bord → Copier mon lien de réservation).", "Enregistrez : la modification peut demander quelques jours de validation par Google."] },
+      { title: "Si l'option n'apparaît pas", paragraphs: [
+        "Les liens de réservation ne sont proposés que pour certaines catégories d'établissement. Vérifiez que votre catégorie principale correspond bien à votre métier. À défaut, mettez votre lien de réservation dans le champ « Site web » et dans vos posts Google." ] },
+      { title: "Compléter la fiche", paragraphs: [],
+        list: ["Horaires à jour, y compris les jours fériés.", "Photos récentes de votre établissement ou de vos réalisations.", "Une description qui reprend votre métier et votre ville.", "Des réponses à chaque avis, positifs comme négatifs."] },
+    ],
+  },
+  {
+    slug: "obtenir-des-avis-clients",
+    title: "Obtenir plus d'avis clients, sans les forcer",
+    summary: "Le bon moment pour demander un avis, le message à envoyer et les règles à respecter : une méthode simple pour les indépendants.",
+    minutes: 4,
+    sections: [
+      { title: "Demander au bon moment", paragraphs: [
+        "Le meilleur moment, c'est juste après la prestation, quand le client est encore satisfait. Une demande envoyée le jour même obtient bien plus de réponses qu'une relance une semaine plus tard. Dans Veanio, marquer le rendez-vous « Terminé » envoie automatiquement la demande d'avis." ] },
+      { title: "Un message court et personnel", paragraphs: [
+        "« Merci d'être venue aujourd'hui ! Si vous avez deux minutes, votre avis aide beaucoup un petit salon comme le nôtre. » Une phrase, un lien, pas de formulaire long." ] },
+      { title: "Les règles à respecter", paragraphs: ["En France, les avis en ligne sont encadrés :"],
+        list: ["Ne rémunérez pas un avis et ne l'échangez pas contre une réduction.", "Ne rédigez pas d'avis vous-même et ne les faites pas écrire par vos proches.", "Ne filtrez pas les avis négatifs : publiez-les et répondez-y.", "Indiquez comment les avis sont collectés et vérifiés (Veanio ne permet de noter qu'après un rendez-vous réel)."] },
+      { title: "Répondre à chaque avis", paragraphs: [
+        "Remerciez les avis positifs en une phrase. Pour un avis négatif, restez factuel, proposez une solution et invitez le client à vous contacter. Les futurs clients lisent surtout vos réponses aux critiques." ] },
+    ],
+  },
 ];
