@@ -92,3 +92,43 @@ async def test_enrich_with_google(client_factory, database, fake_sirene, monkeyp
     assert r.status_code == 200 and r.json()["phone"] == "02 99 00 00 00"
     # Rien n'est enregistré sans confirmation du commercial.
     assert (await c.get("/api/crm/prospects?trade=electricien")).json()["prospects"][0]["phone"] is None
+
+
+async def test_emails_followup_and_unsubscribe(client_factory, database, fake_sirene):
+    from venio.modules import account_mail
+    from test_crm import _sql
+    await _sql(database, "DELETE FROM prospect")
+    c, _, _ = await _staff(client_factory, database, role="support")
+    items = (await c.post("/api/crm/prospects/search", json={"postal_codes": ["35310"], "trades": ["plombier"]})).json()["items"]
+    await c.post("/api/crm/prospects", json={"items": items})
+    pid = (await c.get("/api/crm/prospects?trade=plombier")).json()["prospects"][0]["id"]
+
+    # Sans email : rien ne part.
+    r = await c.post("/api/crm/prospects/email", json={"ids": [pid]})
+    assert r.json()["sent"] == 0 and r.json()["skipped"]["no_email"] == 1
+
+    await c.patch(f"/api/crm/prospects/{pid}", json={"email": "contact@plomberie-dupont.fr"})
+    before = len(account_mail.outbox)
+    r = await c.post("/api/crm/prospects/email", json={"ids": [pid]})
+    assert r.json()["sent"] == 1
+    mail = account_mail.outbox[-1]
+    assert len(account_mail.outbox) == before + 1 and mail["to"] == "contact@plomberie-dupont.fr"
+    assert mail["reply_to"] == "veniopro.contact@gmail.com" and "Bonjour Jean," in mail["body"]
+    assert "veniopro.contact@gmail.com · veanio.fr" in mail["body"] and "/api/public/prospects/unsubscribe?t=" in mail["body"]
+    # Jamais deux fois la présentation.
+    assert (await c.post("/api/crm/prospects/email", json={"ids": [pid]})).json()["skipped"]["already_sent"] == 1
+
+    # Suivi automatique après la visite, une seule fois.
+    r = await c.patch(f"/api/crm/prospects/{pid}", json={"status": "visite"})
+    assert r.json()["followup_sent"] is True and account_mail.outbox[-1]["body"].startswith("Bonjour Jean,\n\nMerci pour votre accueil")
+    r = await c.patch(f"/api/crm/prospects/{pid}", json={"status": "interesse"})
+    assert r.json()["followup_sent"] is False
+
+    # Désinscription en un clic, sans être connecté.
+    link = mail["body"].split("unsubscribe?t=")[1].split()[0]
+    anon = client_factory()
+    assert (await anon.get(f"/api/public/prospects/unsubscribe?t={link}x")).status_code == 400
+    r = await anon.get(f"/api/public/prospects/unsubscribe?t={link}")
+    assert r.status_code == 200 and "Vous ne recevrez plus" in r.text
+    p = next(x for x in (await c.get("/api/crm/prospects")).json()["prospects"] if x["id"] == pid)
+    assert p["status"] == "opposition" and p["email"] is None

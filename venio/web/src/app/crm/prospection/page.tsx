@@ -1,5 +1,5 @@
 "use client";
-import { Download, MapPin, Navigation, Phone, Search } from "lucide-react";
+import { Download, Mail, MapPin, Navigation, Phone, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Spinner, Textarea, useToast } from "@/components/ui";
@@ -10,7 +10,8 @@ type Trade = { key: string; label: string; naf: string[] };
 type Found = { siret: string; siren: string; name: string; trade: string; naf: string | null; address: string | null; postal_code: string | null;
   city: string | null; lat: number | null; lng: number | null; manager: string | null; created_on: string | null; headcount: string | null; saved_status: string | null };
 type Prospect = Omit<Found, "saved_status"> & { id: string; phone: string | null; email: string | null; website: string | null; status: string;
-  assigned_to: string | null; assigned_name: string | null; notes: string | null; next_action_at: string | null; updated_at: string };
+  assigned_to: string | null; assigned_name: string | null; notes: string | null; next_action_at: string | null; updated_at: string;
+  emailed_at: string | null; followup_sent_at: string | null };
 type ListResp = { prospects: Prospect[]; counts: Record<string, number>; team: { id: string; name: string }[] };
 
 const STATUS: Record<string, [string, BadgeTone]> = {
@@ -60,6 +61,14 @@ export default function ProspectionPage() {
       toast(`${r.added} prospect${r.added > 1 ? "s" : ""} ajouté${r.added > 1 ? "s" : ""}${r.skipped ? ` (${r.skipped} déjà dans la liste)` : ""}`);
       setFound({ ...found, items: found.items.map((i) => (sel.has(i.siret) ? { ...i, saved_status: i.saved_status ?? "a_visiter" } : i)) });
       setSel(new Set()); await load();
+    } catch (e) { toast(errorMessage(e), "error"); }
+  };
+  const mailable = list?.prospects.filter((p) => p.email && !p.emailed_at && p.status !== "opposition") ?? [];
+  const bulkMail = async () => {
+    if (!window.confirm(`Envoyer l'email de présentation à ${mailable.length} prospect${mailable.length > 1 ? "s" : ""} ?`)) return;
+    try {
+      const r = await api<{ sent: number; failed: number }>("/crm/prospects/email", { method: "POST", body: { ids: mailable.slice(0, 50).map((p) => p.id) } });
+      toast(`${r.sent} email${r.sent > 1 ? "s" : ""} envoyé${r.sent > 1 ? "s" : ""}${r.failed ? `, ${r.failed} en échec` : ""}`); await load();
     } catch (e) { toast(errorMessage(e), "error"); }
   };
   const tour = list?.prospects.filter((p) => p.address).slice(0, 10) ?? [];
@@ -139,6 +148,10 @@ export default function ProspectionPage() {
             </Select>
             <Checkbox label="Mes prospects" checked={filter.mine} onChange={(e) => setFilter({ ...filter, mine: e.target.checked })} />
           </div>
+          {me.can.edit && mailable.length > 0 && (
+            <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />} onClick={bulkMail}>
+              Envoyer la présentation par email ({Math.min(mailable.length, 50)})</Button>)}
+          <p className="text-xs text-ink-muted">Emails envoyés au nom du commercial, réponses vers veniopro.contact@gmail.com, avec signature et lien de désinscription. Passer un prospect en « Visité » ou « Intéressé » envoie automatiquement, une seule fois, le message de suivi s&apos;il a un email.</p>
           {tourUrl && <a href={tourUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-signal-strong underline underline-offset-2">
             <Navigation aria-hidden className="h-4 w-4" />Itinéraire de tournée ({tour.length} adresse{tour.length > 1 ? "s" : ""})</a>}
         </div>
@@ -163,9 +176,15 @@ function ProspectRow({ p, label, team, canEdit, enrichOn, onSaved }:
   const save = async () => {
     setSaving(true);
     try {
-      await api(`/crm/prospects/${p.id}`, { method: "PATCH", body: { ...f, assigned_to: f.assigned_to || null, next_action_at: f.next_action_at || null } });
-      toast("Prospect enregistré"); onSaved();
+      const r = await api<{ followup_sent?: boolean }>(`/crm/prospects/${p.id}`, { method: "PATCH", body: { ...f, assigned_to: f.assigned_to || null, next_action_at: f.next_action_at || null } });
+      toast(r.followup_sent ? "Prospect enregistré, email de suivi envoyé" : "Prospect enregistré"); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); } finally { setSaving(false); }
+  };
+  const sendIntro = async () => {
+    try {
+      const r = await api<{ sent: number }>("/crm/prospects/email", { method: "POST", body: { ids: [p.id] } });
+      toast(r.sent ? "Email de présentation envoyé" : "Email non envoyé (adresse manquante ou déjà envoyé)", r.sent ? undefined : "error"); onSaved();
+    } catch (e) { toast(errorMessage(e), "error"); }
   };
   const lookup = async () => {
     try { setG(await api(`/crm/prospects/${p.id}/enrich`, { method: "POST" })); } catch (e) { toast(errorMessage(e), "error"); }
@@ -210,6 +229,11 @@ function ProspectRow({ p, label, team, canEdit, enrichOn, onSaved }:
               <Field label="Prochaine action"><Input type="date" value={f.next_action_at} disabled={!canEdit} onChange={(e) => setF({ ...f, next_action_at: e.target.value })} /></Field>
             </div>
             <Field label="Notes"><Textarea value={f.notes} disabled={!canEdit} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Compte rendu de la visite, objections, rappel prévu…" /></Field>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {canEdit && p.email && !p.emailed_at && <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />} onClick={sendIntro}>Envoyer la présentation</Button>}
+              {p.emailed_at && <span className="text-ink-muted">Présentation envoyée le {p.emailed_at.slice(0, 10)}</span>}
+              {p.followup_sent_at && <span className="text-ink-muted">Suivi envoyé le {p.followup_sent_at.slice(0, 10)}</span>}
+            </div>
             <p className="text-xs text-ink-muted">SIRET {p.siret}{p.created_on && ` · créée le ${p.created_on}`}{p.headcount && ` · ${p.headcount}`}</p>
             {canEdit && <div><Button loading={saving} onClick={save}>Enregistrer</Button></div>}
           </>}

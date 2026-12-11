@@ -80,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(directory.public_router)
     app.include_router(reviews.public_router)
     app.include_router(waitlist.public_router)
+    app.include_router(prospection.public_router)
     for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, crm):
         app.include_router(module.router)
     return app
