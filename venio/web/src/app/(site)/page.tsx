@@ -109,8 +109,8 @@ export default function Home() {
         </ol>
       </Section>
 
-      <Section tone="ink" eyebrow="Le film" title="Une minute pour comprendre Veanio."
-        intro="Le téléphone sonne pendant que vous travaillez. Voici ce qui se passe ensuite, pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
+      <Section tone="ink" eyebrow="En vidéo" title="Veanio en quelques minutes."
+        intro="La présentation complète, écran par écran, puis trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
         <Reveal><AdPlayer /></Reveal>
       </Section>
 
