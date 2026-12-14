@@ -357,6 +357,61 @@ on("GET", "/deposits", () => ({ connected: true, charges_enabled: true, enabled:
 on("PUT", "/deposits", (_db, req) => ({ connected: true, charges_enabled: true, fee_note: "", ...(req.body as object) }));
 on("GET", "/push/key", () => ({ key: null }));
 
+// Fidélité (démonstration) : programme et cartes gardés dans ce navigateur.
+type LCard = { id: string; token: string; number: string; balance_cents: number; stamps: number; visits: number; last_visit_at: string | null;
+  sms_consent: boolean; first_name: string; last_name: string | null; email: string | null; phone: string | null; entries: { kind: string; amount_cents: number; stamps: number; note: string; created_at: string }[] };
+type Loy = { program: { enabled: boolean; mode: "cagnotte" | "tampons"; percent: number; stamps_goal: number; reward_label: string; winback_enabled: boolean; winback_days: number }; cards: LCard[] };
+function loy(t: Tenant): Loy {
+  const x = t as Tenant & { loyalty?: Loy };
+  if (!x.loyalty) {
+    const mk = (first: string, last: string, bal: number, st: number, v: number): LCard => ({ id: uuid(), token: uuid().replace(/-/g, ""), number: String(10000000 + Math.floor(Math.random() * 89999999)),
+      balance_cents: bal, stamps: st, visits: v, last_visit_at: isoOf(now() - v * 7 * 1440 * MIN), sms_consent: true, first_name: first, last_name: last,
+      email: `${first.toLowerCase()}@exemple.fr`, phone: "06 12 34 56 78", entries: [{ kind: "earn", amount_cents: bal, stamps: st, note: "Achat", created_at: isoOf(now() - 7 * 1440 * MIN) }] });
+    x.loyalty = { program: { enabled: true, mode: "tampons", percent: 5, stamps_goal: 10, reward_label: "Une coupe offerte", winback_enabled: true, winback_days: 45 },
+      cards: [mk("Camille", "Roux", 0, 7, 7), mk("Nadia", "Benali", 0, 3, 3), mk("Julien", "Martin", 0, 10, 10)] };
+  }
+  return x.loyalty;
+}
+const cardOut = (c: LCard) => ({ ...c, url: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/fidelite/?c=${c.token}` });
+const findCard = (t: Tenant, id: string) => { const c = loy(t).cards.find((x) => x.id === id || x.token === id || x.number === id); if (!c) throw err(404, "not_found", "Carte introuvable."); return c; };
+on("GET", "/loyalty/program", (db) => { const l = loy(auth(db).t); return { ...l.program, stats: { cards: l.cards.length, balance: l.cards.reduce((a, c) => a + c.balance_cents, 0), sms: l.cards.length }, wallet: { google: false, apple: false } }; });
+on("PUT", "/loyalty/program", (db, req) => { const l = loy(auth(db).t); l.program = { ...l.program, ...(req.body as object) }; return l.program; });
+on("GET", "/loyalty/cards", (db, req) => { const q = (req.query.get("q") ?? "").toLowerCase(); return { cards: loy(auth(db).t).cards.filter((c) => !q || `${c.first_name} ${c.last_name} ${c.number}`.toLowerCase().includes(q)).map(cardOut) }; });
+on("POST", "/loyalty/cards", (db, req) => {
+  const b = req.body as { first_name?: string; last_name?: string; phone?: string | null; email?: string | null; sms_consent?: boolean };
+  if (!b.first_name?.trim()) throw err(422, "first_name_required", "Le prénom du client est requis.");
+  const c: LCard = { id: uuid(), token: uuid().replace(/-/g, ""), number: String(10000000 + Math.floor(Math.random() * 89999999)), balance_cents: 0, stamps: 0, visits: 0,
+    last_visit_at: null, sms_consent: !!b.sms_consent, first_name: b.first_name.trim(), last_name: b.last_name || null, email: b.email || null, phone: b.phone || null, entries: [] };
+  loy(auth(db).t).cards.unshift(c); return cardOut(c);
+});
+on("GET", "/loyalty/cards/:id", (db, _req, [id]) => cardOut(findCard(auth(db).t, id)));
+on("GET", "/loyalty/scan", (db, req) => { const v = req.query.get("c") ?? ""; const m = v.match(/[?&]c=([A-Za-z0-9_-]+)/); return cardOut(findCard(auth(db).t, m ? m[1] : v.trim())); });
+on("POST", "/loyalty/cards/:id/earn", (db, req, [pid]) => {
+  const t = auth(db).t; const l = loy(t); const c = findCard(t, pid); const a = (req.body as { amount_cents?: number }).amount_cents ?? 0;
+  if (!l.program.enabled) throw err(409, "disabled", "Activez d'abord le programme de fidélité.");
+  if (l.program.mode === "cagnotte" && !a) throw err(422, "amount_required", "Indiquez le montant de l'achat.");
+  const credit = l.program.mode === "cagnotte" ? Math.floor(a * l.program.percent / 100) : 0; const st = l.program.mode === "tampons" ? 1 : 0;
+  c.balance_cents += credit; c.stamps += st; c.visits += 1; c.last_visit_at = isoOf(now());
+  c.entries.unshift({ kind: "earn", amount_cents: credit, stamps: st, note: a ? `Achat de ${(a / 100).toFixed(2).replace(".", ",")} €` : "Passage", created_at: isoOf(now()) });
+  return { ...cardOut(c), credited_cents: credit, credited_stamps: st };
+});
+on("POST", "/loyalty/cards/:id/redeem", (db, _req, [pid]) => {
+  const t = auth(db).t; const l = loy(t); const c = findCard(t, pid);
+  if (l.program.mode === "cagnotte") { if (!c.balance_cents) throw err(409, "insufficient", "Cagnotte vide."); c.entries.unshift({ kind: "redeem", amount_cents: -c.balance_cents, stamps: 0, note: "Cagnotte utilisée", created_at: isoOf(now()) }); c.balance_cents = 0; }
+  else { if (c.stamps < l.program.stamps_goal) throw err(409, "insufficient", `Il faut ${l.program.stamps_goal} tampons pour la récompense.`); c.stamps -= l.program.stamps_goal; c.entries.unshift({ kind: "redeem", amount_cents: 0, stamps: -l.program.stamps_goal, note: `Récompense : ${l.program.reward_label}`, created_at: isoOf(now()) }); }
+  return cardOut(c);
+});
+on("PATCH", "/loyalty/cards/:id", (db, req, [pid]) => { const c = findCard(auth(db).t, pid); c.sms_consent = !!(req.body as { sms_consent?: boolean }).sms_consent; return cardOut(c); });
+on("GET", "/public/loyalty/:token", (db, _req, [tok]) => {
+  for (const t of db.tenants) { const l = loy(t); const c = l.cards.find((x) => x.token === tok);
+    if (c) return { business: { name: t.name, slug: t.slug, logo_url: (t.branding.logo_url as string) ?? null, color: (t.branding.primary_color as string) ?? null,
+      booking_url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/r/?slug=${t.slug}` }, program: l.program,
+      card: { number: c.number, first_name: c.first_name, balance_cents: c.balance_cents, stamps: c.stamps, visits: c.visits, sms_consent: c.sms_consent, url: cardOut(c).url },
+      wallet: { google: false, apple: false } }; }
+  throw err(404, "not_found", "Carte introuvable.");
+});
+on("POST", "/public/loyalty/:token/sms-optout", () => ({ ok: true }));
+
 // Espace entreprise
 on("GET", "/dashboard", (db) => {
   const { t } = auth(db);

@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     brevo_api_key: str = ""
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
+    # Cartes de fidélité Wallet (facultatives) : Google Wallet (émetteur + compte de service) et Apple Wallet (Pass Type ID).
+    google_wallet_issuer_id: str = ""
+    google_wallet_service_account: str = ""
+    apple_pass_type_id: str = ""
+    apple_team_id: str = ""
+    apple_pass_p12: str = ""
+    apple_pass_p12_password: str = ""
+    apple_wwdr_pem: str = ""
     # Interrupteur général des envois facturés à l'unité (SMS, et plus tard appels). Désactivé par défaut :
     # tant qu'il vaut False, aucun SMS ne part, quel que soit le fournisseur configuré. Les emails ne sont
     # pas concernés (offre gratuite Brevo : 300 par jour, sans facturation au-delà, les envois sont refusés).
