@@ -1,0 +1,439 @@
+"""Programme de fidélité.
+
+Le professionnel choisit un mode : « tampons » (un tampon par passage, une récompense au bout de N tampons) ou
+« cashback » (un pourcentage de chaque achat crédité en euros sur une cagnotte). Il crée une carte pour un client :
+le client reçoit un lien personnel (page de sa carte, ajout à Google Wallet ou Apple Wallet) avec un QR code.
+En caisse, le professionnel scanne ce QR code avec son téléphone et crédite la carte (ou utilise la récompense).
+
+Relance : un client qui a quelque chose sur sa carte et qui ne revient pas depuis N jours reçoit un SMS avec sa
+cagnotte, une seule fois par absence, s'il a accepté les SMS (désinscription en un clic depuis sa carte), en journée,
+hors dimanche, et seulement si aucun rendez-vous n'est déjà prévu.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+from datetime import datetime, timezone
+from typing import Any, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, EmailStr, Field
+
+from ..config import get_settings
+from ..db import execute, fetch_all, fetch_one, tx
+from ..deps import Auth, require_role
+from ..errors import api_error
+from ..ratelimit import limit
+from ..telephony.phone import normalize
+
+log = logging.getLogger("venio.loyalty")
+router = APIRouter(prefix="/api/loyalty", tags=["fidélité"])
+public_router = APIRouter(prefix="/api/public/loyalty", tags=["public"])
+member, admin = require_role("member"), require_role("admin")
+
+DEFAULT_PROGRAM = {"enabled": False, "mode": "cagnotte", "percent": 5, "stamps_goal": 10,
+                   "reward_label": "Une prestation offerte", "winback_enabled": True, "winback_days": 45}
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def card_url(token: str) -> str:
+    return f"{get_settings().public_base_url.rstrip('/')}/fidelite?c={token}"
+
+
+def euros(cents: int) -> str:
+    return f"{cents / 100:.2f}".replace(".", ",").replace(",00", "") + " €"
+
+
+async def get_program(conn, tenant_id) -> dict[str, Any]:
+    row = await fetch_one(conn, "SELECT enabled, mode, percent, stamps_goal, reward_label, winback_enabled, winback_days"
+                                " FROM loyalty_program WHERE tenant_id = :t", t=tenant_id)
+    return dict(row) if row else dict(DEFAULT_PROGRAM)
+
+
+def _iso(v: Any) -> Any:
+    return v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, UUID) else v
+
+
+async def _card(conn, card_id: UUID | str) -> dict[str, Any] | None:
+    row = await fetch_one(
+        conn, "SELECT lc.id, lc.token, lc.number, lc.balance_cents, lc.stamps, lc.visits, lc.last_visit_at, lc.sms_consent,"
+              " lc.last_winback_at, lc.created_at, c.id AS contact_id, c.first_name, c.last_name, c.email, c.phone"
+              " FROM loyalty_card lc JOIN contact c ON c.id = lc.contact_id WHERE lc.id = :i", i=card_id)
+    if not row:
+        return None
+    card = {k: _iso(v) for k, v in row.items()}
+    card["url"] = card_url(row["token"])
+    return card
+
+
+async def _card_detail(conn, card_id) -> dict[str, Any]:
+    card = await _card(conn, card_id)
+    if not card:
+        raise api_error(404, "not_found", "Carte introuvable.")
+    entries = await fetch_all(conn, "SELECT kind, amount_cents, stamps, note, created_at FROM loyalty_entry"
+                                    " WHERE card_id = :i ORDER BY created_at DESC LIMIT 50", i=card_id)
+    card["entries"] = [{k: _iso(v) for k, v in e.items()} for e in entries]
+    return card
+
+
+# ---------------------------------------------------------------- Programme
+
+class ProgramIn(BaseModel):
+    enabled: bool
+    mode: Literal["cagnotte", "tampons"]
+    percent: int = Field(ge=1, le=50)
+    stamps_goal: int = Field(ge=2, le=50)
+    reward_label: str = Field(min_length=1, max_length=80)
+    winback_enabled: bool = True
+    winback_days: int = Field(ge=14, le=365)
+
+
+@router.get("/program")
+async def read_program(auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        program = await get_program(conn, auth.tenant_id)
+        stats = await fetch_one(conn, "SELECT count(*)::int AS cards, coalesce(sum(balance_cents), 0)::int AS balance,"
+                                      " count(*) FILTER (WHERE sms_consent)::int AS sms FROM loyalty_card")
+    return {**program, "stats": stats, "wallet": wallet_status()}
+
+
+@router.put("/program")
+async def save_program(body: ProgramIn, auth: Auth = Depends(admin)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await execute(
+            conn, "INSERT INTO loyalty_program (tenant_id, enabled, mode, percent, stamps_goal, reward_label, winback_enabled,"
+                  " winback_days) VALUES (:t, :enabled, :mode, :percent, :stamps_goal, :reward_label, :winback_enabled, :winback_days)"
+                  " ON CONFLICT (tenant_id) DO UPDATE SET enabled = :enabled, mode = :mode, percent = :percent,"
+                  " stamps_goal = :stamps_goal, reward_label = :reward_label, winback_enabled = :winback_enabled,"
+                  " winback_days = :winback_days, updated_at = now()",
+            t=auth.tenant_id, **{**body.model_dump(), "reward_label": body.reward_label.strip()})
+        return await get_program(conn, auth.tenant_id)
+
+
+# ---------------------------------------------------------------- Cartes
+
+class CardIn(BaseModel):
+    contact_id: UUID | None = None
+    first_name: str | None = Field(default=None, max_length=80)
+    last_name: str | None = Field(default=None, max_length=80)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    sms_consent: bool = False
+
+
+@router.get("/cards")
+async def list_cards(q: str | None = Query(default=None, max_length=80), auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        rows = await fetch_all(
+            conn, "SELECT lc.id, lc.number, lc.balance_cents, lc.stamps, lc.visits, lc.last_visit_at, lc.sms_consent,"
+                  " c.first_name, c.last_name, c.phone, c.email FROM loyalty_card lc JOIN contact c ON c.id = lc.contact_id"
+                  " WHERE (CAST(:q AS text) IS NULL OR c.first_name ILIKE :like OR c.last_name ILIKE :like OR c.phone ILIKE :like"
+                  "  OR c.email ILIKE :like OR lc.number = :q) ORDER BY lc.last_visit_at DESC NULLS LAST, lc.created_at DESC LIMIT 300",
+            q=q.strip() if q else None, like=f"%{q.strip()}%" if q else None)
+    return {"cards": [{k: _iso(v) for k, v in r.items()} for r in rows]}
+
+
+@router.post("/cards", status_code=201)
+async def create_card(body: CardIn, auth: Auth = Depends(member)) -> dict:
+    phone = normalize(body.phone) if body.phone else None
+    if body.phone and not phone:
+        raise api_error(422, "invalid_phone", "Numéro de téléphone invalide.")
+    if body.sms_consent and not phone:
+        raise api_error(422, "phone_required", "Un numéro de mobile est nécessaire pour les SMS de relance.")
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        contact = None
+        if body.contact_id:
+            contact = await fetch_one(conn, "SELECT id FROM contact WHERE id = :i AND deleted_at IS NULL", i=body.contact_id)
+            if not contact:
+                raise api_error(404, "not_found", "Client introuvable.")
+            if phone:
+                await execute(conn, "UPDATE contact SET phone = :p WHERE id = :i AND phone IS NULL", p=phone, i=body.contact_id)
+        else:
+            if not (body.first_name or "").strip():
+                raise api_error(422, "first_name_required", "Le prénom du client est requis.")
+            if not body.email and not phone:
+                raise api_error(422, "contact_required", "Indiquez un téléphone ou un email.")
+            contact = await fetch_one(
+                conn, "SELECT id FROM contact WHERE deleted_at IS NULL AND ((CAST(:e AS text) IS NOT NULL AND email = :e)"
+                      " OR (CAST(:p AS text) IS NOT NULL AND phone = :p)) ORDER BY created_at LIMIT 1",
+                e=str(body.email) if body.email else None, p=phone)
+            if not contact:
+                contact = await fetch_one(
+                    conn, "INSERT INTO contact (tenant_id, first_name, last_name, email, phone) VALUES (:t, :f, :l, :e, :p) RETURNING id",
+                    t=auth.tenant_id, f=body.first_name.strip(), l=(body.last_name or "").strip() or None,
+                    e=str(body.email) if body.email else None, p=phone)
+        existing = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE contact_id = :c", c=contact["id"])
+        if existing:
+            if body.sms_consent:
+                await execute(conn, "UPDATE loyalty_card SET sms_consent = true WHERE id = :i", i=existing["id"])
+            return await _card_detail(conn, existing["id"])
+        for _ in range(5):
+            number = f"{secrets.randbelow(10**8):08d}"
+            if not await fetch_one(conn, "SELECT 1 FROM loyalty_card WHERE number = :n", n=number):
+                break
+        row = await fetch_one(
+            conn, "INSERT INTO loyalty_card (tenant_id, contact_id, token, number, sms_consent) VALUES (:t, :c, :k, :n, :s) RETURNING id",
+            t=auth.tenant_id, c=contact["id"], k=secrets.token_urlsafe(24), n=number, s=body.sms_consent)
+        return await _card_detail(conn, row["id"])
+
+
+@router.get("/cards/{card_id}")
+async def card_detail(card_id: UUID, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        return await _card_detail(conn, card_id)
+
+
+@router.get("/scan")
+async def scan(c: str = Query(max_length=300), auth: Auth = Depends(member)) -> dict:
+    """Le QR code de la carte contient son lien : on accepte le lien complet ou le seul jeton."""
+    m = re.search(r"[?&]c=([A-Za-z0-9_-]{16,64})", c)
+    token = m.group(1) if m else c.strip()
+    if not TOKEN_RE.match(token):
+        raise api_error(404, "not_found", "QR code non reconnu : ce n'est pas une carte de fidélité Veanio.")
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        row = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE token = :k", k=token)
+        if not row:
+            raise api_error(404, "not_found", "Cette carte n'appartient pas à votre établissement.")
+        return await _card_detail(conn, row["id"])
+
+
+class EarnIn(BaseModel):
+    amount_cents: int | None = Field(default=None, ge=1, le=10_000_000)
+    note: str | None = Field(default=None, max_length=200)
+
+
+@router.post("/cards/{card_id}/earn")
+async def earn(card_id: UUID, body: EarnIn, bg: BackgroundTasks, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        program = await get_program(conn, auth.tenant_id)
+        if not program["enabled"]:
+            raise api_error(409, "disabled", "Activez d'abord le programme de fidélité.")
+        card = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE id = :i FOR UPDATE", i=card_id)
+        if not card:
+            raise api_error(404, "not_found", "Carte introuvable.")
+        if program["mode"] == "cagnotte":
+            if not body.amount_cents:
+                raise api_error(422, "amount_required", "Indiquez le montant de l'achat.")
+            credit, stamps = body.amount_cents * program["percent"] // 100, 0
+        else:
+            credit, stamps = 0, 1
+        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note)"
+                            " VALUES (:t, :c, 'earn', :a, :s, :n)", t=auth.tenant_id, c=card_id, a=credit, s=stamps,
+                      n=(body.note or "").strip() or (f"Achat de {euros(body.amount_cents)}" if body.amount_cents else "Passage"))
+        await execute(conn, "UPDATE loyalty_card SET balance_cents = balance_cents + :a, stamps = stamps + :s, visits = visits + 1,"
+                            " last_visit_at = now() WHERE id = :i", a=credit, s=stamps, i=card_id)
+        out = await _card_detail(conn, card_id)
+    bg.add_task(sync_google, auth.tenant_id, card_id)
+    return {**out, "credited_cents": credit, "credited_stamps": stamps}
+
+
+class RedeemIn(BaseModel):
+    amount_cents: int | None = Field(default=None, ge=1, le=10_000_000)
+
+
+@router.post("/cards/{card_id}/redeem")
+async def redeem(card_id: UUID, body: RedeemIn, bg: BackgroundTasks, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        program = await get_program(conn, auth.tenant_id)
+        card = await fetch_one(conn, "SELECT balance_cents, stamps FROM loyalty_card WHERE id = :i FOR UPDATE", i=card_id)
+        if not card:
+            raise api_error(404, "not_found", "Carte introuvable.")
+        if program["mode"] == "cagnotte":
+            amount = body.amount_cents or card["balance_cents"]
+            if amount <= 0 or amount > card["balance_cents"]:
+                raise api_error(409, "insufficient", f"Cagnotte disponible : {euros(card['balance_cents'])}.")
+            stamps, note = 0, f"Cagnotte utilisée : {euros(amount)}"
+        else:
+            if card["stamps"] < program["stamps_goal"]:
+                raise api_error(409, "insufficient", f"Il faut {program['stamps_goal']} tampons pour la récompense.")
+            amount, stamps, note = 0, program["stamps_goal"], f"Récompense : {program['reward_label']}"
+        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note)"
+                            " VALUES (:t, :c, 'redeem', :a, :s, :n)", t=auth.tenant_id, c=card_id, a=-amount, s=-stamps, n=note)
+        await execute(conn, "UPDATE loyalty_card SET balance_cents = balance_cents - :a, stamps = stamps - :s WHERE id = :i",
+                      a=amount, s=stamps, i=card_id)
+        out = await _card_detail(conn, card_id)
+    bg.add_task(sync_google, auth.tenant_id, card_id)
+    return out
+
+
+class CardPatch(BaseModel):
+    sms_consent: bool
+
+
+@router.patch("/cards/{card_id}")
+async def patch_card(card_id: UUID, body: CardPatch, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        if body.sms_consent:
+            has_phone = await fetch_one(conn, "SELECT c.phone FROM loyalty_card lc JOIN contact c ON c.id = lc.contact_id WHERE lc.id = :i", i=card_id)
+            if not has_phone or not has_phone["phone"]:
+                raise api_error(422, "phone_required", "Ce client n'a pas de numéro de mobile.")
+        await execute(conn, "UPDATE loyalty_card SET sms_consent = :s WHERE id = :i", s=body.sms_consent, i=card_id)
+        return await _card_detail(conn, card_id)
+
+
+@router.delete("/cards/{card_id}")
+async def delete_card(card_id: UUID, auth: Auth = Depends(admin)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await execute(conn, "DELETE FROM loyalty_card WHERE id = :i", i=card_id)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- Page publique de la carte
+
+async def _public(token: str) -> tuple[dict, dict, dict]:
+    if not TOKEN_RE.match(token):
+        raise api_error(404, "not_found", "Carte introuvable.")
+    async with tx() as conn:
+        ref = await fetch_one(conn, "SELECT card_id, tenant_id FROM loyalty_card_by_token(:k)", k=token)
+    if not ref:
+        raise api_error(404, "not_found", "Carte introuvable.")
+    async with tx(tenant_id=ref["tenant_id"]) as conn:
+        tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile FROM tenant WHERE id = :t", t=ref["tenant_id"])
+        program = await get_program(conn, ref["tenant_id"])
+        card = await _card(conn, ref["card_id"])
+    return tenant, program, card
+
+
+def public_view(tenant: dict, program: dict, card: dict) -> dict:
+    branding = tenant["branding"] or {}
+    return {
+        "business": {"name": tenant["name"], "slug": tenant["slug"], "logo_url": branding.get("logo_url"),
+                     "color": branding.get("primary_color"),
+                     "booking_url": f"{get_settings().public_base_url.rstrip('/')}/r/{tenant['slug']}"},
+        "program": {k: program[k] for k in ("enabled", "mode", "percent", "stamps_goal", "reward_label")},
+        "card": {"number": card["number"], "first_name": card["first_name"], "balance_cents": card["balance_cents"],
+                 "stamps": card["stamps"], "visits": card["visits"], "sms_consent": card["sms_consent"], "url": card["url"]},
+        "wallet": wallet_status(),
+    }
+
+
+@public_router.get("/{token}", dependencies=[Depends(limit("loyalty_card", 120, 3600))])
+async def public_card(token: str) -> dict:
+    return public_view(*(await _public(token)))
+
+
+@public_router.post("/{token}/sms-optout", dependencies=[Depends(limit("loyalty_optout", 20, 3600))])
+async def sms_optout(token: str) -> dict:
+    tenant, _, card = await _public(token)
+    async with tx(tenant_id=tenant["id"]) as conn:
+        await execute(conn, "UPDATE loyalty_card SET sms_consent = false WHERE token = :k", k=token)
+    return {"ok": True}
+
+
+@public_router.get("/{token}/google", dependencies=[Depends(limit("loyalty_wallet", 30, 3600))])
+async def google_wallet(token: str) -> Response:
+    from . import wallet
+    if not wallet.google_configured():
+        raise api_error(404, "not_configured", "Google Wallet n'est pas encore disponible.")
+    tenant, program, card = await _public(token)
+    return RedirectResponse(wallet.google_save_url(tenant, program, card), status_code=302)
+
+
+@public_router.get("/{token}/apple.pkpass", dependencies=[Depends(limit("loyalty_wallet", 30, 3600))])
+async def apple_wallet(token: str) -> Response:
+    from . import wallet
+    if not wallet.apple_configured():
+        raise api_error(404, "not_configured", "Apple Wallet n'est pas encore disponible.")
+    tenant, program, card = await _public(token)
+    data = wallet.apple_pkpass(tenant, program, card)
+    return Response(data, media_type="application/vnd.apple.pkpass",
+                    headers={"Content-Disposition": f'attachment; filename="carte-{card["number"]}.pkpass"'})
+
+
+def wallet_status() -> dict:
+    from . import wallet
+    return {"google": wallet.google_configured(), "apple": wallet.apple_configured()}
+
+
+async def sync_google(tenant_id, card_id) -> None:
+    """Met à jour le solde affiché dans Google Wallet (sans effet si non configuré ou carte jamais ajoutée)."""
+    from . import wallet
+    if not wallet.google_configured():
+        return
+    try:
+        async with tx(tenant_id=tenant_id) as conn:
+            tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile FROM tenant WHERE id = :t", t=tenant_id)
+            program = await get_program(conn, tenant_id)
+            card = await _card(conn, card_id)
+        if card:
+            await wallet.google_update(tenant, program, card)
+    except Exception:  # noqa: BLE001 — le solde Wallet se rattrape à la prochaine mise à jour
+        log.exception("synchronisation Google Wallet")
+
+
+# ---------------------------------------------------------------- Relance par SMS
+
+def winback_message(first_name: str, business: str, program: dict, card: dict, url: str) -> str:
+    if program["mode"] == "cagnotte":
+        hook = f"votre cagnotte de {euros(card['balance_cents'])} vous attend chez {business} !"
+    else:
+        left = max(program["stamps_goal"] - card["stamps"], 0)
+        hook = (f"votre récompense vous attend chez {business} : {program['reward_label']} !" if left == 0
+                else f"plus que {left} passage{'s' if left > 1 else ''} chez {business} avant : {program['reward_label']} !")
+    return f"{first_name}, {hook} Votre carte et réservation : {url}"
+
+
+async def run_winback(now: datetime | None = None) -> int:
+    """Envoie les SMS de relance dus (appelé environ toutes les heures par le worker)."""
+    from ..billing.service import public_blocked
+    from ..telephony.service import consume_credits
+    from .notifications import sms_segments
+    now = now or datetime.now(timezone.utc)
+    sent = 0
+    async with tx() as conn:
+        tenants = [r["tenant_id"] for r in await fetch_all(conn, "SELECT tenant_id FROM loyalty_winback_tenants()")]
+    for tenant_id in tenants:
+        try:
+            async with tx(tenant_id=tenant_id) as conn:
+                tenant = await fetch_one(conn, "SELECT id, name, timezone FROM tenant WHERE id = :t", t=tenant_id)
+                local = now.astimezone(ZoneInfo(tenant["timezone"]))
+                if local.weekday() == 6 or not 10 <= local.hour < 19:   # en journée, jamais le dimanche
+                    continue
+                if await public_blocked(conn):
+                    continue
+                program = await get_program(conn, tenant_id)
+                due = await fetch_all(
+                    conn, "SELECT lc.id, lc.token, lc.balance_cents, lc.stamps, c.id AS contact_id, c.first_name, c.phone"
+                          " FROM loyalty_card lc JOIN contact c ON c.id = lc.contact_id"
+                          " WHERE lc.sms_consent AND c.phone IS NOT NULL AND c.deleted_at IS NULL"
+                          " AND (lc.balance_cents > 0 OR lc.stamps > 0)"
+                          " AND lc.last_visit_at < CAST(:now AS timestamptz) - make_interval(days => :d)"
+                          " AND (lc.last_winback_at IS NULL OR lc.last_winback_at < lc.last_visit_at)"
+                          " AND NOT EXISTS (SELECT 1 FROM booking b JOIN case_file cf ON cf.id = b.case_file_id"
+                          "   WHERE cf.contact_id = c.id AND b.status = 'confirmed' AND b.starts_at > CAST(:now AS timestamptz))"
+                          " ORDER BY lc.last_visit_at LIMIT 50", now=now, d=program["winback_days"])
+                for card in due:
+                    number = normalize(card["phone"])
+                    if not number:
+                        continue
+                    body = winback_message(card["first_name"], tenant["name"], program, card, card_url(card["token"]))
+                    seg = sms_segments(body)["segments"]
+                    extra = await consume_credits(conn, tenant_id, seg)
+                    if extra is None:
+                        break   # crédits SMS épuisés : on reprendra quand il y en aura
+                    notif = await fetch_one(
+                        conn, "INSERT INTO notification (tenant_id, contact_id, channel, template_key, to_address, scheduled_for,"
+                              " body, segments, extra_segments) VALUES (:t, :c, 'sms', 'loyalty_winback', :to, now(), :b, :s, :x)"
+                              " RETURNING id", t=tenant_id, c=card["contact_id"], to=number, b=body, s=seg, x=extra)
+                    await execute(conn, "INSERT INTO job (tenant_id, kind, ref_id, run_at) VALUES (:t, 'send_notification', :r, now())",
+                                  t=tenant_id, r=notif["id"])
+                    await execute(conn, "UPDATE loyalty_card SET last_winback_at = now() WHERE id = :i", i=card["id"])
+                    sent += 1
+        except Exception:  # noqa: BLE001
+            log.exception("relance fidélité %s", tenant_id)
+    return sent
+
+
+@public_router.get("/{token}/qr.svg", dependencies=[Depends(limit("loyalty_card", 120, 3600))])
+async def card_qr(token: str) -> Response:
+    """QR code de la carte, scanné par le professionnel en caisse (il contient le lien de la carte)."""
+    import io
+    import segno
+    _, _, card = await _public(token)
+    buf = io.BytesIO()
+    segno.make(card["url"], error="m").save(buf, kind="svg", scale=8, border=2, dark="#14213D", xmldecl=False)
+    return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600"})
