@@ -12,6 +12,7 @@ Les entreprises « non diffusibles » sont exclues par l'API elle-même.
 from __future__ import annotations
 
 import csv
+import html
 import io
 import logging
 import re
@@ -350,9 +351,43 @@ def _first_name(manager: str | None) -> str:
     return (manager or "").split(" ")[0] if manager else ""
 
 
-def _signature(sender: str) -> str:
+LOGO_URL = "https://marcoooo131.github.io/SA-IA/signature-veanio/logo-veanio.png"
+
+
+async def signature_of(staff: Staff) -> dict[str, str]:
+    """Signature du commercial : nom affiché, fonction, téléphone (réglés dans le back-office), sinon son nom."""
+    async with tx(user_id=staff.user_id) as conn:
+        row = await fetch_one(conn, "SELECT signature_name, signature_title, signature_phone FROM staff_member WHERE user_id = :u",
+                              u=staff.user_id) or {}
+    return {"name": row.get("signature_name") or staff.full_name or "L'équipe Veanio",
+            "title": row.get("signature_title") or "Équipe Veanio", "phone": row.get("signature_phone") or ""}
+
+
+def _tel(phone: str) -> str:
+    digits = re.sub(r"[^\d+]", "", phone)
+    return "+33" + digits[1:] if digits.startswith("0") else digits
+
+
+def signature_text(sig: dict[str, str]) -> str:
     inbox = get_settings().sales_inbox
-    return f"\n\n{sender}\nVeanio · le secrétariat de vos rendez-vous\n{inbox} · veanio.fr"
+    lines = [sig["name"], sig["title"]] + ([f"Tél. {sig['phone']}"] if sig["phone"] else []) + [inbox, "veanio.fr",
+             "Appel manqué ? Votre client reçoit un SMS et réserve tout seul. Essai gratuit 14 jours."]
+    return "\n\n" + "\n".join(lines)
+
+
+def signature_html(sig: dict[str, str]) -> str:
+    e, inbox = html.escape, get_settings().sales_inbox
+    phone = (f'Tél. <a href="tel:{e(_tel(sig["phone"]))}" style="color:#444;text-decoration:none;">{e(sig["phone"])}</a><br />'
+             if sig["phone"] else "")
+    return f"""<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#141a2e;margin-top:18px;">
+<tr><td style="padding:0 18px 0 0;vertical-align:middle;"><a href="https://veanio.fr" style="text-decoration:none;"><img src="{LOGO_URL}" width="150" height="50" alt="Veanio" style="display:block;border:0;width:150px;height:50px;" /></a></td>
+<td style="padding:0 0 0 18px;border-left:3px solid #f28c28;vertical-align:middle;">
+<div style="font-size:17px;font-weight:bold;color:#141a2e;line-height:1.3;">{e(sig["name"])}</div>
+<div style="font-size:13px;color:#f28c28;font-weight:bold;line-height:1.4;">{e(sig["title"])}</div>
+<div style="font-size:13px;color:#444;line-height:1.6;padding-top:4px;">{phone}<a href="mailto:{e(inbox)}" style="color:#444;text-decoration:none;">{e(inbox)}</a><br />
+<a href="https://veanio.fr" style="color:#0c1229;font-weight:bold;text-decoration:none;">veanio.fr</a></div></td></tr>
+<tr><td colspan="2" style="padding:12px 0 0 0;font-size:12px;color:#666;line-height:1.5;">📞 Appel manqué ? Votre client reçoit un SMS et réserve tout seul.
+<a href="https://veanio.fr" style="color:#f28c28;font-weight:bold;text-decoration:none;">Essai gratuit 14 jours →</a></td></tr></table>"""
 
 
 def _unsub_link(prospect_id: UUID) -> str:
@@ -360,56 +395,78 @@ def _unsub_link(prospect_id: UUID) -> str:
     return f"{get_settings().public_base_url.rstrip('/')}/api/public/prospects/unsubscribe?t={token}"
 
 
-def _footer(p: dict[str, Any]) -> str:
+def _footer_text(p: dict[str, Any]) -> str:
     activity = TRADES.get(p["trade"], ("votre activité",))[0].lower()
-    return (f"\n\n—\nVous recevez ce message car votre entreprise exerce une activité de {activity}. "
-            f"Pour ne plus recevoir de messages de Veanio : {_unsub_link(p['id'])}")
+    return f"Vous recevez ce message car votre entreprise exerce une activité de {activity}. Pour ne plus recevoir de messages de Veanio :"
 
 
-def presentation_message(p: dict[str, Any], sender: str) -> tuple[str, str]:
-    hello = f"Bonjour {_first_name(p.get('manager'))}," if _first_name(p.get("manager")) else "Bonjour,"
-    me = sender.split(" ")[0] if sender else "l'équipe Veanio"
-    body = (f"{hello}\n\nJe suis {me}, de Veanio. Nous aidons les professionnels comme {p['name']} à ne plus perdre de clients "
-            "quand ils ne peuvent pas décrocher.\n\n"
-            "Concrètement :\n"
-            "- chaque appel manqué reçoit automatiquement un SMS avec votre lien de réservation ;\n"
-            "- vos clients réservent seuls en ligne, 24 h/24, uniquement sur vos créneaux libres ;\n"
-            "- rappel par SMS la veille, avis clients vérifiés, acompte en ligne si vous le souhaitez.\n\n"
-            "39 € HT par mois, sans engagement, 14 jours d'essai gratuit sans carte bancaire.\n\n"
-            f"Démonstration en 2 minutes : {SITE}/demo\n\n"
-            "Je peux aussi passer vous le montrer, ou vous appeler au moment qui vous arrange : il suffit de répondre à ce message."
-            + _signature(sender) + _footer(p))
-    return f"{p['name']} : vos rendez-vous pris même quand vous ne pouvez pas décrocher", body
+def _hello(p: dict[str, Any]) -> str:
+    return f"Bonjour {_first_name(p.get('manager'))}," if _first_name(p.get("manager")) else "Bonjour,"
 
 
-def followup_message(p: dict[str, Any], sender: str) -> tuple[str, str]:
-    hello = f"Bonjour {_first_name(p.get('manager'))}," if _first_name(p.get("manager")) else "Bonjour,"
-    body = (f"{hello}\n\nMerci pour votre accueil lors de mon passage. Comme promis, voici de quoi découvrir Veanio tranquillement :\n\n"
-            f"- la démonstration interactive : {SITE}/demo\n"
-            f"- le guide illustré, écran par écran : {SITE}/guide\n"
-            f"- l'essai gratuit de 14 jours, sans carte bancaire : {SITE}/inscription\n\n"
-            "Je reste disponible pour configurer votre page avec vous, en 10 minutes, sur place ou par téléphone. "
-            "Répondez simplement à ce message."
-            + _signature(sender) + _footer(p))
-    return "Suite à mon passage : Veanio", body
+def presentation_blocks(p: dict[str, Any], sig: dict[str, str]) -> tuple[str, list[Any]]:
+    me = sig["name"].split(" ")[0]
+    return (f"{p['name']} : vos rendez-vous pris même quand vous ne pouvez pas décrocher", [
+        _hello(p),
+        f"Je suis {me}, de Veanio. Nous aidons les professionnels comme {p['name']} à ne plus perdre de clients quand ils ne peuvent pas décrocher.",
+        ["Chaque appel manqué reçoit automatiquement un SMS avec votre lien de réservation.",
+         "Vos clients réservent seuls en ligne, 24 h/24, uniquement sur vos créneaux libres.",
+         "Rappel par SMS la veille, avis clients vérifiés, acompte en ligne si vous le souhaitez."],
+        "39 € HT par mois, sans engagement, 14 jours d'essai gratuit sans carte bancaire.",
+        ("Démonstration en 2 minutes : ", f"{SITE}/demo"),
+        "Je peux aussi passer vous le montrer, ou vous appeler au moment qui vous arrange : il suffit de répondre à ce message.",
+    ])
 
 
-async def _deliver(to: str, subject: str, body: str) -> None:
+def followup_blocks(p: dict[str, Any], sig: dict[str, str]) -> tuple[str, list[Any]]:
+    return ("Suite à mon passage : Veanio", [
+        _hello(p),
+        "Merci pour votre accueil lors de mon passage. Comme promis, voici de quoi découvrir Veanio tranquillement :",
+        [("La démonstration interactive : ", f"{SITE}/demo"), ("Le guide illustré, écran par écran : ", f"{SITE}/guide"),
+         ("L'essai gratuit de 14 jours, sans carte bancaire : ", f"{SITE}/inscription")],
+        "Je reste disponible pour configurer votre page avec vous, en 10 minutes, sur place ou par téléphone. Répondez simplement à ce message.",
+    ])
+
+
+def render(p: dict[str, Any], sig: dict[str, str], blocks: list[Any]) -> tuple[str, str]:
+    """Version texte et version HTML (avec la signature graphique Veanio) du même message."""
+    e = html.escape
+    def item_text(x: Any) -> str:
+        return f"{x[0]}{x[1]}" if isinstance(x, tuple) else x
+    def item_html(x: Any) -> str:
+        return f'{e(x[0])}<a href="{e(x[1])}" style="color:#a6470a;">{e(x[1].replace("https://", ""))}</a>' if isinstance(x, tuple) else e(x)
+    text_parts, html_parts = [], []
+    for b in blocks:
+        if isinstance(b, list):
+            text_parts.append("\n".join(f"- {item_text(x)}" for x in b))
+            html_parts.append('<ul style="margin:0 0 14px;padding-left:20px;">' + "".join(f'<li style="margin:4px 0;">{item_html(x)}</li>' for x in b) + "</ul>")
+        else:
+            text_parts.append(item_text(b))
+            html_parts.append(f'<p style="margin:0 0 14px;">{item_html(b)}</p>')
+    link = _unsub_link(p["id"])
+    text = "\n\n".join(text_parts) + signature_text(sig) + f"\n\n—\n{_footer_text(p)} {link}"
+    body = ('<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#141a2e;max-width:600px;">'
+            + "".join(html_parts) + signature_html(sig)
+            + f'<p style="margin:24px 0 0;font-size:11px;color:#888;">{e(_footer_text(p))} <a href="{e(link)}" style="color:#888;">se désinscrire</a>.</p></div>')
+    return text, body
+
+
+async def _deliver(to: str, subject: str, text: str, html_body: str) -> None:
     """Envoi qui remonte les erreurs (contrairement aux emails de compte) : l'équipe doit savoir si ça n'est pas parti."""
+    import asyncio
     s = get_settings()
     if s.email_provider == "smtp":
-        import asyncio
-        await asyncio.to_thread(notifications._send_smtp, to, subject, body, s.sales_inbox)
+        await asyncio.to_thread(notifications._send_smtp, to, subject, text, s.sales_inbox, html_body)
     elif s.email_provider == "brevo":
-        import asyncio
-        await asyncio.to_thread(notifications._send_brevo, to, subject, body, s.sales_inbox)
+        await asyncio.to_thread(notifications._send_brevo, to, subject, text, s.sales_inbox, html_body)
     else:
-        account_mail.outbox.append({"to": to, "subject": subject, "body": body, "reply_to": s.sales_inbox})
+        account_mail.outbox.append({"to": to, "subject": subject, "body": text, "html": html_body, "reply_to": s.sales_inbox})
 
 
-async def _send_kind(conn, p: dict[str, Any], kind: str, staff: Staff) -> None:
-    subject, body = (presentation_message if kind == "presentation" else followup_message)(p, staff.full_name)
-    await _deliver(p["email"], subject, body)
+async def _send_kind(conn, p: dict[str, Any], kind: str, sig: dict[str, str]) -> None:
+    subject, blocks = (presentation_blocks if kind == "presentation" else followup_blocks)(p, sig)
+    text, body = render(p, sig, blocks)
+    await _deliver(p["email"], subject, text, body)
     col = "emailed_at" if kind == "presentation" else "followup_sent_at"
     await execute(conn, f"UPDATE prospect SET {col} = now(), updated_at = now() WHERE id = :id", id=p["id"])
 
@@ -432,6 +489,7 @@ class EmailIn(BaseModel):
 @router.post("/email")
 async def send_emails(body: EmailIn, staff: Staff = Depends(support)) -> dict:
     sent, skipped, failed = 0, {"opposition": 0, "no_email": 0, "already_sent": 0}, 0
+    sig = await signature_of(staff)
     async with tx(user_id=staff.user_id) as conn:
         rows = await fetch_all(conn, f"SELECT {COLUMNS} FROM prospect WHERE id = ANY(:ids)", ids=body.ids)
         for p in rows:
@@ -440,7 +498,7 @@ async def send_emails(body: EmailIn, staff: Staff = Depends(support)) -> dict:
                 skipped[why] += 1
                 continue
             try:
-                await _send_kind(conn, p, body.kind, staff)
+                await _send_kind(conn, p, body.kind, sig)
                 sent += 1
             except Exception:
                 log.exception("Échec de l'email de prospection")
@@ -452,12 +510,13 @@ async def send_emails(body: EmailIn, staff: Staff = Depends(support)) -> dict:
 
 async def auto_followup(prospect_id: UUID, staff: Staff) -> bool:
     """Après une visite (statut « visité » ou « intéressé »), envoie une seule fois le message de suivi."""
+    sig = await signature_of(staff)
     async with tx(user_id=staff.user_id) as conn:
         p = await fetch_one(conn, f"SELECT {COLUMNS} FROM prospect WHERE id = :id", id=prospect_id)
         if not p or p["status"] not in ("visite", "interesse") or _sendable(p, "followup"):
             return False
         try:
-            await _send_kind(conn, p, "followup", staff)
+            await _send_kind(conn, p, "followup", sig)
             return True
         except Exception:
             log.exception("Échec de l'email de suivi automatique")
@@ -486,3 +545,25 @@ async def unsubscribe(t: str = Query(max_length=200)) -> Response:
     else:
         html = UNSUB_PAGE.format(title="Lien invalide", text="Ce lien de désinscription n'est pas valide. Écrivez-nous à veniopro.contact@gmail.com et nous vous retirerons de notre liste.")
     return Response(html, media_type="text/html; charset=utf-8", status_code=200 if ok else 400)
+
+
+class SignatureIn(BaseModel):
+    name: str = Field(default="", max_length=80)
+    title: str = Field(default="", max_length=80)
+    phone: str = Field(default="", max_length=30)
+
+
+@router.get("/signature")
+async def get_signature(staff: Staff = Depends(viewer)) -> dict:
+    sig = await signature_of(staff)
+    return {**sig, "html": signature_html(sig)}
+
+
+@router.put("/signature")
+async def put_signature(body: SignatureIn, staff: Staff = Depends(viewer)) -> dict:
+    async with tx(user_id=staff.user_id) as conn:
+        await execute(conn, "UPDATE staff_member SET signature_name = :n, signature_title = :t, signature_phone = :p, updated_at = now()"
+                            " WHERE user_id = :u", n=body.name.strip() or None, t=body.title.strip() or None,
+                      p=body.phone.strip() or None, u=staff.user_id)
+    sig = await signature_of(staff)
+    return {**sig, "html": signature_html(sig)}

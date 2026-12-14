@@ -114,7 +114,8 @@ async def test_emails_followup_and_unsubscribe(client_factory, database, fake_si
     mail = account_mail.outbox[-1]
     assert len(account_mail.outbox) == before + 1 and mail["to"] == "contact@plomberie-dupont.fr"
     assert mail["reply_to"] == "veniopro.contact@gmail.com" and "Bonjour Jean," in mail["body"]
-    assert "veniopro.contact@gmail.com · veanio.fr" in mail["body"] and "/api/public/prospects/unsubscribe?t=" in mail["body"]
+    assert "Équipe Veanio\nveniopro.contact@gmail.com\nveanio.fr" in mail["body"] and "/api/public/prospects/unsubscribe?t=" in mail["body"]
+    assert "logo-veanio.png" in mail["html"] and "se désinscrire" in mail["html"]
     # Jamais deux fois la présentation.
     assert (await c.post("/api/crm/prospects/email", json={"ids": [pid]})).json()["skipped"]["already_sent"] == 1
 
@@ -132,3 +133,11 @@ async def test_emails_followup_and_unsubscribe(client_factory, database, fake_si
     assert r.status_code == 200 and "Vous ne recevrez plus" in r.text
     p = next(x for x in (await c.get("/api/crm/prospects")).json()["prospects"] if x["id"] == pid)
     assert p["status"] == "opposition" and p["email"] is None
+
+
+async def test_signature(client_factory, database):
+    c, _, _ = await _staff(client_factory, database, role="viewer")
+    r = await c.get("/api/crm/prospects/signature")
+    assert r.json()["name"] == "Alex Veanio" and r.json()["phone"] == ""
+    r = await c.put("/api/crm/prospects/signature", json={"name": "Bruno Miguel", "title": "Équipe Veanio", "phone": "06 67 17 48 39"})
+    assert r.json()["phone"] == "06 67 17 48 39" and 'href="tel:+33667174839"' in r.json()["html"] and "Bruno Miguel" in r.json()["html"]

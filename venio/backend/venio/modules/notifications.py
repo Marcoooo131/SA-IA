@@ -211,13 +211,15 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
 
 # ----------------------------------------------------------------------------- envoi
 
-def _send_smtp(to: str, subject: str, body: str, reply_to: str | None = None) -> str:
+def _send_smtp(to: str, subject: str, body: str, reply_to: str | None = None, html: str | None = None) -> str:
     s = get_settings()
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.email_from, to, subject
     if reply_to:
         msg["Reply-To"] = reply_to
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
         if s.smtp_starttls:
             smtp.starttls()
@@ -230,13 +232,15 @@ def _send_smtp(to: str, subject: str, body: str, reply_to: str | None = None) ->
 BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
 
-def _send_brevo(to: str, subject: str, body: str, reply_to: str | None = None) -> str:
+def _send_brevo(to: str, subject: str, body: str, reply_to: str | None = None, html: str | None = None) -> str:
     s = get_settings()
     if not s.brevo_api_key:
         raise RuntimeError("VENIO_BREVO_API_KEY manquante.")
     name, address = parseaddr(s.email_from)
     payload = {"sender": {"name": name or "Veanio", "email": address}, "to": [{"email": to}],
                "subject": subject, "textContent": body}
+    if html:
+        payload["htmlContent"] = html
     if reply_to:
         payload["replyTo"] = {"email": reply_to}
     r = httpx.post(BREVO_API_URL, json=payload, timeout=20,
