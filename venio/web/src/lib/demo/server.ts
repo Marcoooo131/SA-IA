@@ -374,7 +374,8 @@ function loy(t: Tenant): Loy {
 }
 const cardOut = (c: LCard) => ({ ...c, url: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/fidelite/?c=${c.token}` });
 const findCard = (t: Tenant, id: string) => { const c = loy(t).cards.find((x) => x.id === id || x.token === id || x.number === id); if (!c) throw err(404, "not_found", "Carte introuvable."); return c; };
-on("GET", "/loyalty/program", (db) => { const l = loy(auth(db).t); return { ...l.program, stats: { cards: l.cards.length, balance: l.cards.reduce((a, c) => a + c.balance_cents, 0), sms: l.cards.length }, wallet: { google: false, apple: false } }; });
+on("GET", "/loyalty/program", (db) => { const t = auth(db).t; const l = loy(t); return { ...l.program, slug: t.slug,
+  join_url: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/fidelite/inscription/?slug=${t.slug}`, stats: { cards: l.cards.length, balance: l.cards.reduce((a, c) => a + c.balance_cents, 0), sms: l.cards.length }, wallet: { google: false, apple: false } }; });
 on("PUT", "/loyalty/program", (db, req) => { const l = loy(auth(db).t); l.program = { ...l.program, ...(req.body as object) }; return l.program; });
 on("GET", "/loyalty/cards", (db, req) => { const q = (req.query.get("q") ?? "").toLowerCase(); return { cards: loy(auth(db).t).cards.filter((c) => !q || `${c.first_name} ${c.last_name} ${c.number}`.toLowerCase().includes(q)).map(cardOut) }; });
 on("POST", "/loyalty/cards", (db, req) => {
@@ -411,6 +412,14 @@ on("GET", "/public/loyalty/:token", (db, _req, [tok]) => {
   throw err(404, "not_found", "Carte introuvable.");
 });
 on("POST", "/public/loyalty/:token/sms-optout", () => ({ ok: true }));
+on("GET", "/public/loyalty/join/:slug", (db, _req, [slug]) => { const t = publicTenant(db, slug); const l = loy(t);
+  return { business: { name: t.name, slug: t.slug, logo_url: null, color: (t.branding.primary_color as string) ?? null }, program: l.program }; });
+on("POST", "/public/loyalty/join/:slug", (db, req, [slug]) => {
+  const t = publicTenant(db, slug); const b = req.body as { first_name: string; last_name?: string; phone?: string | null; email?: string | null; sms_consent?: boolean };
+  const c: LCard = { id: uuid(), token: uuid().replace(/-/g, ""), number: String(10000000 + Math.floor(Math.random() * 89999999)), balance_cents: 0, stamps: 0, visits: 0,
+    last_visit_at: null, sms_consent: !!b.sms_consent, first_name: b.first_name, last_name: b.last_name || null, email: b.email || null, phone: b.phone || null, entries: [] };
+  loy(t).cards.unshift(c); return { ok: true, created: true, token: c.token };
+});
 
 // Espace entreprise
 on("GET", "/dashboard", (db) => {

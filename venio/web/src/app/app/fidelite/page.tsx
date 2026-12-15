@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select,
 import { api, errorMessage } from "@/lib/api";
 
 type Program = { enabled: boolean; mode: "cagnotte" | "tampons"; percent: number; stamps_goal: number; reward_label: string;
-  winback_enabled: boolean; winback_days: number; stats?: { cards: number; balance: number; sms: number }; wallet?: { google: boolean; apple: boolean } };
+  winback_enabled: boolean; winback_days: number; join_url?: string; slug?: string; stats?: { cards: number; balance: number; sms: number }; wallet?: { google: boolean; apple: boolean } };
 type Entry = { kind: string; amount_cents: number; stamps: number; note: string | null; created_at: string };
 type CardD = { id: string; token: string; number: string; balance_cents: number; stamps: number; visits: number; last_visit_at: string | null;
   sms_consent: boolean; first_name: string; last_name: string | null; email: string | null; phone: string | null; url: string; entries?: Entry[] };
@@ -39,7 +39,7 @@ export default function LoyaltyPage() {
         items={[{ value: "scan", label: "Scanner" }, { value: "cartes", label: "Cartes", count: program.stats?.cards }, { value: "reglages", label: "Réglages" }]} />
       {card ? <CardPanel card={card} program={program} onChange={(c) => { setCard(c); loadProgram(); }} onClose={() => setCard(null)} />
         : tab === "scan" ? <Scanner onCard={setCard} />
-        : tab === "cartes" ? <Cards onOpen={openCard} onCreated={(c) => { setCard(c); loadProgram(); }} />
+        : tab === "cartes" ? <><JoinCard program={program} /><Cards onOpen={openCard} onCreated={(c) => { setCard(c); loadProgram(); }} /></>
         : <Settings program={program} onSaved={setProgram} />}
     </div>
   );
@@ -241,6 +241,25 @@ function Settings({ program, onSaved }: { program: Program; onSaved: (p: Program
         {f.winback_enabled && <Field label="Relancer après (jours sans visite)"><Input type="number" min={14} max={365} value={f.winback_days} onChange={(e) => setF({ ...f, winback_days: Number(e.target.value) })} /></Field>}
         <div><Button onClick={save}>Enregistrer</Button></div>
         <p className="text-xs text-ink-muted">Wallet : Google {program.wallet?.google ? "activé" : "bientôt disponible"} · Apple {program.wallet?.apple ? "activé" : "bientôt disponible"}. Sans Wallet, la carte s&apos;ouvre par son lien et s&apos;ajoute à l&apos;écran d&apos;accueil du téléphone.</p>
+      </div>
+    </Card>
+  );
+}
+
+function JoinCard({ program }: { program: Program }) {
+  const toast = useToast();
+  if (!program.enabled || !program.join_url || !program.slug) return null;
+  const qr = `/api/public/loyalty/join/${encodeURIComponent(program.slug)}/qr.svg`;
+  return (
+    <Card>
+      <CardHeader title="Vos clients créent leur carte eux-mêmes" description="Affichez ce QR code en caisse ou partagez le lien : le client remplit son prénom et son mobile, sa carte s'ouvre sur son téléphone." />
+      <div className="flex flex-wrap items-center gap-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {!DEMO && <img src={qr} alt="QR code d'inscription à la carte de fidélité" className="h-36 w-36 rounded-control border border-line bg-white" />}
+        <div className="flex flex-col gap-2">
+          <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={() => { navigator.clipboard?.writeText(program.join_url!); toast("Lien copié"); }}>Copier le lien d&apos;inscription</Button>
+          {!DEMO && <a className="text-sm font-medium underline" href={`${qr}?download=1`}>Télécharger le QR code</a>}
+        </div>
       </div>
     </Card>
   );
