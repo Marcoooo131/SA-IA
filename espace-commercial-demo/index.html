@@ -3,35 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>Veanio — Espace commercial</title>
 <meta name="robots" content="noindex">
 <style>
 :root{--navy:#14213d;--navy2:#1d2d52;--orange:#f39a2b;--orange2:#ffb85c;--bg:#f4f5f9;--card:#fff;--txt:#1b2236;--mut:#6b7390;--green:#1fbf78;--line:#e6e8f0}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
 header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 18px 70px}
-.top{display:flex;align-items:center;justify-content:space-between;max-width:960px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:2px}
-.logo svg{width:34px;height:34px}
-.demo{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600}
-.hello{max-width:960px;margin:18px auto 0;display:flex;align-items:center;gap:14px}
+.wrap{max-width:960px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:2px}.logo svg{width:34px;height:34px}
+.beta{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600}
+.hello{margin-top:18px;display:flex;align-items:center;gap:14px}
 .avatar{width:52px;height:52px;border-radius:50%;background:var(--orange);display:grid;place-items:center;font-weight:800;color:var(--navy);font-size:20px}
 .hello h1{margin:0;font-size:22px}.hello p{margin:2px 0 0;color:#c9d0e6;font-size:14px}
-.tabs{max-width:960px;margin:14px auto 0;display:flex;gap:8px;overflow-x:auto}
-.tabs span{padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;white-space:nowrap}
-.tabs span.on{background:#fff;color:var(--navy);font-weight:700}
+.tabs{margin-top:14px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;white-space:nowrap;cursor:pointer}
+.tabs button.on{background:#fff;color:var(--navy);font-weight:700}
 main{max-width:960px;margin:-50px auto 40px;padding:0 14px}
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
 .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(20,33,61,.08)}
 .kpi .lab{font-size:13px;color:var(--mut)}.kpi .val{font-size:30px;font-weight:800;margin-top:6px}.kpi .sub{font-size:12px;margin-top:4px;color:var(--green);font-weight:600}
 .kpi.big{background:linear-gradient(135deg,var(--orange),#ff7a3a);color:#fff}.kpi.big .lab,.kpi.big .sub{color:#fff}
 .grid{display:grid;gap:12px;margin-top:12px}@media(min-width:760px){.grid{grid-template-columns:1.4fr 1fr}}
 h2{font-size:16px;margin:0 0 12px}
-.bars{display:flex;align-items:flex-end;gap:10px;height:160px;padding-top:10px}
-.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
-.bar i{display:block;width:100%;max-width:38px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--orange2),var(--orange))}
+.bars{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.bar i{display:block;width:100%;max-width:38px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--orange2),var(--orange));height:4px;transition:height .6s cubic-bezier(.2,.8,.2,1)}
+.bar.sel i{background:linear-gradient(180deg,#5b7cff,var(--navy))}
 .bar b{font-size:13px}.bar small{font-size:12px;color:var(--mut)}
-.goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}.goal i{display:block;height:100%;width:80%;background:linear-gradient(90deg,var(--green),#6ee7a8)}
+.goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}.goal i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),#6ee7a8);transition:width .8s}
 .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
 .pipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .pipe div{background:var(--bg);border-radius:12px;padding:10px 4px}.pipe b{display:block;font-size:22px}.pipe span{font-size:12px;color:var(--mut)}
@@ -39,64 +40,123 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 td{padding:10px 4px;border-bottom:1px solid var(--line)}td.c{text-align:right;font-weight:700;color:var(--green)}
 .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#eef1fb;color:var(--navy);font-weight:600;white-space:nowrap}
 .src{font-size:11px;color:var(--mut)}
-.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.btn{background:var(--navy);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px}
-.note{text-align:center;color:var(--mut);font-size:12px;margin-top:18px}
+.btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer}
+.btn.navy{background:var(--navy);color:#fff}.btn.ghost{background:#eef1fb;color:var(--navy)}.btn.green{background:var(--green);color:#fff}.btn.or{background:var(--orange);color:#fff}
+.lead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.st{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.st.new{background:#eef1fb;color:var(--navy)}.st.call{background:#fff4e5;color:#b56a00}.st.demo{background:#e8f0ff;color:#2a56d6}.st.won{background:#e6f8ef;color:#0f8a52}
+.filters{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pay{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ok{color:var(--green);font-weight:700;font-size:12px}.wait{color:#b56a00;font-weight:700;font-size:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(140px);background:var(--navy);color:#fff;padding:14px 18px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .35s;z-index:9;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(10,15,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:8}.modal.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px}
+.note{text-align:center;color:var(--mut);font-size:11px;margin-top:18px}
+.hide{display:none}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:10}
 </style>
 </head>
 <body>
-<header>
+<header><div class="wrap">
   <div class="top">
     <div class="logo"><svg viewBox="0 0 40 40"><circle cx="26" cy="11" r="7" fill="none" stroke="#fff" stroke-width="4"/><path d="M22 17 C 20 26, 14 29, 10 31" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="9" cy="32" r="4" fill="#f39a2b"/></svg>VEANIO</div>
-    <span class="demo">Version bêta</span>
+    <span class="beta">Version bêta</span>
   </div>
-  <div class="hello">
-    <div class="avatar">K</div>
-    <div><h1>Bonjour Kader 👋</h1><p>Commercial indépendant · Secteur Rennes</p></div>
+  <div class="hello"><div class="avatar">K</div><div><h1>Bonjour Kader 👋</h1><p>Commercial indépendant · Secteur Rennes</p></div></div>
+  <div class="tabs" id="tabs">
+    <button data-v="today">Aujourd'hui</button><button data-v="week" class="on">Cette semaine</button><button data-v="month">Ce mois</button><button data-v="leads">Mes leads</button><button data-v="pay">Paiements</button>
   </div>
-  <div class="tabs"><span>Aujourd'hui</span><span class="on">Cette semaine</span><span>Ce mois</span><span>Mes leads</span><span>Paiements</span></div>
-</header>
+</div></header>
 <main>
-  <section class="kpis">
-    <div class="card kpi"><div class="lab">Ventes signées</div><div class="val">12</div><div class="sub">▲ +4 vs semaine dernière</div></div>
-    <div class="card kpi big"><div class="lab">Commission gagnée</div><div class="val">1 440 €</div><div class="sub">12 × 120 € par abonnement</div></div>
-    <div class="card kpi"><div class="lab">Démos réalisées</div><div class="val">31</div><div class="sub">Taux de signature 39 %</div></div>
-    <div class="card kpi"><div class="lab">Leads contactés</div><div class="val">58</div><div class="sub">dont 22 via le CRM</div></div>
-  </section>
-
-  <section class="grid">
-    <div class="card">
-      <h2>Ventes de la semaine</h2>
-      <div class="bars" id="bars"></div>
-    </div>
-    <div class="card">
-      <h2>Objectif hebdo</h2>
-      <div class="goal"><i></i></div>
-      <div class="row"><span>12 ventes</span><span>Objectif : 15</span></div>
-      <h2 style="margin-top:18px">Pipeline CRM</h2>
-      <div class="pipe"><div><b>26</b><span>À contacter</span></div><div><b>9</b><span>Démo prévue</span></div><div><b>12</b><span>Signés</span></div></div>
-    </div>
-  </section>
-
-  <section class="card" style="margin-top:12px">
-    <h2>Dernières ventes</h2>
-    <table>
-      <thead><tr><th>Client</th><th>Origine</th><th style="text-align:right">Commission</th></tr></thead>
-      <tbody id="sales"></tbody>
-    </table>
-  </section>
-
-  <section class="card pay" style="margin-top:12px">
-    <div><h2 style="margin:0">Prochain virement</h2><div class="src">Commissions de la semaine · versement chaque lundi</div></div>
-    <div style="text-align:right"><div style="font-size:24px;font-weight:800">1 440 €</div><button class="btn">Voir le détail</button></div>
-  </section>
+  <div id="v-stats">
+    <section class="kpis">
+      <div class="card kpi"><div class="lab">Ventes signées</div><div class="val" id="k-sales">0</div><div class="sub" id="k-sales-sub"></div></div>
+      <div class="card kpi big"><div class="lab">Commission gagnée</div><div class="val" id="k-com">0 €</div><div class="sub" id="k-com-sub"></div></div>
+      <div class="card kpi"><div class="lab">Démos réalisées</div><div class="val" id="k-demo">0</div><div class="sub" id="k-demo-sub"></div></div>
+      <div class="card kpi"><div class="lab">Leads contactés</div><div class="val" id="k-leads">0</div><div class="sub" id="k-leads-sub"></div></div>
+    </section>
+    <section class="grid">
+      <div class="card"><h2 id="chart-title">Ventes de la semaine</h2><div class="bars" id="bars"></div><div class="src" id="bar-info" style="margin-top:8px">Touchez une barre pour le détail</div></div>
+      <div class="card">
+        <h2>Objectif</h2><div class="goal"><i id="goal"></i></div><div class="row"><span id="goal-a"></span><span id="goal-b"></span></div>
+        <h2 style="margin-top:18px">Pipeline CRM</h2>
+        <div class="pipe"><div><b id="p-new">0</b><span>À contacter</span></div><div><b id="p-demo">0</b><span>Démo prévue</span></div><div><b id="p-won">0</b><span>Signés</span></div></div>
+        <button class="btn or" style="width:100%;margin-top:12px" onclick="go('leads')">Ouvrir mes leads →</button>
+      </div>
+    </section>
+    <section class="card" style="margin-top:12px"><h2>Dernières ventes</h2>
+      <table><thead><tr><th>Client</th><th>Origine</th><th style="text-align:right">Commission</th></tr></thead><tbody id="sales"></tbody></table>
+    </section>
+  </div>
+  <div id="v-leads" class="hide">
+    <section class="card">
+      <h2>Mes leads CRM</h2>
+      <div class="filters" id="filters"><button data-f="all" class="on">Tous</button><button data-f="new">À contacter</button><button data-f="call">Appelés</button><button data-f="demo">Démo</button><button data-f="won">Signés</button></div>
+      <div id="leads"></div>
+    </section>
+  </div>
+  <div id="v-pay" class="hide">
+    <section class="card" style="background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff">
+      <div class="src" style="color:#c9d0e6">Prochain virement · lundi</div><div style="font-size:34px;font-weight:800;margin:4px 0" id="next-pay">0 €</div>
+      <div class="src" style="color:#c9d0e6">Commissions de la semaine en cours</div>
+    </section>
+    <section class="card" style="margin-top:12px"><h2>Historique</h2><div id="pays"></div></section>
+  </div>
   <p class="note">Version bêta · chiffres de simulation</p>
 </main>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<canvas id="confetti"></canvas>
 <script>
-const days=[['Lun',2],['Mar',1],['Mer',3],['Jeu',2],['Ven',3],['Sam',1],['Dim',0]];
-document.getElementById('bars').innerHTML=days.map(([d,n])=>`<div class="bar"><b>${n}</b><i style="height:${n?n*36:4}px;${n?'':'background:#e6e8f0'}"></i><small>${d}</small></div>`).join('');
-const sales=[['Salon Léa Coiffure','Coiffeuse · Rennes','Terrain'],['Ongles & Co','Prothésiste ongulaire · Cesson','CRM'],['Durand Plomberie','Artisan plombier · Bruz','Terrain'],['Petits Pas Garde','Baby-sitting · Rennes','CRM'],['Studio Barber 35','Barbier · Rennes','Terrain'],['Clean Maison','Aide ménagère · Pacé','CRM'],['Atelier Kevin Élec','Électricien · Mordelles','Terrain'],['Pattes & Câlins','Pet sitter · Chantepie','CRM'],['Beauté d\'Ambre','Esthéticienne · Rennes','Terrain'],['Micro-crèche Les Lutins','Crèche · Betton','CRM'],['Rénov\'Habitat','Artisan peintre · Vezin','Terrain'],['Immo Saint-Hélier','Agent immobilier · Rennes','CRM']];
-document.getElementById('sales').innerHTML=sales.map(([n,m,o])=>`<tr><td><b>${n}</b><div class="src">${m}</div></td><td><span class="tag">${o==='CRM'?'📋 CRM':'🚶 Terrain'}</span></td><td class="c">+120 €</td></tr>`).join('');
+const COM=120;
+const SALES=[['Salon Léa Coiffure','Coiffeuse · Rennes','Terrain'],['Ongles & Co','Prothésiste ongulaire · Cesson','CRM'],['Durand Plomberie','Artisan plombier · Bruz','Terrain'],['Petits Pas Garde','Baby-sitting · Rennes','CRM'],['Studio Barber 35','Barbier · Rennes','Terrain'],['Clean Maison','Aide ménagère · Pacé','CRM'],['Atelier Kevin Élec','Électricien · Mordelles','Terrain'],['Pattes & Câlins','Pet sitter · Chantepie','CRM'],["Beauté d'Ambre",'Esthéticienne · Rennes','Terrain'],['Micro-crèche Les Lutins','Crèche · Betton','CRM'],["Rénov'Habitat",'Artisan peintre · Vezin','Terrain'],['Immo Saint-Hélier','Agent immobilier · Rennes','CRM']];
+const LEADS=[['Coiff & Style','Coiffeur · Rennes','new'],['Nail Studio Bella','Ongles · Saint-Grégoire','new'],['Martin Couverture','Couvreur · Bruz','call'],['Les Petites Mains','Baby-sitting · Rennes','demo'],['Toilettage Doudou','Toiletteur · Cesson','new'],['Garage Le Bihan','Mécanicien · Pacé','call'],['Zen Massage','Bien-être · Rennes','demo'],['Agence Horizon','Immobilier · Rennes','new'],['Menuiserie Tanguy','Menuisier · Mordelles','new'],['Crèche Pirouette','Micro-crèche · Chartres-de-Bretagne','demo'],['Cuts by Yanis','Barbier · Rennes','new'],['Propre & Net','Ménage · Le Rheu','call']].map((l,i)=>({id:i,n:l[0],m:l[1],s:l[2]}));
+const PER={
+ today:{t:"Ventes d'aujourd'hui",labels:['9h','11h','13h','15h','17h','19h'],bars:[0,1,0,1,1,0],demos:7,leads:14,goal:4,subs:['+1 vs hier','Taux de signature 43 %','dont 6 via le CRM']},
+ week:{t:'Ventes de la semaine',labels:['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],bars:[2,1,3,2,3,1,0],demos:31,leads:58,goal:15,subs:['▲ +4 vs semaine dernière','Taux de signature 39 %','dont 22 via le CRM']},
+ month:{t:'Ventes du mois',labels:['Sem 1','Sem 2','Sem 3','Sem 4'],bars:[9,11,9,12],demos:118,leads:236,goal:50,subs:['▲ +18 % vs mois dernier','Taux de signature 35 %','dont 94 via le CRM']}};
+let extra=0,cur='week',filt='all';
+const fmt=n=>n.toLocaleString('fr-FR')+' €';
+const $=id=>document.getElementById(id);
+function count(el,to,suf=''){const from=parseInt(el.dataset.v||0);el.dataset.v=to;const t0=performance.now();const step=t=>{const p=Math.min(1,(t-t0)/600);const v=Math.round(from+(to-from)*(1-Math.pow(1-p,3)));el.textContent=v.toLocaleString('fr-FR')+suf;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function stats(){const P=PER[cur];const bars=P.bars.slice();bars[cur==='month'?3:4]+=extra;const sales=bars.reduce((a,b)=>a+b,0);
+  count($('k-sales'),sales);count($('k-com'),sales*COM,' €');count($('k-demo'),P.demos);count($('k-leads'),P.leads);
+  $('k-sales-sub').textContent=P.subs[0];$('k-com-sub').textContent=sales+' × '+COM+' € par abonnement';$('k-demo-sub').textContent=P.subs[1];$('k-leads-sub').textContent=P.subs[2];
+  $('chart-title').textContent=P.t;const mx=Math.max(...bars,1);$('bar-info').textContent='Touchez une barre pour le détail';
+  $('bars').innerHTML=bars.map((n,i)=>`<div class="bar" data-i="${i}"><b>${n}</b><i></i><small>${P.labels[i]}</small></div>`).join('');
+  setTimeout(()=>document.querySelectorAll('.bar i').forEach((el,i)=>el.style.height=(bars[i]?bars[i]/mx*130:4)+'px'),30);
+  document.querySelectorAll('.bar').forEach(b=>b.onclick=()=>{document.querySelectorAll('.bar').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');const n=bars[b.dataset.i];$('bar-info').textContent=`${P.labels[b.dataset.i]} : ${n} vente${n>1?'s':''} · ${fmt(n*COM)} de commission`});
+  $('goal').style.width=Math.min(100,sales/P.goal*100)+'%';$('goal-a').textContent=sales+' ventes';$('goal-b').textContent='Objectif : '+P.goal;
+  pipe();renderSales()}
+function pipe(){count($('p-new'),LEADS.filter(l=>l.s==='new'||l.s==='call').length+14);count($('p-demo'),LEADS.filter(l=>l.s==='demo').length+6);count($('p-won'),12+extra)}
+function renderSales(){const list=[...LEADS.filter(l=>l.s==='won').map(l=>[l.n,l.m,'CRM']).reverse(),...SALES.slice().reverse()];
+  const n=cur==='today'?3+extra:list.length;
+  $('sales').innerHTML=list.slice(0,n).map(([nm,m,o])=>`<tr><td><b>${nm}</b><div class="src">${m}</div></td><td><span class="tag">${o==='CRM'?'📋 CRM':'🚶 Terrain'}</span></td><td class="c">+${COM} €</td></tr>`).join('')}
+const ST={new:['À contacter','new'],call:['Appelé','call'],demo:['Démo prévue','demo'],won:['Signé ✓','won']};
+function leads(){const L=LEADS.filter(l=>filt==='all'||l.s===filt);
+  $('leads').innerHTML=L.length?L.map(l=>`<div class="lead"><div><b>${l.n}</b><div class="src">${l.m}</div><span class="st ${ST[l.s][1]}">${ST[l.s][0]}</span></div><div>${
+    l.s==='new'?`<button class="btn ghost" onclick="act(${l.id},'call')">📞 Appeler</button>`:l.s==='call'?`<button class="btn ghost" onclick="act(${l.id},'demo')">📅 Démo</button>`:l.s==='demo'?`<button class="btn green" onclick="act(${l.id},'won')">✅ Signé</button>`:`<span class="ok">+${COM} €</span>`}</div></div>`).join(''):'<p class="src">Aucun lead ici.</p>'}
+function act(id,to){const l=LEADS.find(x=>x.id===id);
+  if(to==='call'){sheet(`<h2>📞 Appeler ${l.n}</h2><p class="src">${l.m}</p><p style="font-size:14px">Accroche : « Bonjour, combien d'appels manquez-vous pendant vos rendez-vous ? Avec Veanio, chacun reçoit un SMS pour réserver tout seul. »</p><button class="btn navy" style="width:100%" onclick="done(${id},'call','📞 Appel noté')">Appel passé</button>`);return}
+  if(to==='demo'){sheet(`<h2>📅 Planifier une démo</h2><p class="src">${l.n}</p><div class="filters">${['Demain 10h','Demain 14h','Jeudi 9h30','Vendredi 16h'].map(s=>`<button onclick="done(${id},'demo','📅 Démo planifiée : ${s}')">${s}</button>`).join('')}</div>`);return}
+  if(to==='won'){l.s='won';extra++;toast(`🎉 ${l.n} signé : +${COM} € !`);confetti();leads();pipe();payments()}}
+function done(id,to,msg){LEADS.find(x=>x.id===id).s=to;closeSheet();toast(msg);leads();pipe()}
+function sheet(h){$('sheet').innerHTML=h+'<button class="btn ghost" style="width:100%;margin-top:10px" onclick="closeSheet()">Annuler</button>';$('modal').classList.add('show')}
+function closeSheet(){$('modal').classList.remove('show')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+function payments(){const now=(12+extra)*COM;count($('next-pay'),now,' €');
+  const H=[['Semaine du 8 déc.',8],['Semaine du 1er déc.',10],['Semaine du 24 nov.',11],['Semaine du 17 nov.',7]];
+  $('pays').innerHTML=`<div class="pay"><div><b>Semaine du 15 déc.</b><div class="src">${12+extra} ventes</div></div><div style="text-align:right"><b>${fmt(now)}</b><div class="wait">En attente</div></div></div>`+H.map(([w,n])=>`<div class="pay"><div><b>${w}</b><div class="src">${n} ventes</div></div><div style="text-align:right"><b>${fmt(n*COM)}</b><div class="ok">Versé ✓</div></div></div>`).join('')}
+function go(v){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const isStats=['today','week','month'].includes(v);$('v-stats').classList.toggle('hide',!isStats);$('v-leads').classList.toggle('hide',v!=='leads');$('v-pay').classList.toggle('hide',v!=='pay');
+  if(isStats){cur=v;stats()}if(v==='leads')leads();if(v==='pay')payments();window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('on',x===b));leads()});
+function confetti(){const c=$('confetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const P=Array.from({length:90},()=>({x:innerWidth/2,y:innerHeight*0.6,vx:(Math.random()-.5)*12,vy:-Math.random()*14-4,c:['#f39a2b','#1fbf78','#14213d','#ffb85c'][Math.floor(Math.random()*4)],r:Math.random()*6}));let f=0;
+  (function tick(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.45;p.r+=0.1;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-5,-3,10,6);x.restore()});if(++f<90)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height)})()}
+stats();
 </script>
 </body>
 </html>
