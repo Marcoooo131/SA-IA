@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veanio — Espace commercial (démo)</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--navy:#14213d;--navy2:#1d2d52;--orange:#f39a2b;--orange2:#ffb85c;--bg:#f4f5f9;--card:#fff;--txt:#1b2236;--mut:#6b7390;--green:#1fbf78;--line:#e6e8f0}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 18px 70px}
+.top{display:flex;align-items:center;justify-content:space-between;max-width:960px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:2px}
+.logo svg{width:34px;height:34px}
+.demo{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600}
+.hello{max-width:960px;margin:18px auto 0;display:flex;align-items:center;gap:14px}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--orange);display:grid;place-items:center;font-weight:800;color:var(--navy);font-size:20px}
+.hello h1{margin:0;font-size:22px}.hello p{margin:2px 0 0;color:#c9d0e6;font-size:14px}
+.tabs{max-width:960px;margin:14px auto 0;display:flex;gap:8px;overflow-x:auto}
+.tabs span{padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;white-space:nowrap}
+.tabs span.on{background:#fff;color:var(--navy);font-weight:700}
+main{max-width:960px;margin:-50px auto 40px;padding:0 14px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(20,33,61,.08)}
+.kpi .lab{font-size:13px;color:var(--mut)}.kpi .val{font-size:30px;font-weight:800;margin-top:6px}.kpi .sub{font-size:12px;margin-top:4px;color:var(--green);font-weight:600}
+.kpi.big{background:linear-gradient(135deg,var(--orange),#ff7a3a);color:#fff}.kpi.big .lab,.kpi.big .sub{color:#fff}
+.grid{display:grid;gap:12px;margin-top:12px}@media(min-width:760px){.grid{grid-template-columns:1.4fr 1fr}}
+h2{font-size:16px;margin:0 0 12px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:160px;padding-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bar i{display:block;width:100%;max-width:38px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--orange2),var(--orange))}
+.bar b{font-size:13px}.bar small{font-size:12px;color:var(--mut)}
+.goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}.goal i{display:block;height:100%;width:80%;background:linear-gradient(90deg,var(--green),#6ee7a8)}
+.row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.pipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.pipe div{background:var(--bg);border-radius:12px;padding:10px 4px}.pipe b{display:block;font-size:22px}.pipe span{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:10px 4px;border-bottom:1px solid var(--line)}td.c{text-align:right;font-weight:700;color:var(--green)}
+.tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#eef1fb;color:var(--navy);font-weight:600;white-space:nowrap}
+.src{font-size:11px;color:var(--mut)}
+.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px}
+.note{text-align:center;color:var(--mut);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><svg viewBox="0 0 40 40"><circle cx="26" cy="11" r="7" fill="none" stroke="#fff" stroke-width="4"/><path d="M22 17 C 20 26, 14 29, 10 31" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="9" cy="32" r="4" fill="#f39a2b"/></svg>VEANIO</div>
+    <span class="demo">Exemple de démonstration</span>
+  </div>
+  <div class="hello">
+    <div class="avatar">T</div>
+    <div><h1>Bonjour Thomas 👋</h1><p>Commercial indépendant · Secteur Rennes</p></div>
+  </div>
+  <div class="tabs"><span>Aujourd'hui</span><span class="on">Cette semaine</span><span>Ce mois</span><span>Mes leads</span><span>Paiements</span></div>
+</header>
+<main>
+  <section class="kpis">
+    <div class="card kpi"><div class="lab">Ventes signées</div><div class="val">12</div><div class="sub">▲ +4 vs semaine dernière</div></div>
+    <div class="card kpi big"><div class="lab">Commission gagnée</div><div class="val">600 €</div><div class="sub">12 × 50 € par abonnement</div></div>
+    <div class="card kpi"><div class="lab">Démos réalisées</div><div class="val">31</div><div class="sub">Taux de signature 39 %</div></div>
+    <div class="card kpi"><div class="lab">Leads contactés</div><div class="val">58</div><div class="sub">dont 22 via le CRM</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Ventes de la semaine</h2>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="card">
+      <h2>Objectif hebdo</h2>
+      <div class="goal"><i></i></div>
+      <div class="row"><span>12 ventes</span><span>Objectif : 15</span></div>
+      <h2 style="margin-top:18px">Pipeline CRM</h2>
+      <div class="pipe"><div><b>26</b><span>À contacter</span></div><div><b>9</b><span>Démo prévue</span></div><div><b>12</b><span>Signés</span></div></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Dernières ventes</h2>
+    <table>
+      <thead><tr><th>Client</th><th>Origine</th><th style="text-align:right">Commission</th></tr></thead>
+      <tbody id="sales"></tbody>
+    </table>
+  </section>
+
+  <section class="card pay" style="margin-top:12px">
+    <div><h2 style="margin:0">Prochain virement</h2><div class="src">Commissions de la semaine · versement chaque lundi</div></div>
+    <div style="text-align:right"><div style="font-size:24px;font-weight:800">600 €</div><button class="btn">Voir le détail</button></div>
+  </section>
+  <p class="note">Page de démonstration : noms et chiffres fictifs, donnés à titre d'illustration.</p>
+</main>
+<script>
+const days=[['Lun',2],['Mar',1],['Mer',3],['Jeu',2],['Ven',3],['Sam',1],['Dim',0]];
+document.getElementById('bars').innerHTML=days.map(([d,n])=>`<div class="bar"><b>${n}</b><i style="height:${n?n*36:4}px;${n?'':'background:#e6e8f0'}"></i><small>${d}</small></div>`).join('');
+const sales=[['Salon Léa Coiffure','Coiffeuse · Rennes','Terrain'],['Ongles & Co','Prothésiste ongulaire · Cesson','CRM'],['Durand Plomberie','Artisan plombier · Bruz','Terrain'],['Petits Pas Garde','Baby-sitting · Rennes','CRM'],['Studio Barber 35','Barbier · Rennes','Terrain'],['Clean Maison','Aide ménagère · Pacé','CRM'],['Atelier Kevin Élec','Électricien · Mordelles','Terrain'],['Pattes & Câlins','Pet sitter · Chantepie','CRM'],['Beauté d\'Ambre','Esthéticienne · Rennes','Terrain'],['Micro-crèche Les Lutins','Crèche · Betton','CRM'],['Rénov\'Habitat','Artisan peintre · Vezin','Terrain'],['Immo Saint-Hélier','Agent immobilier · Rennes','CRM']];
+document.getElementById('sales').innerHTML=sales.map(([n,m,o])=>`<tr><td><b>${n}</b><div class="src">${m}</div></td><td><span class="tag">${o==='CRM'?'📋 CRM':'🚶 Terrain'}</span></td><td class="c">+50 €</td></tr>`).join('');
+</script>
+</body>
+</html>
