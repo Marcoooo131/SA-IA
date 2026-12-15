@@ -387,8 +387,9 @@ async def commissions(status: Literal["a_payer", "versee", "annulee", "all"] = Q
     today = datetime.now(timezone.utc).date()
     async with tx(user_id=staff.user_id) as conn:
         rows = await fetch_all(conn, "SELECT c.id, c.tenant_name, c.installment, c.plan_kind, c.amount_cents, c.earned_on, c.status, c.paid_at,"
-                                     " r.code, u.full_name AS seller FROM reseller_commission c JOIN reseller r ON r.id = c.reseller_id"
-                                     " JOIN app_user u ON u.id = r.user_id"
+                                     " COALESCE(r.code, '—') AS code, COALESCE(u.full_name, c.seller_name || ' (supprimé)', 'Vendeur supprimé') AS seller"
+                                     " FROM reseller_commission c LEFT JOIN reseller r ON r.id = c.reseller_id"
+                                     " LEFT JOIN app_user u ON u.id = r.user_id"
                                      " WHERE (:s = 'all' OR c.status = :s) ORDER BY c.earned_on DESC", s=status)
     return {"commissions": [{**_row(r), "earned": r["earned_on"] <= today} for r in rows]}
 
@@ -404,6 +405,34 @@ async def commission_action(commission_id: UUID, action: Literal["versee", "annu
         raise api_error(404, "not_found", "Commission introuvable.")
     await _audit(staff, "commission_" + action, {"commission_id": str(commission_id)})
     return {"ok": True}
+
+
+@crm_router.delete("/{seller_id}")
+async def seller_delete(seller_id: UUID, staff: Staff = Depends(admin)) -> dict:
+    """Supprime un vendeur désactivé. Refusé s'il lui reste des commissions à verser ou à venir (à verser ou annuler d'abord)."""
+    async with tx(user_id=staff.user_id) as conn:
+        r = await fetch_one(conn, "SELECT r.id, r.user_id, r.code, r.active, u.full_name, u.email FROM reseller r"
+                                  " JOIN app_user u ON u.id = r.user_id WHERE r.id = :i", i=seller_id)
+        if not r:
+            raise api_error(404, "not_found", "Vendeur introuvable.")
+        if r["active"]:
+            raise api_error(409, "seller_active", "Désactivez d'abord ce vendeur avant de le supprimer.")
+        due = await fetch_one(conn, "SELECT count(*) AS n, COALESCE(sum(amount_cents), 0) AS cents FROM reseller_commission"
+                                    " WHERE reseller_id = :i AND status = 'a_payer'", i=seller_id)
+        if due["n"]:
+            raise api_error(409, "commissions_pending",
+                            f"Il reste {due['cents'] / 100:.0f} € de commissions à verser ou à venir pour ce vendeur : "
+                            "marquez-les versées ou annulées avant de le supprimer.")
+        await execute(conn, "UPDATE reseller_commission SET seller_name = :n WHERE reseller_id = :i", n=r["full_name"], i=seller_id)
+        clients = await fetch_one(conn, "SELECT count(*) AS n FROM reseller_client WHERE reseller_id = :i", i=seller_id)
+        await execute(conn, "UPDATE prospect SET assigned_to = NULL WHERE assigned_to = :u", u=r["user_id"])
+        await execute(conn, "DELETE FROM reseller WHERE id = :i", i=seller_id)
+        in_use = (await fetch_one(conn, "SELECT app_user_in_use(:u) AS v", u=r["user_id"]))["v"]
+        if not in_use:
+            await execute(conn, "DELETE FROM app_user WHERE id = :u", u=r["user_id"])
+    await _audit(staff, "seller_delete", {"seller_id": str(seller_id), "code": r["code"], "email": r["email"],
+                                          "clients_detached": clients["n"], "account_deleted": not in_use})
+    return {"ok": True, "clients_detached": clients["n"], "account_deleted": not in_use}
 
 
 @crm_router.get("/{seller_id}")

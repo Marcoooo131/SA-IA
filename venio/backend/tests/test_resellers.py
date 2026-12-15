@@ -172,3 +172,33 @@ async def test_manual_attach_and_seller_prospects(client_factory, database):
     assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"active": False})).status_code == 200
     assert (await seller.get("/api/vendeur")).status_code == 403
     assert (await client_factory().get("/api/public/code-vendeur/KADER35")).json()["valid"] is False
+
+
+async def test_delete_deactivated_seller(client_factory, database, stripe):
+    staff, _, _ = await _staff(client_factory, database)
+    seller, info = await _seller(client_factory, database, staff)
+    sid = next(s["id"] for s in (await staff.get("/api/crm/vendeurs")).json()["sellers"] if s["code"] == info["code"])
+    t = (await _signup_with(client_factory(), info["code"], "Salon Delta")).json()
+    stripe.subscription("sub_d", t["tenant_id"], interval="month")
+    await _invoice(client_factory(), "sub_d", "in_d1", 3900)
+
+    assert (await staff.delete(f"/api/crm/vendeurs/{sid}")).status_code == 409          # encore actif
+    assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"active": False})).status_code == 200
+    r = await staff.delete(f"/api/crm/vendeurs/{sid}")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "commissions_pending"   # 40 € encore dus
+    com = (await staff.get("/api/crm/vendeurs/commissions")).json()["commissions"]
+    cid = next(c["id"] for c in com if c["code"] == info["code"])
+    assert (await staff.post(f"/api/crm/vendeurs/commissions/{cid}/versee")).status_code == 200
+
+    pro, _, _ = await _staff(client_factory, database, role="viewer")
+    assert (await pro.delete(f"/api/crm/vendeurs/{sid}")).status_code == 403             # lecture seule
+    r = await staff.delete(f"/api/crm/vendeurs/{sid}")
+    assert r.status_code == 200 and r.json() == {"ok": True, "clients_detached": 1, "account_deleted": True}
+    assert all(s["id"] != sid for s in (await staff.get("/api/crm/vendeurs")).json()["sellers"])
+    hist = (await staff.get("/api/crm/vendeurs/commissions?status=versee")).json()["commissions"]
+    assert any(c["id"] == cid and c["seller"] == "Kader Benali (supprimé)" for c in hist)   # historique conservé
+    assert (await client_factory().get(f"/api/public/code-vendeur/{info['code']}")).json()["valid"] is False
+    assert (await seller.get("/api/vendeur")).status_code == 401                         # compte et sessions supprimés
+    await _invoice(client_factory(), "sub_d", "in_d2", 3900)                             # client détaché : plus de commission
+    left = await _sql(database, "SELECT count(*) AS n FROM reseller_commission WHERE tenant_id = $1", __import__("uuid").UUID(t["tenant_id"]), fetch=True)
+    assert left[0]["n"] == 1

@@ -61,11 +61,17 @@ export default function SellersPage() {
                       <td className="px-3 py-2.5">{s.clients}</td>
                       <td className="px-3 py-2.5 font-medium">{euros(s.to_pay_cents)}{s.upcoming_cents > 0 && <span className="block text-xs font-normal text-ink-muted">+ {euros(s.upcoming_cents)} à venir</span>}</td>
                       <td className="px-3 py-2.5">{euros(s.paid_cents)}</td>
-                      <td className="px-3 py-2.5 text-right">{me.can.edit && (
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right">{me.can.edit && (<>
                         <Button size="sm" variant="ghost" onClick={() => act(() => api(`/crm/vendeurs/${s.id}`, { method: "PATCH", body: { active: !s.active } }), s.active ? "Vendeur désactivé" : "Vendeur réactivé")}>
                           {s.active ? "Désactiver" : "Réactiver"}
                         </Button>
-                      )}</td>
+                        {!s.active && (
+                          <Button size="sm" variant="danger" onClick={() => {
+                            if (!window.confirm(`Supprimer définitivement ${s.full_name} (${s.code}) ?\n\nSes ${s.clients} client(s) seront détachés (plus de commission sur leurs prochains paiements), son code ne fonctionnera plus et son accès sera supprimé. L'historique des commissions versées est conservé.`)) return;
+                            act(() => api(`/crm/vendeurs/${s.id}`, { method: "DELETE" }), "Vendeur supprimé");
+                          }}>Supprimer</Button>
+                        )}
+                      </>)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -92,8 +98,13 @@ export default function SellersPage() {
                       <td className="px-3 py-2.5">{d(c.earned_on)}</td>
                       <td className="px-3 py-2.5 font-medium">{euros(c.amount_cents)}</td>
                       <td className="px-3 py-2.5">{!c.earned && c.status === "a_payer" ? <Badge tone="info">À venir</Badge> : <Badge tone={STATUS[c.status]?.tone ?? "neutral"}>{STATUS[c.status]?.label ?? c.status}</Badge>}</td>
-                      <td className="px-3 py-2.5 text-right">{me.can.edit && c.status === "a_payer" && c.earned && (
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right">{me.can.edit && c.status === "a_payer" && c.earned && (
                         <Button size="sm" onClick={() => act(() => api(`/crm/vendeurs/commissions/${c.id}/versee`, { method: "POST" }), "Commission marquée versée")}>Marquer versée</Button>
+                      )}{me.can.edit && c.status === "a_payer" && (
+                        <Button size="sm" variant="ghost" onClick={() => {
+                          if (window.confirm(`Annuler la commission de ${euros(c.amount_cents)} (${c.tenant_name}) ? Elle ne sera pas versée.`))
+                            act(() => api(`/crm/vendeurs/commissions/${c.id}/annulee`, { method: "POST" }), "Commission annulée");
+                        }}>Annuler</Button>
                       )}{me.can.edit && c.status === "versee" && (
                         <Button size="sm" variant="ghost" onClick={() => act(() => api(`/crm/vendeurs/commissions/${c.id}/a_payer`, { method: "POST" }), "Remise à payer")}>Annuler le versement</Button>
                       )}</td>
