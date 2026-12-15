@@ -82,3 +82,28 @@ async def test_winback_sms(client_factory, database):
     rows = await _sql(database, "SELECT 1 FROM notification WHERE template_key = 'loyalty_winback'"
                                 " AND contact_id = (SELECT contact_id FROM loyalty_card WHERE id = $1::uuid)", card["id"], fetch=True)
     assert len(rows) == 1 and before == 0 or len(rows) == 1
+
+
+async def test_client_self_enrollment(client_factory, database):
+    from venio.modules import account_mail
+    c, me = await _setup(client_factory, "tampons")
+    slug = (await c.get("/api/loyalty/program")).json()["slug"]
+    anon = client_factory()
+    info = (await anon.get(f"/api/public/loyalty/join/{slug}")).json()
+    assert info["program"]["mode"] == "tampons" and info["program"]["reward_label"] == "Une coupe offerte"
+    assert (await anon.post(f"/api/public/loyalty/join/{slug}", json={"first_name": "Zoé", "email": "zoe@exemple.fr"})).status_code == 422
+    r = await anon.post(f"/api/public/loyalty/join/{slug}", json={"first_name": "Zoé", "email": "zoe@exemple.fr", "phone": "06 77 88 99 00",
+                                                                  "sms_consent": True, "accept_privacy": True})
+    assert r.status_code == 201 and r.json()["created"] is True
+    token = r.json()["token"]
+    assert account_mail.outbox[-1]["to"] == "zoe@exemple.fr" and token in account_mail.outbox[-1]["body"]
+    assert (await anon.get(f"/api/public/loyalty/{token}")).json()["card"]["sms_consent"] is True
+    # Deuxième fois : la carte n'est pas affichée, son lien est renvoyé par email.
+    r = await anon.post(f"/api/public/loyalty/join/{slug}", json={"first_name": "Zoé", "email": "ZOE@exemple.fr", "accept_privacy": True})
+    assert r.json() == {"ok": True, "created": False, "sent": "email"} and "token" not in r.json()
+    # Le pro la retrouve et peut la scanner.
+    assert (await c.get("/api/loyalty/scan", params={"c": token})).status_code == 200
+    # Programme désactivé : plus d'inscription.
+    await c.put("/api/loyalty/program", json={"enabled": False, "mode": "tampons", "percent": 5, "stamps_goal": 3, "reward_label": "x",
+                                              "winback_enabled": True, "winback_days": 30})
+    assert (await anon.get(f"/api/public/loyalty/join/{slug}")).status_code == 404
