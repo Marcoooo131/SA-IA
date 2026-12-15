@@ -1,11 +1,8 @@
 "use client";
-// Espace vendeur indépendant : clients rattachés par code, commissions réelles (80 € sans engagement, 120 € avec 1 an),
-// prospects attribués depuis le back-office.
-import { Check, Copy, LogOut, Phone, Share2 } from "lucide-react";
-import Link from "next/link";
+// Espace vendeur indépendant (style « espace commercial ») : vrais clients rattachés par code, vraies commissions
+// (80 € sans engagement, 120 € avec 1 an), prospects attribués depuis le back-office.
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, Logo, Select, Spinner, Textarea, cx, useToast, type BadgeTone } from "@/components/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { euros } from "@/lib/format";
 
@@ -22,166 +19,321 @@ type Home = {
   periods: Record<"today" | "week" | "month", Period>;
   clients: Client[]; commissions: Commission[]; prospects: Prospect[];
 };
+type View = "today" | "week" | "month" | "leads" | "clients" | "pay";
+type Stage = "new" | "call" | "demo" | "won";
 
-const TABS = [["today", "Aujourd'hui"], ["week", "Semaine"], ["month", "Mois"], ["clients", "Clients"], ["prospects", "Prospects"], ["paiements", "Paiements"]] as const;
-type Tab = (typeof TABS)[number][0];
-const STATE: Record<Client["state"], { label: string; tone: BadgeTone }> = {
-  essai: { label: "Essai", tone: "info" }, abonne: { label: "Abonné", tone: "good" }, resilie: { label: "Résilié", tone: "neutral" },
-};
-const PSTATUS: Record<string, string> = { a_visiter: "À visiter", visite: "Visité", rappeler: "À rappeler", interesse: "Intéressé", signe: "Signé", refus: "Refus" };
-const COM: Record<string, { label: string; tone: BadgeTone }> = {
-  a_payer: { label: "À payer", tone: "warning" }, versee: { label: "Versée", tone: "good" }, annulee: { label: "Annulée", tone: "neutral" },
-};
-const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—");
-const plan = (k: string | null) => (k === "engagement_12m" ? "Engagement 1 an · 120 €" : k === "sans_engagement" ? "Sans engagement · 80 €" : "Formule à venir");
+const TABS: [View, string][] = [["today", "Aujourd'hui"], ["week", "Cette semaine"], ["month", "Ce mois"], ["leads", "Mes leads"], ["clients", "Mes clients"], ["pay", "Paiements"]];
+const TITLES = { today: "Aujourd'hui", week: "Ventes de la semaine", month: "Ventes du mois" };
+const STAGE_OF: Record<string, Stage | null> = { a_visiter: "new", rappeler: "call", visite: "call", interesse: "demo", signe: "won", refus: null };
+const STAGE: Record<Stage, [string, string]> = { new: ["À contacter", "new"], call: ["Appelé", "call"], demo: ["Démo prévue", "demo"], won: ["Signé ✓", "won"] };
+const STATE: Record<Client["state"], [string, string]> = { essai: ["Essai gratuit", "demo"], abonne: ["Abonné", "won"], resilie: ["Résilié", "new"] };
+const VERT: Record<string, string> = { renovation: "Rénovation", demenagement: "Déménagement", garage: "Garage", immobilier: "Immobilier", coiffure: "Coiffure",
+  ongles: "Ongles", menage: "Ménage", garde_enfants: "Baby-sitting", creche: "Crèche", pet_sitting: "Pet sitting", generique: "Autre activité" };
+const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—");
+const plan = (k: string | null) => (k === "engagement_12m" ? "Engagement 1 an" : k === "sans_engagement" ? "Sans engagement" : "Formule à venir");
+
+function useCount(to: number) {
+  const [v, setV] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const a = from.current, t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / 600);
+      const x = Math.round(a + (to - a) * (1 - Math.pow(1 - p, 3)));
+      setV(x); from.current = x;
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return v;
+}
+const Num = ({ n, euro }: { n: number; euro?: boolean }) => { const v = useCount(n); return <>{euro ? euros(v * 100) : v.toLocaleString("fr-FR")}</>; };
 
 export default function SellerSpace() {
   const router = useRouter();
-  const toast = useToast();
   const [data, setData] = useState<Home | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("week");
-  const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<View>("week");
+  const [filter, setFilter] = useState<Stage | "all">("all");
+  const [sel, setSel] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<{ p: Prospect; kind: "call" | "demo" } | null>(null);
+  const [when, setWhen] = useState("");
+  const [toastMsg, setToastMsg] = useState("");
+  const [grown, setGrown] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   const load = useCallback(() => api<Home>("/vendeur").then(setData).catch((e) => {
     if (e instanceof ApiError && e.status === 401) router.replace("/connexion?suite=/vendeur");
     else setError(errorMessage(e));
   }), [router]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setGrown(false); setSel(null); const t = setTimeout(() => setGrown(true), 30); return () => clearTimeout(t); }, [view, data]);
 
-  const logout = async () => { try { await api("/auth/logout", { method: "POST" }); } catch { /* redirection quand même */ } router.push("/connexion"); };
-  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { toast("Copie impossible", "error"); } };
+  const toast = (m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(""), 2400); };
+  const confetti = () => {
+    const c = canvas.current; if (!c) return;
+    const x = c.getContext("2d"); if (!x) return;
+    c.width = innerWidth; c.height = innerHeight;
+    const P = Array.from({ length: 90 }, () => ({ x: innerWidth / 2, y: innerHeight * 0.6, vx: (Math.random() - 0.5) * 12, vy: -Math.random() * 14 - 4,
+      c: ["#f39a2b", "#1fbf78", "#14213d", "#ffb85c"][Math.floor(Math.random() * 4)], r: Math.random() * 6 }));
+    let f = 0;
+    const tick = () => {
+      x.clearRect(0, 0, c.width, c.height);
+      P.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 0.45; p.r += 0.1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-5, -3, 10, 6); x.restore(); });
+      if (++f < 90) requestAnimationFrame(tick); else x.clearRect(0, 0, c.width, c.height);
+    };
+    tick();
+  };
+  const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
+    try { await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body }); setSheet(null); toast(msg); await load(); return true; }
+    catch (e) { toast(errorMessage(e)); return false; }
+  };
+  const copy = async (text: string, msg: string) => { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast("Copie impossible"); } };
   const share = async () => {
     if (!data) return;
     const text = `Testez Veanio gratuitement avec mon code ${data.seller.code} : ${data.seller.link}`;
-    if (navigator.share) { try { await navigator.share({ title: "Veanio", text, url: data.seller.link }); } catch { /* annulé */ } } else copy(text);
+    if (navigator.share) { try { await navigator.share({ title: "Veanio", text, url: data.seller.link }); } catch { /* annulé */ } }
+    else copy(text, "Lien copié");
   };
-  const updateProspect = async (id: string, body: Partial<Prospect>) => {
-    try { await api(`/vendeur/prospects/${id}`, { method: "PATCH", body }); toast("Prospect mis à jour"); await load(); }
-    catch (e) { toast(errorMessage(e), "error"); }
-  };
+  const logout = async () => { try { await api("/auth/logout", { method: "POST" }); } catch { /* redirection quand même */ } router.push("/connexion"); };
 
-  if (error) return <main className="mx-auto max-w-lg px-5 py-16"><Logo className="text-lg" /><div className="mt-8"><Alert>{error}</Alert></div>
-    <Link href="/connexion" className="mt-4 inline-block underline">Retour à la connexion</Link></main>;
-  if (!data) return <main className="grid min-h-dvh place-items-center"><Spinner /></main>;
-  const t = data.totals;
-  const period = tab === "today" || tab === "week" || tab === "month" ? data.periods[tab] : null;
-  const max = Math.max(1, ...(period?.series ?? []).map((p) => p.commission_cents));
+  if (error) return <div className="vd"><style>{CSS}</style><header><div className="wrap"><Logo /></div></header><main><div className="card">{error}</div></main></div>;
+  if (!data) return <div className="vd"><style>{CSS}</style><header><div className="wrap"><Logo /></div></header><main><div className="card src">Chargement…</div></main></div>;
+
+  const s = data.seller, t = data.totals;
+  const stats = view === "today" || view === "week" || view === "month";
+  const P = stats ? data.periods[view] : null;
+  const bars = P ? (P.series.length ? P.series : [{ label: "Aujourd'hui", signups: P.signups, conversions: P.conversions, commission_cents: P.commission_cents }]) : [];
+  const mx = Math.max(1, ...bars.map((b) => b.conversions));
+  const stageCount = (st: Stage) => data.prospects.filter((p) => STAGE_OF[p.status] === st).length;
+  const leads = data.prospects.filter((p) => STAGE_OF[p.status] && (filter === "all" || STAGE_OF[p.status] === filter));
+  const pct = t.clients ? Math.round((t.paying / t.clients) * 100) : 0;
+  const recent = data.commissions.filter((c) => c.status !== "annulee").slice(0, view === "today" ? 3 : 8);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-16 pt-5">
-      <header className="flex items-center justify-between">
-        <Logo className="text-lg" />
-        <button type="button" onClick={logout} className="flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><LogOut className="h-4 w-4" />Déconnexion</button>
-      </header>
-      <h1 className="mt-6 font-display text-3xl font-semibold">Bonjour {data.seller.first_name}</h1>
-      <p className="text-ink-muted">Votre espace vendeur{data.seller.sector ? ` · ${data.seller.sector}` : ""}</p>
-
-      <Card className="mt-5">
-        <p className="text-sm text-ink-muted">Votre code vendeur</p>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <span className="font-display text-3xl font-semibold tracking-wider">{data.seller.code}</span>
-          <Button size="sm" variant="secondary" icon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} onClick={() => copy(data.seller.code)}>{copied ? "Copié" : "Copier"}</Button>
-          <Button size="sm" icon={<Share2 className="h-4 w-4" />} onClick={share}>Partager mon lien</Button>
+    <div className="vd">
+      <style>{CSS}</style>
+      <header><div className="wrap">
+        <div className="top"><Logo /><button type="button" className="beta" onClick={logout}>Déconnexion</button></div>
+        <div className="hello">
+          <div className="avatar">{s.first_name.charAt(0).toUpperCase()}</div>
+          <div><h1>Bonjour {s.first_name} 👋</h1><p>Commercial indépendant{s.sector ? ` · Secteur ${s.sector}` : ""}</p></div>
         </div>
-        <p className="mt-2 break-all text-xs text-ink-muted">{data.seller.link}</p>
-        <p className="mt-3 text-sm">Le client saisit ce code à la création de son compte (ou ouvre votre lien) : il vous est rattaché automatiquement.</p>
-      </Card>
+        <div className="tabs">
+          {TABS.map(([v, l]) => <button key={v} type="button" className={view === v ? "on" : ""} onClick={() => { setView(v); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{l}</button>)}
+        </div>
+      </div></header>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["Commissions gagnées", euros(t.earned_cents)], ["À recevoir", euros(t.to_pay_cents)], ["À venir", euros(t.upcoming_cents)], ["Clients abonnés", `${t.paying} / ${t.clients}`]].map(([k, v]) => (
-          <Card key={k} className="p-4"><p className="text-xs text-ink-muted">{k}</p><p className="mt-1 font-display text-2xl font-semibold">{v}</p></Card>
-        ))}
-      </div>
+      <main>
+        {stats && P && (<>
+          <section className="kpis">
+            <div className="card kpi"><div className="lab">Ventes signées</div><div className="val"><Num n={P.conversions} /></div><div className="sub">1er mois payé par le client</div></div>
+            <div className="card kpi big"><div className="lab">Commission gagnée</div><div className="val"><Num n={Math.round(P.commission_cents / 100)} euro /></div><div className="sub">80 € ou 120 € par client</div></div>
+            <div className="card kpi"><div className="lab">Inscriptions</div><div className="val"><Num n={P.signups} /></div><div className="sub">avec votre code</div></div>
+            <div className="card kpi"><div className="lab">Leads à traiter</div><div className="val"><Num n={stageCount("new") + stageCount("call")} /></div><div className="sub">{stageCount("demo")} démo{stageCount("demo") > 1 ? "s" : ""} prévue{stageCount("demo") > 1 ? "s" : ""}</div></div>
+          </section>
+          <section className="grid">
+            <div className="card">
+              <h2>{TITLES[view as "today"]}</h2>
+              <div className="bars">
+                {bars.map((b, i) => (
+                  <button type="button" key={b.label} className={`bar${sel === i ? " sel" : ""}`} onClick={() => setSel(i)}>
+                    <b>{b.conversions}</b><i style={{ height: grown && b.conversions ? (b.conversions / mx) * 130 : 4 }} /><small>{b.label}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="src" style={{ marginTop: 8 }}>{sel === null ? "Touchez une barre pour le détail"
+                : `${bars[sel].label} : ${bars[sel].conversions} vente${bars[sel].conversions > 1 ? "s" : ""} · ${bars[sel].signups} inscription${bars[sel].signups > 1 ? "s" : ""} · ${euros(bars[sel].commission_cents)}`}</div>
+            </div>
+            <div className="card">
+              <h2>Mon code vendeur</h2>
+              <div className="code">{s.code}</div>
+              <div className="row2">
+                <button type="button" className="btn ghost" onClick={() => copy(s.code, "Code copié")}>Copier</button>
+                <button type="button" className="btn navy" onClick={share}>Partager mon lien</button>
+              </div>
+              <h2 style={{ marginTop: 18 }}>Clients abonnés</h2>
+              <div className="goal"><i style={{ width: grown ? `${pct}%` : 0 }} /></div>
+              <div className="row"><span>{t.paying} abonné{t.paying > 1 ? "s" : ""}</span><span>{t.clients} inscrit{t.clients > 1 ? "s" : ""}</span></div>
+              <h2 style={{ marginTop: 18 }}>Pipeline</h2>
+              <div className="pipe">
+                <div><b><Num n={stageCount("new") + stageCount("call")} /></b><span>À contacter</span></div>
+                <div><b><Num n={stageCount("demo")} /></b><span>Démo prévue</span></div>
+                <div><b><Num n={t.paying} /></b><span>Abonnés</span></div>
+              </div>
+              <button type="button" className="btn or" style={{ width: "100%", marginTop: 12 }} onClick={() => setView("leads")}>Ouvrir mes leads →</button>
+            </div>
+          </section>
+          <section className="card" style={{ marginTop: 12 }}>
+            <h2>Dernières commissions</h2>
+            {recent.length === 0 ? <p className="src">Pas encore de commission : elle arrive dès le premier mois payé par un client inscrit avec votre code.</p> : (
+              <table><thead><tr><th>Client</th><th>Formule</th><th style={{ textAlign: "right" }}>Commission</th></tr></thead><tbody>
+                {recent.map((c) => (
+                  <tr key={c.id}><td><b>{c.tenant_name}</b><div className="src">Versement {c.installment}/2 · {day(c.earned_on)}</div></td>
+                    <td><span className="tag">{c.plan_kind === "engagement_12m" ? "📅 1 an" : "🔓 Sans engagement"}</span></td>
+                    <td className="c">+{euros(c.amount_cents)}</td></tr>
+                ))}
+              </tbody></table>
+            )}
+          </section>
+        </>)}
 
-      <nav className="mt-6 flex gap-1 overflow-x-auto rounded-card bg-sunken p-1" aria-label="Sections">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k}
-            className={cx("shrink-0 rounded-control px-3 py-2 text-sm font-medium", tab === k ? "bg-surface shadow-sm" : "text-ink-muted")}>{label}</button>
-        ))}
-      </nav>
-
-      {period && (
-        <Card className="mt-4">
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div><p className="font-display text-2xl font-semibold">{period.signups}</p><p className="text-xs text-ink-muted">Inscriptions</p></div>
-            <div><p className="font-display text-2xl font-semibold">{period.conversions}</p><p className="text-xs text-ink-muted">Abonnements payés</p></div>
-            <div><p className="font-display text-2xl font-semibold">{euros(period.commission_cents)}</p><p className="text-xs text-ink-muted">Commissions</p></div>
-          </div>
-          {period.series.length > 0 && (
-            <div className="mt-6 flex h-36 items-end gap-2" role="img" aria-label="Commissions par période">
-              {period.series.map((p) => (
-                <div key={p.label} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] text-ink-muted">{p.commission_cents ? euros(p.commission_cents) : ""}</span>
-                  <div className="w-full rounded-t bg-signal" style={{ height: `${Math.max(3, (p.commission_cents / max) * 100)}px`, opacity: p.commission_cents ? 1 : 0.2 }} />
-                  <span className="text-xs text-ink-muted">{p.label}</span>
-                </div>
+        {view === "leads" && (
+          <section className="card">
+            <h2>Mes leads</h2>
+            <div className="filters">
+              {([["all", "Tous"], ["new", "À contacter"], ["call", "Appelés"], ["demo", "Démo"], ["won", "Signés"]] as [Stage | "all", string][]).map(([f, l]) => (
+                <button type="button" key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>{l}</button>
               ))}
             </div>
-          )}
-          <p className="mt-4 text-xs text-ink-muted">Commission versée sur les mois réellement payés : 40 € + 40 € sans engagement, 60 € + 60 € avec engagement d&apos;un an.</p>
-        </Card>
-      )}
+            {leads.length === 0 ? <p className="src">{data.prospects.length ? "Aucun lead ici." : "Aucun lead attribué pour l'instant : votre responsable vous en confie depuis le back-office."}</p>
+              : leads.map((p) => {
+                const st = STAGE_OF[p.status] as Stage;
+                return (
+                  <div className="lead" key={p.id}>
+                    <div><b>{p.name}</b><div className="src">{[p.trade, p.city].filter(Boolean).join(" · ")}{p.next_action_at ? ` · ${day(p.next_action_at)}` : ""}</div><span className={`st ${STAGE[st][1]}`}>{STAGE[st][0]}</span></div>
+                    <div>{st === "new" ? <button type="button" className="btn ghost" onClick={() => setSheet({ p, kind: "call" })}>📞 Appeler</button>
+                      : st === "call" ? <button type="button" className="btn ghost" onClick={() => { setWhen(""); setSheet({ p, kind: "demo" }); }}>📅 Démo</button>
+                      : st === "demo" ? <button type="button" className="btn green" onClick={async () => {
+                          if (await update(p, { status: "signe" }, `🎉 ${p.name} signé ! Il saisit le code ${s.code} à l'inscription`)) confetti();
+                        }}>✅ Signé</button>
+                      : <span className="ok">Code {s.code}</span>}</div>
+                  </div>
+                );
+              })}
+          </section>
+        )}
 
-      {tab === "clients" && (
-        <div className="mt-4 space-y-2">
-          {data.clients.length === 0 && <Card><p className="text-ink-muted">Aucun client pour l&apos;instant. Partagez votre code pour démarrer.</p></Card>}
-          {data.clients.map((c) => (
-            <Card key={c.tenant_id} className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div><p className="font-medium">{c.name}</p><p className="text-xs text-ink-muted">{c.city ?? "—"} · inscrit le {date(c.attributed_at)}{c.state === "essai" && c.trial_ends_at ? ` · essai jusqu'au ${date(c.trial_ends_at)}` : ""}</p></div>
-                <Badge tone={STATE[c.state].tone}>{STATE[c.state].label}</Badge>
-              </div>
-              <p className="mt-2 text-sm">{plan(c.plan_kind)} — gagné {euros(c.earned_cents)}{c.expected_cents ? ` sur ${euros(c.expected_cents)}` : ""}</p>
-            </Card>
-          ))}
+        {view === "clients" && (
+          <section className="card">
+            <h2>Mes clients ({t.clients})</h2>
+            {data.clients.length === 0 ? <p className="src">Aucun client pour l&apos;instant. Partagez votre code {s.code} pour démarrer.</p>
+              : data.clients.map((c) => (
+                <div className="lead" key={c.tenant_id}>
+                  <div><b>{c.name}</b><div className="src">{VERT[c.vertical] ?? c.vertical}{c.city ? ` · ${c.city}` : ""} · inscrit le {day(c.attributed_at)}</div>
+                    <span className={`st ${STATE[c.state][1]}`}>{STATE[c.state][0]}{c.state === "essai" && c.trial_ends_at ? ` jusqu'au ${day(c.trial_ends_at)}` : ""}</span></div>
+                  <div style={{ textAlign: "right" }}><b>{euros(c.earned_cents)}</b><div className="src">{c.expected_cents ? `sur ${euros(c.expected_cents)}` : ""}</div><div className="src">{plan(c.plan_kind)}</div></div>
+                </div>
+              ))}
+          </section>
+        )}
+
+        {view === "pay" && (<>
+          <section className="card navycard">
+            <div className="src">À recevoir</div>
+            <div className="paybig"><Num n={Math.round(t.to_pay_cents / 100)} euro /></div>
+            <div className="src">Déjà versé : {euros(t.paid_cents)} · À venir : {euros(t.upcoming_cents)}</div>
+          </section>
+          <section className="card" style={{ marginTop: 12 }}>
+            <h2>Historique</h2>
+            {data.commissions.length === 0 ? <p className="src">Aucune commission pour l&apos;instant.</p>
+              : data.commissions.map((c) => {
+                const future = new Date(c.earned_on) > new Date();
+                return (
+                  <div className="pay" key={c.id}>
+                    <div><b>{c.tenant_name}</b><div className="src">Versement {c.installment}/2 · {plan(c.plan_kind)} · {day(c.earned_on)}</div></div>
+                    <div style={{ textAlign: "right" }}><b>{euros(c.amount_cents)}</b>
+                      {c.status === "versee" ? <div className="ok">Versé ✓</div> : c.status === "annulee" ? <div className="src">Annulé</div>
+                        : future ? <div className="src">À venir</div> : <div className="wait">En attente</div>}</div>
+                  </div>
+                );
+              })}
+          </section>
+        </>)}
+        <p className="note">Commission sur les mois payés : 40 € + 40 € sans engagement, 60 € + 60 € avec engagement d&apos;un an.</p>
+      </main>
+
+      {sheet && (
+        <div className="modal" onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }}>
+          <div className="sheet">
+            {sheet.kind === "call" ? (<>
+              <h2>📞 Appeler {sheet.p.name}</h2>
+              <p className="src">{[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
+              <p style={{ fontSize: 14 }}>Accroche : « Bonjour, combien d&apos;appels manquez-vous pendant vos rendez-vous ? Avec Veanio, chacun reçoit un SMS pour réserver tout seul. »</p>
+              {sheet.p.phone && <a className="btn or block" href={`tel:${sheet.p.phone}`}>Composer le {sheet.p.phone}</a>}
+              <button type="button" className="btn navy block" onClick={() => update(sheet.p, { status: "rappeler" }, "📞 Appel noté")}>Appel passé</button>
+              <button type="button" className="btn ghost block" onClick={() => update(sheet.p, { status: "refus" }, "Lead classé : pas intéressé")}>Pas intéressé</button>
+            </>) : (<>
+              <h2>📅 Planifier une démo</h2>
+              <p className="src">{sheet.p.name}</p>
+              <input type="date" className="inp" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="Date de la démo" />
+              <button type="button" className="btn navy block" disabled={!when}
+                onClick={() => update(sheet.p, { status: "interesse", next_action_at: when }, `📅 Démo planifiée le ${day(when)}`)}>Valider la démo</button>
+            </>)}
+            <button type="button" className="btn ghost block" onClick={() => setSheet(null)}>Annuler</button>
+          </div>
         </div>
       )}
-
-      {tab === "prospects" && (
-        <div className="mt-4 space-y-2">
-          {data.prospects.length === 0 && <Card><p className="text-ink-muted">Aucun prospect attribué. Votre responsable peut vous en confier depuis le back-office.</p></Card>}
-          {data.prospects.map((p) => (
-            <Card key={p.id} className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div><p className="font-medium">{p.name}</p><p className="text-xs text-ink-muted">{[p.trade, p.postal_code, p.city].filter(Boolean).join(" · ")}</p></div>
-                {p.phone && <a href={`tel:${p.phone}`} className="flex items-center gap-1 rounded-control bg-sunken px-3 py-1.5 text-sm font-medium"><Phone className="h-4 w-4" />Appeler</a>}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-[180px_1fr]">
-                <Select aria-label={`Statut de ${p.name}`} value={p.status in PSTATUS ? p.status : "a_visiter"} onChange={(e) => updateProspect(p.id, { status: e.target.value })}>
-                  {Object.entries(PSTATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </Select>
-                <Textarea aria-label={`Notes sur ${p.name}`} rows={2} defaultValue={p.notes ?? ""} placeholder="Notes (rappel, démo…)"
-                  onBlur={(e) => { if (e.target.value !== (p.notes ?? "")) updateProspect(p.id, { notes: e.target.value }); }} />
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {tab === "paiements" && (
-        <Card padded={false} className="mt-4 overflow-x-auto">
-          {data.commissions.length === 0 ? <p className="p-5 text-ink-muted">Aucune commission pour l&apos;instant : elle apparaît dès le premier mois payé par un client.</p> : (
-            <table className="w-full min-w-[480px] text-left text-sm">
-              <thead className="border-b border-line text-xs text-ink-muted"><tr><th className="px-4 py-2">Client</th><th className="px-3 py-2">Échéance</th><th className="px-3 py-2">Montant</th><th className="px-3 py-2">État</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {data.commissions.map((c) => {
-                  const future = new Date(c.earned_on) > new Date();
-                  return (
-                    <tr key={c.id}>
-                      <td className="px-4 py-2.5"><p className="font-medium">{c.tenant_name}</p><p className="text-xs text-ink-muted">Versement {c.installment}/2 · {c.plan_kind === "engagement_12m" ? "engagement 1 an" : "sans engagement"}</p></td>
-                      <td className="px-3 py-2.5">{date(c.earned_on)}</td>
-                      <td className="px-3 py-2.5 font-medium">{euros(c.amount_cents)}</td>
-                      <td className="px-3 py-2.5">{future && c.status === "a_payer" ? <Badge tone="info">À venir</Badge> : <Badge tone={COM[c.status]?.tone ?? "neutral"}>{COM[c.status]?.label ?? c.status}</Badge>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          <p className="border-t border-line px-4 py-3 text-xs text-ink-muted">Déjà versé : {euros(t.paid_cents)}</p>
-        </Card>
-      )}
-    </main>
+      <div className={`toast${toastMsg ? " show" : ""}`}>{toastMsg}</div>
+      <canvas ref={canvas} className="confetti" />
+    </div>
   );
 }
+
+function Logo() {
+  return (
+    <div className="logo">
+      <svg viewBox="0 0 40 40" aria-hidden><circle cx="26" cy="11" r="7" fill="none" stroke="#fff" strokeWidth="4" /><path d="M22 17 C 20 26, 14 29, 10 31" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /><circle cx="9" cy="32" r="4" fill="#f39a2b" /></svg>
+      VEANIO
+    </div>
+  );
+}
+
+const CSS = `
+.vd{--navy:#14213d;--navy2:#1d2d52;--orange:#f39a2b;--orange2:#ffb85c;--bg:#f4f5f9;--card:#fff;--txt:#1b2236;--mut:#6b7390;--green:#1fbf78;--line:#e6e8f0;
+  min-height:100dvh;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.vd *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.vd header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 18px 70px}
+.vd .wrap{max-width:960px;margin:0 auto}
+.vd .top{display:flex;align-items:center;justify-content:space-between}
+.vd .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:2px}.vd .logo svg{width:34px;height:34px}
+.vd .beta{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600;cursor:pointer}
+.vd .hello{margin-top:18px;display:flex;align-items:center;gap:14px}
+.vd .avatar{width:52px;height:52px;border-radius:50%;background:var(--orange);display:grid;place-items:center;font-weight:800;color:var(--navy);font-size:20px}
+.vd .hello h1{margin:0;font-size:22px;font-weight:700}.vd .hello p{margin:2px 0 0;color:#c9d0e6;font-size:14px}
+.vd .tabs{margin-top:14px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.vd .tabs::-webkit-scrollbar{display:none}
+.vd .tabs button{border:0;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;white-space:nowrap;cursor:pointer}
+.vd .tabs button.on{background:#fff;color:var(--navy);font-weight:700}
+.vd main{max-width:960px;margin:-50px auto 0;padding:0 14px 40px}
+.vd .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:760px){.vd .kpis{grid-template-columns:repeat(4,1fr)}}
+.vd .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(20,33,61,.08)}
+.vd .kpi .lab{font-size:13px;color:var(--mut)}.vd .kpi .val{font-size:30px;font-weight:800;margin-top:6px}.vd .kpi .sub{font-size:12px;margin-top:4px;color:var(--green);font-weight:600}
+.vd .kpi.big{background:linear-gradient(135deg,var(--orange),#ff7a3a);color:#fff}.vd .kpi.big .lab,.vd .kpi.big .sub{color:#fff}
+.vd .grid{display:grid;gap:12px;margin-top:12px}@media(min-width:760px){.vd .grid{grid-template-columns:1.4fr 1fr}}
+.vd h2{font-size:16px;font-weight:700;margin:0 0 12px}
+.vd .bars{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
+.vd .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;border:0;background:none;padding:0;color:inherit}
+.vd .bar i{display:block;width:100%;max-width:38px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--orange2),var(--orange));height:4px;transition:height .6s cubic-bezier(.2,.8,.2,1)}
+.vd .bar.sel i{background:linear-gradient(180deg,#5b7cff,var(--navy))}
+.vd .bar b{font-size:13px}.vd .bar small{font-size:12px;color:var(--mut)}
+.vd .code{font-size:30px;font-weight:800;letter-spacing:3px;color:var(--navy);background:var(--bg);border:2px dashed var(--orange);border-radius:14px;text-align:center;padding:10px}
+.vd .row2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}
+.vd .goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}.vd .goal i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#6ee7a8);transition:width .8s}
+.vd .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.vd .pipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.vd .pipe div{background:var(--bg);border-radius:12px;padding:10px 4px}.vd .pipe b{display:block;font-size:22px}.vd .pipe span{font-size:12px;color:var(--mut)}
+.vd table{width:100%;border-collapse:collapse;font-size:14px}.vd th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+.vd td{padding:10px 4px;border-bottom:1px solid var(--line)}.vd td.c{text-align:right;font-weight:700;color:var(--green)}
+.vd .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#eef1fb;color:var(--navy);font-weight:600;white-space:nowrap}
+.vd .src{font-size:12px;color:var(--mut)}
+.vd .btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}
+.vd .btn:disabled{opacity:.5}.vd .btn.block{display:block;width:100%;margin-top:10px}
+.vd .btn.navy{background:var(--navy);color:#fff}.vd .btn.ghost{background:#eef1fb;color:var(--navy)}.vd .btn.green{background:var(--green);color:#fff}.vd .btn.or{background:var(--orange);color:#fff}
+.vd .lead,.vd .pay{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.vd .st{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.vd .st.new{background:#eef1fb;color:var(--navy)}.vd .st.call{background:#fff4e5;color:#b56a00}.vd .st.demo{background:#e8f0ff;color:#2a56d6}.vd .st.won{background:#e6f8ef;color:#0f8a52}
+.vd .filters{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.vd .filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--txt)}
+.vd .filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.vd .ok{color:var(--green);font-weight:700;font-size:12px}.vd .wait{color:#b56a00;font-weight:700;font-size:12px}
+.vd .navycard{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff}.vd .navycard .src{color:#c9d0e6}
+.vd .paybig{font-size:34px;font-weight:800;margin:4px 0}
+.vd .inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;margin-top:6px}
+.vd .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(160px);background:var(--navy);color:#fff;padding:14px 18px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .35s;z-index:9;max-width:90vw;text-align:center;visibility:hidden}
+.vd .toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
+.vd .modal{position:fixed;inset:0;background:rgba(10,15,30,.55);display:flex;align-items:flex-end;justify-content:center;z-index:8}
+.vd .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px}
+.vd .note{text-align:center;color:var(--mut);font-size:11px;margin-top:18px}
+.vd .confetti{position:fixed;inset:0;pointer-events:none;z-index:10;width:100%;height:100%}
+`;
