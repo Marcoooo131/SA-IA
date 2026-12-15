@@ -2,7 +2,7 @@
 import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Logo, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 
@@ -27,13 +27,26 @@ export default function Signup() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Code vendeur (facultatif) : prérempli depuis le lien du commercial (?code=), vérifié à la saisie.
+  const [code, setCode] = useState("");
+  const [codeCheck, setCodeCheck] = useState<{ valid: boolean; seller: string | null } | null>(null);
+  async function checkCode(raw: string) {
+    const c = raw.replace(/[^a-z0-9]/gi, "").toUpperCase();
+    if (!c) { setCodeCheck(null); return; }
+    try { setCodeCheck(await api<{ valid: boolean; seller: string | null }>(`/public/code-vendeur/${encodeURIComponent(c)}`)); }
+    catch { setCodeCheck(null); }
+  }
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("code");
+    if (c) { setCode(c.toUpperCase()); checkCode(c); }
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms } });
+      await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms, reseller_code: code.trim() || null } });
       router.push("/app?bienvenue=1");
     } catch (err) {
       setError(errorMessage(err));
@@ -65,6 +78,13 @@ export default function Signup() {
         <Field label="Votre nom"><Input required minLength={2} value={form.full_name} onChange={set("full_name")} autoComplete="name" /></Field>
         <Field label="Email professionnel"><Input required type="email" value={form.email} onChange={set("email")} autoComplete="email" /></Field>
         <Field label="Mot de passe" hint="10 caractères minimum."><Input required type="password" minLength={10} value={form.password} onChange={set("password")} autoComplete="new-password" /></Field>
+        <Field label="Code vendeur (facultatif)" hint="Un commercial Veanio vous accompagne ? Saisissez son code.">
+          <Input value={code} maxLength={24} autoCapitalize="characters" autoComplete="off" placeholder="Ex. KADER35"
+            onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeCheck(null); }} onBlur={(e) => checkCode(e.target.value)} />
+        </Field>
+        {codeCheck && (codeCheck.valid
+          ? <p className="-mt-3 text-sm text-signal-strong">Code reconnu : vous serez accompagné par {codeCheck.seller}.</p>
+          : <p className="-mt-3 text-sm text-red-700">Code inconnu : vérifiez-le ou laissez le champ vide.</p>)}
         <Checkbox required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)}
           label={<>J&apos;accepte les <Link className="underline underline-offset-2" href="/legal/cgv" target="_blank">conditions générales de vente</Link>, les <Link className="underline underline-offset-2" href="/legal/cgu" target="_blank">conditions d&apos;utilisation</Link> et le <Link className="underline underline-offset-2" href="/legal/sous-traitance" target="_blank">contrat de sous-traitance des données</Link>.</>} />
         {error && <Alert>{error}</Alert>}
