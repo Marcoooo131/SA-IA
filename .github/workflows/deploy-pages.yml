@@ -105,6 +105,9 @@ jobs:
       # Signature e-mail Veanio (…/signature-veanio/) : page statique + logo servi pour les e-mails
       - name: Signature Veanio
         run: mkdir -p dist/signature-veanio && cp signature-veanio/index.html signature-veanio/logo-veanio.png dist/signature-veanio/
+      # Espace commercial Veanio (…/espace-commercial-demo/) : maquette de démonstration pour le recrutement
+      - name: Espace commercial demo
+        run: mkdir -p dist/espace-commercial-demo && cp espace-commercial-demo/index.html dist/espace-commercial-demo/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
