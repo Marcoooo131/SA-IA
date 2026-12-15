@@ -13,7 +13,7 @@ from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
-from . import account_mail
+from . import account_mail, resellers
 from .provisioning import create_tenant
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -29,6 +29,8 @@ class SignupIn(BaseModel):
     vertical: Vertical
     # Acceptation des CGV, CGU et du contrat de sous-traitance (case à cocher obligatoire à l'inscription).
     accept_terms: bool = False
+    # Code du vendeur Veanio qui a accompagné l'inscription (facultatif) : le compte lui est rattaché.
+    reseller_code: str | None = Field(default=None, max_length=24)
 
 
 class LoginIn(BaseModel):
@@ -114,6 +116,11 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
     if not body.accept_terms:
         raise api_error(422, "terms_required", "Vous devez accepter les conditions générales pour créer votre espace.")
     async with tx() as conn:
+        seller = None
+        if resellers.normalize_code(body.reseller_code):
+            seller = await resellers.find_active(conn, body.reseller_code)
+            if not seller:
+                raise api_error(422, "reseller_code_invalid", "Code vendeur inconnu : vérifiez-le ou laissez le champ vide.")
         if await fetch_one(conn, "SELECT 1 FROM app_user WHERE email = :e", e=body.email):
             raise api_error(409, "email_taken", "Un compte existe déjà avec cet email.")
         user = await fetch_one(
@@ -127,6 +134,8 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
             owner_name=body.full_name.strip(), owner_email=body.email,
         )
         token = await _new_account_token(conn, user["id"], "email_verify", VERIFY_TTL)
+        if seller:
+            await resellers.attribute(conn, tenant_id, seller["id"])
     await _open_session(response, user["id"], tenant_id)
     s, name = get_settings(), body.full_name.strip()
     page_link = f"{s.public_base_url}/r/{slug}"
@@ -136,6 +145,9 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
         label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical)
         background.add_task(account_mail.send, s.sales_inbox, *account_mail.signup_alert(
             name, body.email, body.company_name.strip(), label, page_link, s.trial_days), reply_to=body.email)
+    if seller:
+        background.add_task(account_mail.send, seller["email"], *resellers.new_client_message(
+            seller["full_name"], body.company_name.strip(), s.trial_days))
     return {"user_id": str(user["id"]), "tenant_id": str(tenant_id), "slug": slug}
 
 
@@ -159,15 +171,17 @@ async def login(body: LoginIn, response: Response) -> dict:
         async with tx() as conn:
             row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
             role = await staff_role_for(conn, user["id"], row["email"])
-        if not role:
+            seller = await fetch_one(conn, "SELECT 1 FROM reseller WHERE user_id = :u AND active", u=user["id"])
+        if not role and not seller:
             raise api_error(403, "no_workspace", "Ce compte n'est rattaché à aucun espace.")
         await _open_session(response, user["id"], None)
-        return {"ok": True, "staff": True, "workspace": False}
+        return {"ok": True, "staff": bool(role), "seller": bool(seller), "workspace": False}
     async with tx() as conn:
         row = await fetch_one(conn, "SELECT email FROM app_user WHERE id = :u", u=user["id"])
         staff = await staff_role_for(conn, user["id"], row["email"])
+        seller = await fetch_one(conn, "SELECT 1 FROM reseller WHERE user_id = :u AND active", u=user["id"])
     await _open_session(response, user["id"], first["tenant_id"])
-    return {"ok": True, "staff": bool(staff), "workspace": True}
+    return {"ok": True, "staff": bool(staff), "seller": bool(seller), "workspace": True}
 
 
 @router.post("/password/forgot", status_code=202, dependencies=[Depends(limit("pwd_forgot", 5, 3600))])
