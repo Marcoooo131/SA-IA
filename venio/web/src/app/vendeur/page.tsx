@@ -126,6 +126,12 @@ export default function SellerSpace() {
     } catch (e) { toast(errorMessage(e)); }
     setSending(false);
   };
+  // SMS de démo depuis le téléphone du vendeur : même numéro que l'appel manqué, gratuit, ouvert dans son appli SMS.
+  const demoNumber = smsForm.phone.replace(/[^\d+]/g, "");
+  const demoNumberOk = /^(?:0[67]\d{8}|\+33[67]\d{8})$/.test(demoNumber);
+  const demoText = demo?.booking_url ? `Bonjour ! ${smsForm.business_name.trim()} n'a pas pu décrocher. Réservez votre rendez-vous ici : `
+    + `${demo.booking_url}?pour=${encodeURIComponent(smsForm.business_name.trim())}\n`
+    + `(Démo Veanio : voici ce que reçoit votre cliente quand vous ratez son appel.)` : "";
   const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
     try { await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body }); setSheet(null); toast(msg); await load(); return true; }
     catch (e) { toast(errorMessage(e)); return false; }
@@ -235,17 +241,20 @@ export default function SellerSpace() {
             </section>
             <section className="card" style={{ marginTop: 12 }}>
               <h2>2 · Il n&apos;a pas décroché ? Envoyez-lui le SMS</h2>
-              <p className="src">Vous l&apos;avez appelé sans réponse : il reçoit le SMS que sa cliente aurait reçu, à son nom, avec une page de réservation de démonstration.</p>
+              <p className="src">Vous l&apos;avez appelé sans réponse : il reçoit le SMS que sa cliente aurait reçu, à son nom, avec une page de réservation de démonstration. Envoyé depuis votre téléphone, il arrive du numéro qui vient de l&apos;appeler : comme pour sa cliente.</p>
               <input className="inp" placeholder="Nom de son entreprise (ex. Salon Léa)" maxLength={60} value={smsForm.business_name}
                 onChange={(e) => setSmsForm({ ...smsForm, business_name: e.target.value })} aria-label="Nom de son entreprise" />
               <input className="inp" type="tel" inputMode="tel" placeholder="Son mobile (06 ou 07)" value={smsForm.phone}
                 onChange={(e) => setSmsForm({ ...smsForm, phone: e.target.value })} aria-label="Son mobile" />
               <p className="src" style={{ marginTop: 10, whiteSpace: "pre-line", background: "#F4F6FA", borderRadius: 12, padding: 12 }}>
-                {demo.sms_preview.replace("[Nom de son entreprise]", smsForm.business_name.trim() || "[Nom de son entreprise]")}
+                {smsForm.business_name.trim().length >= 2 ? demoText : demo.sms_preview}
               </p>
-              <button type="button" className="btn navy block" disabled={sending || smsForm.business_name.trim().length < 2 || smsForm.phone.trim().length < 10 || demo.sms_left_today === 0}
-                onClick={sendDemoSms}>{sending ? "Envoi…" : "Envoyer le SMS de démo"}</button>
-              <p className="src" style={{ marginTop: 8 }}>{demo.sms_left_today} SMS de démo restants aujourd&apos;hui · un seul par numéro.</p>
+              {smsForm.business_name.trim().length >= 2 && demoNumberOk
+                ? <a className="btn or block" href={`sms:${demoNumber}?&body=${encodeURIComponent(demoText)}`}>Envoyer depuis mon téléphone (gratuit)</a>
+                : <button type="button" className="btn or block" disabled>Envoyer depuis mon téléphone (gratuit)</button>}
+              <button type="button" className="btn ghost block" disabled={sending || smsForm.business_name.trim().length < 2 || !demoNumberOk || demo.sms_left_today === 0}
+                onClick={sendDemoSms}>{sending ? "Envoi…" : "Envoyer par Veanio"}</button>
+              <p className="src" style={{ marginTop: 8 }}>Depuis votre téléphone : votre appli SMS s&apos;ouvre avec le message prêt, il ne reste qu&apos;à toucher Envoyer. Par Veanio : {demo.sms_left_today} restants aujourd&apos;hui, un seul par numéro.</p>
             </section>
             <section className="card" style={{ marginTop: 12 }}>
               <h2>3 · Ses réservations arrivent ici</h2>
