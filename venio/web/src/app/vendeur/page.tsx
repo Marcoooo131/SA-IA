@@ -19,10 +19,13 @@ type Home = {
   periods: Record<"today" | "week" | "month", Period>;
   clients: Client[]; commissions: Commission[]; prospects: Prospect[];
 };
-type View = "today" | "week" | "month" | "leads" | "clients" | "pay";
+type View = "today" | "week" | "month" | "demo" | "leads" | "clients" | "pay";
+type DemoBooking = { id: string; first_name: string | null; service: string | null; starts_at: string | null; created_at: string; phone_end: string | null };
+type Demo = { ready: boolean; exists: boolean; name: string | null; number: string | null; number_display: string | null;
+  booking_url: string | null; bookings: DemoBooking[]; sms_left_today: number; sms_preview: string };
 type Stage = "new" | "call" | "demo" | "won";
 
-const TABS: [View, string][] = [["today", "Aujourd'hui"], ["week", "Cette semaine"], ["month", "Ce mois"], ["leads", "Mes leads"], ["clients", "Mes clients"], ["pay", "Paiements"]];
+const TABS: [View, string][] = [["today", "Aujourd'hui"], ["week", "Cette semaine"], ["month", "Ce mois"], ["demo", "Démo en direct"], ["leads", "Mes leads"], ["clients", "Mes clients"], ["pay", "Paiements"]];
 const TITLES = { today: "Aujourd'hui", week: "Ventes de la semaine", month: "Ventes du mois" };
 const STAGE_OF: Record<string, Stage | null> = { a_visiter: "new", rappeler: "call", visite: "call", interesse: "demo", signe: "won", refus: null };
 const STAGE: Record<Stage, [string, string]> = { new: ["À contacter", "new"], call: ["Appelé", "call"], demo: ["Démo prévue", "demo"], won: ["Signé ✓", "won"] };
@@ -62,7 +65,13 @@ export default function SellerSpace() {
   const [when, setWhen] = useState("");
   const [toastMsg, setToastMsg] = useState("");
   const [grown, setGrown] = useState(false);
+  const confettiRef = useRef<(() => void) | null>(null);
+  const toastRef = useRef<((m: string) => void) | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [demo, setDemo] = useState<Demo | null>(null);
+  const [smsForm, setSmsForm] = useState({ business_name: "", phone: "" });
+  const [sending, setSending] = useState(false);
+  const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(() => api<Home>("/vendeur").then(setData).catch((e) => {
     if (e instanceof ApiError && e.status === 401) router.replace("/connexion?suite=/vendeur");
@@ -70,6 +79,25 @@ export default function SellerSpace() {
   }), [router]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setGrown(false); setSel(null); const t = setTimeout(() => setGrown(true), 30); return () => clearTimeout(t); }, [view, data]);
+
+  // Onglet Démo : rafraîchi toutes les 5 s ; une nouvelle réservation du salon démo déclenche les confettis.
+  useEffect(() => {
+    if (view !== "demo") { seen.current = null; return; }
+    let alive = true;
+    const tick = async () => {
+      try {
+        const d = await api<Demo>("/vendeur/demo");
+        if (!alive) return;
+        const ids = new Set(d.bookings.map((b) => b.id));
+        if (seen.current && d.bookings.some((b) => !seen.current!.has(b.id))) { confettiRef.current?.(); toastRef.current?.("🎉 Nouvelle réservation dans le salon démo !"); }
+        seen.current = ids;
+        setDemo(d);
+      } catch { /* réessai au prochain tour */ }
+    };
+    tick();
+    const t = setInterval(tick, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [view]);
 
   const toast = (m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(""), 2400); };
   const confetti = () => {
@@ -86,6 +114,24 @@ export default function SellerSpace() {
     };
     tick();
   };
+  confettiRef.current = confetti;
+  toastRef.current = toast;
+  const sendDemoSms = async () => {
+    setSending(true);
+    try {
+      const r = await api<{ to: string }>("/vendeur/demo/sms", { method: "POST", body: smsForm });
+      toast(`📩 SMS de démo envoyé au ${r.to}`);
+      setSmsForm({ business_name: "", phone: "" });
+      setDemo(await api<Demo>("/vendeur/demo"));
+    } catch (e) { toast(errorMessage(e)); }
+    setSending(false);
+  };
+  // SMS de démo depuis le téléphone du vendeur : même numéro que l'appel manqué, gratuit, ouvert dans son appli SMS.
+  const demoNumber = smsForm.phone.replace(/[^\d+]/g, "");
+  const demoNumberOk = /^(?:0[67]\d{8}|\+33[67]\d{8})$/.test(demoNumber);
+  const demoText = demo?.booking_url ? `Bonjour ! ${smsForm.business_name.trim()} n'a pas pu décrocher. Réservez votre rendez-vous ici : `
+    + `${demo.booking_url}?pour=${encodeURIComponent(smsForm.business_name.trim())}\n`
+    + `(Démo Veanio : voici ce que reçoit votre cliente quand vous ratez son appel.)` : "";
   const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
     try { await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body }); setSheet(null); toast(msg); await load(); return true; }
     catch (e) { toast(errorMessage(e)); return false; }
@@ -178,6 +224,52 @@ export default function SellerSpace() {
               </tbody></table>
             )}
           </section>
+        </>)}
+
+        {view === "demo" && (<>
+          {!demo ? <section className="card src">Chargement…</section> : !demo.ready ? (
+            <section className="card"><h2>Démo en direct</h2><p className="src">Le salon de démonstration n&apos;est pas encore prêt : prévenez l&apos;équipe Veanio.</p></section>
+          ) : (<>
+            <section className="card navycard">
+              <div className="src">1 · Le pro appelle le salon démo</div>
+              <div className="paybig" style={{ letterSpacing: 2 }}>{demo.number_display}</div>
+              <p className="src" style={{ marginTop: 6 }}>Donnez ce numéro au pro et laissez-le appeler : personne ne décroche, il reçoit le SMS sur son téléphone et réserve tout seul. Sa réservation apparaît ci-dessous.</p>
+              <div className="row2" style={{ marginTop: 14 }}>
+                <button type="button" className="btn ghost" onClick={() => copy(demo.number_display ?? "", "Numéro copié")}>Copier</button>
+                <a className="btn or" href={`sms:?body=${encodeURIComponent(`Appelez ce numéro, personne ne décrochera : ${demo.number_display}`)}`}>Lui envoyer le numéro</a>
+              </div>
+            </section>
+            <section className="card" style={{ marginTop: 12 }}>
+              <h2>2 · Il n&apos;a pas décroché ? Envoyez-lui le SMS</h2>
+              <p className="src">Vous l&apos;avez appelé sans réponse : il reçoit le SMS que sa cliente aurait reçu, à son nom, avec une page de réservation de démonstration. Envoyé depuis votre téléphone, il arrive du numéro qui vient de l&apos;appeler : comme pour sa cliente.</p>
+              <input className="inp" placeholder="Nom de son entreprise (ex. Salon Léa)" maxLength={60} value={smsForm.business_name}
+                onChange={(e) => setSmsForm({ ...smsForm, business_name: e.target.value })} aria-label="Nom de son entreprise" />
+              <input className="inp" type="tel" inputMode="tel" placeholder="Son mobile (06 ou 07)" value={smsForm.phone}
+                onChange={(e) => setSmsForm({ ...smsForm, phone: e.target.value })} aria-label="Son mobile" />
+              <p className="src" style={{ marginTop: 10, whiteSpace: "pre-line", background: "#F4F6FA", borderRadius: 12, padding: 12 }}>
+                {smsForm.business_name.trim().length >= 2 ? demoText : demo.sms_preview}
+              </p>
+              {smsForm.business_name.trim().length >= 2 && demoNumberOk
+                ? <a className="btn or block" href={`sms:${demoNumber}?&body=${encodeURIComponent(demoText)}`}>Envoyer depuis mon téléphone (gratuit)</a>
+                : <button type="button" className="btn or block" disabled>Envoyer depuis mon téléphone (gratuit)</button>}
+              <button type="button" className="btn ghost block" disabled={sending || smsForm.business_name.trim().length < 2 || !demoNumberOk || demo.sms_left_today === 0}
+                onClick={sendDemoSms}>{sending ? "Envoi…" : "Envoyer par Veanio"}</button>
+              <p className="src" style={{ marginTop: 8 }}>Depuis votre téléphone : votre appli SMS s&apos;ouvre avec le message prêt, il ne reste qu&apos;à toucher Envoyer. Par Veanio : {demo.sms_left_today} restants aujourd&apos;hui, un seul par numéro.</p>
+            </section>
+            <section className="card" style={{ marginTop: 12 }}>
+              <h2>3 · Ses réservations arrivent ici</h2>
+              {demo.bookings.length === 0 ? <p className="src">Aucune réservation dans les 2 dernières heures. Cette liste se met à jour toute seule.</p>
+                : demo.bookings.map((b) => (
+                  <div className="lead" key={b.id}>
+                    <div><b>{b.first_name ?? "Client"}{b.phone_end ? ` · •• ${b.phone_end}` : ""}</b>
+                      <div className="src">{b.service ?? "Rendez-vous"}{b.starts_at ? ` · ${new Date(b.starts_at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}</div></div>
+                    <span className="st won">Réservé ✓</span>
+                  </div>
+                ))}
+              {demo.booking_url && <a className="btn ghost block" href={demo.booking_url} target="_blank" rel="noreferrer">Ouvrir la page de réservation démo</a>}
+              <p className="src" style={{ marginTop: 8 }}>Les informations des prospects sont effacées du salon démo après 24 h.</p>
+            </section>
+          </>)}
         </>)}
 
         {view === "leads" && (

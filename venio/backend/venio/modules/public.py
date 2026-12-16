@@ -132,6 +132,8 @@ async def public_page(slug: str) -> dict:
         billing_blocked = await billing_service.public_blocked(conn)
     return {
         "slug": tenant["slug"], "name": tenant["name"], "vertical": tenant["vertical"],
+        # Salon de démonstration des vendeurs : la page peut s'afficher au nom du prospect (?pour=…).
+        "sales_demo": bool(tenant.get("sales_demo")),
         "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": tenant["public_profile"],
         # Membre de l'annuaire : la page propose de trouver un autre professionnel disponible à proximité.
         "directory": {"listed": True, "postal_code": tenant.get("postal_code"), "city": tenant.get("city"),

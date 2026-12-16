@@ -10,6 +10,8 @@ import { euros } from "@/lib/format";
 type Seller = { id: string; code: string; phone: string | null; sector: string | null; active: boolean; created_at: string;
   full_name: string; email: string; last_login_at: string | null; clients: number; link: string;
   to_pay_cents: number; upcoming_cents: number; paid_cents: number; conversions: number };
+type DemoInfo = { exists: boolean; ready: boolean; tenant_id: string | null; number_display: string | null; booking_url: string | null;
+  bookings: { id: string }[]; sms: { business_name: string; to: string; seller: string; created_at: string }[] };
 type Com = { id: string; tenant_name: string; installment: number; plan_kind: string; amount_cents: number; earned_on: string;
   status: string; paid_at: string | null; code: string; seller: string; earned: boolean };
 
@@ -28,11 +30,13 @@ export default function SellersPage() {
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", sector: "", code: "" });
   const [attach, setAttach] = useState({ seller: "", account: "" });
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
 
   const load = useCallback(async () => {
     try {
       const [s, c] = await Promise.all([api<{ sellers: Seller[] }>("/crm/vendeurs"), api<{ commissions: Com[] }>(`/crm/vendeurs/commissions?status=${filter}`)]);
       setSellers(s.sellers); setComs(c.commissions);
+      setDemo(await api<DemoInfo>("/crm/vendeurs/demo"));
     } catch (e) { setError(errorMessage(e)); }
   }, [filter]);
   useEffect(() => { load(); }, [load]);
@@ -116,8 +120,25 @@ export default function SellersPage() {
           </Card>
         </div>
 
-        {me.can.edit && (
-          <div className="space-y-6">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Salon de démo vendeurs" description="Un vrai numéro Veanio au nom de « Salon Démo Veanio » : le pro l'appelle, personne ne décroche, il reçoit le SMS et réserve." />
+            {!demo ? <Spinner /> : !demo.exists ? (
+              me.can.edit ? <Button loading={busy} onClick={async () => { setBusy(true); await act(() => api("/crm/vendeurs/demo", { method: "POST" }), "Salon de démo créé"); setBusy(false); }}>Créer le salon de démo</Button>
+                : <p className="text-sm text-ink-muted">Pas encore créé.</p>
+            ) : (
+              <div className="space-y-3 text-sm">
+                {demo.ready ? <p>Numéro : <b className="font-mono">{demo.number_display}</b></p>
+                  : <Alert>Aucun numéro : ajoutez-en un au stock (Numéros Veanio) puis attribuez-le depuis la fiche du compte.</Alert>}
+                {demo.tenant_id && <a className="underline" href={`/crm/compte?id=${demo.tenant_id}`}>Fiche du compte (numéro, réglages)</a>}
+                <p className="text-ink-muted">{demo.bookings.length} réservation(s) de prospects ces dernières 24 h · {demo.sms.length} SMS de démo récents. Données effacées après 24 h.</p>
+                {demo.sms.slice(0, 5).map((m) => (
+                  <p key={m.created_at + m.to} className="text-ink-muted">{d(m.created_at)} · {m.seller} → {m.business_name} ({m.to})</p>
+                ))}
+              </div>
+            )}
+          </Card>
+        {me.can.edit && (<>
             <Card>
               <CardHeader title="Nouveau vendeur" description="Il reçoit un email pour choisir son mot de passe, puis se connecte sur son espace vendeur." />
               <form className="space-y-3" onSubmit={async (e) => {
@@ -148,8 +169,8 @@ export default function SellersPage() {
                 <Button type="submit" variant="secondary" icon={<Link2 className="h-4 w-4" />}>Rattacher</Button>
               </form>
             </Card>
-          </div>
-        )}
+        </>)}
+        </div>
       </div>
     </div>
   );

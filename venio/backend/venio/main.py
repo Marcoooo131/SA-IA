@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine
-from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers
+from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -83,6 +83,9 @@ def create_app() -> FastAPI:
     app.include_router(prospection.public_router)
     app.include_router(loyalty.public_router)
     app.include_router(resellers.public_router)
+    # Avant le back-office vendeurs : « /demo » ne doit pas être pris pour l'identifiant d'un vendeur.
+    app.include_router(sales_demo.crm_router)
+    app.include_router(sales_demo.router)
     app.include_router(resellers.crm_router)
     for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, crm, resellers):
         app.include_router(module.router)
