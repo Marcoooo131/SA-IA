@@ -176,7 +176,11 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         return "ignored"
     call = await fetch_one(conn, "SELECT * FROM call WHERE id = :c", c=rec["call_id"])
     line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE id = :l", l=call["line_id"])
-    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, holidays_country, status, public_profile, is_demo FROM tenant")
+    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, holidays_country, status, public_profile, is_demo,"
+                                   " sales_demo FROM tenant")
+    # Salon de démonstration des vendeurs : le prospect qui appelle reçoit le SMS à toute heure, sans crédit décompté,
+    # au plus une fois par heure, même s'il a déjà fait la démo (ses données sont effacées après 24 h).
+    sales_demo = bool(tenant["sales_demo"])
     number = call["from_number"]
     # Sérialise les décisions pour un même numéro : deux appels simultanés ne déclenchent qu'un SMS.
     if number:
@@ -197,11 +201,11 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
 
     exclusions = {r["number"]: r["kind"] for r in await fetch_all(
         conn, "SELECT number, kind FROM phone_exclusion WHERE number = :n", n=number)} if number else {}
-    called_back = bool(number and await fetch_one(
+    called_back = bool(number and not sales_demo and await fetch_one(
         conn, "SELECT 1 FROM call WHERE from_number = :n AND outcome = 'answered' AND started_at > :s LIMIT 1",
         n=number, s=call["started_at"]))
     recent_request = False
-    if number and cfg.recent_request_days:
+    if number and cfg.recent_request_days and not sales_demo:
         rows = await fetch_all(
             conn,
             "SELECT c.phone FROM case_file cf JOIN contact c ON c.id = cf.contact_id"
@@ -209,7 +213,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
             s=now - timedelta(days=cfg.recent_request_days))
         recent_request = any(phone.normalize(r["phone"]) == number for r in rows)
     upcoming_booking = known_contact = False
-    if number:
+    if number and not sales_demo:
         # Clients enregistrés avec ce numéro (comparaison sur les 9 derniers chiffres, puis normalisation exacte).
         matches = await fetch_all(
             conn,
@@ -240,14 +244,16 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         is_mobile=phone.is_fr_mobile(number),
         excluded=bool(number and (exclusions.get(number) == "excluded" or number in await _excluded_numbers(conn, line, tenant))),
         opted_out=exclusions.get(number) == "opt_out",
-        sent_in_burst_window=await count_sent(now - timedelta(hours=cfg.burst_window_hours)) if number else 0,
-        sent_30d=await count_sent(now - timedelta(days=30)) if number else 0,
+        sent_in_burst_window=(await count_sent(now - timedelta(hours=1 if sales_demo else cfg.burst_window_hours))
+                              if number else 0),
+        sent_30d=await count_sent(now - timedelta(days=30)) if number and not sales_demo else 0,
         called_back=called_back, recent_request=recent_request, has_page=has_page,
         local_now=now.astimezone(tz), call_ended_local=ended.astimezone(tz),
         # Envoyé par le téléphone de l'entreprise, avec son forfait : aucun crédit SMS Veanio consommé.
-        credits_needed=0 if on_phone else credits_needed,
-        credits_left=None if on_phone else sum(await _credit_balances(conn, month_start)),
-        sent_today=sent_today, daily_limit=DAILY_SAFETY_LIMIT, config=cfg, ignore_hours=bool(tenant["is_demo"]),
+        credits_needed=0 if on_phone or sales_demo else credits_needed,
+        credits_left=None if on_phone or sales_demo else sum(await _credit_balances(conn, month_start)),
+        sent_today=sent_today, daily_limit=DAILY_SAFETY_LIMIT, config=cfg,
+        ignore_hours=bool(tenant["is_demo"] or sales_demo),
         telemarketing=phone.is_telemarketing(number), ring_seconds=ring_seconds,
         upcoming_booking=upcoming_booking, known_contact=known_contact,
     )
@@ -292,8 +298,8 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         return "sent"
     # Le forfait mensuel d'abord, puis les crédits achetés.
     monthly_left, _ = await _credit_balances(conn, month_start)
-    from_monthly = min(seg, monthly_left)
-    from_extra = seg - from_monthly
+    from_monthly = 0 if sales_demo else min(seg, monthly_left)
+    from_extra = 0 if sales_demo else seg - from_monthly
     await execute(
         conn,
         "INSERT INTO usage_counter (tenant_id, key, period, value) VALUES (:t, 'sms_credits', :p, :v)"

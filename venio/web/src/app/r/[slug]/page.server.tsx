@@ -7,7 +7,13 @@ import { getPublicPage } from "@/lib/server";
 import { SITE } from "@/lib/site";
 import type { PublicPageData } from "@/lib/public";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ pour?: string | string[] }> };
+
+// Salon de démonstration des vendeurs : « ?pour=Salon Léa » affiche la page au nom du pro démarché.
+const demoName = (page: PublicPageData, raw: string | string[] | undefined) => {
+  const v = (Array.isArray(raw) ? raw[0] : raw)?.replace(/\s+/g, " ").trim().slice(0, 60);
+  return page.sales_demo && v && v.length >= 2 ? v : null;
+};
 
 // Image déposée (data URL) servie par l'API ; adresse https:// externe reprise telle quelle.
 const imageUrl = (page: PublicPageData, kind: "logo" | "cover") => {
@@ -59,9 +65,11 @@ function businessJsonLd(page: PublicPageData) {
   };
 }
 
-export default async function PublicBookingPage({ params }: Props) {
-  const page = await getPublicPage((await params).slug);
-  if (!page) notFound();
+export default async function PublicBookingPage({ params, searchParams }: Props) {
+  const found = await getPublicPage((await params).slug);
+  if (!found) notFound();
+  const pour = demoName(found, (await searchParams)?.pour);
+  const page = pour ? { ...found, name: pour } : found;
   return (
     <>
       {indexable(page) && <JsonLd data={businessJsonLd(page)} />}
