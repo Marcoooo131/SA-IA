@@ -255,6 +255,7 @@ class ProspectPatch(BaseModel):
     status: Literal["a_visiter", "visite", "rappeler", "interesse", "signe", "refus"] | None = None
     notes: str | None = Field(default=None, max_length=5000)
     next_action_at: date | None = None
+    phone: str | None = Field(default=None, max_length=30)   # numéro trouvé par le vendeur (fiche Google, site…)
 
 
 @router.patch("/prospects/{prospect_id}")
@@ -262,6 +263,12 @@ async def seller_prospect(prospect_id: UUID, body: ProspectPatch, seller: Seller
     fields = body.model_dump(exclude_unset=True)
     if not fields:
         return {"ok": True}
+    if "phone" in fields:
+        from ..telephony import phone as ph
+        n = ph.normalize(fields["phone"] or "") or ""
+        if fields["phone"] and not (n.startswith("+33") and len(n) == 12):
+            raise api_error(422, "phone", "Saisissez un numéro français à 10 chiffres.")
+        fields["phone"] = n or None
     sets = ", ".join(f"{k} = :{k}" for k in fields)
     async with tx(user_id=seller.user_id) as conn:
         row = await fetch_one(conn, f"UPDATE prospect SET {sets}, updated_at = now() WHERE id = :id AND assigned_to = :u RETURNING id",

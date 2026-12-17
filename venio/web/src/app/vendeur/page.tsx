@@ -63,6 +63,7 @@ export default function SellerSpace() {
   const [sel, setSel] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ p: Prospect; kind: "call" | "demo" | "after" } | null>(null);
   const [when, setWhen] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
   const [toastMsg, setToastMsg] = useState("");
   const [grown, setGrown] = useState(false);
   const confettiRef = useRef<(() => void) | null>(null);
@@ -138,6 +139,17 @@ export default function SellerSpace() {
     try {
       await api("/vendeur/demo/sms", { method: "POST", body: { business_name: p.name.slice(0, 60), phone: p.phone } });
       await update(p, { status: "rappeler" }, `📩 Pas décroché : SMS de démo envoyé à ${p.name}`);
+    } catch (e) { toast(errorMessage(e)); }
+  };
+  // Lead sans numéro : le vendeur le trouve (fiche Google), l'enregistre, et l'appel part aussitôt.
+  const saveAndCall = async (p: Prospect) => {
+    try {
+      await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body: { phone: leadPhone } });
+      const tel = leadPhone.replace(/[^\d+]/g, "");
+      setSheet({ p: { ...p, phone: tel }, kind: "after" });
+      setLeadPhone("");
+      load();
+      window.location.href = `tel:${tel}`;
     } catch (e) { toast(errorMessage(e)); }
   };
   const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
@@ -365,6 +377,14 @@ export default function SellerSpace() {
             </>) : sheet.kind === "call" ? (<>
               <h2>📞 Appeler {sheet.p.name}</h2>
               <p className="src">{[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
+              {!sheet.p.phone && (<>
+                <p style={{ fontSize: 14, marginTop: 10 }}>Ce lead n&apos;a pas encore de numéro : trouvez-le sur sa fiche Google, puis enregistrez-le.</p>
+                <a className="btn ghost block" target="_blank" rel="noreferrer"
+                  href={`https://www.google.com/search?q=${encodeURIComponent([sheet.p.name, sheet.p.city, "téléphone"].filter(Boolean).join(" "))}`}>🔎 Chercher son numéro sur Google</a>
+                <input className="inp" type="tel" inputMode="tel" placeholder="Numéro trouvé (ex. 06 12 34 56 78)" value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)} aria-label="Numéro du lead" />
+                <button type="button" className="btn or block" disabled={leadPhone.replace(/\D/g, "").length < 10} onClick={() => saveAndCall(sheet.p)}>Enregistrer et appeler</button>
+              </>)}
               <p style={{ fontSize: 14 }}>Accroche : « Bonjour, combien d&apos;appels manquez-vous pendant vos rendez-vous ? Avec Veanio, chacun reçoit un SMS pour réserver tout seul. »</p>
               {sheet.p.phone && <a className="btn or block" href={`tel:${sheet.p.phone}`}>Composer le {sheet.p.phone}</a>}
               <button type="button" className="btn navy block" onClick={() => update(sheet.p, { status: "rappeler" }, "📞 Appel noté")}>Appel passé</button>
