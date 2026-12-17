@@ -61,7 +61,7 @@ export default function SellerSpace() {
   const [view, setView] = useState<View>("week");
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [sel, setSel] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<{ p: Prospect; kind: "call" | "demo" } | null>(null);
+  const [sheet, setSheet] = useState<{ p: Prospect; kind: "call" | "demo" | "after" } | null>(null);
   const [when, setWhen] = useState("");
   const [toastMsg, setToastMsg] = useState("");
   const [grown, setGrown] = useState(false);
@@ -132,6 +132,14 @@ export default function SellerSpace() {
   const demoText = demo?.booking_url ? `Bonjour ! ${smsForm.business_name.trim()} n'a pas pu décrocher. Réservez votre rendez-vous ici : `
     + `${demo.booking_url}?pour=${encodeURIComponent(smsForm.business_name.trim())}\n`
     + `(Démo Veanio : voici ce que reçoit votre cliente quand vous ratez son appel.)` : "";
+  // Après un appel sans réponse : Veanio envoie lui-même le SMS de démo au pro (rien à valider dans l'appli SMS).
+  const isMobile = (n: string | null) => /^(?:0[67]\d{8}|\+33[67]\d{8})$/.test((n ?? "").replace(/[^\d+]/g, ""));
+  const missedLead = async (p: Prospect) => {
+    try {
+      await api("/vendeur/demo/sms", { method: "POST", body: { business_name: p.name.slice(0, 60), phone: p.phone } });
+      await update(p, { status: "rappeler" }, `📩 Pas décroché : SMS de démo envoyé à ${p.name}`);
+    } catch (e) { toast(errorMessage(e)); }
+  };
   const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
     try { await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body }); setSheet(null); toast(msg); await load(); return true; }
     catch (e) { toast(errorMessage(e)); return false; }
@@ -289,7 +297,9 @@ export default function SellerSpace() {
                 return (
                   <div className="lead" key={p.id}>
                     <div><b>{p.name}</b><div className="src">{[p.trade, p.city].filter(Boolean).join(" · ")}{p.next_action_at ? ` · ${day(p.next_action_at)}` : ""}</div><span className={`st ${STAGE[st][1]}`}>{STAGE[st][0]}</span></div>
-                    <div>{st === "new" ? <button type="button" className="btn ghost" onClick={() => setSheet({ p, kind: "call" })}>📞 Appeler</button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>{(st === "new" || st === "call") && p.phone
+                      ? <a className="btn or" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} onClick={() => setSheet({ p, kind: "after" })}>📞 Appeler</a> : null}
+                      {st === "new" ? (!p.phone && <button type="button" className="btn ghost" onClick={() => setSheet({ p, kind: "call" })}>📞 Appeler</button>)
                       : st === "call" ? <button type="button" className="btn ghost" onClick={() => { setWhen(""); setSheet({ p, kind: "demo" }); }}>📅 Démo</button>
                       : st === "demo" ? <button type="button" className="btn green" onClick={async () => {
                           if (await update(p, { status: "signe" }, `🎉 ${p.name} signé ! Il saisit le code ${s.code} à l'inscription`)) confetti();
@@ -343,7 +353,16 @@ export default function SellerSpace() {
       {sheet && (
         <div className="modal" onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }}>
           <div className="sheet">
-            {sheet.kind === "call" ? (<>
+            {sheet.kind === "after" ? (<>
+              <h2>📞 Appel à {sheet.p.name}</h2>
+              <p className="src">{sheet.p.phone} · {[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
+              {isMobile(sheet.p.phone)
+                ? <button type="button" className="btn or block" onClick={() => missedLead(sheet.p)}>Il n&apos;a pas décroché : Veanio lui envoie le SMS</button>
+                : <p className="src" style={{ marginTop: 10 }}>Numéro fixe : pas de SMS possible. Rappelez-le plus tard, ou demandez son mobile.</p>}
+              <button type="button" className="btn navy block" onClick={() => update(sheet.p, { status: "rappeler" }, "📞 Appel noté")}>On a parlé</button>
+              <button type="button" className="btn green block" onClick={() => { setWhen(""); setSheet({ p: sheet.p, kind: "demo" }); }}>📅 Il veut une démo</button>
+              <button type="button" className="btn ghost block" onClick={() => update(sheet.p, { status: "refus" }, "Lead classé : pas intéressé")}>Pas intéressé</button>
+            </>) : sheet.kind === "call" ? (<>
               <h2>📞 Appeler {sheet.p.name}</h2>
               <p className="src">{[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
               <p style={{ fontSize: 14 }}>Accroche : « Bonjour, combien d&apos;appels manquez-vous pendant vos rendez-vous ? Avec Veanio, chacun reçoit un SMS pour réserver tout seul. »</p>
