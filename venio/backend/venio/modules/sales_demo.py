@@ -10,6 +10,7 @@ un par numéro et par 24 h (SMS unique, signalé comme tel) ; numéros en opposi
 """
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import datetime, timezone
 from typing import Any
@@ -28,12 +29,17 @@ from ..telephony import phone, sms
 from .resellers import Seller, Staff, _audit, admin, current_seller, viewer
 
 router = APIRouter(prefix="/api/vendeur/demo", tags=["espace vendeur — démonstration"])
+public_router = APIRouter(prefix="/api/public/demo-perso", tags=["public — démo personnalisée"])
 crm_router = APIRouter(prefix="/api/crm/vendeurs/demo", tags=["back-office — salon de démonstration"])
 
 DEMO_NAME = "Salon Démo Veanio"
 OWNER_EMAIL = "salon-demo@vendeurs.veanio.invalid"   # domaine réservé (RFC 2606) : aucun email ne peut y être livré
 SMS_PER_SELLER_PER_DAY = 20
 SENDER = "VEANIODEMO"
+
+
+def page_url(code: str) -> str:
+    return f"{get_settings().public_base_url.rstrip('/')}/d/{code}"
 
 
 def booking_url(slug: str, business: str | None = None) -> str:
@@ -90,6 +96,7 @@ async def seller_demo(seller: Seller = Depends(current_seller)) -> dict:
 class DemoSmsIn(BaseModel):
     business_name: str = Field(min_length=2, max_length=60)
     phone: str = Field(min_length=6, max_length=30)
+    page_code: str | None = Field(default=None, max_length=12)   # démo personnalisée à envoyer à la place de la page générique
 
 
 @router.post("/sms", status_code=201, dependencies=[Depends(limit("sales_demo_sms", 30, 3600))])
@@ -111,8 +118,16 @@ async def send_demo_sms(body: DemoSmsIn, seller: Seller = Depends(current_seller
         if await fetch_one(conn, "SELECT 1 FROM sales_demo_sms WHERE to_number = :n AND created_at > now() - interval '24 hours'",
                            n=number):
             raise api_error(409, "demo_sms_recent", "Ce numéro a déjà reçu un SMS de démo dans les dernières 24 h.")
+    url = booking_url(info["slug"], business)
+    if body.page_code:
+        async with tx(user_id=seller.user_id) as conn:
+            page = await fetch_one(conn, "SELECT code FROM sales_demo_page WHERE code = :c AND reseller_id = :r AND expires_at > now()",
+                                   c=body.page_code.lower(), r=seller.reseller_id)
+        if not page:
+            raise api_error(404, "page_not_found", "Cette démo personnalisée n'existe plus : recréez-la.")
+        url = page_url(page["code"])
     tenant_id = info["tenant_id"]
-    text = demo_sms_text(business, seller.full_name.split()[0], booking_url(info["slug"], business))
+    text = demo_sms_text(business, seller.full_name.split()[0], url)
     seg = sms.segments(text)["segments"]
     async with tx(tenant_id=tenant_id) as conn:
         if await fetch_one(conn, "SELECT 1 FROM phone_exclusion WHERE number = :n AND kind = 'opt_out'", n=number):
@@ -128,6 +143,94 @@ async def send_demo_sms(body: DemoSmsIn, seller: Seller = Depends(current_seller
         await execute(conn, "INSERT INTO sales_demo_sms (reseller_id, to_number, business_name, notification_id)"
                             " VALUES (:r, :n, :b, :i)", r=seller.reseller_id, n=number, b=business, i=notif["id"])
     return {"sent": True, "to": _fmt(number), "segments": seg}
+
+
+# ----------------------------------------------------------------------------- démos personnalisées
+
+class AnalyseIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+
+
+class DemoServiceIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    duration_min: int | None = Field(default=None, ge=5, le=600)
+    price_cents: int | None = Field(default=None, ge=0, le=500000)
+    price_from: bool = False
+
+
+class DemoPageIn(BaseModel):
+    business_name: str = Field(min_length=2, max_length=60)
+    source_url: str | None = Field(default=None, max_length=500)
+    logo_url: str | None = Field(default=None, max_length=500)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    address: str | None = Field(default=None, max_length=160)
+    services: list[DemoServiceIn] = Field(default_factory=list, max_length=8)
+    prospect_id: UUID | None = None
+
+
+def _page_out(r: dict[str, Any]) -> dict[str, Any]:
+    return {"code": r["code"], "url": page_url(r["code"]), "business_name": r["business_name"], "logo_url": r["logo_url"],
+            "color": r["color"], "address": r["address"], "services": r["services"], "source_url": r["source_url"],
+            "prospect_id": str(r["prospect_id"]) if r.get("prospect_id") else None,
+            "created_at": r["created_at"].isoformat(), "expires_at": r["expires_at"].isoformat()}
+
+
+@router.post("/pages/analyse", dependencies=[Depends(limit("demo_page_read", 40, 3600))])
+async def analyse_site(body: AnalyseIn, seller: Seller = Depends(current_seller)) -> dict:
+    """Lit le site ou la page de réservation du pro et propose un brouillon de démo (rien n'est enregistré)."""
+    from . import site_reader
+    url = body.url.strip()
+    if not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url
+    try:
+        draft = await site_reader.read(url)
+    except site_reader.ReadError as exc:
+        raise api_error(422, "site_unreadable", str(exc)) from exc
+    draft["found"] = {"name": bool(draft["business_name"]), "logo": bool(draft["logo_url"]),
+                      "services": len(draft["services"])}
+    return draft
+
+
+@router.post("/pages", status_code=201)
+async def create_page(body: DemoPageIn, seller: Seller = Depends(current_seller)) -> dict:
+    if body.logo_url and not body.logo_url.startswith("https://"):
+        body.logo_url = None
+    services = [s.model_dump() for s in body.services]
+    async with tx(user_id=seller.user_id) as conn:
+        if body.prospect_id and not await fetch_one(conn, "SELECT 1 FROM prospect WHERE id = :p AND assigned_to = :u",
+                                                    p=body.prospect_id, u=seller.user_id):
+            raise api_error(404, "not_found", "Lead introuvable ou non attribué.")
+        row = await fetch_one(
+            conn,
+            "INSERT INTO sales_demo_page (code, reseller_id, prospect_id, source_url, business_name, logo_url, color, address, services)"
+            " VALUES (:c, :r, :p, :s, :n, :l, :col, :a, CAST(:sv AS jsonb)) RETURNING *",
+            c=secrets.token_hex(4)[:7] + secrets.choice("abcdefghjkmnpqrstuvwxyz"), r=seller.reseller_id, p=body.prospect_id,
+            s=body.source_url, n=" ".join(body.business_name.split()), l=body.logo_url, col=(body.color or "").lower() or None,
+            a=body.address, sv=j(services))
+    return _page_out(row)
+
+
+@router.get("/pages")
+async def my_pages(seller: Seller = Depends(current_seller)) -> dict:
+    async with tx(user_id=seller.user_id) as conn:
+        rows = await fetch_all(conn, "SELECT * FROM sales_demo_page WHERE reseller_id = :r AND expires_at > now()"
+                                     " ORDER BY created_at DESC LIMIT 20", r=seller.reseller_id)
+    return {"pages": [_page_out(r) for r in rows]}
+
+
+@public_router.get("/{code}")
+async def public_page(code: str) -> dict:
+    if not re.fullmatch(r"[a-z0-9]{6,12}", code):
+        raise api_error(404, "not_found", "Démo introuvable.")
+    async with tx() as conn:
+        row = await fetch_one(conn, "SELECT * FROM sales_demo_page WHERE code = :c AND expires_at > now()", c=code)
+        demo = await fetch_one(conn, "SELECT sales_demo_slug() AS slug") if row else None
+    if not row or not demo or not demo["slug"]:
+        raise api_error(404, "not_found", "Cette démonstration a expiré.")
+    out = _page_out(row)
+    out.pop("source_url"); out.pop("prospect_id")
+    out["demo_slug"] = demo["slug"]
+    return out
 
 
 # ----------------------------------------------------------------------------- back-office
