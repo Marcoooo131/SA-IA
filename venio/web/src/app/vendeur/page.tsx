@@ -227,10 +227,13 @@ export default function SellerSpace() {
         </>)}
 
         {view === "demo" && (<>
-          {!demo ? <section className="card src">Chargement…</section> : !demo.ready ? (
+          {!demo ? <section className="card src">Chargement…</section> : !demo.exists ? (
             <section className="card"><h2>Démo en direct</h2><p className="src">Le salon de démonstration n&apos;est pas encore prêt : prévenez l&apos;équipe Veanio.</p></section>
           ) : (<>
-            <section className="card navycard">
+            {!demo.ready ? (
+              <section className="card navycard"><div className="src">1 · Le pro appelle le salon démo</div>
+                <p className="src" style={{ marginTop: 6 }}>Le numéro du salon démo arrive bientôt. En attendant, utilisez le SMS ci-dessous.</p></section>
+            ) : <section className="card navycard">
               <div className="src">1 · Le pro appelle le salon démo</div>
               <div className="paybig" style={{ letterSpacing: 2 }}>{demo.number_display}</div>
               <p className="src" style={{ marginTop: 6 }}>Donnez ce numéro au pro et laissez-le appeler : personne ne décroche, il reçoit le SMS sur son téléphone et réserve tout seul. Sa réservation apparaît ci-dessous.</p>
@@ -238,7 +241,7 @@ export default function SellerSpace() {
                 <button type="button" className="btn ghost" onClick={() => copy(demo.number_display ?? "", "Numéro copié")}>Copier</button>
                 <a className="btn or" href={`sms:?body=${encodeURIComponent(`Appelez ce numéro, personne ne décrochera : ${demo.number_display}`)}`}>Lui envoyer le numéro</a>
               </div>
-            </section>
+            </section>}
             <section className="card" style={{ marginTop: 12 }}>
               <h2>2 · Il n&apos;a pas décroché ? Envoyez-lui le SMS</h2>
               <p className="src">Vous l&apos;avez appelé sans réponse : il reçoit le SMS que sa cliente aurait reçu, à son nom, avec une page de réservation de démonstration. Envoyé depuis votre téléphone, il arrive du numéro qui vient de l&apos;appeler : comme pour sa cliente.</p>
