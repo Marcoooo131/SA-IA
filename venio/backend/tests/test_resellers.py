@@ -168,6 +168,10 @@ async def test_manual_attach_and_seller_prospects(client_factory, database):
     assert (await seller.patch(f"/api/vendeur/prospects/{theirs}", json={"status": "refus"})).status_code == 404
     p = (await seller.get("/api/vendeur")).json()["prospects"][0]
     assert p["status"] == "interesse" and p["notes"] == "Démo jeudi"
+    # Le vendeur ajoute le numéro trouvé sur la fiche Google du lead.
+    assert (await seller.patch(f"/api/vendeur/prospects/{mine}", json={"phone": "02 99 00 11 22 33"})).status_code == 422
+    assert (await seller.patch(f"/api/vendeur/prospects/{mine}", json={"phone": "06 12 34 56 78"})).status_code == 200
+    assert (await seller.get("/api/vendeur")).json()["prospects"][0]["phone"] == "+33612345678"
 
     assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"active": False})).status_code == 200
     assert (await seller.get("/api/vendeur")).status_code == 403
