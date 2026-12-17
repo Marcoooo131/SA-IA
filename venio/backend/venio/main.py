@@ -86,6 +86,7 @@ def create_app() -> FastAPI:
     # Avant le back-office vendeurs : « /demo » ne doit pas être pris pour l'identifiant d'un vendeur.
     app.include_router(sales_demo.crm_router)
     app.include_router(sales_demo.router)
+    app.include_router(sales_demo.public_router)
     app.include_router(resellers.crm_router)
     for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, crm, resellers):
         app.include_router(module.router)

@@ -19,6 +19,10 @@ type Home = {
   periods: Record<"today" | "week" | "month", Period>;
   clients: Client[]; commissions: Commission[]; prospects: Prospect[];
 };
+type DemoService = { name: string; duration_min: number | null; price_cents: number | null; price_from: boolean };
+type DemoDraft = { business_name: string; logo_url: string | null; color: string | null; address: string | null; source_url: string | null;
+  services: DemoService[] };
+type DemoPage = { code: string; url: string; business_name: string };
 type View = "today" | "week" | "month" | "demo" | "leads" | "clients" | "pay";
 type DemoBooking = { id: string; first_name: string | null; service: string | null; starts_at: string | null; created_at: string; phone_end: string | null };
 type Demo = { ready: boolean; exists: boolean; name: string | null; number: string | null; number_display: string | null;
@@ -72,6 +76,10 @@ export default function SellerSpace() {
   const [demo, setDemo] = useState<Demo | null>(null);
   const [smsForm, setSmsForm] = useState({ business_name: "", phone: "" });
   const [sending, setSending] = useState(false);
+  const [siteUrl, setSiteUrl] = useState("");
+  const [reading, setReading] = useState(false);
+  const [draft, setDraft] = useState<DemoDraft | null>(null);
+  const [demoPage, setDemoPage] = useState<DemoPage | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(() => api<Home>("/vendeur").then(setData).catch((e) => {
@@ -120,7 +128,7 @@ export default function SellerSpace() {
   const sendDemoSms = async () => {
     setSending(true);
     try {
-      const r = await api<{ to: string }>("/vendeur/demo/sms", { method: "POST", body: smsForm });
+      const r = await api<{ to: string }>("/vendeur/demo/sms", { method: "POST", body: { ...smsForm, page_code: demoPage?.code ?? null } });
       toast(`📩 SMS de démo envoyé au ${r.to}`);
       setSmsForm({ business_name: "", phone: "" });
       setDemo(await api<Demo>("/vendeur/demo"));
@@ -130,8 +138,9 @@ export default function SellerSpace() {
   // SMS de démo depuis le téléphone du vendeur : même numéro que l'appel manqué, gratuit, ouvert dans son appli SMS.
   const demoNumber = smsForm.phone.replace(/[^\d+]/g, "");
   const demoNumberOk = /^(?:0[67]\d{8}|\+33[67]\d{8})$/.test(demoNumber);
+  const demoLink = demoPage ? demoPage.url : `${demo?.booking_url ?? ""}?pour=${encodeURIComponent(smsForm.business_name.trim())}`;
   const demoText = demo?.booking_url ? `Bonjour ! ${smsForm.business_name.trim()} n'a pas pu décrocher. Réservez votre rendez-vous ici : `
-    + `${demo.booking_url}?pour=${encodeURIComponent(smsForm.business_name.trim())}\n`
+    + `${demoLink}\n`
     + `(Démo Veanio : voici ce que reçoit votre cliente quand vous ratez son appel.)` : "";
   // Après un appel sans réponse : Veanio envoie lui-même le SMS de démo au pro (rien à valider dans l'appli SMS).
   const isMobile = (n: string | null) => /^(?:0[67]\d{8}|\+33[67]\d{8})$/.test((n ?? "").replace(/[^\d+]/g, ""));
@@ -151,6 +160,30 @@ export default function SellerSpace() {
       load();
       window.location.href = `tel:${tel}`;
     } catch (e) { toast(errorMessage(e)); }
+  };
+  // Démo personnalisée : lire le site du pro, corriger, puis créer sa page de démo.
+  const readSite = async () => {
+    setReading(true); setDemoPage(null);
+    try { setDraft(await api<DemoDraft>("/vendeur/demo/pages/analyse", { method: "POST", body: { url: siteUrl.trim() } })); }
+    catch (e) {
+      toast(errorMessage(e));
+      setDraft({ business_name: "", logo_url: null, color: null, address: null, source_url: siteUrl.trim() || null, services: [] });
+    }
+    setReading(false);
+  };
+  const setSvc = (i: number, patch: Partial<DemoService>) =>
+    setDraft((d) => d && { ...d, services: d.services.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
+  const createDemoPage = async () => {
+    if (!draft) return;
+    setReading(true);
+    try {
+      const services = draft.services.filter((s) => s.name.trim().length >= 2).map((s) => ({ ...s, name: s.name.trim() }));
+      const page = await api<DemoPage>("/vendeur/demo/pages", { method: "POST", body: { ...draft, business_name: draft.business_name.trim(), services } });
+      setDemoPage(page); setDraft(null);
+      setSmsForm((f) => ({ ...f, business_name: page.business_name }));
+      toast("✨ Démo personnalisée prête");
+    } catch (e) { toast(errorMessage(e)); }
+    setReading(false);
   };
   const update = async (p: Prospect, body: Record<string, unknown>, msg: string) => {
     try { await api(`/vendeur/prospects/${p.id}`, { method: "PATCH", body }); setSheet(null); toast(msg); await load(); return true; }
@@ -250,6 +283,52 @@ export default function SellerSpace() {
           {!demo ? <section className="card src">Chargement…</section> : !demo.exists ? (
             <section className="card"><h2>Démo en direct</h2><p className="src">Le salon de démonstration n&apos;est pas encore prêt : prévenez l&apos;équipe Veanio.</p></section>
           ) : (<>
+            <section className="card" style={{ marginBottom: 12 }}>
+              <h2>✨ Démo à son image</h2>
+              <p className="src">Collez le lien de son site ou de sa page de réservation : Veanio crée sa page de démo, à son nom, avec ses prestations et ses prix.</p>
+              {!demoPage && !draft && (<>
+                <input className="inp" type="url" inputMode="url" placeholder="https://son-salon.fr" value={siteUrl}
+                  onChange={(e) => setSiteUrl(e.target.value)} aria-label="Lien de son site" />
+                <button type="button" className="btn navy block" disabled={reading || siteUrl.trim().length < 6} onClick={readSite}>{reading ? "Lecture du site…" : "Lire son site"}</button>
+                <button type="button" className="btn ghost block" onClick={() => setDraft({ business_name: "", logo_url: null, color: null, address: null, source_url: null, services: [] })}>Remplir à la main</button>
+              </>)}
+              {draft && (<>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+                  {draft.logo_url && <img src={draft.logo_url} alt="" referrerPolicy="no-referrer" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 10, background: "#F4F6FA" }} />}
+                  <input className="inp" style={{ marginTop: 0 }} placeholder="Nom de l'entreprise" maxLength={60} value={draft.business_name}
+                    onChange={(e) => setDraft({ ...draft, business_name: e.target.value })} aria-label="Nom de l'entreprise" />
+                  <input type="color" value={draft.color ?? "#0e203c"} onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+                    aria-label="Couleur" style={{ width: 48, height: 48, border: 0, background: "none", flex: "none" }} />
+                </div>
+                <input className="inp" placeholder="Adresse (facultatif)" maxLength={160} value={draft.address ?? ""}
+                  onChange={(e) => setDraft({ ...draft, address: e.target.value || null })} aria-label="Adresse" />
+                <p className="src" style={{ marginTop: 12 }}>{draft.services.length ? "Ses prestations (corrigez si besoin) :" : "Aucune prestation trouvée : ajoutez-en, sinon la démo affiche les prestations types."}</p>
+                {draft.services.map((s, i) => (
+                  <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 64px 72px 32px", gap: 6, marginTop: 6 }}>
+                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} value={s.name} maxLength={60} aria-label="Prestation"
+                      onChange={(e) => setSvc(i, { name: e.target.value })} />
+                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} inputMode="numeric" placeholder="min" aria-label="Durée en minutes"
+                      value={s.duration_min ?? ""} onChange={(e) => setSvc(i, { duration_min: Number(e.target.value.replace(/\D/g, "")) || null })} />
+                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} inputMode="decimal" placeholder="€" aria-label="Prix en euros"
+                      value={s.price_cents === null ? "" : String(s.price_cents / 100).replace(".", ",")}
+                      onChange={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); setSvc(i, { price_cents: Number.isFinite(v) ? Math.round(v * 100) : null }); }} />
+                    <button type="button" className="btn ghost" style={{ padding: 0 }} aria-label="Retirer" onClick={() => setDraft({ ...draft, services: draft.services.filter((_, k) => k !== i) })}>×</button>
+                  </div>
+                ))}
+                {draft.services.length < 8 && <button type="button" className="btn ghost block" onClick={() => setDraft({ ...draft, services: [...draft.services, { name: "", duration_min: 30, price_cents: null, price_from: false }] })}>+ Ajouter une prestation</button>}
+                <button type="button" className="btn or block" disabled={reading || draft.business_name.trim().length < 2} onClick={createDemoPage}>{reading ? "Création…" : "Créer sa démo"}</button>
+                <button type="button" className="btn ghost block" onClick={() => setDraft(null)}>Annuler</button>
+              </>)}
+              {demoPage && (<>
+                <p style={{ marginTop: 10, fontWeight: 700 }}>Démo de {demoPage.business_name} prête, valable 7 jours.</p>
+                <div className="row2" style={{ marginTop: 8 }}>
+                  <a className="btn ghost" href={demoPage.url} target="_blank" rel="noreferrer">Ouvrir</a>
+                  <button type="button" className="btn navy" onClick={() => copy(demoPage.url, "Lien copié")}>Copier le lien</button>
+                </div>
+                <p className="src" style={{ marginTop: 8 }}>Le SMS ci-dessous envoie maintenant cette démo.</p>
+                <button type="button" className="btn ghost block" onClick={() => { setDemoPage(null); setSiteUrl(""); }}>Nouvelle démo</button>
+              </>)}
+            </section>
             {!demo.ready ? (
               <section className="card navycard"><div className="src">1 · Le pro appelle le salon démo</div>
                 <p className="src" style={{ marginTop: 6 }}>Le numéro du salon démo arrive bientôt. En attendant, utilisez le SMS ci-dessous.</p></section>

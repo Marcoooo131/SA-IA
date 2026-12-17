@@ -106,3 +106,82 @@ async def test_demo_sms_quota_and_purge(client_factory, database):
     await seller.get("/api/vendeur/demo")
     left = await _sql(database, "SELECT id FROM contact WHERE id = ANY($1::uuid[])", [old[0]["id"], fresh[0]["id"]], fetch=True)
     assert [r["id"] for r in left] == [fresh[0]["id"]]
+
+
+PLANITY_LIKE = """<html><head><title>La loge de Mathilde - Vitré | Planity</title>
+<meta property="og:image" content="/img/logo.png"><meta name="theme-color" content="#B5651D"></head><body>
+<h1>La loge de Mathilde - Vitré</h1><p>48 Rue de la Poterie, 35500 Vitré</p><p>5.0 (351 avis)</p>
+<ul><li><span>• Rituel soin curl</span><span>20min</span><span>26 €</span></li>
+<li><span>Coupe femme</span><span>45min</span><span>à partir de 38 €</span></li>
+<li><span>Coupe homme</span><span>30min</span><span>22 €</span></li></ul>
+<button>Réserver</button><script>var x = "Faux 99 €";</script></body></html>"""
+
+JSONLD_SITE = """<html><head><title>Accueil</title><script type="application/ld+json">
+{"@context":"https://schema.org","@type":"HairSalon","name":"Coiffure Laëtitia","logo":"https://exemple.fr/logo.svg",
+ "address":{"@type":"PostalAddress","streetAddress":"12 Rue Bertrand d'Argentré","postalCode":"35500","addressLocality":"Vitré"},
+ "makesOffer":[{"@type":"Offer","price":"29","itemOffered":{"@type":"Service","name":"Brushing"}},
+               {"@type":"Offer","priceSpecification":{"price":"55,50"},"itemOffered":{"@type":"Service","name":"Couleur"}}]}
+</script></head><body></body></html>"""
+
+
+def test_site_reader_extracts_planity_like_and_jsonld():
+    from venio.modules.site_reader import analyse
+    a = analyse(PLANITY_LIKE, "https://www.planity.com/la-loge-de-mathilde-35500-vitre")
+    assert a["business_name"] == "La loge de Mathilde - Vitré"
+    assert a["logo_url"] == "https://www.planity.com/img/logo.png" and a["color"] == "#b5651d"
+    assert [(s["name"], s["duration_min"], s["price_cents"], s["price_from"]) for s in a["services"]] == [
+        ("Rituel soin curl", 20, 2600, False), ("Coupe femme", 45, 3800, True), ("Coupe homme", 30, 2200, False)]
+    b = analyse(JSONLD_SITE, "https://coiffurelaetitia.com/")
+    assert b["business_name"] == "Coiffure Laëtitia" and b["address"] == "12 Rue Bertrand d'Argentré, 35500 Vitré"
+    assert [(s["name"], s["price_cents"]) for s in b["services"]] == [("Brushing", 2900), ("Couleur", 5550)]
+
+
+async def test_site_reader_refuses_private_addresses():
+    from venio.modules import site_reader
+    for url in ("http://127.0.0.1/admin", "http://localhost:8000/", "ftp://exemple.fr", "https://exemple.fr:8443/"):
+        with pytest.raises(site_reader.ReadError):
+            await site_reader.fetch(url)
+
+
+async def test_personalised_demo_page_and_sms(client_factory, database, monkeypatch):
+    from venio.modules import site_reader
+    staff, tid, _ = await _demo(client_factory, database)
+    seller, info = await _seller(client_factory, database, staff)
+
+    async def fake_fetch(url):
+        return "https://www.planity.com/la-loge-de-mathilde-35500-vitre", PLANITY_LIKE
+    monkeypatch.setattr(site_reader, "fetch", fake_fetch)
+    draft = (await seller.post("/api/vendeur/demo/pages/analyse", json={"url": "planity.com/la-loge-de-mathilde"})).json()
+    assert draft["business_name"] == "La loge de Mathilde - Vitré" and draft["found"]["services"] == 3
+
+    async def broken(url):
+        raise site_reader.ReadError("Le site refuse la lecture de cette page. Complétez la démo à la main.")
+    monkeypatch.setattr(site_reader, "fetch", broken)
+    r = await seller.post("/api/vendeur/demo/pages/analyse", json={"url": "https://exemple.fr"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "site_unreadable"
+
+    body = {**{k: draft[k] for k in ("business_name", "logo_url", "color", "address", "source_url")},
+            "business_name": "La Loge de Mathilde", "services": draft["services"][:2]}
+    r = await seller.post("/api/vendeur/demo/pages", json=body)
+    assert r.status_code == 201, r.text
+    page = r.json()
+    assert page["url"].endswith("/d/" + page["code"]) and len(page["services"]) == 2
+    assert [p["code"] for p in (await seller.get("/api/vendeur/demo/pages")).json()["pages"]] == [page["code"]]
+
+    pub = (await client_factory().get(f"/api/public/demo-perso/{page['code']}")).json()
+    assert pub["business_name"] == "La Loge de Mathilde" and pub["demo_slug"] and "source_url" not in pub
+    assert (await client_factory().get("/api/public/demo-perso/inconnu1")).status_code == 404
+    await _sql(database, "UPDATE sales_demo_page SET expires_at = now() - interval '1 minute' WHERE code = $1", page["code"])
+    assert (await client_factory().get(f"/api/public/demo-perso/{page['code']}")).status_code == 404
+    await _sql(database, "UPDATE sales_demo_page SET expires_at = now() + interval '7 days' WHERE code = $1", page["code"])
+
+    mobile = "06" + str(uuid.uuid4().int)[:8]
+    r = await seller.post("/api/vendeur/demo/sms", json={"business_name": "La Loge de Mathilde", "phone": mobile, "page_code": page["code"]})
+    assert r.status_code == 201, r.text
+    sms = [s for s in await _sent(tid, "sales_demo_sms") if s["to_address"].endswith(mobile[1:])]
+    assert sms[0]["body"].count("/d/" + page["code"]) == 1
+
+    # Un autre vendeur ne peut pas envoyer la démo d'un collègue.
+    other, _ = await _seller(client_factory, database, staff)
+    r = await other.post("/api/vendeur/demo/sms", json={"business_name": "X Salon", "phone": "06" + str(uuid.uuid4().int)[:8], "page_code": page["code"]})
+    assert r.status_code == 404
