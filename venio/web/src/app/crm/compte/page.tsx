@@ -461,7 +461,7 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
         <div className="px-5 pt-5"><CardHeader title="Paiements encaissés" description="Factures d'abonnement payées et packs de SMS (source : Stripe)." /></div>
         {d.payments.length === 0 ? <p className="px-5 pb-5 text-sm text-ink-muted">Aucun paiement enregistré.</p> : (
           <table className="w-full text-left text-sm">
-            <thead className="border-y border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Date</th><th className="px-3 py-2">Nature</th><th className="px-3 py-2 text-right">Montant HT</th></tr></thead>
+            <thead className="border-y border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Date</th><th className="px-3 py-2">Nature</th><th className="px-3 py-2 text-right">Montant</th></tr></thead>
             <tbody className="divide-y divide-line">{d.payments.map((p, i) => (
               <tr key={i}><td className="px-5 py-2">{shortDate(p.paid_at)}</td><td className="px-3 py-2">{p.kind === "sms_pack" ? "Pack de SMS" : "Abonnement"}</td><td className="tabular px-3 py-2 text-right">{eurExact(p.amount_cents)}</td></tr>
             ))}</tbody>
