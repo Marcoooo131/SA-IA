@@ -412,7 +412,7 @@ def presentation_blocks(p: dict[str, Any], sig: dict[str, str]) -> tuple[str, li
         ["Chaque appel manqué reçoit automatiquement un SMS avec votre lien de réservation.",
          "Vos clients réservent seuls en ligne, 24 h/24, uniquement sur vos créneaux libres.",
          "Rappel par SMS la veille, avis clients vérifiés, acompte en ligne si vous le souhaitez."],
-        "39 € HT par mois, sans engagement, 14 jours d'essai gratuit sans carte bancaire.",
+        "39 € par mois (TVA non applicable), sans engagement, 14 jours d'essai gratuit sans carte bancaire.",
         ("Démonstration en 2 minutes : ", f"{SITE}/demo"),
         "Je peux aussi passer vous le montrer, ou vous appeler au moment qui vous arrange : il suffit de répondre à ce message.",
     ])

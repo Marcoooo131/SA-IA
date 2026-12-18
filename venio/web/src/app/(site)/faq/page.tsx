@@ -15,7 +15,7 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     ["Comment Veanio sait-il qu'un appel n'a pas été pris ?", "Votre ligne renvoie les appels sans réponse vers un numéro Veanio : si l'appel arrive chez nous, c'est que vous n'avez pas décroché. Vous gardez votre numéro et vous n'installez aucune application."],
     ["La fonction est-elle disponible ?", "Oui. Votre conseiller vous attribue un numéro Veanio vers lequel renvoyer vos appels non répondus ; sur Android, une option gratuite envoie le SMS depuis votre propre téléphone. Une ligne de test permet d'essayer sans envoyer de SMS."],
     ["Un prospect peut-il recevoir plusieurs SMS ?", "Non : un seul SMS pour des appels rapprochés, un plafond par numéro sur 30 jours, jamais la nuit, jamais vers un numéro masqué, exclu, de démarchage, ni vers un client qui a déjà un rendez-vous ou qui a demandé à ne plus en recevoir. Depuis le SMS, l'appelant peut aussi simplement demander à être rappelé."],
-    ["Combien coûtent les SMS ?", "L'abonnement inclut 100 SMS par mois ; au-delà, des packs prépayés (100 SMS pour 10 € HT, 500 pour 40 € HT). Un SMS simulé ou qui ne part pas ne consomme aucun crédit."],
+    ["Combien coûtent les SMS ?", "L'abonnement inclut 100 SMS par mois ; au-delà, des packs prépayés (100 SMS pour 10 €, 500 pour 40 €). Un SMS simulé ou qui ne part pas ne consomme aucun crédit."],
   ] },
   { group: "Données et sécurité", items: [
     ["Où sont hébergées les données ?", "Dans l'Union européenne. Les données de chaque entreprise sont isolées au niveau de la base de données elle-même."],
@@ -23,7 +23,7 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     ["Les photos envoyées par les clients sont-elles protégées ?", "Elles sont accessibles uniquement à votre entreprise, et les images sont ré-encodées pour supprimer les métadonnées, dont la position GPS."],
   ] },
   { group: "Abonnement", items: [
-    ["Y a-t-il un engagement ?", "Pas avec la formule mensuelle : vous résiliez à tout moment, avec effet à la fin du mois payé. La formule annuelle vous engage 12 mois, en échange d'une remise de 15 % (397,80 € HT par an au lieu de 468 €)."],
+    ["Y a-t-il un engagement ?", "Pas avec la formule mensuelle : vous résiliez à tout moment, avec effet à la fin du mois payé. La formule annuelle vous engage 12 mois, en échange d'une remise de 15 % (397,80 € par an au lieu de 468 €)."],
     ["Que deviennent mes rendez-vous si mon abonnement s'arrête ?", "Les rendez-vous déjà confirmés sont maintenus, avec leurs rappels. Seules les nouvelles réservations sont suspendues."],
   ] },
 ];

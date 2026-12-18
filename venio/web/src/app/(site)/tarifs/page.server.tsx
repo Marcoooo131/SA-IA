@@ -5,8 +5,8 @@ import { Alert } from "@/components/ui";
 import { getPublicPlans } from "@/lib/server";
 
 export const metadata: Metadata = {
-  title: "Tarifs : 39 € HT par mois, essai gratuit 14 jours",
-  description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Prix hors taxes.",
+  title: "Tarifs : 39 € par mois, essai gratuit 14 jours",
+  description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Prix tout compris, TVA non applicable.",
 };
 export const revalidate = 600;
 
@@ -15,8 +15,8 @@ const FAQ = [
   ["Faut-il une carte bancaire pour l'essai ?", "Non. Si vous vous abonnez pendant l'essai, la carte est enregistrée et le premier prélèvement a lieu à la fin de l'essai."],
   ["Que se passe-t-il si je ne m'abonne pas à la fin de l'essai ?", "Votre page cesse d'accepter de nouvelles réservations, vos données restent consultables. Vous pouvez souscrire à tout moment pour la réactiver."],
   ["Puis-je passer à l'annuel ou résilier ?", "Oui, depuis votre espace. L'annuel vous engage 12 mois avec 15 % de remise ; la formule mensuelle se résilie à tout moment. La résiliation prend effet à la fin de la période déjà payée, sans frais."],
-  ["Combien coûtent les SMS ?", "100 SMS sont inclus chaque mois. Au-delà, des packs prépayés (100 SMS pour 10 € HT, 500 pour 40 € HT) : jamais de facturation surprise."],
-  ["Les prix sont-ils TTC ?", "Non, ils sont indiqués hors taxes. La TVA applicable s'ajoute lors du paiement."],
+  ["Combien coûtent les SMS ?", "100 SMS sont inclus chaque mois. Au-delà, des packs prépayés (100 SMS pour 10 €, 500 pour 40 €) : jamais de facturation surprise."],
+  ["Les prix sont-ils TTC ?", "Oui : la TVA n'est pas applicable (article 293 B du CGI), le prix affiché est celui que vous payez, sans rien en plus."],
 ];
 
 export default async function PricingPage() {

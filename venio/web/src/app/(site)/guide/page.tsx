@@ -76,7 +76,7 @@ const CHAPTERS: GuideChapter[] = [
   ] },
   { id: "suivi", title: "Envois, abonnement et aide", steps: [
     { title: "Historique des envois", img: "c22-envois", text: <p>Menu <Key>Envois</Key> : chaque email et SMS envoyé à vos clients (confirmations, rappels, appels manqués, demandes d&apos;avis) avec son statut. Le 1<sup>er</sup> de chaque mois, vous recevez aussi un bilan par email.</p> },
-    { title: "Votre abonnement", img: "c23-abonnement", text: <p>Menu <Key>Abonnement</Key> (en bas) : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € HT par mois, 100 SMS inclus, sans engagement.</p> },
+    { title: "Votre abonnement", img: "c23-abonnement", text: <p>Menu <Key>Abonnement</Key> (en bas) : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € par mois (TVA non applicable), 100 SMS inclus, sans engagement.</p> },
     { title: "Besoin d'aide ?", img: "c24-aide", text: <p>Le lien <Key>Aide</Key> en bas du menu ouvre ce guide à tout moment. Une question ? Écrivez-nous depuis la page <strong>Contact</strong> ou à veniopro.contact@gmail.com.</p> },
   ] },
 ];

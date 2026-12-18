@@ -84,7 +84,7 @@ export default function SubscriptionPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Abonnement</h1>
-        <p className="mt-1 text-sm text-ink-muted">Par entreprise, sans engagement. Prix hors taxes.</p>
+        <p className="mt-1 text-sm text-ink-muted">Par entreprise, sans engagement. Prix tout compris (TVA non applicable, art. 293 B du CGI).</p>
       </div>
 
       {b?.test_mode && b.configured && <Alert kind="info" title="Paiement en mode test">Aucun paiement réel : utilisez la carte de test Stripe 4242 4242 4242 4242, une date future et n&apos;importe quel code.</Alert>}
@@ -137,8 +137,8 @@ export default function SubscriptionPage() {
                 {b.plans.map((p) => (
                   <th key={p.code} scope="col" className={cx("border-b border-line px-4 py-3 text-left align-top font-normal", p.code === "pro" ? "bg-signal-soft/60" : "bg-sunken/50")}>
                     <span className="block text-base font-semibold text-ink">{p.name}{p.code === "pro" && <span className="ml-2 align-middle"><Badge tone="accent">Recommandé</Badge></span>}</span>
-                    <span className="mt-1 block text-2xl font-semibold text-ink">{euros(interval === "month" ? p.monthly_cents : Math.round(p.yearly_cents / 12))}<span className="text-sm font-normal text-ink-muted"> HT / mois</span></span>
-                    <span className="block text-xs text-ink-muted">{interval === "year" ? `soit ${euros(p.yearly_cents)} HT facturés par an` : "sans engagement"}</span>
+                    <span className="mt-1 block text-2xl font-semibold text-ink">{euros(interval === "month" ? p.monthly_cents : Math.round(p.yearly_cents / 12))}<span className="text-sm font-normal text-ink-muted"> / mois</span></span>
+                    <span className="block text-xs text-ink-muted">{interval === "year" ? `soit ${euros(p.yearly_cents)} facturés par an` : "sans engagement"} · TVA non applicable</span>
                   </th>
                 ))}
               </tr>
@@ -192,13 +192,13 @@ export default function SubscriptionPage() {
             {b.packs.map((p) => (
               <Button key={p.code} variant="secondary" disabled={!canPay || !b.configured} loading={busy === p.code}
                 icon={<MessageSquareText aria-hidden className="h-4 w-4" />} onClick={() => go(p.code, "/billing/sms-pack", { pack: p.code })}>
-                {p.credits} crédits · {euros(p.cents)} HT
+                {p.credits} crédits · {euros(p.cents)}
               </Button>
             ))}
           </div>
           {b.grants.length > 0 && (
             <ul className="mt-4 space-y-1 text-sm text-ink-muted">
-              {b.grants.map((g, i) => <li key={i} className="flex items-center gap-2"><CreditCard aria-hidden className="h-4 w-4" />+{g.credits} crédits le {fmtDate(g.created_at, me.tenant.timezone)}{g.amount_cents ? ` · ${euros(g.amount_cents)} HT` : ""}</li>)}
+              {b.grants.map((g, i) => <li key={i} className="flex items-center gap-2"><CreditCard aria-hidden className="h-4 w-4" />+{g.credits} crédits le {fmtDate(g.created_at, me.tenant.timezone)}{g.amount_cents ? ` · ${euros(g.amount_cents)}` : ""}</li>)}
             </ul>
           )}
         </Card>

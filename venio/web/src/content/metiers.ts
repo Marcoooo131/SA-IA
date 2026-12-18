@@ -15,7 +15,7 @@ export type Metier = {
 };
 
 const COMMON_FAQ = [
-  { q: "Combien coûte Veanio ?", a: "Une seule offre à 39 € HT par mois et par entreprise, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire." },
+  { q: "Combien coûte Veanio ?", a: "Une seule offre à 39 € par mois et par entreprise (TVA non applicable), sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire." },
   { q: "Faut-il installer une application ?", a: "Non. Votre espace s'utilise depuis le navigateur de votre téléphone ou de votre ordinateur, et peut être ajouté à l'écran d'accueil comme une application. Vos clients réservent depuis un simple lien, sans compte à créer." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
@@ -383,7 +383,7 @@ export const METIERS: Metier[] = [
     slug: "logiciel-prise-de-rendez-vous",
     sector: "independants",
     title: "Logiciel de prise de rendez-vous en ligne pour indépendants et TPE",
-    description: "Page de réservation, agenda, rappels SMS, SMS après appel manqué, avis vérifiés et acomptes : la prise de rendez-vous en ligne à 39 € HT par mois. Essai gratuit 14 jours.",
+    description: "Page de réservation, agenda, rappels SMS, SMS après appel manqué, avis vérifiés et acomptes : la prise de rendez-vous en ligne à 39 € par mois. Essai gratuit 14 jours.",
     keywords: ["logiciel prise de rendez-vous", "prise de rendez-vous en ligne", "logiciel de réservation en ligne", "agenda en ligne professionnel"],
     h1: "Le logiciel de prise de rendez-vous des indépendants.",
     intro: "Une page de réservation à votre nom, un agenda qui ne propose que vos vrais créneaux, et un SMS automatique quand vous ratez un appel. Sans commission sur vos rendez-vous.",
@@ -394,7 +394,7 @@ export const METIERS: Metier[] = [
       { title: "Rappels et moins d'absences", text: "Confirmation immédiate, rappel par SMS la veille et acompte en ligne si vous le souhaitez." },
       { title: "Avis vérifiés", text: "Après chaque rendez-vous, le client est invité à vous noter : votre note s'affiche sur votre page." },
       { title: "Fiches clients", text: "Historique, notes privées, clients fidèles et liste d'attente qui se remplit toute seule." },
-      { title: "Un prix simple", text: "39 € HT par mois, sans engagement, sans commission sur les rendez-vous ni sur les acomptes." },
+      { title: "Un prix simple", text: "39 € par mois (TVA non applicable), sans engagement, sans commission sur les rendez-vous ni sur les acomptes." },
     ],
     steps: ["Créez votre espace en choisissant votre métier : prestations et questions sont préparées.", "Réglez vos horaires, vos prix et votre page.", "Partagez votre lien : fiche Google, réseaux sociaux, SMS."],
     faq: [

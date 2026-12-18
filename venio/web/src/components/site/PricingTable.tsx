@@ -38,10 +38,11 @@ export function PricingTable({ data }: { data: PublicPlans }) {
             ))}
           </div>
         </div>
-        <p className="mt-6"><span className="tabular text-6xl font-semibold tracking-tight text-ink">{euros(monthly)}</span><span className="text-ink-muted"> HT / mois</span></p>
+        <p className="mt-6"><span className="tabular text-6xl font-semibold tracking-tight text-ink">{euros(monthly)}</span><span className="text-ink-muted"> / mois</span></p>
         <p className="mt-1 text-sm text-ink-muted">
-          {interval === "year" ? `${euros(p.yearly_cents)} HT facturés une fois par an` : "Sans engagement, résiliable à tout moment"} · par entreprise
+          {interval === "year" ? `${euros(p.yearly_cents)} facturés une fois par an` : "Sans engagement, résiliable à tout moment"} · par entreprise
         </p>
+        <p className="mt-1 text-xs text-ink-subtle">TVA non applicable, art. 293 B du CGI : prix tout compris.</p>
         <ul className="mt-7 flex-1 space-y-3">
           {included(p.entitlements).map((t) => <li key={t} className="flex gap-2.5 text-ink"><Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-success" />{t}</li>)}
         </ul>
@@ -53,8 +54,8 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <div className="rounded-frame border border-line bg-surface p-7">
           <h2 className="font-semibold text-ink">Besoin de plus de SMS ?</h2>
           <p className="mt-2 text-sm text-ink-muted">Au-delà des SMS inclus, des packs prépayés, sans date d&apos;expiration. Jamais de dépassement facturé par surprise : sans crédit, les appels restent enregistrés mais aucun SMS ne part.</p>
-          <ul className="mt-3 space-y-1 text-sm">{data.packs.map((k) => <li key={k.code} className="tabular">{k.credits} SMS · <span className="font-medium">{euros(k.cents)} HT</span></li>)}</ul>
-          <p className="mt-3 text-xs text-ink-subtle">1 crédit = 1 SMS de 160 caractères. Nos modèles de message tiennent en un seul SMS.</p>
+          <ul className="mt-3 space-y-1 text-sm">{data.packs.map((k) => <li key={k.code} className="tabular">{k.credits} SMS · <span className="font-medium">{euros(k.cents)}</span></li>)}</ul>
+          <p className="mt-3 text-xs text-ink-subtle">Prix tout compris (TVA non applicable). 1 crédit = 1 SMS de 160 caractères. Nos modèles de message tiennent en un seul SMS.</p>
         </div>
         <div className="rounded-frame border border-line bg-surface p-7">
           <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-ink">Ce qui arrive ensuite</h2><Badge tone="neutral">Pas encore disponible</Badge></div>

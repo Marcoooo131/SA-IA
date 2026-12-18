@@ -20,13 +20,13 @@ export const COMPARATIFS: Comparatif[] = [
     slug: "alternative-planity",
     other: "Planity",
     title: "Alternative à Planity : prix affiché, sans commission, pour tous les métiers",
-    description: "Vous cherchez une alternative à Planity ? Veanio : 39 € HT par mois affiché, sans engagement, SMS après appel manqué, avis vérifiés et acomptes. Essai gratuit 14 jours.",
+    description: "Vous cherchez une alternative à Planity ? Veanio : 39 € par mois affiché, sans engagement, SMS après appel manqué, avis vérifiés et acomptes. Essai gratuit 14 jours.",
     keywords: ["alternative Planity", "Planity alternative", "Planity pro prix", "logiciel comme Planity", "Planity ou Veanio"],
     h1: "Une alternative à Planity, avec un prix affiché.",
     intro: "Planity est une plateforme de réservation reconnue dans la beauté et le bien-être. Veanio s'adresse aux indépendants qui veulent leur propre page de réservation, un prix connu d'avance et la récupération des appels manqués, y compris hors beauté.",
     checkedOn: "décembre 2026",
     rows: [
-      { label: "Prix", veanio: "39 € HT par mois, affiché publiquement", other: "Sur devis, communiqué par un conseiller" },
+      { label: "Prix", veanio: "39 € par mois (TVA non applicable), affiché publiquement", other: "Sur devis, communiqué par un conseiller" },
       { label: "Commission sur les rendez-vous", veanio: "Aucune", other: "Aucune annoncée" },
       { label: "Engagement", veanio: "Sans engagement", other: "Selon l'offre souscrite" },
       { label: "Essai gratuit", veanio: "14 jours, sans carte bancaire", other: "Selon conditions commerciales" },
@@ -63,7 +63,7 @@ export const COMPARATIFS: Comparatif[] = [
     checkedOn: "décembre 2026",
     rows: [
       { label: "Conçu pour", veanio: "Les rendez-vous clients des indépendants et TPE", other: "La planification de réunions" },
-      { label: "Prix", veanio: "39 € HT par mois et par entreprise", other: "Formule gratuite, puis abonnement facturé par utilisateur" },
+      { label: "Prix", veanio: "39 € par mois et par entreprise (TVA non applicable)", other: "Formule gratuite, puis abonnement facturé par utilisateur" },
       { label: "Prestations avec prix et durée", veanio: "Oui, présentées sur votre page", other: "Types de réunion avec durée" },
       { label: "SMS automatique après un appel manqué", veanio: "Inclus", other: "Non proposé à notre connaissance" },
       { label: "Rappel SMS la veille", veanio: "Inclus (100 SMS par mois)", other: "Selon la formule" },
@@ -82,7 +82,7 @@ export const COMPARATIFS: Comparatif[] = [
       "Vous avez besoin d'intégrations avancées avec des outils de vente.",
     ],
     faq: [
-      { q: "Veanio a-t-il une formule gratuite comme Calendly ?", a: "Non, mais l'essai de 14 jours est complet et sans carte bancaire. Ensuite, une seule offre à 39 € HT par mois, sans engagement." },
+      { q: "Veanio a-t-il une formule gratuite comme Calendly ?", a: "Non, mais l'essai de 14 jours est complet et sans carte bancaire. Ensuite, une seule offre à 39 € par mois, sans engagement." },
       { q: "Veanio se synchronise-t-il avec Google Agenda ?", a: "Pas encore. Vos disponibilités se règlent dans Veanio (horaires, absences, jours fériés) et vos rendez-vous s'affichent dans l'agenda Veanio, sur ordinateur comme dans l'application. Vos clients, eux, peuvent ajouter leur rendez-vous à leur propre agenda." },
       { q: "Ces informations sur Calendly sont-elles à jour ?", a: "Elles reprennent les informations publiques consultées en décembre 2026. Les offres évoluent : vérifiez toujours auprès de chaque éditeur." },
     ],
