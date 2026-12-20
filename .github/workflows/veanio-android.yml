@@ -26,19 +26,16 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
       - name: Dépendances
-        run: npm ci
+        run: |
+          npm ci
+          echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Vérification du code
         run: npx tsc --noEmit
       - name: Projet Android natif
-        env:
-          VERSION_CODE: ${{ 1000 + github.run_number }}
-          VERSION_NAME: 2.${{ github.run_number }}
         run: npx expo prebuild --platform android --no-install
       - name: Construction
         working-directory: venio/mobile/android
-        env:
-          VERSION_CODE: ${{ 1000 + github.run_number }}
-          VERSION_NAME: 2.${{ github.run_number }}
         run: ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
       - name: Signature
         env:
