@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { MessageSquare, Phone } from "lucide-react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { C } from "../theme";
 
@@ -69,10 +70,10 @@ export function ContactButtons({ phone }: { phone: string | null }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
       <Pressable accessibilityLabel={`SMS au ${phone}`} onPress={() => Linking.openURL(`sms:${tel}`)} style={[s.round, { backgroundColor: C.sunken }]}>
-        <Text style={{ fontSize: 16 }}>💬</Text>
+        <MessageSquare size={18} color={C.ink} strokeWidth={1.9} />
       </Pressable>
       <Pressable accessibilityLabel={`Appeler le ${phone}`} onPress={() => Linking.openURL(`tel:${tel}`)} style={[s.round, { backgroundColor: C.ink }]}>
-        <Text style={{ fontSize: 16 }}>📞</Text>
+        <Phone size={18} color="#fff" strokeWidth={1.9} />
       </Pressable>
     </View>
   );

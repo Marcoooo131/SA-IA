@@ -1,3 +1,4 @@
+import { Search } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { api, errorMessage, type Client } from "../api";
@@ -17,7 +18,10 @@ export function Clients() {
   }, [q]);
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-      <TextInput style={s.input} value={q} onChangeText={setQ} placeholder="🔍  Nom, téléphone ou email" placeholderTextColor={C.subtle} />
+      <View style={{ justifyContent: "center" }}>
+        <TextInput style={[s.input, { paddingLeft: 40 }]} value={q} onChangeText={setQ} placeholder="Nom, téléphone ou email" placeholderTextColor={C.subtle} />
+        <View style={{ position: "absolute", left: 14 }} pointerEvents="none"><Search size={18} color={C.subtle} /></View>
+      </View>
       {!!error && <ErrorText>{error}</ErrorText>}
       {!rows ? <Loading /> : rows.length === 0 ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (
         <Card>{rows.slice(0, 100).map((c, i) => (

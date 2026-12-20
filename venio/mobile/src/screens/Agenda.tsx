@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { api, errorMessage, type Booking, type Me } from "../api";
@@ -23,7 +24,7 @@ export function Agenda({ me }: { me: Me }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Pressable onPress={() => setStart(addDays(start, -7))} hitSlop={10} style={{ padding: 6 }}><Text style={{ fontSize: 20, color: C.muted }}>‹</Text></Pressable>
+        <Pressable onPress={() => setStart(addDays(start, -7))} hitSlop={10} style={{ padding: 6 }}><ChevronLeft size={22} color={C.muted} /></Pressable>
         <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
           {days.map((iso) => {
             const d = new Date(`${iso}T12:00:00`);
@@ -36,7 +37,7 @@ export function Agenda({ me }: { me: Me }) {
             );
           })}
         </View>
-        <Pressable onPress={() => setStart(addDays(start, 7))} hitSlop={10} style={{ padding: 6 }}><Text style={{ fontSize: 20, color: C.muted }}>›</Text></Pressable>
+        <Pressable onPress={() => setStart(addDays(start, 7))} hitSlop={10} style={{ padding: 6 }}><ChevronRight size={22} color={C.muted} /></Pressable>
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
         <Text style={{ fontSize: 15, fontWeight: "700", color: C.ink }}>{long.charAt(0).toUpperCase() + long.slice(1)}</Text>
