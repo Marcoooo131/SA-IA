@@ -1,6 +1,7 @@
 // Application Veanio : introduction animée, connexion, puis 5 onglets (Accueil, Agenda, Demandes ou Fidélité,
 // Clients, Menu). Les écrans moins utilisés ouvrent la version complète dans l'application, connectée.
 import { StatusBar } from "expo-status-bar";
+import { CalendarDays, Gift, House, Inbox, Menu as MenuIcon, Users, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Linking, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -70,10 +71,10 @@ function Root() {
   };
 
   const complement = !!(me && me.tenant.complement?.enabled);
-  const tabs: [Tab, string, string][] = [
-    ["accueil", "Accueil", "🏠"], ["agenda", "Agenda", "📅"],
-    complement ? ["fidelite", "Fidélité", "🎁"] : ["demandes", "Demandes", "📥"],
-    ["clients", "Clients", "👥"], ["menu", "Menu", "☰"],
+  const tabs: [Tab, string, LucideIcon][] = [
+    ["accueil", "Accueil", House], ["agenda", "Agenda", CalendarDays],
+    complement ? ["fidelite", "Fidélité", Gift] : ["demandes", "Demandes", Inbox],
+    ["clients", "Clients", Users], ["menu", "Menu", MenuIcon],
   ];
   const title = overlay?.kind === "scan" ? "Scanner une carte" : overlay ? "Veanio" : tabs.find((t) => t[0] === tab)?.[1] ?? "Veanio";
 
@@ -100,7 +101,7 @@ function Root() {
       {me && (
         <View style={{ height: 54, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.line }}>
           {overlay ? (
-            <Pressable onPress={() => setOverlay(null)} hitSlop={12}><Text style={{ fontSize: 22, color: C.ink }}>✕</Text></Pressable>
+            <Pressable onPress={() => setOverlay(null)} hitSlop={12}><X size={24} color={C.ink} strokeWidth={2} /></Pressable>
           ) : <LogoMark size={24} />}
           <Text style={{ fontSize: 17, fontWeight: "700", color: C.ink }}>{title}</Text>
         </View>
@@ -108,12 +109,12 @@ function Root() {
       <View style={{ flex: 1 }}>{body}</View>
       {me && !overlay && (
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface, paddingBottom: insets.bottom }}>
-          {tabs.map(([key, label, emoji]) => {
+          {tabs.map(([key, label, Icon]) => {
             const active = tab === key;
             return (
               <Pressable key={key} onPress={() => setTab(key)} style={{ flex: 1, alignItems: "center", paddingTop: 6, paddingBottom: 8 }}>
                 <View style={{ height: 3, width: 28, borderRadius: 2, backgroundColor: active ? C.ink : "transparent", marginBottom: 4 }} />
-                <Text style={{ fontSize: 19, opacity: active ? 1 : 0.55 }}>{emoji}</Text>
+                <Icon size={22} color={active ? C.ink : C.subtle} strokeWidth={active ? 2.2 : 1.75} />
                 <Text style={{ fontSize: 11, fontWeight: active ? "700" : "500", color: active ? C.ink : C.subtle }}>{label}</Text>
               </Pressable>
             );

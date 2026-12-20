@@ -1,5 +1,6 @@
 // Fidélité : scanner la carte du client (QR code), puis ajouter la visite (cagnotte : montant du ticket).
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { CircleCheck } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { api, errorMessage } from "../api";
@@ -83,7 +84,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           <Text style={s.sub}>{program?.mode === "tampons" ? `${card.stamps}/${program.stamps_goal} tampons` : `Cagnotte : ${euros(card.balance_cents)}`} · {card.visits} visite{card.visits > 1 ? "s" : ""}</Text>
           {done ? (
             <>
-              <Text style={{ color: C.good, fontWeight: "700", fontSize: 16 }}>✓ {done}</Text>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><CircleCheck size={20} color={C.good} /><Text style={{ color: C.good, fontWeight: "700", fontSize: 16, flex: 1 }}>{done}</Text></View>
               <Button title="Scanner une autre carte" onPress={reset} />
             </>
           ) : (

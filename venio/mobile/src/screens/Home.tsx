@@ -1,3 +1,4 @@
+import { PhoneMissed, ScanLine, Share2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Share, Text, View } from "react-native";
 import { api, errorMessage, type Booking, type Me } from "../api";
@@ -18,9 +19,9 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
   const complement = !!me.tenant.complement?.enabled;
 
   const actions = [
-    { label: "Partager ma page", emoji: "🔗", onPress: () => Share.share({ message: `Réservez votre rendez-vous en ligne : ${me.public_url}` }) },
-    { label: "Scanner une carte", emoji: "📷", onPress: () => go("scan") },
-    { label: "Appels manqués", emoji: "📵", onPress: () => open("/app/appels") },
+    { label: "Partager ma page", Icon: Share2, onPress: () => Share.share({ message: `Réservez votre rendez-vous en ligne : ${me.public_url}` }) },
+    { label: "Scanner une carte", Icon: ScanLine, onPress: () => go("scan") },
+    { label: "Appels manqués", Icon: PhoneMissed, onPress: () => open("/app/appels") },
   ];
 
   return (
@@ -34,7 +35,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
         {actions.map((a) => (
           <Pressable key={a.label} onPress={a.onPress} style={({ pressed }) => [{ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, paddingHorizontal: 4,
             borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.sunken : C.surface }]}>
-            <Text style={{ fontSize: 22 }}>{a.emoji}</Text>
+            <a.Icon size={22} color={C.ink} strokeWidth={1.75} />
             <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink, textAlign: "center" }}>{a.label}</Text>
           </Pressable>
         ))}
