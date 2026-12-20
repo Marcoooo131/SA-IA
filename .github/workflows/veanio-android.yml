@@ -1,12 +1,12 @@
-# Construit l'application Android Veanio (APK signé) et la publie dans la release « veanio-android ».
+# Construit l'application Android Veanio (React Native / Expo, dossier venio/mobile), la signe avec la clé
+# officielle et la publie dans la release « veanio-android ».
 # Lien de téléchargement stable : https://github.com/Marcoooo131/SA-IA/releases/download/veanio-android/veanio.apk
 name: Veanio Android
 
 on:
   workflow_dispatch:
   push:
-    branches: [claude/saas-booking-platform-xvbma3]
-    paths: ["venio/android/**", ".github/workflows/veanio-android.yml"]
+    paths: ["venio/mobile/**", ".github/workflows/veanio-android.yml"]
 
 permissions:
   contents: write
@@ -14,42 +14,59 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: venio/mobile
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: venio/mobile/package-lock.json }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.9" }
-      - name: Clé de signature
+      - name: Dépendances
+        run: npm ci
+      - name: Vérification du code
+        run: npx tsc --noEmit
+      - name: Projet Android natif
+        env:
+          VERSION_CODE: ${{ 1000 + github.run_number }}
+          VERSION_NAME: 2.${{ github.run_number }}
+        run: npx expo prebuild --platform android --no-install
+      - name: Construction
+        working-directory: venio/mobile/android
+        env:
+          VERSION_CODE: ${{ 1000 + github.run_number }}
+          VERSION_NAME: 2.${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Signature
         env:
           KEYSTORE_B64: ${{ secrets.VEANIO_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.VEANIO_KEYSTORE_PASSWORD }}
         run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/veanio.jks"
+            PASS="$KEYSTORE_PASSWORD"
             echo "PUBLISH=1" >> "$GITHUB_ENV"
           else
-            # Sans clé officielle : construction d'essai signée avec une clé jetable, non publiée.
+            # Sans clé officielle : APK d'essai signé avec une clé jetable, non publié.
             echo "::warning::Secret VEANIO_KEYSTORE_B64 absent : APK d'essai seulement (non publié)."
-            echo "KEYSTORE_PASSWORD=essai-temporaire" >> "$GITHUB_ENV"
+            PASS=essai-temporaire
             keytool -genkeypair -keystore "$RUNNER_TEMP/veanio.jks" -alias veanio -keyalg RSA -keysize 2048 -validity 365 \
-              -storepass essai-temporaire -keypass essai-temporaire -dname "CN=Veanio essai"
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=Veanio essai"
           fi
-      - name: Construction
-        working-directory: venio/android
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/veanio.jks
-          KEYSTORE_PASSWORD: ${{ secrets.VEANIO_KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.${{ github.run_number }}
-        run: gradle --no-daemon assembleRelease
-      - name: Empreinte du certificat (pour assetlinks.json)
-        run: keytool -list -v -keystore "$RUNNER_TEMP/veanio.jks" -storepass "${{ secrets.VEANIO_KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}" | grep SHA256
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/veanio.jks" --ks-key-alias veanio --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
+            --out "$GITHUB_WORKSPACE/veanio.apk" "$APK"
+          "$BT/apksigner" verify --print-certs "$GITHUB_WORKSPACE/veanio.apk" | grep SHA-256
       - uses: actions/upload-artifact@v4
-        with: { name: veanio-apk, path: venio/android/app/build/outputs/apk/release/app-release.apk }
+        with: { name: veanio-apk, path: veanio.apk }
       - name: Publication
         if: env.PUBLISH == '1' && github.ref == 'refs/heads/claude/saas-booking-platform-xvbma3'
+        working-directory: .
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp venio/android/app/build/outputs/apk/release/app-release.apk veanio.apk
           gh release view veanio-android >/dev/null 2>&1 || gh release create veanio-android --title "Application Android Veanio" --notes "Application Android de Veanio (veanio.fr). Téléchargez veanio.apk." --target "$GITHUB_SHA"
           gh release upload veanio-android veanio.apk --clobber
