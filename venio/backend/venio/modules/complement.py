@@ -103,6 +103,9 @@ async def delete_external(booking_id: UUID, auth: Auth = Depends(admin)) -> dict
 
 async def external_rows(conn, start: datetime, end: datetime, *, confirmed_only: bool = False) -> list[dict]:
     """Rendez-vous importés, au même format que les rendez-vous Veanio (agenda, tableau de bord)."""
+    # Tant que la migration 0027 n'est pas passée, l'agenda fonctionne sans les rendez-vous importés.
+    if not (await fetch_one(conn, "SELECT to_regclass('external_booking') IS NOT NULL AS ok"))["ok"]:
+        return []
     rows = await fetch_all(
         conn,
         "SELECT id, starts_at, starts_at + interval '30 minutes' AS ends_at, status, NULL::uuid AS case_file_id,"
