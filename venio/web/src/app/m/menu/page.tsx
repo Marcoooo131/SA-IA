@@ -1,0 +1,53 @@
+"use client";
+import { CreditCard, ExternalLink, Gift, LifeBuoy, LogOut, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMe } from "@/components/AppShell";
+import { LinkItem, List, Section } from "@/components/mobile/parts";
+import { api } from "@/lib/api";
+import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+
+const ic = "h-5 w-5";
+
+export default function MobileMenu() {
+  const me = useMe();
+  const router = useRouter();
+  const logout = async () => {
+    try { await api("/auth/logout", { method: "POST" }); } catch { /* on redirige quand même */ }
+    try { sessionStorage.removeItem("veanio-intro-vue"); } catch { /* rien */ }
+    if (DEMO) router.replace("/connexion"); else window.location.assign("/connexion?suite=/m");
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-card border border-line bg-surface px-4 py-3">
+        <p className="truncate text-sm font-semibold text-ink">{me.tenant.name}</p>
+        <p className="truncate text-xs text-ink-muted">{me.user.email}</p>
+      </div>
+
+      <Section title="Mon activité">
+        <List>
+          <LinkItem href={withBase(publicPagePath(me.tenant.slug))} external icon={<ExternalLink className={ic} />} title="Ma page de réservation" text={me.public_url} />
+          <LinkItem href="/app/appels" icon={<PhoneMissed className={ic} />} title="Appels manqués" />
+          <LinkItem href="/app/messages" icon={<MessageSquare className={ic} />} title="Messages" />
+          <LinkItem href="/app/fidelite" icon={<Gift className={ic} />} title="Fidélité" text="Scanner une carte, ajouter des points" />
+          <LinkItem href="/app/avis" icon={<Star className={ic} />} title="Avis clients" />
+        </List>
+      </Section>
+
+      <Section title="Réglages">
+        <List>
+          <LinkItem href="/app/ma-page" icon={<Store className={ic} />} title="Ma page" text="Prestations, photos, présentation" />
+          <LinkItem href="/app/parametres" icon={<Settings className={ic} />} title="Paramètres" text="Horaires, coordonnées, équipe" />
+          <LinkItem href="/app/abonnement" icon={<CreditCard className={ic} />} title="Abonnement" />
+          <LinkItem href={withBase("/guide")} external icon={<LifeBuoy className={ic} />} title="Aide" text="Le guide illustré" />
+          <LinkItem href="/app" icon={<Monitor className={ic} />} title="Version complète" text="Toutes les fonctions de Veanio" />
+        </List>
+      </Section>
+
+      <button type="button" onClick={logout}
+        className="flex w-full items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 py-3 text-sm font-medium text-danger active:bg-sunken">
+        <LogOut aria-hidden className="h-4 w-4" />Se déconnecter
+      </button>
+    </div>
+  );
+}

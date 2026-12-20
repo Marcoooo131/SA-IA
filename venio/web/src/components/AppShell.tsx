@@ -17,7 +17,7 @@ export type Me = {
   public_url: string;
 };
 
-const MeContext = createContext<Me | null>(null);
+export const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
 
 // Seules les rubriques réellement disponibles apparaissent (pas d'entrée vers un écran inexistant).
@@ -87,6 +87,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="mt-auto flex flex-wrap gap-0.5 border-t border-line px-3 py-2 md:block md:space-y-0.5 md:p-3">
               <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
                 <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement
+              </Link>
+              <Link href="/m" className={linkClass}>
+                <Smartphone aria-hidden className="h-4 w-4" strokeWidth={1.75} />Version simplifiée
               </Link>
               <a href={withBase(publicPagePath(me.tenant.slug))} target="_blank" rel="noreferrer" className={linkClass}>
                 <ExternalLink aria-hidden className="h-4 w-4" strokeWidth={1.75} />Ma page de réservation
