@@ -71,6 +71,17 @@ body {
   .draw-thread { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-thread 900ms var(--ease-out-soft) forwards; }
   @keyframes draw-thread { to { stroke-dashoffset: 0; } }
 
+  /* Version mobile : introduction animée (nom, logo qui se dessine, puis nom à côté du logo). */
+  .splash { animation: splash-out 400ms ease 2.6s forwards; }
+  .splash-name { opacity: 0; animation: splash-name 950ms ease forwards; }
+  .splash-mark { opacity: 0; transform: translateX(var(--splash-shift, 86px)) scale(.85); animation: splash-mark 1500ms var(--ease-out-soft) .9s forwards; }
+  .splash-mark .draw-thread { animation-delay: 1s; }
+  .splash-word { opacity: 0; transform: translateX(-18px); animation: splash-word 650ms var(--ease-out-soft) 1.9s forwards; }
+  @keyframes splash-name { 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes splash-mark { 30%, 62% { opacity: 1; transform: translateX(var(--splash-shift, 86px)) scale(1); } 100% { opacity: 1; transform: none; } }
+  @keyframes splash-word { to { opacity: 1; transform: none; } }
+  @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+
   /* Vitrine : apparition au défilement (classe posée par <Reveal>, le contenu reste visible sans JavaScript). */
   .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out-soft), transform 700ms var(--ease-out-soft); }
   .reveal-ready.reveal-in { opacity: 1; transform: none; }

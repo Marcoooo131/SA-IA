@@ -1,9 +1,9 @@
-// Application Android Veanio : « Trusted Web Activity » qui ouvre https://veanio.fr/app en plein écran,
+// Application Android Veanio : « Trusted Web Activity » qui ouvre https://veanio.fr/m (version simplifiée) en plein écran,
 // avec le moteur de Chrome (connexion, paiements Stripe, envoi de photos identiques au site).
 plugins { id "com.android.application" }
 
 def hostName = "veanio.fr"
-def startPath = "/app"
+def startPath = "/m"
 
 android {
     namespace "fr.veanio.app"

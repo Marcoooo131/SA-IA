@@ -21,6 +21,7 @@ export default function Login() {
       // Équipe Veanio : back-office si demandé ou sans espace entreprise.
       const next = new URLSearchParams(window.location.search).get("suite");
       if (r.seller && (r.workspace === false || next === "/vendeur")) { router.push("/vendeur"); return; }
+      if (next === "/m" && r.workspace !== false) { router.push("/m"); return; }
       router.push(r.staff && (r.workspace === false || next === "/crm") ? "/crm" : "/app");
     } catch (err) {
       setError(errorMessage(err));

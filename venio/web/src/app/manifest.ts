@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Veanio",
     description: "Vos demandes, votre agenda et vos appels manqués.",
     id: "/app",
-    start_url: "/app",
+    start_url: "/m",
     scope: "/",
     display: "standalone",
     background_color: "#14213d",
