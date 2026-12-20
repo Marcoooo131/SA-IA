@@ -34,8 +34,8 @@ export default function ApplicationPage() {
         </section>
         <section className="rounded-frame border border-line bg-surface p-5 text-sm text-ink-muted">
           <p className="mb-2 flex items-center gap-2 font-semibold text-ink"><ShieldCheck aria-hidden className="h-4 w-4" />Sécurité</p>
-          <p>L&apos;application est publiée par Veanio et signée numériquement. Elle affiche le site veanio.fr dans le moteur sécurisé de Chrome : vos identifiants et paiements sont protégés exactement comme sur le site.
-          Sur iPhone, ouvrez veanio.fr/app dans Safari puis Partager › « Sur l&apos;écran d&apos;accueil ».</p>
+          <p>L&apos;application est publiée par Veanio et signée numériquement. C&apos;est une vraie application Android : agenda, demandes, clients, appel ou SMS en un geste et scanner de cartes de fidélité. Les échanges avec Veanio sont chiffrés, comme sur le site.
+          Sur iPhone, ouvrez veanio.fr/m dans Safari puis Partager › « Sur l&apos;écran d&apos;accueil ».</p>
         </section>
       </div>
     </>
