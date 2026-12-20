@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BarChart } from "@/components/crm/BarChart";
 import { PageTitle } from "@/components/crm/CrmShell";
+import { InboundSetup } from "@/components/crm/InboundSetup";
 import { Alert, Badge, Card, CardHeader, Kpi, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { HEALTH, LIFECYCLE, type Overview, accountPath, eur, monthLabel, months, num, percent, shortDate } from "@/lib/crm";
@@ -117,6 +118,7 @@ export default function CrmDashboard() {
           )}
         </Card>
       </div>
+      <InboundSetup />
     </div>
   );
 }

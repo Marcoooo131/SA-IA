@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine
-from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo
+from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -73,6 +73,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     # Le lien court et le webhook de téléphonie passent avant /api/public/{slug} (même préfixe).
+    app.include_router(complement.public_router)
     app.include_router(missed_calls.public_router)
     app.include_router(billing.public_router)
     app.include_router(billing.onboarding_router)
@@ -88,7 +89,8 @@ def create_app() -> FastAPI:
     app.include_router(sales_demo.router)
     app.include_router(sales_demo.public_router)
     app.include_router(resellers.crm_router)
-    for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, crm, resellers):
+    app.include_router(complement.crm_router)
+    for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, crm, resellers):
         app.include_router(module.router)
     return app
 

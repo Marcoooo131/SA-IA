@@ -54,7 +54,7 @@ export default function MobileHome() {
               : <List>{d.today.map((b) => <BookingItem key={b.id} b={b} tz={tz} />)}</List>}
           </Section>
 
-          <Section title={`Nouvelles demandes${d.counts.new_requests ? ` · ${d.counts.new_requests}` : ""}`}
+          {!me.tenant.complement?.enabled && <Section title={`Nouvelles demandes${d.counts.new_requests ? ` · ${d.counts.new_requests}` : ""}`}
             action={<Link href="/m/demandes" className="text-xs font-medium text-ink-muted underline">Tout voir</Link>}>
             {d.new_cases.length === 0 ? <Empty>Pas de nouvelle demande.</Empty> : (
               <List>
@@ -71,7 +71,7 @@ export default function MobileHome() {
                 ))}
               </List>
             )}
-          </Section>
+          </Section>}
 
           {d.upcoming.length > 0 && (
             <Section title="Prochains jours">

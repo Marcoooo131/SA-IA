@@ -4,7 +4,7 @@ import { PublicReviews } from "@/components/PublicReviews";
 import { RatingBadge } from "@/components/Stars";
 import { Check, Clock, Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
-import { LogoMark } from "@/components/ui";
+import { LogoMark, buttonClass } from "@/components/ui";
 import { brandStyle } from "@/lib/color";
 import { MEETING_LABELS, durationLabel, priceLabel } from "@/lib/format";
 import type { PublicPageData } from "@/lib/public";
@@ -55,7 +55,14 @@ export function PublicPage({ page }: { page: PublicPageData }) {
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
         <section className="rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
-          {page.accepting_bookings
+          {page.external_booking
+            ? <div className="space-y-4 text-center">
+                <h2 className="text-xl font-semibold tracking-tight">Prendre rendez-vous</h2>
+                <p className="text-ink-muted">Choisissez votre prestation et votre créneau sur {page.external_booking.provider}.</p>
+                <a href={page.external_booking.url} target="_blank" rel="noopener" className={buttonClass("primary", "lg")}>Réserver sur {page.external_booking.provider}</a>
+                {p.phone && <p className="text-sm text-ink-muted">Ou appelez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</p>}
+              </div>
+            : page.accepting_bookings
             ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
             : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
         </section>

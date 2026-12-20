@@ -1,5 +1,5 @@
 export type PublicPageData = {
-  slug: string; name: string; vertical: string; timezone: string; accepting_bookings: boolean;
+  slug: string; name: string; vertical: string; timezone: string; accepting_bookings: boolean; external_booking?: { provider: string; url: string } | null;
   sales_demo?: boolean;
   directory?: { listed: boolean; postal_code: string | null; city: string | null; alternatives?: boolean } | null;
   branding: { primary_color?: string; accent_color?: string; logo_url?: string | null; cover_url?: string | null; show_prices?: boolean };

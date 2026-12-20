@@ -11,7 +11,8 @@ export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
   role: "owner" | "admin" | "member";
   staff_role?: string | null;
-  tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean };
+  tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean;
+    complement?: { enabled: boolean; provider: string; booking_url: string | null } };
   subscription: { status: string; trial_ends_at: string | null; plan_name: string } | null;
   access?: { state: string; public_blocked: boolean; days_left: number | null; grace_ends_at: string | null };
   public_url: string;
@@ -35,6 +36,9 @@ const NAV = [
   { href: "/app/envois", label: "Envois", Icon: Send },
   { href: "/app/parametres", label: "Paramètres", Icon: Settings },
 ];
+
+// Complément Planity : la prise de rendez-vous se fait sur Planity, ces rubriques ne servent pas.
+const COMPLEMENT_HIDDEN = ["/app/dossiers", "/app/parcours"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -73,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <p className="truncate text-xs text-ink-subtle">{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</p>
             </div>
             <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
-              {!locked && NAV.map(({ href, label, Icon }) => {
+              {!locked && NAV.filter((n) => !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href))).map(({ href, label, Icon }) => {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}
