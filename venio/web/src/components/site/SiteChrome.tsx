@@ -1,4 +1,4 @@
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
@@ -18,21 +18,23 @@ export const NAV = [
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur supports-[backdrop-filter]:bg-paper/75">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
         <Link href="/" aria-label="Veanio, accueil"><Logo className="text-lg" /></Link>
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 text-sm lg:flex">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="rounded-control px-3 py-2 text-ink-muted transition-colors hover:text-ink">{n.label}</Link>)}
+        <nav aria-label="Navigation principale" className="hidden items-center text-sm xl:flex">
+          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-control px-2.5 py-2 text-ink-muted transition-colors hover:text-ink">{n.label}</Link>)}
         </nav>
-        <div className="hidden items-center gap-2 lg:flex">
-          <Link href="/connexion" className={buttonClass("ghost")}>Se connecter</Link>
-          <Link href="/inscription" className={buttonClass("primary")}>Essai gratuit</Link>
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
+          <Link href="/trouver" className={cx(buttonClass("ghost"), "gap-1.5 whitespace-nowrap")}><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
+          <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
+          <Link href="/inscription" className={cx(buttonClass("primary"), "whitespace-nowrap")}>Essai gratuit</Link>
         </div>
         {/* Menu mobile sans JavaScript : <details> natif, accessible au clavier. */}
-        <details className="group relative lg:hidden">
+        <details className="group relative xl:hidden">
           <summary className={cx(buttonClass("ghost"), "list-none [&::-webkit-details-marker]:hidden")} aria-label="Ouvrir le menu">
             <Menu aria-hidden className="h-5 w-5" />
           </summary>
           <nav aria-label="Navigation mobile" className="absolute right-0 top-12 w-64 rounded-card border border-line bg-surface p-2 shadow-float">
+            <Link href="/trouver" className="mb-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Particulier ? Trouver un pro</Link>
             {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
             <div className="mt-2 grid gap-2 border-t border-line pt-2">
               <Link href="/connexion" className={buttonClass("secondary")}>Se connecter</Link>
