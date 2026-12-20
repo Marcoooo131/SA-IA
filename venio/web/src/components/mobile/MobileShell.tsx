@@ -1,7 +1,7 @@
 "use client";
 // Version simplifiée de l'espace pro, pensée pour le téléphone (et ouverte par l'application Android) :
 // introduction animée, cinq onglets en bas d'écran, uniquement l'essentiel.
-import { CalendarDays, Home, Inbox, Menu, Users } from "lucide-react";
+import { CalendarDays, Gift, Home, Inbox, Menu, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -62,7 +62,10 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
   useEffect(() => { if (locked) router.replace("/app/abonnement"); }, [locked, router]);
 
-  const title = TABS.find((t) => t.href === path)?.label ?? "Veanio";
+  // Complément Planity : pas de demandes Veanio, l'onglet devient Fidélité.
+  const tabs = me?.tenant.complement?.enabled
+    ? TABS.map((t) => (t.href === "/m/demandes" ? { href: "/app/fidelite", label: "Fidélité", Icon: Gift } : t)) : TABS;
+  const title = tabs.find((t) => t.href === path)?.label ?? "Veanio";
 
   return (
     <MeContext.Provider value={me}>
@@ -78,7 +81,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
           </main>
           <nav aria-label="Onglets" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
             <ul className="mx-auto grid max-w-xl grid-cols-5">
-              {TABS.map(({ href, label, Icon }) => {
+              {tabs.map(({ href, label, Icon }) => {
                 const active = href === "/m" ? path === "/m" : path.startsWith(href);
                 return (
                   <li key={href}>

@@ -14,6 +14,7 @@ from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
 from . import account_mail, resellers
+from .complement import complement_of
 from .provisioning import create_tenant
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -287,7 +288,7 @@ async def logout(request: Request, response: Response) -> dict:
 @router.get("/me")
 async def me(auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        tenant = await fetch_one(conn, "SELECT id, slug, name, vertical, timezone, is_demo FROM tenant WHERE id = :t", t=auth.tenant_id)
+        tenant = await fetch_one(conn, "SELECT id, slug, name, vertical, timezone, is_demo, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
         sub = await fetch_one(
             conn,
             "SELECT s.status, s.trial_ends_at, s.current_period_end, s.past_due_since, s.stripe_subscription_id,"
@@ -308,7 +309,8 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
                  "email_verified": bool(verified and verified["email_verified_at"])},
         "role": auth.role,
         "staff_role": staff_role,
-        "tenant": {**tenant, "id": str(tenant["id"])},
+        "tenant": {**{k: v for k, v in tenant.items() if k != "settings"}, "id": str(tenant["id"]),
+                   "complement": complement_of(tenant["settings"])},
         "subscription": {k: v for k, v in sub.items() if k != "stripe_subscription_id"} if sub else None,
         "access": access_state(sub),
         "workspaces": [{**w, "id": str(w["id"])} for w in workspaces],

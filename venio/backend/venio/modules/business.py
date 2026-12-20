@@ -16,6 +16,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
 from . import deposits, notifications
+from .complement import external_rows
 from .booking_core import SlotUnavailable, log_booking_event, reschedule
 from .privacy import audit
 
@@ -49,6 +50,11 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
             conn, bookings_sql + " WHERE b.status = 'confirmed' AND b.starts_at >= :a ORDER BY b.starts_at LIMIT 10",
             a=day_start + timedelta(days=1),
         )
+        # Rendez-vous importés d'un autre outil (complément Planity), mêlés aux rendez-vous Veanio.
+        today_rows = sorted([*_sid(today_rows), *await external_rows(conn, day_start, day_start + timedelta(days=1), confirmed_only=True)],
+                            key=lambda r: r["starts_at"])
+        upcoming = sorted([*_sid(upcoming), *await external_rows(conn, day_start + timedelta(days=1), day_start + timedelta(days=60),
+                                                                  confirmed_only=True)], key=lambda r: r["starts_at"])[:10]
         new_cases = await fetch_all(
             conn,
             "SELECT cf.id, cf.created_at, cf.summary, cf.completeness, c.first_name, c.last_name, s.name AS service_name"
@@ -139,6 +145,10 @@ async def list_bookings(
             a=datetime.combine(start, datetime.min.time(), tz),
             b=datetime.combine(end + timedelta(days=1), datetime.min.time(), tz), st=status,
         )
+        if status in (None, "confirmed", "cancelled"):
+            ext = await external_rows(conn, datetime.combine(start, datetime.min.time(), tz),
+                                      datetime.combine(end + timedelta(days=1), datetime.min.time(), tz))
+            rows = sorted([*_sid(rows), *(r for r in ext if status in (None, r["status"]))], key=lambda r: r["starts_at"])
     return _sid(rows)
 
 

@@ -27,6 +27,7 @@ from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
 from . import deposits, notifications, reviews
+from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
 from ..billing import service as billing_service
@@ -51,7 +52,7 @@ async def _tenant_or_404(conn, slug: str) -> dict[str, Any]:
 
 
 def _ensure_accepting(tenant: dict[str, Any]) -> None:
-    if tenant["status"] != "active":
+    if tenant["status"] != "active" or complement_of(tenant.get("settings"))["enabled"]:
         raise api_error(423, "not_accepting", "Les réservations en ligne sont momentanément indisponibles. Contactez directement l'entreprise.")
 
 
@@ -130,6 +131,7 @@ async def public_page(slug: str) -> dict:
         rating = await reviews.summary(conn)
         await _track(conn, tenant["id"], None, flow[0] if flow else None, "page_view")
         billing_blocked = await billing_service.public_blocked(conn)
+    external = complement_of(tenant.get("settings"))
     return {
         "slug": tenant["slug"], "name": tenant["name"], "vertical": tenant["vertical"],
         # Salon de démonstration des vendeurs : la page peut s'afficher au nom du prospect (?pour=…).
@@ -141,7 +143,10 @@ async def public_page(slug: str) -> dict:
         if tenant.get("directory_listed") and not tenant.get("is_demo") else None,
         # Abonnement suspendu (essai terminé sans offre, impayé après le délai de grâce, résiliation) :
         # la page reste visible avec les coordonnées, mais n'accepte plus de nouvelle réservation.
-        "accepting_bookings": tenant["status"] == "active" and flow is not None and not billing_blocked,
+        "accepting_bookings": tenant["status"] == "active" and flow is not None and not billing_blocked and not external["enabled"],
+        # Complément Planity : la réservation se fait sur l'outil du professionnel.
+        "external_booking": {"provider": external["provider"], "url": external["booking_url"]}
+        if external["enabled"] and external["booking_url"] and not billing_blocked else None,
         # Prix masqués si l'entreprise l'a choisi (Paramètres › Page publique).
         "services": services if (tenant["branding"] or {}).get("show_prices", True) is not False
         else [{**x, "price_label": None, "price_cents": None, "price_display": None} for x in services],

@@ -21,7 +21,8 @@ type Booking = { id: string; session_id: string | null; case_file_id: string | n
   location: unknown; token: string; events: { at: number; actor: string; action: string }[] };
 type Tenant = {
   id: string; slug: string; name: string; vertical: string; timezone: string; holidays_country: string | null;
-  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean };
+  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean;
+    complement?: { enabled: boolean; provider: string; booking_url: string | null } };
   notification_email: string; trial_ends_at: number; owner_id: string;
   resources: { id: string; name: string; is_active: boolean; rules: Rule[] }[];
   services: Service[];
@@ -256,7 +257,8 @@ on("POST", "/auth/logout", (db) => { db.session = null; return { ok: true }; });
 on("GET", "/auth/me", (db) => {
   const { t, u } = auth(db);
   return { user: { id: u.id, email: u.email, full_name: u.full_name }, role: "owner",
-    tenant: { id: t.id, slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone },
+    tenant: { id: t.id, slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone,
+      complement: t.settings.complement ?? { enabled: false, provider: "Planity", booking_url: null } },
     subscription: { status: "trialing", trial_ends_at: isoOf(t.trial_ends_at), plan_name: "Offre unique", plan_code: "unique" },
     workspaces: [{ id: t.id, name: t.name, slug: t.slug, role: "owner" }],
     public_url: `${location.origin}${BASE_PATH}/r/?slug=${encodeURIComponent(t.slug)}` };
@@ -640,6 +642,19 @@ on("POST", "/settings/flow/publish", (db) => {
   return { published_version: draft.version };
 });
 
+// Complément Planity (démo : pas de réception d'emails, l'adresse n'est pas créée).
+const complementOf = (t: Tenant) => ({ ...(t.settings.complement ?? { enabled: false, provider: "Planity", booking_url: null }),
+  inbound_address: null, inbound_ready: false, counts: { upcoming: 0, total: 0 }, recent: [] });
+on("GET", "/complement", (db) => complementOf(auth(db).t));
+on("PUT", "/complement", (db, req) => {
+  const { t } = auth(db);
+  const b = req.body as { enabled: boolean; booking_url?: string | null };
+  let url = (b.booking_url ?? "").trim() || null;
+  if (url && !url.startsWith("http")) url = `https://${url}`;
+  t.settings.complement = { enabled: !!b.enabled, provider: "Planity", booking_url: url };
+  return complementOf(t);
+});
+
 // Page publique et parcours
 on("GET", "/public/:slug", (db, _req, [slug]) => {
   const t = publicTenant(db, slug);
@@ -648,7 +663,9 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
     directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null, alternatives: !!t.settings.show_alternatives } : null,
     rating: demoRating(), cancel_notice_min: t.settings.cancel_notice_min,
-    accepting_bookings: true, services: t.services.filter((s) => s.is_active).map(svcPublic)
+    accepting_bookings: !t.settings.complement?.enabled,
+    external_booking: t.settings.complement?.enabled && t.settings.complement.booking_url ? { provider: "Planity", url: t.settings.complement.booking_url } : null,
+    services: t.services.filter((s) => s.is_active).map(svcPublic)
       .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });
 on("POST", "/public/:slug/sessions", (db, req, [slug]) => {

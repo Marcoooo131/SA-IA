@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = True
     brevo_api_key: str = ""
+    # Réception des emails de réservation transférés (complément Planity) : sous-domaine délégué à Brevo
+    # (enregistrements MX) et clé secrète ajoutée à l'adresse du webhook de réception.
+    inbound_domain: str = ""
+    inbound_secret: str = ""
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
     # Cartes de fidélité Wallet (facultatives) : Google Wallet (émetteur + compte de service) et Apple Wallet (Pass Type ID).
