@@ -1,4 +1,5 @@
 // Pages comparatives (référencement). Uniquement des faits publics et vérifiables sur les autres solutions,
+import { PRICE } from "@/lib/pricing";
 // datés, sans dénigrement ; à relire à chaque changement de leurs offres.
 export type Comparatif = {
   slug: string;
@@ -26,7 +27,7 @@ export const COMPARATIFS: Comparatif[] = [
     intro: "Planity est une plateforme de réservation reconnue dans la beauté et le bien-être. Veanio s'adresse aux indépendants qui veulent leur propre page de réservation, un prix connu d'avance et la récupération des appels manqués, y compris hors beauté.",
     checkedOn: "décembre 2026",
     rows: [
-      { label: "Prix", veanio: "39 € par mois (TVA non applicable), affiché publiquement", other: "Sur devis, communiqué par un conseiller" },
+      { label: "Prix", veanio: `${PRICE.month}, affiché publiquement`, other: "Sur devis, communiqué par un conseiller" },
       { label: "Commission sur les rendez-vous", veanio: "Aucune", other: "Aucune annoncée" },
       { label: "Engagement", veanio: "Sans engagement", other: "Selon l'offre souscrite" },
       { label: "Essai gratuit", veanio: "14 jours, sans carte bancaire", other: "Selon conditions commerciales" },
@@ -63,7 +64,7 @@ export const COMPARATIFS: Comparatif[] = [
     checkedOn: "décembre 2026",
     rows: [
       { label: "Conçu pour", veanio: "Les rendez-vous clients des indépendants et TPE", other: "La planification de réunions" },
-      { label: "Prix", veanio: "39 € par mois et par entreprise (TVA non applicable)", other: "Formule gratuite, puis abonnement facturé par utilisateur" },
+      { label: "Prix", veanio: PRICE.monthPerCompany, other: "Formule gratuite, puis abonnement facturé par utilisateur" },
       { label: "Prestations avec prix et durée", veanio: "Oui, présentées sur votre page", other: "Types de réunion avec durée" },
       { label: "SMS automatique après un appel manqué", veanio: "Inclus", other: "Non proposé à notre connaissance" },
       { label: "Rappel SMS la veille", veanio: "Inclus (100 SMS par mois)", other: "Selon la formule" },

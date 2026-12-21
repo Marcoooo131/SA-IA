@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui/actions";
 import { METIERS, type Metier } from "@/content/metiers";
 import { SITE } from "@/lib/site";
 import { cx } from "@/components/ui/cx";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 const LABELS: Record<string, string> = {
   "logiciel-rendez-vous-coiffeur": "Logiciel de rendez-vous pour coiffeur",
@@ -64,7 +65,7 @@ export function MetierLanding({ m }: { m: Metier }) {
             <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours</Link>
             <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
           </div>
-          <p className="mt-3 text-sm text-ink-subtle">39 € par mois ensuite (TVA non applicable), sans engagement. Sans carte bancaire pour l&apos;essai.</p>
+          <p className="mt-3 text-sm text-ink-subtle">{PRICE.month} ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
         </div>
         <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
           <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} />

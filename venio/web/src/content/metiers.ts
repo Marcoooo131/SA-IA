@@ -1,4 +1,5 @@
 // Pages d'atterrissage par métier (référencement) : une page = une recherche cible.
+import { PRICE } from "@/lib/pricing";
 // Uniquement des fonctions réellement disponibles dans Veanio ; aucun avis ni chiffre inventé.
 export type Metier = {
   slug: string;
@@ -15,7 +16,7 @@ export type Metier = {
 };
 
 const COMMON_FAQ = [
-  { q: "Combien coûte Veanio ?", a: "Une seule offre à 39 € par mois et par entreprise (TVA non applicable), sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire." },
+  { q: "Combien coûte Veanio ?", a: `Une seule offre à ${PRICE.monthPerCompany}, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire.` },
   { q: "Faut-il installer une application ?", a: "Non. Votre espace s'utilise depuis le navigateur de votre téléphone ou de votre ordinateur, et peut être ajouté à l'écran d'accueil comme une application. Vos clients réservent depuis un simple lien, sans compte à créer." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
@@ -394,7 +395,7 @@ export const METIERS: Metier[] = [
       { title: "Rappels et moins d'absences", text: "Confirmation immédiate, rappel par SMS la veille et acompte en ligne si vous le souhaitez." },
       { title: "Avis vérifiés", text: "Après chaque rendez-vous, le client est invité à vous noter : votre note s'affiche sur votre page." },
       { title: "Fiches clients", text: "Historique, notes privées, clients fidèles et liste d'attente qui se remplit toute seule." },
-      { title: "Un prix simple", text: "39 € par mois (TVA non applicable), sans engagement, sans commission sur les rendez-vous ni sur les acomptes." },
+      { title: "Un prix simple", text: `${PRICE.month}, sans engagement, sans commission sur les rendez-vous ni sur les acomptes.` },
     ],
     steps: ["Créez votre espace en choisissant votre métier : prestations et questions sont préparées.", "Réglez vos horaires, vos prix et votre page.", "Partagez votre lien : fiche Google, réseaux sociaux, SMS."],
     faq: [
