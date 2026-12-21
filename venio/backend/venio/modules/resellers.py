@@ -89,9 +89,12 @@ def new_client_message(seller_name: str, company: str, trial_days: int) -> tuple
 @public_router.get("/api/public/code-vendeur/{code}", dependencies=[Depends(limit("reseller_code", 30, 600))])
 async def check_code(code: str) -> dict:
     """Vérifie un code vendeur à l'inscription (affiche le prénom du vendeur pour rassurer le client)."""
+    from .referrals import find_referrer
     async with tx() as conn:
         r = await find_active(conn, code)
-    return {"valid": bool(r), "seller": (r["full_name"].split()[0] if r else None)}
+        sponsor = None if r else await find_referrer(conn, code)
+    return {"valid": bool(r or sponsor), "seller": (r["full_name"].split()[0] if r else None),
+            "sponsor": sponsor["name"] if sponsor else None}
 
 
 # ----------------------------------------------------------------------------- commissions

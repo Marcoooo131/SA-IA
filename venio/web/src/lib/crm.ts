@@ -120,7 +120,7 @@ export const VERTICALS: Record<string, string> = {
 };
 
 export const AUDIT_ACTIONS: Record<string, string> = {
-  crm_update: "Fiche modifiée", note_add: "Note ajoutée", note_delete: "Note supprimée", sms_credits_grant: "Crédits SMS offerts",
+  crm_update: "Fiche modifiée", note_add: "Note ajoutée", note_delete: "Note supprimée", sms_credits_grant: "Crédits SMS offerts", free_months: "Mois offerts", discount: "Remise appliquée",
   cancellation_record: "Résiliation enregistrée", reactivate: "Compte réactivé", status_suspended: "Espace suspendu",
   status_active: "Espace réactivé", member_role: "Rôle d'un membre modifié", member_remove: "Membre retiré",
   member_revoke_sessions: "Sessions fermées", staff_add: "Accès back-office donné", staff_update: "Accès back-office modifié",

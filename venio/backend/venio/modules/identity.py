@@ -13,7 +13,7 @@ from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
-from . import account_mail, resellers
+from . import account_mail, referrals, resellers
 from .complement import complement_of
 from .provisioning import create_tenant
 
@@ -117,11 +117,14 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
     if not body.accept_terms:
         raise api_error(422, "terms_required", "Vous devez accepter les conditions générales pour créer votre espace.")
     async with tx() as conn:
-        seller = None
+        seller = sponsor = None
         if resellers.normalize_code(body.reseller_code):
+            # Un seul champ « code vendeur ou de parrainage » : vendeur d'abord, puis entreprise marraine.
             seller = await resellers.find_active(conn, body.reseller_code)
             if not seller:
-                raise api_error(422, "reseller_code_invalid", "Code vendeur inconnu : vérifiez-le ou laissez le champ vide.")
+                sponsor = await referrals.find_referrer(conn, body.reseller_code)
+            if not seller and not sponsor:
+                raise api_error(422, "reseller_code_invalid", "Code inconnu : vérifiez-le ou laissez le champ vide.")
         if await fetch_one(conn, "SELECT 1 FROM app_user WHERE email = :e", e=body.email):
             raise api_error(409, "email_taken", "Un compte existe déjà avec cet email.")
         user = await fetch_one(
@@ -137,6 +140,8 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
         token = await _new_account_token(conn, user["id"], "email_verify", VERIFY_TTL)
         if seller:
             await resellers.attribute(conn, tenant_id, seller["id"])
+        if sponsor:
+            await referrals.attach(conn, tenant_id, body.company_name.strip(), sponsor)
     await _open_session(response, user["id"], tenant_id)
     s, name = get_settings(), body.full_name.strip()
     page_link = f"{s.public_base_url}/r/{slug}"

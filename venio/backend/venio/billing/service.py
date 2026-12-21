@@ -197,6 +197,8 @@ async def process_event(event: dict[str, Any]) -> str:
                 await record_payment(tenant, "subscription", obj.get("amount_paid"), obj["id"], paid)
                 from ..modules.resellers import on_invoice_paid
                 await on_invoice_paid(tenant, obj)
+                from ..modules.referrals import on_invoice_paid as referral_paid
+                await referral_paid(tenant, obj)
     except Exception as exc:  # noqa: BLE001 — journalisé ; Stripe renverra l'événement (réponse 500)
         async with tx() as conn:
             await execute(conn, "UPDATE stripe_event SET error = :e WHERE id = :i", e=str(exc)[:500], i=event["id"])

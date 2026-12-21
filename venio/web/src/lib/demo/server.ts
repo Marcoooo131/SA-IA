@@ -612,6 +612,10 @@ function teamView(t: Tenant) {
   };
 }
 on("GET", "/team", (db) => teamView(auth(db).t));
+on("GET", "/referral", (db) => {
+  const code = auth(db).t.name.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) + "7K2";
+  return { code, link: `https://veanio.fr/inscription?parrain=${code}`, months_earned: 0, referrals: [], gifts: [] };
+});
 on("POST", "/team", (db, req) => {
   const { t } = auth(db);
   const b = req.body as { name: string; job_title?: string | null; email?: string | null };

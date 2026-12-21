@@ -124,15 +124,24 @@ async def checkout(body: CheckoutIn, auth: Auth = Depends(admin)) -> dict:
         if not price:
             raise api_error(503, "billing_not_configured", "Cette offre n'est pas encore disponible au paiement en ligne.")
         customer = await _ensure_customer(conn, auth, sub)
+        from .referrals import pending_discount
+        discount = await pending_discount(conn)
     now = datetime.now(timezone.utc)
     sub_data: dict[str, Any] = {"metadata": {"tenant_id": str(auth.tenant_id)}}
     # L'essai en cours est conservé : la carte est enregistrée maintenant, le premier prélèvement a lieu à la fin de l'essai.
     if sub["status"] == "trialing" and sub["trial_ends_at"] and (sub["trial_ends_at"] - now).total_seconds() > 48 * 3600:
         sub_data["trial_end"] = int(sub["trial_ends_at"].timestamp())
+    # Remise accordée par le back-office avant l'abonnement : appliquée ici (Stripe interdit alors les codes promo).
+    promo: dict[str, Any] = {"allow_promotion_codes": True}
+    if discount:
+        from .referrals import coupon_for
+        promo = {"discounts": [{"coupon": await coupon_for(discount["percent"], discount["duration"], discount["months"])}]}
+        async with tx(tenant_id=auth.tenant_id) as conn:
+            await execute(conn, "UPDATE billing_gift SET status = 'applied' WHERE id = :i", i=discount["id"])
     session = await _stripe("POST", "/checkout/sessions", {
         "mode": "subscription", "customer": customer, "client_reference_id": str(auth.tenant_id),
         "line_items": [{"price": price, "quantity": 1}], "subscription_data": sub_data,
-        "allow_promotion_codes": True, "billing_address_collection": "required",
+        **promo, "billing_address_collection": "required",
         "tax_id_collection": {"enabled": True}, "customer_update": {"name": "auto", "address": "auto"},
         "locale": "fr",
         "success_url": _app_url("/app/abonnement?retour=succes"),

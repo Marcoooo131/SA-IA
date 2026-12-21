@@ -59,7 +59,7 @@ async def test_code_at_signup_and_access_rules(client_factory, database):
     seller, info = await _seller(client_factory, database, staff)
     anon = client_factory()
     ok = (await anon.get(f"/api/public/code-vendeur/{info['code'].lower()}")).json()
-    assert ok == {"valid": True, "seller": "Kader"}
+    assert ok == {"valid": True, "seller": "Kader", "sponsor": None}
     assert (await anon.get("/api/public/code-vendeur/NIMPORTE")).json()["valid"] is False
 
     r = await _signup_with(client_factory(), "FAUX1234")
