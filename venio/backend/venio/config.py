@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_contact: str = "veniopro.contact@gmail.com"
+    # Notifications de l'application native : clé de compte de service Firebase (JSON ou base64).
+    # À défaut, le compte de service Google Wallet est utilisé s'il appartient au même projet Firebase.
+    fcm_service_account: str = ""
     stripe_webhook_secret: str = ""
     stripe_connect_webhook_secret: str = ""   # point de réception « comptes connectés » (acomptes)
     stripe_live_enabled: bool = False

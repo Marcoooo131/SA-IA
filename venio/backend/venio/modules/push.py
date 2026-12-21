@@ -1,12 +1,16 @@
-"""Notifications sur le téléphone du professionnel (Web Push) : « Nouveau rendez-vous » dès qu'un client réserve.
-Fonctionne dans l'application Android et dans Chrome (ordinateur ou mobile) une fois les notifications autorisées."""
+"""Notifications sur le téléphone du professionnel : « Nouveau rendez-vous » dès qu'un client réserve.
+- Web Push : Chrome (ordinateur ou mobile) une fois les notifications autorisées.
+- Application Android native : Firebase Cloud Messaging (jeton envoyé par l'application à la connexion)."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
+import time
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import DBAPIError
@@ -58,8 +62,96 @@ async def unsubscribe(body: UnsubIn, auth: Auth = Depends(member)) -> dict:
     return {"ok": True}
 
 
+class DeviceIn(BaseModel):
+    token: str = Field(min_length=20, max_length=4096)
+    platform: str = Field(default="android", pattern="^(android|ios)$")
+
+
+@router.post("/device")
+async def register_device(body: DeviceIn, auth: Auth = Depends(member)) -> dict:
+    """L'application native enregistre le jeton du téléphone (remplace un enregistrement précédent du même jeton)."""
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await execute(conn, "DELETE FROM device_token WHERE token = :k", k=body.token)
+        await execute(conn, "INSERT INTO device_token (tenant_id, user_id, token, platform) VALUES (:t, :u, :k, :p)",
+                      t=auth.tenant_id, u=auth.user_id, k=body.token, p=body.platform)
+    return {"ok": True, "configured": fcm_configured()}
+
+
+@router.post("/device/remove")
+async def remove_device(body: DeviceIn, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await execute(conn, "DELETE FROM device_token WHERE token = :k", k=body.token)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- Firebase Cloud Messaging
+
+def _fcm_account() -> dict | None:
+    s = get_settings()
+    raw = (s.fcm_service_account or s.google_wallet_service_account or "").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw if raw.startswith("{") else base64.b64decode(raw).decode())
+    except Exception:  # noqa: BLE001
+        log.warning("clé de compte de service Firebase illisible")
+        return None
+
+
+def fcm_configured() -> bool:
+    return _fcm_account() is not None
+
+
+_fcm_cache: dict = {"token": None, "exp": 0.0}
+
+
+async def _fcm_access_token(sa: dict) -> str:
+    if _fcm_cache["token"] and _fcm_cache["exp"] > time.time() + 60:
+        return _fcm_cache["token"]
+    import jwt
+    now = int(time.time())
+    assertion = jwt.encode({"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging",
+                            "aud": "https://oauth2.googleapis.com/token", "iat": now, "exp": now + 3600}, sa["private_key"], algorithm="RS256")
+    async with httpx.AsyncClient(timeout=15) as client:
+        r = await client.post("https://oauth2.googleapis.com/token",
+                              data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion})
+    r.raise_for_status()
+    _fcm_cache.update(token=r.json()["access_token"], exp=now + 3500)
+    return _fcm_cache["token"]
+
+
+async def send_devices(conn, title: str, body: str, url: str = "agenda") -> int:
+    """Envoie la notification à tous les téléphones connectés de l'entreprise courante (contexte de la transaction)."""
+    sa = _fcm_account()
+    if not sa:
+        return 0
+    try:
+        async with conn.begin_nested():
+            devices = await fetch_all(conn, "SELECT id, token FROM device_token")
+    except DBAPIError:
+        return 0   # migration pas encore passée
+    if not devices:
+        return 0
+    token = await _fcm_access_token(sa)
+    sent = 0
+    async with httpx.AsyncClient(timeout=15) as client:
+        for d in devices:
+            r = await client.post(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send",
+                                  headers={"Authorization": f"Bearer {token}"},
+                                  json={"message": {"token": d["token"], "notification": {"title": title, "body": body},
+                                                    "data": {"url": url},
+                                                    "android": {"priority": "high", "notification": {"channel_id": "rendez-vous"}}}})
+            if r.status_code == 200:
+                sent += 1
+            elif r.status_code in (404, 400) and ("UNREGISTERED" in r.text or "INVALID_ARGUMENT" in r.text or r.status_code == 404):
+                await execute(conn, "DELETE FROM device_token WHERE id = :i", i=d["id"])
+            else:
+                log.warning("notification appli refusée (%s) : %s", r.status_code, r.text[:200])
+    return sent
+
+
 async def queue_push(conn, tenant_id: UUID, booking_id: UUID, tz: str, first_name: str | None) -> None:
-    if not get_settings().vapid_private_key:
+    if not get_settings().vapid_private_key and not fcm_configured():
         return
     await execute(conn, "INSERT INTO job (tenant_id, kind, ref_id) VALUES (:t, 'push_new_booking', :b)", t=tenant_id, b=booking_id)
 
@@ -88,10 +180,11 @@ async def send_booking(conn, booking_id: UUID) -> int:
             subs = await fetch_all(conn, "SELECT id, endpoint, p256dh, auth FROM push_subscription")
     except DBAPIError:
         return 0
-    payload = json.dumps(ensure_ascii=False, obj={"title": "Nouveau rendez-vous",
-                          "body": f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])}",
-                          "url": "/app/agenda"})
-    sent = 0
+    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])}"
+    payload = json.dumps(ensure_ascii=False, obj={"title": "Nouveau rendez-vous", "body": text, "url": "/app/agenda"})
+    sent = await send_devices(conn, "Nouveau rendez-vous", text)
+    if not get_settings().vapid_private_key:
+        return sent
     for sub in subs:
         code = await asyncio.to_thread(_send, sub, payload)
         if code in (404, 410):   # abonnement expiré (application désinstallée, permission retirée)

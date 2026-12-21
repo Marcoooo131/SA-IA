@@ -32,6 +32,12 @@ jobs:
           echo "VERSION_NAME=2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Vérification du code
         run: npx tsc --noEmit
+      - name: Fichier Firebase (notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f google-services.json ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; fi
+          if [ -f google-services.json ]; then echo "Notifications activées"; else echo "::warning::google-services.json absent : application sans notifications."; fi
       - name: Projet Android natif
         run: npx expo prebuild --platform android --no-install
       - name: Construction

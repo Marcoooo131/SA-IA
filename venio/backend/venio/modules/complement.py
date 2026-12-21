@@ -195,9 +195,15 @@ async def process_email(tenant_id, item: dict, now: datetime | None = None) -> s
             " service_name, contact_id) VALUES (:t, 'planity', :r, :s, :f, :l, :p, :e, :sv, :c)"
             " ON CONFLICT (tenant_id, external_ref) DO UPDATE SET status = 'confirmed', updated_at = now(),"
             " phone = coalesce(EXCLUDED.phone, external_booking.phone), service_name = coalesce(EXCLUDED.service_name, external_booking.service_name)"
-            " RETURNING id",
+            " RETURNING id, (xmax = 0) AS inserted",
             t=tenant_id, r=ref, s=p.starts_at, f=p.first_name, l=p.last_name, p=phone, e=p.email, sv=p.service, c=contact_id,
         )
+        if row["inserted"]:
+            from .push import send_devices
+            try:
+                await send_devices(conn, "Nouveau rendez-vous Planity", label + (f" · {p.service}" if p.service else ""))
+            except Exception:  # noqa: BLE001 — la notification ne doit pas empêcher l'import
+                log.exception("notification Planity non envoyée")
         return await journal("imported", f"Rendez-vous ajouté : {label}" + (f" · {p.service}" if p.service else "") + ".", row["id"])
 
 
