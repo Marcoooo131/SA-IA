@@ -24,6 +24,7 @@ export default function MobileMenu() {
         <p className="truncate text-xs text-ink-muted">{me.user.email}</p>
       </div>
 
+      {me.role !== "employee" && <>
       <Section title="Mon activité">
         <List>
           <LinkItem href={withBase(publicPagePath(me.tenant.slug))} external icon={<ExternalLink className={ic} />} title="Ma page de réservation" text={me.public_url} />
@@ -43,6 +44,7 @@ export default function MobileMenu() {
           <LinkItem href="/app" icon={<Monitor className={ic} />} title="Version complète" text="Toutes les fonctions de Veanio" />
         </List>
       </Section>
+      </>}
 
       <button type="button" onClick={logout}
         className="flex w-full items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 py-3 text-sm font-medium text-danger active:bg-sunken">

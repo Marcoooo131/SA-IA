@@ -10,7 +10,10 @@ from .errors import api_error
 from .security import token_hash
 
 COOKIE = "venio_session"
-ROLE_LEVEL = {"member": 1, "admin": 2, "owner": 3}
+ROLE_LEVEL = {"employee": 0, "member": 1, "admin": 2, "owner": 3}
+
+# Salariés (accès réduit) : uniquement leur compte, leur agenda et les notifications.
+EMPLOYEE_PATHS = ("/api/auth/", "/api/dashboard", "/api/bookings", "/api/push/")
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,8 @@ async def current_auth(request: Request) -> Auth:
         raise api_error(403, "forbidden", "Vous n'avez plus accès à cet espace.")
     if member["status"] == "suspended":
         raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Veanio.")
+    if member["role"] == "employee" and not request.url.path.startswith(EMPLOYEE_PATHS):
+        raise api_error(403, "employee_forbidden", "Cette rubrique est réservée au responsable de l'entreprise.")
     if blocked:
         raise api_error(402, "subscription_required",
                         "Votre abonnement n'est pas actif : choisissez une offre dans Abonnement pour accéder à votre espace.")

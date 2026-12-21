@@ -9,7 +9,7 @@ import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
 export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
-  role: "owner" | "admin" | "member";
+  role: "owner" | "admin" | "member" | "employee";
   staff_role?: string | null;
   tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean;
     complement?: { enabled: boolean; provider: string; booking_url: string | null } };
@@ -54,9 +54,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Sans abonnement payé, seul l'onglet Abonnement est ouvert (la démo n'est jamais bloquée).
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
   const onBilling = path.startsWith("/app/abonnement");
-  useEffect(() => { if (locked && !onBilling) router.replace("/app/abonnement"); }, [locked, onBilling, router]);
+  // Salarié : accès réduit à son agenda.
+  const employee = me?.role === "employee";
+  const onAgenda = path.startsWith("/app/agenda");
+  useEffect(() => { if (locked && !onBilling && !employee) router.replace("/app/abonnement"); }, [locked, onBilling, employee, router]);
+  useEffect(() => { if (employee && !onAgenda) router.replace("/app/agenda"); }, [employee, onAgenda, router]);
 
-  if (!me || (locked && !onBilling)) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement de votre espace…" /></div>;
+  if (me && employee && locked) return <div className="flex min-h-dvh items-center justify-center p-6 text-center text-ink-muted">L&apos;abonnement de {me.tenant.name} n&apos;est pas actif pour le moment. Contactez votre responsable.</div>;
+  if (!me || (locked && !onBilling && !employee) || (employee && !onAgenda)) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement de votre espace…" /></div>;
   const trialDays = me.subscription?.status === "trialing" && me.subscription.trial_ends_at
     ? Math.max(0, Math.ceil((new Date(me.subscription.trial_ends_at).getTime() - Date.now()) / 86400000)) : null;
   // La déconnexion aboutit toujours, même si le réseau ou la session posent problème.
@@ -74,10 +79,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="px-4 pt-4 pb-3"><Link href="/app" aria-label="Veanio, tableau de bord"><Logo /></Link></div>
             <div className="mx-3 mb-3 rounded-control border border-line px-2.5 py-2">
               <p className="truncate text-sm font-medium text-ink">{me.tenant.name}</p>
-              <p className="truncate text-xs text-ink-subtle">{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</p>
+              <p className="truncate text-xs text-ink-subtle">{employee ? `Accès salarié · ${me.user.full_name}` : <>{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</>}</p>
             </div>
             <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
-              {!locked && NAV.filter((n) => !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href))).map(({ href, label, Icon }) => {
+              {!locked && NAV.filter((n) => (employee ? n.href === "/app/agenda" : !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href)))).map(({ href, label, Icon }) => {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}
@@ -89,9 +94,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
             <div className="mt-auto flex flex-wrap gap-0.5 border-t border-line px-3 py-2 md:block md:space-y-0.5 md:p-3">
-              <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
-                <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement
-              </Link>
+              {!employee && (
+                <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
+                  <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement
+                </Link>
+              )}
               <Link href="/m" className={linkClass}>
                 <Smartphone aria-hidden className="h-4 w-4" strokeWidth={1.75} />Version simplifiée
               </Link>
@@ -125,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 px-4 py-6 md:px-10 md:py-8">
             <div className="mx-auto max-w-6xl">
               <EmailBanner me={me} />
-              <AccessBanner me={me} />
+              {!employee && <AccessBanner me={me} />}
               {children}
             </div>
           </main>

@@ -59,11 +59,12 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   };
 
   // Sans abonnement payé, on renvoie vers l'écran Abonnement de la version complète.
-  const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
+  const locked = !!me?.access?.public_blocked && !me.tenant.is_demo && me.role !== "employee";
   useEffect(() => { if (locked) router.replace("/app/abonnement"); }, [locked, router]);
 
   // Complément Planity : pas de demandes Veanio, l'onglet devient Fidélité.
-  const tabs = me?.tenant.complement?.enabled
+  const tabs = me?.role === "employee" ? TABS.filter((t) => ["/m", "/m/agenda", "/m/menu"].includes(t.href))
+    : me?.tenant.complement?.enabled
     ? TABS.map((t) => (t.href === "/m/demandes" ? { href: "/app/fidelite", label: "Fidélité", Icon: Gift } : t)) : TABS;
   const title = tabs.find((t) => t.href === path)?.label ?? "Veanio";
 

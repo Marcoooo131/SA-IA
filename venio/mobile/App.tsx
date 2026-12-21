@@ -84,11 +84,12 @@ function Root() {
   };
 
   const complement = !!(me && me.tenant.complement?.enabled);
+  const employee = !!(me && me.role === "employee");
   const tabs: [Tab, string, LucideIcon][] = [
     ["accueil", "Accueil", House], ["agenda", "Agenda", CalendarDays],
     complement ? ["fidelite", "Fidélité", Gift] : ["demandes", "Demandes", Inbox],
     ["clients", "Clients", Users], ["menu", "Menu", MenuIcon],
-  ];
+  ].filter(([k]) => !employee || ["accueil", "agenda", "menu"].includes(k as string)) as [Tab, string, LucideIcon][];
   const title = overlay?.kind === "scan" ? "Scanner une carte" : overlay ? "Veanio" : tabs.find((t) => t[0] === tab)?.[1] ?? "Veanio";
 
   let body: React.ReactNode;

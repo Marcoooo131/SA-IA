@@ -15,7 +15,12 @@ export function BookingItem({ b, tz, withDate }: { b: Booking; tz: string; withD
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[s.title, b.status === "cancelled" && { textDecorationLine: "line-through", color: C.subtle }]} numberOfLines={1}>{name}</Text>
-        <Text style={s.sub} numberOfLines={1}>{b.service_name}{STATUS[b.status] ? ` · ${STATUS[b.status]}` : ""}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+          {!!b.resource_color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: b.resource_color }} />}
+          <Text style={[s.sub, { marginTop: 0, flex: 1 }]} numberOfLines={1}>
+            {b.service_name}{b.resource_name ? ` · ${b.resource_name}` : ""}{STATUS[b.status] ? ` · ${STATUS[b.status]}` : ""}
+          </Text>
+        </View>
       </View>
       <ContactButtons phone={b.phone} />
     </View>

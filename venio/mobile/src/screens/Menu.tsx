@@ -41,8 +41,14 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
         <Text style={s.title}>{me.tenant.name}</Text>
         <Text style={s.sub}>{me.user.email}</Text>
       </Card>
-      <Section title="Mon activité">{list(activity)}</Section>
-      <Section title="Réglages">{list(settings)}</Section>
+      {me.role === "employee" ? (
+        <Section title="Mon accès">{list([{ Icon: Monitor, title: "Mon agenda sur le site", text: "Version complète", path: "/app/agenda" }])}</Section>
+      ) : (
+        <>
+          <Section title="Mon activité">{list(activity)}</Section>
+          <Section title="Réglages">{list(settings)}</Section>
+        </>
+      )}
       <Button title="Se déconnecter" variant="danger" onPress={logout} />
     </ScrollView>
   );
