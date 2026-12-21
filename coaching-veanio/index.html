@@ -33,6 +33,18 @@
   .reunion .heure { color:var(--gris); font-size:.88rem; margin:2px 0 8px; }
   .reunion .odj { font-size:.9rem; }
   .passe { opacity:.45; }
+  form { background:#fff; border-radius:14px; padding:14px; margin-bottom:18px; }
+  label { display:block; font-size:.85rem; font-weight:600; margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid #d5d8e2; border-radius:9px; font:inherit; font-size:.95rem; background:#fff; }
+  .deux { display:flex; gap:8px; } .deux > div { flex:1; }
+  .envoyer { margin-top:14px; width:100%; border:0; background:var(--bleu); color:#fff; padding:12px; border-radius:10px; font-weight:700; font-size:1rem; cursor:pointer; }
+  h2 { font-size:1.02rem; margin:6px 2px 10px; }
+  .prop { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  .prop .qui { font-weight:600; font-size:.95rem; }
+  .prop .quand { color:var(--gris); font-size:.86rem; margin-top:2px; }
+  .statut { font-size:.8rem; font-weight:700; padding:5px 9px; border-radius:20px; white-space:nowrap; }
+  .attente { background:#fff2d6; color:#8a5a00; } .accepte { background:#dcf3e5; color:#17703d; } .refuse { background:#fde2e2; color:#a12a2a; }
+  .vide { color:var(--gris); font-size:.9rem; text-align:center; padding:14px; }
 </style>
 </head>
 <body>
@@ -42,6 +54,7 @@
 </header>
 <nav>
   <button class="actif" data-onglet="creneaux">Créneaux</button>
+  <button data-onglet="proposer">Proposer</button>
   <button data-onglet="parcours">Parcours</button>
   <button data-onglet="reunions">Réunions</button>
 </nav>
@@ -49,6 +62,27 @@
   <section id="creneaux" class="actif">
     <p class="aide">Touchez un créneau pour le réserver : un e-mail de réservation s'ouvre, il suffit d'ajouter votre nom et de l'envoyer.</p>
     <div id="liste-creneaux"></div>
+  </section>
+  <section id="proposer">
+    <p class="aide">Aucun créneau ne vous convient ? Proposez le vôtre. Il sera accepté ou refusé, et son statut s'affichera ci-dessous.</p>
+    <form id="form-prop">
+      <label for="p-nom">Votre nom</label>
+      <input id="p-nom" required autocomplete="name">
+      <div class="deux">
+        <div><label for="p-date">Date</label><input id="p-date" type="date" required></div>
+        <div><label for="p-heure">Heure de début</label><input id="p-heure" type="time" value="09:00" required></div>
+      </div>
+      <div class="deux">
+        <div><label for="p-duree">Durée</label>
+          <select id="p-duree"><option>1 h</option><option>2 h</option><option selected>3 h</option><option>4 h</option></select></div>
+        <div><label for="p-seance">Séance</label><select id="p-seance"></select></div>
+      </div>
+      <label for="p-msg">Message (facultatif)</label>
+      <textarea id="p-msg" rows="2"></textarea>
+      <button class="envoyer" type="submit">Envoyer ma proposition</button>
+    </form>
+    <h2>Propositions</h2>
+    <div id="liste-props"></div>
   </section>
   <section id="parcours">
     <p class="aide">20 séances de 3 h. En prenant matin et après-midi, la formation se fait en 10 samedis.</p>
@@ -65,6 +99,10 @@
 
   // Créneaux déjà pris : ajouter ici "AAAA-MM-JJ matin" ou "AAAA-MM-JJ apres-midi"
   const PRIS = [];
+
+  // Propositions reçues : statut "attente", "accepte" ou "refuse"
+  // Exemple : { nom:"Julie", date:"2027-01-12", heure:"18:00", duree:"3 h", seance:"S3", statut:"accepte" }
+  const PROPOSITIONS = [];
 
   const SAMEDIS = ["2026-12-26","2027-01-02","2027-01-09","2027-01-16","2027-01-23","2027-01-30",
     "2027-02-06","2027-02-13","2027-02-20","2027-02-27","2027-03-06","2027-03-13","2027-03-20","2027-03-27"];
@@ -128,6 +166,33 @@
   document.getElementById("liste-reunions").innerHTML = REUNIONS.map(r =>
     `<div class="reunion${versDate(r[0]) < aujourdhui ? " passe" : ""}"><h3>${joli(r[0])}</h3><div class="heure">17 h 30 – 18 h 30 · ${r[1]}</div><div class="odj">${r[2]}</div></div>`
   ).join("");
+
+  document.getElementById("p-seance").innerHTML =
+    PARCOURS.map((p, i) => `<option>S${i + 1} – ${p[0]}</option>`).join("") + "<option>Rattrapage</option>";
+  const dateMin = new Date(); dateMin.setDate(dateMin.getDate() + 1);
+  document.getElementById("p-date").min = dateMin.toISOString().slice(0, 10);
+  document.getElementById("p-date").max = "2027-03-31";
+
+  const LIBELLES = { attente:"En attente", accepte:"Accepté", refuse:"Refusé" };
+  const echapper = t => String(t).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+  document.getElementById("liste-props").innerHTML = PROPOSITIONS.length
+    ? PROPOSITIONS.slice().sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)).map(p => {
+        const st = LIBELLES[p.statut] ? p.statut : "attente";
+        return `<div class="prop"><div><div class="qui">${echapper(p.nom)} · ${echapper(p.seance || "")}</div>
+          <div class="quand">${joli(p.date)} · ${echapper(p.heure.replace(":", " h "))} · ${echapper(p.duree || "3 h")}</div></div>
+          <span class="statut ${st}">${LIBELLES[st]}</span></div>`;
+      }).join("")
+    : `<div class="vide">Aucune proposition pour l'instant.</div>`;
+
+  document.getElementById("form-prop").addEventListener("submit", e => {
+    e.preventDefault();
+    const v = id => document.getElementById(id).value.trim();
+    const quand = `${joli(v("p-date"))} à ${v("p-heure").replace(":", " h ")} (${v("p-duree")})`;
+    const sujet = `Proposition de créneau coaching – ${v("p-nom")} – ${quand}`;
+    const corps = `Bonjour,\n\nJe propose un créneau de coaching :\n\nNom : ${v("p-nom")}\nQuand : ${quand}\nSéance : ${v("p-seance")}\n` +
+      (v("p-msg") ? `Message : ${v("p-msg")}\n` : "") + `\nMerci de me dire si c'est accepté.`;
+    location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
+  });
 
   document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("nav button, section").forEach(e => e.classList.remove("actif"));
