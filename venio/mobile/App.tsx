@@ -1,5 +1,6 @@
 // Application Veanio : introduction animée, connexion, puis 5 onglets (Accueil, Agenda, Demandes ou Fidélité,
 // Clients, Menu). Les écrans moins utilisés ouvrent la version complète dans l'application, connectée.
+import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { CalendarDays, Gift, House, Inbox, Menu as MenuIcon, Users, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { Login } from "./src/screens/Login";
 import { Menu } from "./src/screens/Menu";
 import { Scanner } from "./src/screens/Scanner";
 import { Web } from "./src/screens/Web";
+import { registerDevice, unregisterDevice } from "./src/notifications";
 import { C } from "./src/theme";
 
 type Tab = "accueil" | "agenda" | "demandes" | "fidelite" | "clients" | "menu";
@@ -47,6 +49,16 @@ function Root() {
     });
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
+  // Une fois connecté : autoriser les notifications et enregistrer ce téléphone.
+  const connected = !!me;
+  useEffect(() => { if (connected) registerDevice(); }, [connected]);
+  // Toucher une notification « Nouveau rendez-vous » ouvre l'agenda.
+  useEffect(() => {
+    const openAgenda = () => { setOverlay(null); setTab("agenda"); };
+    Notifications.getLastNotificationResponseAsync().then((r) => { if (r) openAgenda(); }).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(openAgenda);
+    return () => sub.remove();
+  }, []);
 
   // Bouton retour Android : page précédente de la version complète, puis fermeture, puis onglet Accueil.
   useEffect(() => {
@@ -66,6 +78,7 @@ function Root() {
   };
   const go = (t: string) => (t === "scan" ? setOverlay({ kind: "scan" }) : setTab(t as Tab));
   const logout = async () => {
+    await unregisterDevice();
     try { await api("/auth/logout", { method: "POST" }); } catch { /* déconnexion locale quand même */ }
     setMe(false); setTab("accueil"); setOverlay(null);
   };
