@@ -418,6 +418,13 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
   const staff = useStaff();
   const a = d.account;
   const [credits, setCredits] = useState({ open: false, n: 50, reason: "" });
+  const [free, setFree] = useState({ open: false, months: 1, reason: "" });
+  const [disc, setDisc] = useState({ open: false, percent: 20, duration: "repeating", months: 3, reason: "" });
+  type Gifts = { code: string | null; gifts: { kind: string; months: number | null; percent: number | null; source: string; reason: string | null; detail: string | null; created_at: string }[];
+    referrals: { name: string; status: string; sponsor: boolean; created_at: string }[] };
+  const [gifts, setGifts] = useState<Gifts | null>(null);
+  const loadGifts = useCallback(() => api<Gifts>(`/crm/accounts/${id}/gifts`).then(setGifts).catch(() => {}), [id]);
+  useEffect(() => { loadGifts(); }, [loadGifts]);
   const [cancel, setCancel] = useState({ open: false, reason: "too_expensive", comment: "", date: "" });
   const [busy, setBusy] = useState(false);
   const sub = d.subscription;
@@ -448,7 +455,27 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
           )}
         </Card>
         <Card>
-          <CardHeader title="Gestes commerciaux" action={staff.can.manage_access && <Button size="sm" variant="secondary" icon={<Gift className="h-4 w-4" />} onClick={() => setCredits({ ...credits, open: true })}>Offrir des SMS</Button>} />
+          <CardHeader title="Gestes commerciaux" />
+          {staff.can.manage_access && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" icon={<Gift className="h-4 w-4" />} onClick={() => setFree({ ...free, open: true })}>Offrir des mois</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDisc({ ...disc, open: true })}>Remise</Button>
+              <Button size="sm" variant="ghost" onClick={() => setCredits({ ...credits, open: true })}>Offrir des SMS</Button>
+            </div>
+          )}
+          {gifts && gifts.gifts.length > 0 && (
+            <ul className="mb-2 divide-y divide-line text-sm">{gifts.gifts.map((g, i) => (
+              <li key={i} className="py-1.5">
+                <span className="font-medium">{g.kind === "free_months" ? `${g.months} mois offert${(g.months ?? 1) > 1 ? "s" : ""}` : `Remise ${g.percent} %`}</span>
+                <span className="text-ink-muted"> · {g.source === "referral" ? "parrainage" : g.reason} · {shortDate(g.created_at)}</span>
+                {g.detail && <span className="block text-xs text-ink-subtle">{g.detail}</span>}
+              </li>
+            ))}</ul>
+          )}
+          {gifts && (gifts.code || gifts.referrals.length > 0) && (
+            <p className="mb-2 text-xs text-ink-muted">Code de parrainage : <strong>{gifts.code ?? "—"}</strong>
+              {gifts.referrals.map((r, i) => <span key={i}> · {r.sponsor ? `a parrainé ${r.name}` : `parrainé par ${r.name}`} ({r.status === "rewarded" ? "mois offert" : "en attente"})</span>)}</p>
+          )}
           {d.credit_grants.length === 0 ? <p className="text-sm text-ink-muted">Aucun pack acheté ni crédit offert.</p> : (
             <ul className="divide-y divide-line text-sm">{d.credit_grants.map((g, i) => (
               <li key={i} className="flex justify-between py-1.5"><span>{g.credits} crédits · {g.source === "geste_commercial" ? "offerts" : "pack acheté"}</span><span className="text-ink-muted">{g.amount_cents ? eurExact(g.amount_cents) + " · " : ""}{shortDate(g.created_at)}</span></li>
@@ -480,6 +507,42 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
           <Field label="Nombre de crédits"><Input type="number" min={1} max={5000} value={credits.n} onChange={(e) => setCredits({ ...credits, n: Number(e.target.value) })} /></Field>
           <Field label="Raison"><Input value={credits.reason} onChange={(e) => setCredits({ ...credits, reason: e.target.value })} placeholder="Geste suite à un incident" /></Field>
           <p className="text-xs text-ink-muted">Les crédits n&apos;expirent pas et s&apos;ajoutent au forfait mensuel.</p>
+        </div>
+      </Modal>
+
+      <Modal open={free.open} onClose={() => setFree({ ...free, open: false })} title="Offrir des mois d'abonnement" size="sm"
+        footer={<><Button variant="secondary" onClick={() => setFree({ ...free, open: false })}>Annuler</Button>
+          <Button loading={busy} disabled={free.reason.trim().length < 3} onClick={async () => {
+            setBusy(true);
+            if (await act(() => api(`/crm/accounts/${id}/free-months`, { method: "POST", body: { months: free.months, reason: free.reason } }), `${free.months} mois offert${free.months > 1 ? "s" : ""}`)) { setFree({ open: false, months: 1, reason: "" }); loadGifts(); }
+            setBusy(false);
+          }}>Offrir</Button></>}>
+        <div className="space-y-3">
+          <Field label="Nombre de mois"><Select value={String(free.months)} onChange={(e) => setFree({ ...free, months: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5, 6, 12].map((n) => <option key={n} value={n}>{n} mois</option>)}
+          </Select></Field>
+          <Field label="Raison"><Input value={free.reason} onChange={(e) => setFree({ ...free, reason: e.target.value })} placeholder="Geste suite à un incident" /></Field>
+          <p className="text-xs text-ink-muted">En essai : l&apos;essai est prolongé. Abonné : un avoir du montant mensuel est déduit des prochaines factures Stripe.</p>
+        </div>
+      </Modal>
+
+      <Modal open={disc.open} onClose={() => setDisc({ ...disc, open: false })} title="Appliquer une remise" size="sm"
+        footer={<><Button variant="secondary" onClick={() => setDisc({ ...disc, open: false })}>Annuler</Button>
+          <Button loading={busy} disabled={disc.reason.trim().length < 3 || disc.percent < 1 || disc.percent > 100} onClick={async () => {
+            setBusy(true);
+            if (await act(() => api(`/crm/accounts/${id}/discount`, { method: "POST", body: { percent: disc.percent, duration: disc.duration, months: disc.duration === "repeating" ? disc.months : null, reason: disc.reason } }), `Remise de ${disc.percent} % appliquée`)) { setDisc({ ...disc, open: false, reason: "" }); loadGifts(); }
+            setBusy(false);
+          }}>Appliquer</Button></>}>
+        <div className="space-y-3">
+          <Field label="Remise (%)"><Input type="number" min={1} max={100} value={disc.percent} onChange={(e) => setDisc({ ...disc, percent: Number(e.target.value) })} /></Field>
+          <Field label="Durée"><Select value={disc.duration} onChange={(e) => setDisc({ ...disc, duration: e.target.value })}>
+            <option value="once">Prochaine facture uniquement</option>
+            <option value="repeating">Pendant plusieurs mois</option>
+            <option value="forever">Sans limite de durée</option>
+          </Select></Field>
+          {disc.duration === "repeating" && <Field label="Nombre de mois"><Input type="number" min={1} max={24} value={disc.months} onChange={(e) => setDisc({ ...disc, months: Number(e.target.value) })} /></Field>}
+          <Field label="Raison"><Input value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} placeholder="Client fidèle, partenariat…" /></Field>
+          <p className="text-xs text-ink-muted">Client abonné : la remise s&apos;applique tout de suite à son abonnement Stripe. Sinon, elle sera appliquée quand il souscrira.</p>
         </div>
       </Modal>
 
