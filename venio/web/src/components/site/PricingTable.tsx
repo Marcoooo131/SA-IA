@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge, buttonClass, cx } from "@/components/ui";
 import type { PublicPlans } from "@/lib/server";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 const euros = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
@@ -14,9 +15,9 @@ function included(e: Record<string, unknown>): string[] {
   return [
     "Page de réservation à votre nom, avec un parcours de questions adapté à votre métier",
     "Créneaux réellement libres, calculés sur vos horaires, vos absences et vos trajets",
-    "Confirmation, rappel la veille et lien pour reporter ou annuler, par email",
+    "Confirmation, rappel la veille et lien pour reporter ou annuler, par email ou SMS",
     "Dossier complet pour chaque demande : réponses, photos, adresse, historique",
-    `Récupération des appels manqués : ${lines} ligne suivie et ${sms} SMS inclus par mois (version pilote)`,
+    `Récupération des appels manqués : ${lines} ligne suivie et ${sms} SMS inclus par mois`,
     "Rendez-vous et parcours illimités, statistiques de conversion",
   ];
 }
@@ -42,7 +43,13 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <p className="mt-1 text-sm text-ink-muted">
           {interval === "year" ? `${euros(p.yearly_cents)} facturés une fois par an` : "Sans engagement, résiliable à tout moment"} · par entreprise
         </p>
-        <p className="mt-1 text-xs text-ink-subtle">TVA non applicable, art. 293 B du CGI : prix tout compris.</p>
+        {VAT_REGISTERED && <p className="mt-1 text-sm text-ink-muted">soit {euros(htCents(monthly))} HT par mois</p>}
+        {interval === "month" && (
+          <button type="button" onClick={() => setInterval_("year")} className="mt-2 text-left text-sm font-medium text-signal-strong underline underline-offset-2">
+            Ou {euros(Math.round(p.yearly_cents / 12))} par mois avec l&apos;annuel ({euros(p.yearly_cents)} par an, −15 %)
+          </button>
+        )}
+        <p className="mt-1 text-xs text-ink-subtle">{PRICE.note}</p>
         <ul className="mt-7 flex-1 space-y-3">
           {included(p.entitlements).map((t) => <li key={t} className="flex gap-2.5 text-ink"><Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-success" />{t}</li>)}
         </ul>
@@ -54,12 +61,20 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <div className="rounded-frame border border-line bg-surface p-7">
           <h2 className="font-semibold text-ink">Besoin de plus de SMS ?</h2>
           <p className="mt-2 text-sm text-ink-muted">Au-delà des SMS inclus, des packs prépayés, sans date d&apos;expiration. Jamais de dépassement facturé par surprise : sans crédit, les appels restent enregistrés mais aucun SMS ne part.</p>
-          <ul className="mt-3 space-y-1 text-sm">{data.packs.map((k) => <li key={k.code} className="tabular">{k.credits} SMS · <span className="font-medium">{euros(k.cents)}</span></li>)}</ul>
-          <p className="mt-3 text-xs text-ink-subtle">Prix tout compris (TVA non applicable). 1 crédit = 1 SMS de 160 caractères. Nos modèles de message tiennent en un seul SMS.</p>
+          <ul className="mt-3 space-y-1 text-sm">{data.packs.map((k) => <li key={k.code} className="tabular">{k.credits} SMS · <span className="font-medium">{euros(k.cents)}</span>{VAT_REGISTERED && ` TTC (${euros(htCents(k.cents))} HT)`}</li>)}</ul>
+          <p className="mt-3 text-xs text-ink-subtle">{VAT_REGISTERED ? "Prix TTC." : "Prix tout compris (TVA non applicable)."} 1 crédit = 1 SMS de 160 caractères. Nos modèles de message tiennent en un seul SMS.</p>
         </div>
         <div className="rounded-frame border border-line bg-surface p-7">
-          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-ink">Ce qui arrive ensuite</h2><Badge tone="neutral">Pas encore disponible</Badge></div>
-          <p className="mt-2 text-sm text-ink-muted">Accès pour vos collaborateurs, rappels par SMS, messagerie avec vos clients. Ils ne sont pas inclus aujourd&apos;hui : nous l&apos;annoncerons quand ils le seront.</p>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-ink">Inclus aussi</h2><Badge tone="good">Disponible</Badge></div>
+          <ul className="mt-3 space-y-2 text-sm text-ink-muted">
+            {["Votre équipe : un accès pour chaque salarié et les rendez-vous attribués à chacun",
+              "Carte de fidélité dans Google Wallet et relances SMS des clients qui ne reviennent pas",
+              "Rappel par SMS la veille, en option",
+              "Application Android avec notification à chaque rendez-vous",
+              "Déjà sur Planity ? Veanio s'y ajoute : fidélité, SMS et avis"].map((t) => (
+              <li key={t} className="flex gap-2"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />{t}</li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>

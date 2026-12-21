@@ -52,7 +52,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "À la fin de l'essai sans abonnement, l'espace du Client n'est plus accessible que pour souscrire, exporter ses données ou demander leur suppression (article 15) ; la page de réservation n'accepte plus de nouvelles demandes et aucun SMS n'est envoyé. Les rendez-vous déjà confirmés sont maintenus et les données sont conservées. L'accès complet revient dès le paiement de l'abonnement." ] },
       { title: "5. Prix", paragraphs: [
         "Le prix de l'abonnement et des packs de crédits SMS est celui affiché sur la page Tarifs et rappelé lors du paiement. Il est exprimé en euros, toutes taxes comprises (TVA non applicable, article 293 B du CGI), par entreprise, avec une facturation mensuelle ou annuelle au choix du Client.",
-        "Le Prestataire bénéficie de la franchise en base de TVA : ses factures portent la mention « TVA non applicable, art. 293 B du CGI ». S'il cesse d'en bénéficier, la TVA au taux en vigueur s'ajoute au prix hors taxes, ce dont le Client est informé à l'avance.",
+        "Le Prestataire bénéficie de la franchise en base de TVA : ses factures portent la mention « TVA non applicable, art. 293 B du CGI ». S'il cesse d'en bénéficier, le prix affiché reste inchangé et s'entend toutes taxes comprises, TVA incluse.",
         "Le Prestataire peut modifier ses prix. Le Client en est informé par email au moins 30 jours avant leur application, qui ne prend effet qu'au renouvellement suivant ; il peut résilier avant cette date sans frais." ] },
       { title: "6. Paiement et factures", paragraphs: [
         "Le paiement se fait par carte bancaire, d'avance pour chaque période, par l'intermédiaire du prestataire de paiement Stripe. Le Prestataire n'a jamais accès aux numéros de carte.",

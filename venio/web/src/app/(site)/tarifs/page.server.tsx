@@ -3,20 +3,22 @@ import { PageHero } from "@/components/site/SiteChrome";
 import { PricingTable } from "@/components/site/PricingTable";
 import { Alert } from "@/components/ui";
 import { getPublicPlans } from "@/lib/server";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Tarifs : 39 € par mois, essai gratuit 14 jours",
-  description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Prix tout compris, TVA non applicable.",
+  description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Annuel à 33,15 € par mois.",
 };
 export const revalidate = 600;
 
 const FAQ = [
-  ["Le prix est-il par utilisateur ?", "Non : par entreprise. Aujourd'hui, l'espace est accessible à une personne ; l'accès pour vos collaborateurs n'est pas encore disponible."],
+  ["Le prix est-il par utilisateur ?", "Non : par entreprise, quelle que soit la taille de l'équipe. Chaque salarié peut avoir son propre accès à son agenda, sans supplément."],
   ["Faut-il une carte bancaire pour l'essai ?", "Non. Si vous vous abonnez pendant l'essai, la carte est enregistrée et le premier prélèvement a lieu à la fin de l'essai."],
   ["Que se passe-t-il si je ne m'abonne pas à la fin de l'essai ?", "Votre page cesse d'accepter de nouvelles réservations, vos données restent consultables. Vous pouvez souscrire à tout moment pour la réactiver."],
   ["Puis-je passer à l'annuel ou résilier ?", "Oui, depuis votre espace. L'annuel vous engage 12 mois avec 15 % de remise ; la formule mensuelle se résilie à tout moment. La résiliation prend effet à la fin de la période déjà payée, sans frais."],
   ["Combien coûtent les SMS ?", "100 SMS sont inclus chaque mois. Au-delà, des packs prépayés (100 SMS pour 10 €, 500 pour 40 €) : jamais de facturation surprise."],
-  ["Les prix sont-ils TTC ?", "Oui : la TVA n'est pas applicable (article 293 B du CGI), le prix affiché est celui que vous payez, sans rien en plus."],
+  ["Les prix sont-ils TTC ?", PRICE.faqTtc],
+  ["Combien coûte l'annuel ?", `${PRICE.annual} : 15 % de remise en échange d'un engagement de 12 mois.`],
 ];
 
 export default async function PricingPage() {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CalendarCheck, Clock, PhoneCall, ShieldCheck } from "lucide-react";
 import { MeetingForm } from "@/components/site/LeadForms";
 import { PageHero } from "@/components/site/SiteChrome";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Prendre rendez-vous avec Veanio",
@@ -13,7 +14,7 @@ const POINTS = [
   { Icon: PhoneCall, title: "Un échange concret", text: "Nous regardons ensemble vos appels manqués, votre agenda et vos prestations." },
   { Icon: CalendarCheck, title: "Votre page prête en direct", text: "Nous pouvons créer votre espace pendant le rendez-vous et l'essayer avec vous." },
   { Icon: Clock, title: "Réponse sous 24 h ouvrées", text: "Nous vous recontactons pour fixer l'heure qui vous convient." },
-  { Icon: ShieldCheck, title: "Sans engagement", text: "14 jours d'essai gratuit, puis 39 € par mois (TVA non applicable), résiliable à tout moment." },
+  { Icon: ShieldCheck, title: "Sans engagement", text: `14 jours d'essai gratuit, puis ${PRICE.month}, résiliable à tout moment.` },
 ];
 
 export default function ContactPage() {
