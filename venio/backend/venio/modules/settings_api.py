@@ -254,13 +254,13 @@ class ResourceIn(BaseModel):
 @router.get("/resources")
 async def list_resources(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        resources = await fetch_all(conn, "SELECT id, name, is_active, user_id FROM resource ORDER BY created_at")
+        resources = await fetch_all(conn, "SELECT id, name, is_active, user_id, color FROM resource ORDER BY created_at")
         rules = await fetch_all(
             conn, "SELECT resource_id, weekday, start_time, end_time FROM availability_rule ORDER BY weekday, start_time"
         )
     out = []
     for r in resources:
-        out.append({"id": str(r["id"]), "name": r["name"], "is_active": r["is_active"],
+        out.append({"id": str(r["id"]), "name": r["name"], "is_active": r["is_active"], "color": r["color"],
                     "user_id": str(r["user_id"]) if r["user_id"] else None,
                     "rules": [{"weekday": x["weekday"], "start_time": x["start_time"].strftime("%H:%M"),
                                "end_time": x["end_time"].strftime("%H:%M")} for x in rules if x["resource_id"] == r["id"]]})

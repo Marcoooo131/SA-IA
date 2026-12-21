@@ -24,7 +24,7 @@ type Tenant = {
   branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean;
     complement?: { enabled: boolean; provider: string; booking_url: string | null } };
   notification_email: string; trial_ends_at: number; owner_id: string;
-  resources: { id: string; name: string; is_active: boolean; rules: Rule[] }[];
+  resources: { id: string; name: string; is_active: boolean; rules: Rule[]; color?: string; job_title?: string | null; email?: string | null }[];
   services: Service[];
   flow: { name: string; versions: { id: string; version: number; definition: FlowDefinition; published_at: number | null }[]; published_version_id: string };
   sessions: { id: string; token: string; flow_version_id: string; answers: Answers; status: string; source: Record<string, string>; case_file_id: string | null }[];
@@ -175,7 +175,8 @@ function row(t: Tenant, b: Booking) {
   const c = contactOf(t, b);
   const cf = t.cases.find((x) => x.id === b.case_file_id);
   return { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), status: b.status, case_file_id: b.case_file_id,
-    resource_id: b.resource_id, resource_name: t.resources.find((r) => r.id === b.resource_id)?.name ?? "", service_name: s.name,
+    resource_id: b.resource_id, resource_name: t.resources.find((r) => r.id === b.resource_id)?.name ?? "",
+    resource_color: t.resources.find((r) => r.id === b.resource_id)?.color ?? null, service_name: s.name,
     meeting_type: s.meeting_type, first_name: c?.first_name ?? null, last_name: c?.last_name ?? null, phone: c?.phone ?? null,
     summary: cf?.summary ?? null, location: b.location };
 }
@@ -471,8 +472,15 @@ on("PATCH", "/bookings/:id", (db, req, [id]) => {
   const { t, u } = auth(db);
   const b = t.bookings.find((x) => x.id === id && !["held", "expired"].includes(x.status));
   if (!b) throw err(404, "not_found", "Rendez-vous introuvable.");
-  const body = req.body as { status?: string; start?: string };
+  const body = req.body as { status?: string; start?: string; resource_id?: string };
   const c = contactOf(t, b);
+  if (body.resource_id && body.resource_id !== b.resource_id) {
+    if (!t.resources.some((r) => r.id === body.resource_id && r.is_active)) throw err(404, "not_found", "Collaborateur introuvable.");
+    if (t.bookings.some((x) => x.id !== b.id && x.resource_id === body.resource_id && x.status === "confirmed" && x.starts_at < b.ends_at && b.starts_at < x.ends_at))
+      throw err(409, "resource_busy", "Ce collaborateur a déjà un rendez-vous sur ce créneau.");
+    b.resource_id = body.resource_id;
+    b.events.push({ at: now(), actor: `user:${u.id}`, action: "reassigned" });
+  }
   if (body.start) {
     const s = t.services.find((x) => x.id === b.service_id)!;
     const slot = takeSlot(t, s, body.start, b.id);
@@ -488,7 +496,8 @@ on("PATCH", "/bookings/:id", (db, req, [id]) => {
     if (cf) cf.status = ({ cancelled: "cancelled", completed: "done", no_show: "no_show" } as Record<string, string>)[body.status] ?? cf.status;
     if (body.status === "cancelled") { cancelReminders(t, b); if (c) notify(t, b, "client_cancellation", c.email); }
   }
-  return { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), status: b.status };
+  return { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), status: b.status, resource_id: b.resource_id,
+    resource_name: t.resources.find((r) => r.id === b.resource_id)?.name ?? "" };
 });
 on("GET", "/case-files", (db, req) => {
   const { t } = auth(db);
@@ -589,7 +598,53 @@ function checkService(b: Service) {
   if (b.price_cents !== null && b.price_cents !== undefined && (b.price_cents < 0 || !Number.isInteger(b.price_cents)))
     throw err(422, "validation", "Prix invalide.");
 }
-on("GET", "/settings/resources", (db) => auth(db).t.resources.map((r) => ({ ...r, user_id: null })));
+on("GET", "/settings/resources", (db) => auth(db).t.resources.map((r, i) => ({ ...r, color: r.color ?? TEAM_COLORS[i % TEAM_COLORS.length], user_id: null })));
+
+// Équipe (démo : l'invitation n'envoie rien, l'accès apparaît comme « invité »).
+const TEAM_COLORS = ["#2f6fed", "#e0663a", "#1f8a4c", "#9b51e0", "#d4a017", "#0e9aa7", "#c2185b", "#5d6d7e"];
+function teamView(t: Tenant) {
+  return {
+    members: t.resources.map((r, i) => ({ id: r.id, name: r.name, job_title: r.job_title ?? null, color: r.color ?? TEAM_COLORS[i % TEAM_COLORS.length],
+      is_active: r.is_active, email: i === 0 ? null : r.email ?? null, access: i === 0 ? "responsable" : r.email ? "invité" : null,
+      upcoming: t.bookings.filter((b) => b.resource_id === r.id && b.status === "confirmed" && b.starts_at >= now()).length,
+      service_ids: t.services.filter((s) => s.resource_ids.includes(r.id)).map((s) => s.id) })),
+    services: t.services.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name })),
+  };
+}
+on("GET", "/team", (db) => teamView(auth(db).t));
+on("POST", "/team", (db, req) => {
+  const { t } = auth(db);
+  const b = req.body as { name: string; job_title?: string | null; email?: string | null };
+  const r = { id: uuid(), name: b.name, is_active: true, rules: t.resources[0]?.rules.map((x) => ({ ...x })) ?? [],
+    color: TEAM_COLORS[t.resources.length % TEAM_COLORS.length], job_title: b.job_title ?? null, email: b.email ?? null };
+  t.resources.push(r);
+  t.services.forEach((s) => s.resource_ids.push(r.id));
+  return { id: r.id };
+});
+on("PATCH", "/team/:id", (db, req, [id]) => {
+  const { t } = auth(db);
+  const r = t.resources.find((x) => x.id === id);
+  if (!r) throw err(404, "not_found", "Collaborateur introuvable.");
+  const b = req.body as { name?: string; color?: string; is_active?: boolean; service_ids?: string[] };
+  if (b.is_active === false && !t.resources.some((x) => x.id !== id && x.is_active)) throw err(409, "last_member", "Il faut garder au moins un collaborateur actif.");
+  if (b.name) r.name = b.name;
+  if (b.color) r.color = b.color;
+  if (b.is_active !== undefined) r.is_active = b.is_active;
+  if (b.service_ids) t.services.forEach((s) => { s.resource_ids = s.resource_ids.filter((x) => x !== id); if (b.service_ids!.includes(s.id)) s.resource_ids.push(id); });
+  return teamView(t).members.find((m) => m.id === id);
+});
+on("POST", "/team/:id/access", (db, req, [id]) => {
+  const { t } = auth(db);
+  const r = t.resources.find((x) => x.id === id);
+  if (!r) throw err(404, "not_found", "Collaborateur introuvable.");
+  r.email = (req.body as { email: string }).email;
+  return teamView(t).members.find((m) => m.id === id);
+});
+on("DELETE", "/team/:id/access", (db, _req, [id]) => {
+  const r = auth(db).t.resources.find((x) => x.id === id);
+  if (r) r.email = null;
+  return { ok: true };
+});
 on("PUT", "/settings/resources/:id/availability", (db, req, [id]) => {
   const { t } = auth(db);
   const r = t.resources.find((x) => x.id === id);

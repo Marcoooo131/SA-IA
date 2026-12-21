@@ -40,11 +40,11 @@ export default function MobileHome() {
         <p className="text-sm text-ink-muted">{me.tenant.name}</p>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      {me.role !== "employee" && <div className="grid grid-cols-3 gap-2">
         <button type="button" onClick={share} className={action}><Share2 aria-hidden className="h-5 w-5" />Partager ma page</button>
         <Link href="/app/fidelite" className={action}><Gift aria-hidden className="h-5 w-5" />Fidélité</Link>
         <Link href="/app/appels" className={action}><PhoneMissed aria-hidden className="h-5 w-5" />Appels manqués</Link>
-      </div>
+      </div>}
 
       {error && <Alert>{error}</Alert>}
       {!d ? <Spinner /> : (
@@ -54,7 +54,7 @@ export default function MobileHome() {
               : <List>{d.today.map((b) => <BookingItem key={b.id} b={b} tz={tz} />)}</List>}
           </Section>
 
-          {!me.tenant.complement?.enabled && <Section title={`Nouvelles demandes${d.counts.new_requests ? ` · ${d.counts.new_requests}` : ""}`}
+          {!me.tenant.complement?.enabled && me.role !== "employee" && <Section title={`Nouvelles demandes${d.counts.new_requests ? ` · ${d.counts.new_requests}` : ""}`}
             action={<Link href="/m/demandes" className="text-xs font-medium text-ink-muted underline">Tout voir</Link>}>
             {d.new_cases.length === 0 ? <Empty>Pas de nouvelle demande.</Empty> : (
               <List>

@@ -21,7 +21,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 
 router = APIRouter(prefix="/api/push", tags=["notifications"])
-member = require_role("member")
+member = require_role("employee")   # les salariés reçoivent aussi leurs notifications
 log = logging.getLogger("venio.push")
 
 
@@ -120,14 +120,18 @@ async def _fcm_access_token(sa: dict) -> str:
     return _fcm_cache["token"]
 
 
-async def send_devices(conn, title: str, body: str, url: str = "agenda") -> int:
+async def send_devices(conn, title: str, body: str, url: str = "agenda", resource_user=None) -> int:
     """Envoie la notification à tous les téléphones connectés de l'entreprise courante (contexte de la transaction)."""
     sa = _fcm_account()
     if not sa:
         return 0
     try:
         async with conn.begin_nested():
-            devices = await fetch_all(conn, "SELECT id, token FROM device_token")
+            # Les salariés ne reçoivent que leurs propres rendez-vous.
+            devices = await fetch_all(conn, "SELECT d.id, d.token FROM device_token d"
+                                            " JOIN membership m ON m.user_id = d.user_id AND m.tenant_id = d.tenant_id"
+                                            " WHERE m.role <> 'employee' OR d.user_id = CAST(:ru AS uuid)",
+                                      ru=str(resource_user) if resource_user else None)
     except DBAPIError:
         return 0   # migration pas encore passée
     if not devices:
@@ -169,20 +173,24 @@ def _send(sub: dict, payload: str) -> int:
 
 async def send_booking(conn, booking_id: UUID) -> int:
     from .notifications import fr_datetime
-    b = await fetch_one(conn, "SELECT b.tenant_id, b.starts_at, s.name AS service, c.first_name, t.timezone, t.is_demo FROM booking b"
-                              " JOIN service s ON s.id = b.service_id JOIN tenant t ON t.id = b.tenant_id"
+    b = await fetch_one(conn, "SELECT b.tenant_id, b.starts_at, s.name AS service, c.first_name, t.timezone, t.is_demo,"
+                              " r.user_id AS resource_user, r.name AS resource_name FROM booking b"
+                              " JOIN service s ON s.id = b.service_id JOIN tenant t ON t.id = b.tenant_id JOIN resource r ON r.id = b.resource_id"
                               " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
                               " WHERE b.id = :b", b=booking_id)
     if not b or b["is_demo"]:
         return 0
     try:
         async with conn.begin_nested():
-            subs = await fetch_all(conn, "SELECT id, endpoint, p256dh, auth FROM push_subscription")
+            subs = await fetch_all(conn, "SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscription p"
+                                         " JOIN membership m ON m.user_id = p.user_id AND m.tenant_id = p.tenant_id"
+                                         " WHERE m.role <> 'employee' OR p.user_id = CAST(:ru AS uuid)",
+                                   ru=str(b["resource_user"]) if b["resource_user"] else None)
     except DBAPIError:
         return 0
-    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])}"
+    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])} · avec {b['resource_name']}"
     payload = json.dumps(ensure_ascii=False, obj={"title": "Nouveau rendez-vous", "body": text, "url": "/app/agenda"})
-    sent = await send_devices(conn, "Nouveau rendez-vous", text)
+    sent = await send_devices(conn, "Nouveau rendez-vous", text, resource_user=b["resource_user"])
     if not get_settings().vapid_private_key:
         return sent
     for sub in subs:

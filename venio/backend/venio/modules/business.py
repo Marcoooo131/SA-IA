@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
+from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, Field
 
 from .. import storage
@@ -38,29 +39,33 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         day_start = datetime.combine(today, datetime.min.time(), tz)
         bookings_sql = (
             "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, s.name AS service_name, s.meeting_type,"
-            " c.first_name, c.last_name, c.phone, cf.summary, r.name AS resource_name"
+            " c.first_name, c.last_name, c.phone, cf.summary, r.name AS resource_name, r.color AS resource_color"
             " FROM booking b JOIN service s ON s.id = b.service_id JOIN resource r ON r.id = b.resource_id"
             " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
         )
+        employee = auth.role == "employee"
+        # Salarié : uniquement ses propres rendez-vous.
+        mine = f" AND r.user_id = '{auth.user_id}'" if employee else ""
         today_rows = await fetch_all(
-            conn, bookings_sql + " WHERE b.status IN ('confirmed','completed','no_show') AND b.starts_at >= :a AND b.starts_at < :b"
+            conn, bookings_sql + " WHERE b.status IN ('confirmed','completed','no_show') AND b.starts_at >= :a AND b.starts_at < :b" + mine +
             " ORDER BY b.starts_at", a=day_start, b=day_start + timedelta(days=1),
         )
         upcoming = await fetch_all(
-            conn, bookings_sql + " WHERE b.status = 'confirmed' AND b.starts_at >= :a ORDER BY b.starts_at LIMIT 10",
+            conn, bookings_sql + " WHERE b.status = 'confirmed' AND b.starts_at >= :a" + mine + " ORDER BY b.starts_at LIMIT 10",
             a=day_start + timedelta(days=1),
         )
         # Rendez-vous importés d'un autre outil (complément Planity), mêlés aux rendez-vous Veanio.
-        today_rows = sorted([*_sid(today_rows), *await external_rows(conn, day_start, day_start + timedelta(days=1), confirmed_only=True)],
-                            key=lambda r: r["starts_at"])
-        upcoming = sorted([*_sid(upcoming), *await external_rows(conn, day_start + timedelta(days=1), day_start + timedelta(days=60),
-                                                                  confirmed_only=True)], key=lambda r: r["starts_at"])[:10]
+        if not employee:
+            today_rows = sorted([*_sid(today_rows), *await external_rows(conn, day_start, day_start + timedelta(days=1), confirmed_only=True)],
+                                key=lambda r: r["starts_at"])
+            upcoming = sorted([*_sid(upcoming), *await external_rows(conn, day_start + timedelta(days=1), day_start + timedelta(days=60),
+                                                                      confirmed_only=True)], key=lambda r: r["starts_at"])[:10]
         new_cases = await fetch_all(
             conn,
             "SELECT cf.id, cf.created_at, cf.summary, cf.completeness, c.first_name, c.last_name, s.name AS service_name"
             " FROM case_file cf JOIN contact c ON c.id = cf.contact_id LEFT JOIN service s ON s.id = cf.service_id"
             " WHERE cf.status = 'new' ORDER BY cf.created_at DESC LIMIT 10",
-        )
+        ) if not employee else []
         since = datetime.now(timezone.utc) - timedelta(days=30)
         counts = await fetch_one(
             conn,
@@ -76,6 +81,9 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
             s=since,
         )
     starts = counts["starts"]
+    if employee:  # pas de statistiques de l'entreprise pour un salarié
+        counts = {k: 0 for k in counts}
+        starts = 0
     return {
         "today": _sid(today_rows),
         "upcoming": _sid(upcoming),
@@ -136,16 +144,18 @@ async def list_bookings(
         tz = ZoneInfo((await fetch_one(conn, "SELECT timezone FROM tenant WHERE id = :t", t=auth.tenant_id))["timezone"])
         rows = await fetch_all(
             conn,
-            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.resource_id, r.name AS resource_name,"
+            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.resource_id, r.name AS resource_name, r.color AS resource_color,"
             " s.name AS service_name, s.meeting_type, c.first_name, c.last_name, c.phone, b.location"
             " FROM booking b JOIN service s ON s.id = b.service_id JOIN resource r ON r.id = b.resource_id"
             " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
             " WHERE b.starts_at >= :a AND b.starts_at < :b AND b.status NOT IN ('held','expired')"
-            " AND (CAST(:st AS text) IS NULL OR b.status = :st) ORDER BY b.starts_at",
+            " AND (CAST(:st AS text) IS NULL OR b.status = :st)"
+            " AND (CAST(:me AS uuid) IS NULL OR r.user_id = CAST(:me AS uuid)) ORDER BY b.starts_at",
             a=datetime.combine(start, datetime.min.time(), tz),
             b=datetime.combine(end + timedelta(days=1), datetime.min.time(), tz), st=status,
+            me=str(auth.user_id) if auth.role == "employee" else None,
         )
-        if status in (None, "confirmed", "cancelled"):
+        if status in (None, "confirmed", "cancelled") and auth.role != "employee":
             ext = await external_rows(conn, datetime.combine(start, datetime.min.time(), tz),
                                       datetime.combine(end + timedelta(days=1), datetime.min.time(), tz))
             rows = sorted([*_sid(rows), *(r for r in ext if status in (None, r["status"]))], key=lambda r: r["starts_at"])
@@ -155,6 +165,7 @@ async def list_bookings(
 class BookingPatch(BaseModel):
     status: Literal["confirmed", "completed", "no_show", "cancelled"] | None = None
     start: datetime | None = None
+    resource_id: UUID | None = None   # attribuer le rendez-vous à un autre collaborateur
 
 
 @router.patch("/bookings/{booking_id}")
@@ -171,6 +182,22 @@ async def patch_booking(booking_id: UUID, body: BookingPatch, auth: Auth = Depen
         )
         if not booking:
             raise api_error(404, "not_found", "Rendez-vous introuvable.")
+        if auth.role == "employee":
+            own = await fetch_one(conn, "SELECT 1 FROM resource WHERE id = :r AND user_id = :u", r=booking["resource_id"], u=auth.user_id)
+            if not own or body.start is not None or body.resource_id is not None or body.status not in (None, "completed", "no_show"):
+                raise api_error(403, "employee_forbidden", "Seul le responsable peut déplacer, attribuer ou annuler ce rendez-vous.")
+        if body.resource_id is not None and body.resource_id != booking["resource_id"]:
+            if booking["status"] != "confirmed":
+                raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être attribué.")
+            if not await fetch_one(conn, "SELECT 1 FROM resource WHERE id = :r AND is_active", r=body.resource_id):
+                raise api_error(404, "not_found", "Collaborateur introuvable.")
+            try:
+                async with conn.begin_nested():
+                    await execute(conn, "UPDATE booking SET resource_id = :r WHERE id = :b", r=body.resource_id, b=booking_id)
+            except IntegrityError:
+                raise api_error(409, "resource_busy", "Ce collaborateur a déjà un rendez-vous sur ce créneau.") from None
+            await log_booking_event(conn, auth.tenant_id, booking_id, actor, "reassigned")
+            booking = {**booking, "resource_id": body.resource_id}
         contact = await fetch_one(
             conn, "SELECT c.id, c.first_name, c.last_name, c.email, c.phone FROM contact c"
             " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=booking["case_file_id"],
@@ -200,7 +227,8 @@ async def patch_booking(booking_id: UUID, body: BookingPatch, auth: Auth = Depen
                 await deposits.mark_kept(conn, booking_id)
             if body.status == "cancelled":
                 await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business")
-        row = await fetch_one(conn, "SELECT id, starts_at, ends_at, status FROM booking WHERE id = :b", b=booking_id)
+        row = await fetch_one(conn, "SELECT b.id, b.starts_at, b.ends_at, b.status, b.resource_id, r.name AS resource_name FROM booking b"
+                                    " JOIN resource r ON r.id = b.resource_id WHERE b.id = :b", b=booking_id)
     return _sid([row])[0]
 
 

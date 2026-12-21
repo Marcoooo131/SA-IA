@@ -2,6 +2,7 @@
 import { ChevronRight, MessageSquare, Phone } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useMe } from "@/components/AppShell";
 import { type Row } from "@/components/BookingRow";
 import { Badge, cx } from "@/components/ui";
 import { BOOKING_STATUS, fmtTime } from "@/lib/format";
@@ -42,7 +43,9 @@ export function ContactButtons({ phone }: { phone: string | null }) {
 
 /** Un rendez-vous : l'heure en grand, le client, la prestation, puis appeler ou écrire. */
 export function BookingItem({ b, tz, withDate }: { b: Row; tz: string; withDate?: boolean }) {
+  const me = useMe();
   const name = [b.first_name, b.last_name].filter(Boolean).join(" ") || "Client";
+  const employee = me.role === "employee";
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className="w-14 shrink-0">
@@ -50,10 +53,13 @@ export function BookingItem({ b, tz, withDate }: { b: Row; tz: string; withDate?
         <span className="block text-base font-semibold tabular-nums text-ink">{fmtTime(b.starts_at, tz)}</span>
       </span>
       <span className="min-w-0 flex-1">
-        {b.case_file_id
+        {b.case_file_id && !employee
           ? <Link href={caseFilePath(b.case_file_id)} className="block truncate text-sm font-medium text-ink">{name}</Link>
           : <span className="block truncate text-sm font-medium text-ink">{name}</span>}
-        <span className="block truncate text-xs text-ink-muted">{b.service_name}</span>
+        <span className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
+          {!employee && b.resource_color && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: b.resource_color }} />}
+          {b.service_name}{!employee && b.resource_name ? ` · ${b.resource_name}` : ""}
+        </span>
         {b.status !== "confirmed" && <span className="mt-1 inline-block"><Badge>{BOOKING_STATUS[b.status] ?? b.status}</Badge></span>}
       </span>
       <ContactButtons phone={b.phone} />

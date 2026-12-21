@@ -31,7 +31,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
         <Text style={{ fontSize: 26, fontWeight: "700", color: C.ink }}>Bonjour {first} 👋</Text>
         <Text style={{ color: C.muted }}>{me.tenant.name}</Text>
       </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      {me.role !== "employee" && <View style={{ flexDirection: "row", gap: 8 }}>
         {actions.map((a) => (
           <Pressable key={a.label} onPress={a.onPress} style={({ pressed }) => [{ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, paddingHorizontal: 4,
             borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.sunken : C.surface }]}>
@@ -39,7 +39,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
             <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink, textAlign: "center" }}>{a.label}</Text>
           </Pressable>
         ))}
-      </View>
+      </View>}
       {!!error && <ErrorText>{error}</ErrorText>}
       {!d ? <Loading /> : (
         <>
@@ -48,7 +48,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
               <Card>{d.today.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} /></View>)}</Card>
             )}
           </Section>
-          {!complement && (
+          {!complement && me.role !== "employee" && (
             <Section title={`Nouvelles demandes${d.counts.new_requests ? ` · ${d.counts.new_requests}` : ""}`} action={<LinkText title="Tout voir" onPress={() => go("demandes")} />}>
               {d.new_cases.length === 0 ? <Empty>Pas de nouvelle demande.</Empty> : (
                 <Card>{d.new_cases.slice(0, 4).map((c, i) => (

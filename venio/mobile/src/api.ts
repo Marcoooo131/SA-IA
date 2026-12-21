@@ -29,6 +29,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Une erreur est survenue.");
 
 export type Me = {
+  role?: "owner" | "admin" | "member" | "employee";
   user: { full_name: string; email: string };
   tenant: { name: string; slug: string; timezone: string; complement?: { enabled: boolean; booking_url: string | null } };
   access?: { public_blocked: boolean };
@@ -37,7 +38,7 @@ export type Me = {
 
 export type Booking = {
   id: string; starts_at: string; status: string; case_file_id: string | null; service_name: string;
-  first_name: string | null; last_name: string | null; phone: string | null;
+  first_name: string | null; last_name: string | null; phone: string | null; resource_name?: string; resource_color?: string | null;
 };
 
 export type CaseRow = { id: string; created_at: string; status: string; first_name: string; last_name: string | null; phone: string | null; service_name: string };
