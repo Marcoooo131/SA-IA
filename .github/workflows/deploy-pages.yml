@@ -108,6 +108,9 @@ jobs:
       # Espace commercial Veanio (…/espace-commercial-demo/) : maquette de démonstration pour le recrutement
       - name: Espace commercial demo
         run: mkdir -p dist/espace-commercial-demo && cp espace-commercial-demo/index.html dist/espace-commercial-demo/index.html
+      # Planning de coaching des vendeurs Veanio (…/coaching-veanio/) : page statique, réservation par e-mail
+      - name: Coaching Veanio
+        run: mkdir -p dist/coaching-veanio && cp coaching-veanio/index.html dist/coaching-veanio/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
