@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "119329839289",
+    "project_id": "veanio-1ac86",
+    "storage_bucket": "veanio-1ac86.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:119329839289:android:2dc1e3632617221f8ae368",
+        "android_client_info": {
+          "package_name": "fr.veanio.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBi2LniZBAxuIBQfruFr_5L_JAvUwxQUlk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
