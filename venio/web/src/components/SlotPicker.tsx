@@ -3,13 +3,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Spinner, cx } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
+import type { Photo } from "@/lib/page-design";
 import { addDays, fmtDayLabel, todayIso } from "@/lib/format";
 
 export type SlotsResponse = {
   from: string; to: string; has_more: boolean;
   days: { date: string; slots: { start: string; time: string }[] }[];
   service: { name: string; duration_min: number; meeting_type: string };
-  staff?: { mode: "off" | "optional" | "required"; members: { id: string; name: string; job_title: string | null; color: string | null }[] };
+  staff?: { mode: "off" | "optional" | "required"; members: { id: string; name: string; job_title: string | null; color: string | null; photo?: Photo | null }[] };
 };
 
 const WINDOW = 7;

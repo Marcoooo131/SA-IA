@@ -92,13 +92,9 @@ function ProfileTab() {
         <div className="grid gap-5 md:grid-cols-[200px_1fr]">
           <ImageField label="Logo" hint="Carré de préférence, PNG ou JPEG." value={p.branding.logo_url} maxW={320} maxH={320}
             onChange={(v) => setP({ ...p, branding: { ...p.branding, logo_url: v } })} square />
-          <ImageField label="Photo de couverture" hint="Votre salon, une réalisation… Affichée en haut de la page, en grand." value={p.branding.cover_url}
-            maxW={1600} maxH={640} onChange={(v) => setP({ ...p, branding: { ...p.branding, cover_url: v } })} />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Couleur principale"><Input type="color" className="h-11 p-1" value={p.branding.primary_color} onChange={(e) => setP({ ...p, branding: { ...p.branding, primary_color: e.target.value } })} /></Field>
-          <Field label="Couleur d'accent"><Input type="color" className="h-11 p-1" value={p.branding.accent_color} onChange={(e) => setP({ ...p, branding: { ...p.branding, accent_color: e.target.value } })} /></Field>
-          <div className="sm:pt-7">
+          <div className="space-y-4">
+            <p className="text-sm text-ink-muted">Modèle, couleurs, police, photos et animations se règlent dans le studio, avec l&apos;aperçu en direct.</p>
+            <a href={withBase("/app/ma-page/studio")} className="inline-flex h-10 items-center rounded-control bg-ink px-4 text-sm font-medium text-white">Ouvrir le studio</a>
             <Checkbox checked={p.branding.show_prices} onChange={(e) => setP({ ...p, branding: { ...p.branding, show_prices: e.target.checked } })}
               label="Afficher les prix des prestations" />
           </div>

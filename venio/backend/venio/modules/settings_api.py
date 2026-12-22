@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, EmailStr, Field, ValidationError, model_validator
 
+from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
@@ -37,7 +38,7 @@ def _image(value: str | None, max_w: int, max_h: int) -> str | None:
             return normalize_data_url(value, max_w, max_h)
         except ImageError as exc:
             raise ValueError(str(exc)) from None
-    if not URL_RE.match(value):
+    if not URL_RE.match(value) and not value.startswith(f"{get_settings().public_base_url.rstrip('/')}/api/public/"):
         raise ValueError("adresse d'image invalide (https:// attendu)")
     return value
 
@@ -112,10 +113,15 @@ async def put_profile(body: ProfileIn, auth: Auth = Depends(admin)) -> dict:
     except Exception:  # noqa: BLE001
         raise api_error(422, "invalid_timezone", "Fuseau horaire inconnu.") from None
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        current = await fetch_one(conn, "SELECT settings, directory_listed, city, postal_code FROM tenant WHERE id = :t",
+        current = await fetch_one(conn, "SELECT settings, branding, directory_listed, city, postal_code FROM tenant WHERE id = :t FOR UPDATE",
                                   t=auth.tenant_id)
         # Les réglages internes (assistant de démarrage…) ne sont pas dans le formulaire : on les conserve.
         settings = {**(current["settings"] or {}), **body.settings.model_dump()}
+        branding = body.branding.model_dump()
+        if page := (current["branding"] or {}).get("page"):   # personnalisation : enregistrée par le studio
+            branding["page"] = page
+            if not page.get("auto"):   # un formulaire ouvert avant le passage au studio ne ramène pas les anciennes couleurs
+                branding.update({k: current["branding"].get(k) for k in ("primary_color", "accent_color", "cover_url") if k in current["branding"]})
         listed = current["directory_listed"] if body.directory_listed is None else body.directory_listed
         city = current["city"] if body.city is None else (body.city.strip() or None)
         postal = current["postal_code"] if body.postal_code is None else (body.postal_code.strip() or None)
@@ -127,7 +133,7 @@ async def put_profile(body: ProfileIn, auth: Auth = Depends(admin)) -> dict:
             " branding = CAST(:b AS jsonb), public_profile = CAST(:p AS jsonb), settings = CAST(:s AS jsonb),"
             " directory_listed = :dl, city = :c, postal_code = :pc WHERE id = :t",
             n=body.name, e=body.notification_email, tz=body.timezone, h=body.holidays_country,
-            b=body.branding.model_dump_json(), p=body.public_profile.model_dump_json(),
+            b=j(branding), p=body.public_profile.model_dump_json(),
             s=j(settings), dl=listed, c=city, pc=postal, t=auth.tenant_id,
         )
     return {"ok": True}

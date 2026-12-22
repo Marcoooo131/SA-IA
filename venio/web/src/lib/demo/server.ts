@@ -7,6 +7,7 @@ import type { Answers, FlowDefinition } from "@/lib/flow";
 import { AnswerError, checkDefinition, isAnswered, resolveService, state, summarize, summaryText, validateAnswer, walk } from "./engine";
 import { type HrStore, registerHr } from "./hr";
 import type { StaffChoice } from "../hr";
+import type { PageDesign } from "../page-design";
 import { computeSlots, isHoliday, localDate, localTime, plusDays, zonedToUtc, type Rule } from "./slots";
 import data from "./templates.json";
 
@@ -87,7 +88,7 @@ function createTenant(db: DB, owner: { id: string; full_name: string; email: str
   const v1 = { id: uuid(), version: 1, definition: tpl.flow as FlowDefinition, published_at: now() };
   const t: Tenant = {
     id: uuid(), slug, name, vertical, timezone: "Europe/Paris", holidays_country: "FR",
-    branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null, cover_url: null, show_prices: true },
+    branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null, cover_url: null, show_prices: true, page: { auto: true, seed: Math.floor(Math.random() * 2_000_000_000) + 1 } },
     public_profile: { tagline: "", description: "", phone: "", email: "", address: "", service_area: "", opening_hours: "", reassurance: [] },
     settings: { postal_prefixes: [], cancel_notice_min: 120 }, notification_email: owner.email,
     trial_ends_at: now() + 14 * 1440 * MIN, owner_id: owner.id, resources: [resource], services,
@@ -231,7 +232,7 @@ export const staffName = (t: Tenant, id: string) => t.hr?.profiles[id]?.public_n
 function staffChoices(t: Tenant, s: Service) {
   const team = t.resources.filter((r) => r.is_active && s.resource_ids.includes(r.id)), shown = team.filter((r) => t.hr?.profiles[r.id]?.public_visible !== false);
   const mode = team.length > 1 && shown.length ? t.settings.staff_choice ?? "off" : "off";
-  return { mode, members: mode === "off" ? [] : shown.map((r) => ({ id: r.id, name: staffName(t, r.id), job_title: r.job_title ?? null, color: r.color ?? null })) };
+  return { mode, members: mode === "off" ? [] : shown.map((r) => ({ id: r.id, name: staffName(t, r.id), job_title: r.job_title ?? null, color: r.color ?? null, photo: (t.branding.page as PageDesign | undefined)?.team?.[r.id]?.photo ?? null })) };
 }
 const track = (t: Tenant, type: string, session_id: string | null = null, step: string | null = null) => t.analytics.push({ type, session_id, step, at: now() });
 function qualified(t: Tenant, s: Tenant["sessions"][number]) {
@@ -599,9 +600,20 @@ on("PUT", "/settings/profile", (db, req) => {
   const city = b.city === undefined || b.city === null ? t.city ?? null : b.city.trim() || null;
   if (listed && !city) throw err(422, "city_required", "Indiquez votre ville pour apparaître dans l'annuaire.");
   Object.assign(t, { name: b.name.trim(), notification_email: b.notification_email, timezone: b.timezone, holidays_country: b.holidays_country,
-    branding: b.branding, public_profile: b.public_profile, settings: { ...t.settings, ...b.settings },
+    branding: { ...b.branding, page: t.branding.page }, public_profile: b.public_profile, settings: { ...t.settings, ...b.settings },
     directory_listed: listed, city, postal_code: b.postal_code === undefined || b.postal_code === null ? t.postal_code ?? null : b.postal_code.trim() || null });
   return { ok: true };
+});
+// Personnalisation : en démonstration, les photos restent dans le navigateur.
+const pageTeam = (t: Tenant) => t.resources.filter((r) => r.is_active).map((r) => ({ id: r.id, name: staffName(t, r.id), job_title: r.job_title ?? null, color: r.color ?? null, visible: t.hr?.profiles[r.id]?.public_visible !== false }));
+on("GET", "/settings/page", (db) => { const { t } = auth(db); return { slug: t.slug, design: t.branding.page ?? null, team: pageTeam(t), max_photos: 60 }; });
+on("PUT", "/settings/page", (db, req) => {
+  const { t } = auth(db), b = req.body as { design: PageDesign; primary_color: string; accent_color: string };
+  const handle = (v: string, host: string) => v.trim().replace(new RegExp(`^(https?://)?(www\\.|m\\.)?${host.replace(".", "\\.")}/`), "").split("?")[0].replace(/^@|\/$/g, "").replace(/^@/, "");
+  const url = (v: string) => (v.trim() && !v.includes("://") ? `https://${v.trim()}` : v.trim());
+  const l = b.design.links, design = { ...b.design, links: { instagram: handle(l.instagram, "instagram.com"), tiktok: handle(l.tiktok, "tiktok.com"), facebook: url(l.facebook), site: url(l.site) } };
+  t.branding = { ...t.branding, page: design, primary_color: b.primary_color, accent_color: b.accent_color, cover_url: design.covers[0]?.id ?? null };
+  return { design, cover_url: t.branding.cover_url };
 });
 on("GET", "/settings/services", (db) => auth(db).t.services);
 on("PUT", "/settings/services/:id", (db, req, [id]) => {
@@ -755,6 +767,7 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
   const pub = published(t);
   track(t, "page_view");
   return { slug: t.slug, name: t.name, vertical: t.vertical, timezone: t.timezone, branding: t.branding, profile: t.public_profile,
+    team: (t.branding.page as PageDesign | undefined)?.sections?.some((s) => s.key === "equipe" && s.on) ? pageTeam(t).filter((m) => m.visible).map((m) => ({ ...m, ...(t.branding.page as PageDesign).team[m.id] })) : [],
     directory: t.directory_listed ? { listed: true, postal_code: t.postal_code ?? null, city: t.city ?? null, alternatives: !!t.settings.show_alternatives } : null,
     rating: demoRating(), cancel_notice_min: t.settings.cancel_notice_min,
     accepting_bookings: !t.settings.complement?.enabled,

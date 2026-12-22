@@ -60,6 +60,21 @@ def _supabase() -> tuple[str, dict[str, str]]:
     return f"{url}/storage/v1/object/{bucket}", {"Authorization": f"Bearer {key}", "apikey": key}
 
 
+def put(key: str, data: bytes, mime: str) -> None:
+    """Écrit un fichier déjà nettoyé sous un nom choisi. Fonction bloquante : l'appeler via asyncio.to_thread."""
+    if ".." in key or key.startswith("/"):
+        raise StorageError("Chemin invalide.")
+    if _backend() == "supabase":
+        base, headers = _supabase()
+        r = httpx.post(f"{base}/{key}", content=data, headers={**headers, "Content-Type": mime, "x-upsert": "false"}, timeout=30)
+        if r.status_code >= 300:
+            raise RuntimeError(f"Supabase Storage {r.status_code}: {r.text[:200]}")
+        return
+    path = storage_root() / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
 def save(tenant_id: str, data: bytes, mime: str) -> str:
     """Valide, nettoie et enregistre un fichier. Fonction bloquante : l'appeler via asyncio.to_thread."""
     if mime not in ALLOWED:
@@ -68,15 +83,7 @@ def save(tenant_id: str, data: bytes, mime: str) -> str:
         raise StorageError("Fichier trop volumineux (10 Mo maximum).")
     clean = sanitize(data, mime)
     key = f"{tenant_id}/{uuid4()}{ALLOWED[mime]}"
-    if _backend() == "supabase":
-        base, headers = _supabase()
-        r = httpx.post(f"{base}/{key}", content=clean, headers={**headers, "Content-Type": mime, "x-upsert": "false"}, timeout=30)
-        if r.status_code >= 300:
-            raise RuntimeError(f"Supabase Storage {r.status_code}: {r.text[:200]}")
-        return key
-    path = storage_root() / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(clean)
+    put(key, clean, mime)
     return key
 
 

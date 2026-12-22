@@ -1,5 +1,6 @@
 """Création d'un espace entreprise complet à partir d'un modèle métier."""
 import re
+import secrets
 import unicodedata
 from datetime import time
 from uuid import UUID, uuid4
@@ -48,6 +49,9 @@ async def create_tenant(
     tid = uuid4()
     await set_tenant(conn, tid)
     slug = await _insert_tenant(conn, tid, name, vertical, owner_email)
+    # Chaque nouvelle page naît avec sa propre composition (modèle, couleurs, police) tirée de ce nombre.
+    await execute(conn, "UPDATE tenant SET branding = CAST(:b AS jsonb) WHERE id = :t",
+                  b=j({"page": {"auto": True, "seed": secrets.randbelow(2_000_000_000) + 1}}), t=tid)
     await execute(conn, "INSERT INTO membership (tenant_id, user_id, role) VALUES (:t, :u, 'owner')", t=tid, u=owner_id)
 
     plan = await fetch_one(conn, "SELECT id FROM plan WHERE code = 'unique'")

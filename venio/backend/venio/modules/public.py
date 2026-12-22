@@ -26,7 +26,7 @@ from ..flows.schema import FlowDefinition
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import deposits, notifications, reviews, staffing
+from . import deposits, notifications, page_design, reviews, staffing
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
@@ -129,6 +129,7 @@ async def public_page(slug: str) -> dict:
             svc["deposit_cents"] = deposits.amount_for(dep_cfg, svc)
         cancel_notice = int((tenant.get("settings") or {}).get("cancel_notice_min", 120))
         rating = await reviews.summary(conn)
+        team = await page_design.public_team(conn, (tenant["branding"] or {}).get("page"))
         await _track(conn, tenant["id"], None, flow[0] if flow else None, "page_view")
         billing_blocked = await billing_service.public_blocked(conn)
     external = complement_of(tenant.get("settings"))
@@ -152,7 +153,7 @@ async def public_page(slug: str) -> dict:
         else [{**x, "price_label": None, "price_cents": None, "price_display": None} for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
         "cancel_notice_min": cancel_notice,
-        "rating": rating,
+        "rating": rating, "team": team,
     }
 
 

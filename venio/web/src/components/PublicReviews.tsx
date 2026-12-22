@@ -9,14 +9,14 @@ type Data = { summary: { average: number; count: number } | null; reviews: Revie
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-export function PublicReviews({ slug, tenantName }: { slug: string; tenantName: string }) {
+export function PublicReviews({ slug, tenantName, title = "Avis clients" }: { slug: string; tenantName: string; title?: string }) {
   const [d, setD] = useState<Data | null>(null);
   useEffect(() => { api<Data>(`/public/${slug}/reviews`).then(setD).catch(() => setD(null)); }, [slug]);
   if (!d?.summary) return null;
   return (
     <section className="rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-labelledby="avis">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="avis" className="text-lg font-semibold">Avis clients</h2>
+        <h2 id="avis" className="text-lg font-semibold">{title}</h2>
         <RatingBadge rating={d.summary} className="text-sm" />
       </div>
       <ul className="mt-4 divide-y divide-line">

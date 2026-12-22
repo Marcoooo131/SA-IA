@@ -1,13 +1,16 @@
+import { LogoMark, buttonClass } from "@/components/ui";
 import { BookingFlow } from "@/components/BookingFlow";
 import { PublicHelp } from "@/components/PublicHelp";
 import { PublicReviews } from "@/components/PublicReviews";
-import { RatingBadge } from "@/components/Stars";
-import { Check, Clock, Mail, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
-import { LogoMark, buttonClass } from "@/components/ui";
-import { brandStyle } from "@/lib/color";
-import { MEETING_LABELS, durationLabel, priceLabel } from "@/lib/format";
+import type { ReactNode } from "react";
+import { type Photo, type SectionKey, resolveDesign, textureImage, theme } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
+import { HEROES, type HeroProps } from "./page/Heroes";
+import { StickyBook } from "./page/Interactive";
+import { body, hasContent, titleOf } from "./page/Sections";
+import "./page/fonts.css";
+import "./page/page.css";
 
 // Lien « propulsé par » vers la page métier correspondante (maillage interne du site).
 const POWERED_BY: Record<string, string> = {
@@ -16,94 +19,93 @@ const POWERED_BY: Record<string, string> = {
   garde_enfants: "/logiciel-reservation-baby-sitter",
 };
 
-export function PublicPage({ page }: { page: PublicPageData }) {
-  const p = page.profile;
-  const style = brandStyle(page.branding.primary_color, page.branding.accent_color) as React.CSSProperties;
-  const cover = page.branding.cover_url;
+export const coversOf = (page: PublicPageData, covers: Photo[]): Photo[] => covers.length ? covers : page.branding.cover_url ? [{ id: page.branding.cover_url }] : [];
 
-  return (
-    <div style={style} className="brand-scope min-h-dvh">
-      <header className="relative isolate overflow-hidden bg-[var(--brand)] text-[var(--brand-fg)]">
-        {cover && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cover} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
-            {/* Voile à la couleur de l'entreprise : le texte reste lisible quelle que soit la photo. */}
-            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[var(--brand)] via-[var(--brand)]/80 to-[var(--brand)]/35" />
-          </>
-        )}
-        <div className={`mx-auto max-w-5xl px-5 ${cover ? "pb-8 pt-24 md:pb-12 md:pt-36" : "py-8 md:py-12"}`}>
-          <div className="flex items-center gap-4">
-            {page.branding.logo_url
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={page.branding.logo_url} alt={`Logo ${page.name}`} className="h-16 w-16 shrink-0 rounded-card bg-white object-contain p-1.5 shadow-float md:h-20 md:w-20" />
-              : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-card bg-[var(--brand-fg)]/15 text-2xl font-semibold">{page.name.slice(0, 1)}</span>}
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight md:text-4xl">{page.name}</h1>
-              {page.rating && <a href="#avis" className="mt-1 inline-block text-sm hover:underline"><RatingBadge rating={page.rating} /></a>}
-            </div>
-          </div>
-          {p.tagline && <p className="mt-3 max-w-2xl text-lg text-[var(--brand-fg)]/85">{p.tagline}</p>}
-          {!!p.reassurance?.length && (
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {p.reassurance.map((r) => <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-fg)]/15 px-3 py-1 text-sm"><Check aria-hidden className="h-3.5 w-3.5" />{r}</li>)}
-            </ul>
-          )}
-        </div>
-      </header>
+/** Variables et fond d'une page : partagé avec les miniatures du studio. */
+export function pageStyle(d: ReturnType<typeof resolveDesign>) {
+  const th = theme(d), tex = d.legacy ? null : textureImage(d.texture, th.colors.ink, th.colors.accent, d.seed), back = tex ? { backgroundImage: tex.image, backgroundSize: tex.size } : undefined;
+  return { th, back, style: { ...th.vars, ...back } as React.CSSProperties };
+}
 
+/** Page publique d'une entreprise. `booking` : remplace la réservation (aperçu du studio, où rien ne doit être réservé). */
+export function PublicPage({ page, booking }: { page: PublicPageData; booking?: ReactNode }) {
+  const d = resolveDesign(page.branding.page, page.vertical, page.branding), { th, back, style } = pageStyle(d), t = d.template;
+  const cta = d.cta || (page.external_booking ? `Réserver sur ${page.external_booking.provider}` : "Prendre rendez-vous");
+  const hero: HeroProps = { page, d, th, covers: coversOf(page, d.covers), cta };
+  const Hero = HEROES[t];
+  const sec = { page, d }, p = page.profile;
+  const notice = d.notice && (!d.notice_until || new Date().toISOString().slice(0, 10) <= d.notice_until) ? d.notice : "";
+  const shown = d.sections.filter((s) => s.on || s.key === "reservation").map((s) => s.key).filter((k) => hasContent(k, sec));
+
+  const reserve = page.external_booking
+    ? <div className="space-y-4 text-center">
+        <p className="text-ink-muted">Choisissez votre prestation et votre créneau sur {page.external_booking.provider}.</p>
+        <a href={page.external_booking.url} target="_blank" rel="noopener" className={buttonClass("brand", "lg")}>Réserver sur {page.external_booking.provider}</a>
+        {p.phone && <p className="text-sm text-ink-muted">Ou appelez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</p>}
+      </div>
+    : page.accepting_bookings
+      ? booking ?? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
+      : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>;
+  const panel = <section id="reserver" className="scroll-mt-4 rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
+    {page.external_booking && <h2 className="mb-4 text-center">Prendre rendez-vous</h2>}{reserve}</section>;
+  const reviews = <PublicReviews slug={page.slug} tenantName={page.name} title={titleOf(d, "avis", page)} />;
+  const help = <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />;
+  const powered = <p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" /><span>Réservation propulsée par <Link className="underline underline-offset-2 hover:text-ink" href={POWERED_BY[page.vertical] ?? "/"}>Veanio, logiciel de prise de rendez-vous</Link>. Vos informations sont transmises uniquement à {page.name}.</span></p>;
+
+  let content: ReactNode;
+  if (t === "classique") {
+    const side: SectionKey[] = ["presentation", "prestations", "infos"];
+    content = (
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
-        <section className="rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
-          {page.external_booking
-            ? <div className="space-y-4 text-center">
-                <h2 className="text-xl font-semibold tracking-tight">Prendre rendez-vous</h2>
-                <p className="text-ink-muted">Choisissez votre prestation et votre créneau sur {page.external_booking.provider}.</p>
-                <a href={page.external_booking.url} target="_blank" rel="noopener" className={buttonClass("primary", "lg")}>Réserver sur {page.external_booking.provider}</a>
-                {p.phone && <p className="text-sm text-ink-muted">Ou appelez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</p>}
-              </div>
-            : page.accepting_bookings
-            ? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
-            : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>}
-        </section>
-        <PublicReviews slug={page.slug} tenantName={page.name} />
-        <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />
+          {shown.filter((k) => !side.includes(k)).map((k) => k === "reservation" ? <div key={k}>{panel}</div> : k === "avis" ? <div key={k}>{reviews}</div> : <section key={k} data-sec={k} className="space-y-4 py-2"><h2>{titleOf(d, k, page)}</h2>{body(k, sec)}</section>)}
+          {help}
         </div>
-
         <aside className="space-y-6 text-sm">
-          {p.description && <section><h2 className="mb-2 font-semibold">À propos</h2><p className="whitespace-pre-line text-ink-muted">{p.description}</p></section>}
-          <section>
-            <h2 className="mb-2 font-semibold">{page.services.some((s) => priceLabel(s)) ? "Prestations et tarifs" : "Nos rendez-vous"}</h2>
-            <ul className="space-y-2">
-              {page.services.map((s) => {
-                const price = priceLabel(s);
-                return (
-                  <li key={s.key} className="flex items-start justify-between gap-3 rounded-control border border-line bg-surface p-3">
-                    <div>
-                      <p className="font-medium">{s.name}</p>
-                      <p className="text-ink-muted">{durationLabel(s.duration_min)} · {MEETING_LABELS[s.meeting_type]}</p>
-                    </div>
-                    {price && <p className="shrink-0 font-semibold tabular-nums">{price}</p>}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-          {(p.phone || p.email || p.address || p.service_area || p.opening_hours) && (
-            <section>
-              <h2 className="mb-2 font-semibold">Coordonnées</h2>
-              <ul className="space-y-1 text-ink-muted">
-                {p.phone && <li className="flex gap-2"><Phone aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><a className="underline" href={`tel:${p.phone}`}>{p.phone}</a></li>}
-                {p.email && <li className="flex gap-2"><Mail aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><a className="underline" href={`mailto:${p.email}`}>{p.email}</a></li>}
-                {p.address && <li className="flex gap-2"><MapPin aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />{p.address}</li>}
-                {p.service_area && <li className="pl-6">Zone d&apos;intervention : {p.service_area}</li>}
-                {p.opening_hours && <li className="flex gap-2"><Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span className="whitespace-pre-line">{p.opening_hours}</span></li>}
-              </ul>
-            </section>
-          )}
-          <p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" /><span>Réservation propulsée par <Link className="underline underline-offset-2 hover:text-ink" href={POWERED_BY[page.vertical] ?? "/"}>Veanio, logiciel de prise de rendez-vous</Link>. Vos informations sont transmises uniquement à {page.name}.</span></p>
+          {side.filter((k) => shown.includes(k)).map((k) => <section key={k} data-sec={k}><h2 className="mb-2 !text-base">{titleOf(d, k, page)}</h2>{k === "presentation" ? <p className="whitespace-pre-line text-ink-muted">{p.description}</p> : body(k, sec)}</section>)}
+          {powered}
         </aside>
       </main>
+    );
+  } else {
+    content = <main>{shown.map((k, i) => <Band key={k} k={k} i={i} t={t} title={titleOf(d, k, page)}>{k === "reservation" ? panel : k === "avis" ? reviews : body(k, sec)}</Band>)}
+      <div className={`space-y-8 px-5 pb-28 pt-6 md:pb-12 ${t === "carte" ? "mx-auto max-w-lg" : t === "duo" ? "md:px-10" : "mx-auto max-w-5xl md:px-10"}`}>{help}{powered}</div></main>;
+  }
+
+  return (
+    <div style={style} className="brand-scope pp min-h-dvh" data-template={t} data-corners={d.corners} data-motion={d.motion} data-intro={d.intro} data-dark={th.dark || undefined}>
+      {d.intro === "rideau" && <><i aria-hidden className="pp-curtain" /><i aria-hidden className="pp-curtain" /></>}
+      {d.intro === "store" && Array.from({ length: 8 }, (_, i) => <i key={i} aria-hidden className="pp-slat" style={{ ["--i" as string]: i, top: `${i * 12.5}vh` }} />)}
+      {notice && <p className="bg-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-medium text-[var(--accent-fg)]">{notice}</p>}
+      {t === "duo" ? <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"><Hero {...hero} /><div className="relative rounded-t-frame bg-paper max-md:-mt-8" style={back}>{content}</div></div>
+        : <><Hero {...hero} />{content}</>}
+      {!d.legacy && page.accepting_bookings && <StickyBook key={t} label={cta} />}
     </div>
   );
+}
+
+/** Mise en place d'une rubrique, propre à chaque modèle. */
+function Band({ k, i, t, title, children }: { k: SectionKey; i: number; t: string; title: string; children: ReactNode }) {
+  const own = k === "reservation" || k === "avis";      // ces deux blocs portent déjà leur cadre et leur titre
+  const wide = k === "galerie";
+  if (t === "carte") return <section data-sec={k} className="mx-auto max-w-lg px-5 py-6">{!own && <h2 className="mb-4 text-center">{title}</h2>}{children}</section>;
+  if (t === "duo") return <section data-sec={k} className="px-5 py-8 md:px-10 md:py-10">{!own && <h2 className="mb-5">{title}</h2>}{children}</section>;
+  if (t === "magazine") return (
+    <section data-sec={k} className="mx-auto max-w-7xl px-5 md:px-10"><div className="grid gap-x-10 gap-y-6 border-t-2 border-ink py-10 md:grid-cols-12 md:py-16">
+      <h2 className="pp-h2 md:col-span-4">{k === "avis" ? "" : title}</h2><div className={`min-w-0 md:col-span-8 ${k === "avis" ? "empty:hidden" : ""}`}>{children}</div></div></section>);
+  if (t === "affiche") return (
+    <section data-sec={k} className={`px-4 py-10 md:px-8 md:py-16 ${i % 2 && !own ? "bg-[color-mix(in_srgb,var(--brand)_9%,var(--color-paper))]" : ""}`}>
+      {!own && <h2 className="mb-6 !text-[length:calc(clamp(2.6rem,9vw,7rem)*var(--pp-size))] !leading-[.95] md:mb-10">{title}</h2>}<div className={own ? "mx-auto max-w-3xl" : ""}>{children}</div></section>);
+  if (t === "atelier") return (
+    <section data-sec={k} className="mx-auto max-w-7xl px-3 py-6 md:px-8 md:py-10"><div className="grid gap-5 md:grid-cols-[14rem_1fr] md:gap-10">
+      <h2 className="flex items-start gap-3 text-[var(--brand-text)]"><span aria-hidden className="mt-[.45em] h-2.5 w-2.5 shrink-0 bg-[var(--brand-accent)]" />{k === "avis" ? "" : title}</h2><div className="min-w-0">{children}</div></div></section>);
+  if (t === "devanture") return (
+    <section data-sec={k} className="px-5 py-9 md:py-14"><div className={`mx-auto ${own ? "max-w-3xl" : "max-w-5xl"}`}>
+      {!own && <h2 className="mx-auto mb-7 w-fit rounded-card bg-[var(--brand)] px-6 pb-2.5 pt-3 text-center text-[var(--brand-fg)] md:mb-9">{title}</h2>}{children}</div></section>);
+  if (t === "galet") return (
+    <section data-sec={k} className="px-5 py-7 md:py-12"><div className={`mx-auto ${own ? "max-w-3xl" : wide ? "max-w-6xl" : "max-w-5xl"}`}>{!own && <h2 className="pp-h2 mb-6 md:text-center">{title}</h2>}
+      {k === "presentation" || k === "infos" || k === "questions" ? <div className="mx-auto max-w-3xl rounded-frame bg-[color-mix(in_srgb,var(--brand)_9%,var(--color-paper))] p-6 md:p-10">{children}</div> : children}</div></section>);
+  if (t === "cinema") return (
+    <section data-sec={k} className={`py-10 md:py-20 ${wide ? "bg-[color-mix(in_srgb,var(--brand)_12%,var(--color-paper))]" : ""}`}><div className={`mx-auto px-5 md:px-10 ${own ? "max-w-3xl" : wide ? "max-w-7xl" : "max-w-5xl"}`}>{!own && <h2 className="pp-h2 mb-7 md:mb-10">{title}</h2>}{children}</div></section>);
+  return <section data-sec={k} className="mx-auto max-w-7xl px-5 py-8 md:px-6 md:py-12">{!own && <h2 className="pp-h2 mb-6">{title}</h2>}<div className={own ? "mx-auto max-w-3xl" : ""}>{children}</div></section>;
 }
