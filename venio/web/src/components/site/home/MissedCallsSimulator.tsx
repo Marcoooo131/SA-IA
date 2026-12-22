@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui";
+import { Clip } from "./Stage";
 
 const euros = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n);
 
@@ -43,19 +44,22 @@ export function MissedCallsSimulator() {
   const shown = useGlide(monthly);
   const months = Math.ceil(39 / price);
   return (
-    <div className="grid overflow-hidden rounded-frame border border-line bg-surface lg:grid-cols-[1.15fr_1fr]">
-      <div className="space-y-8 p-6 md:p-9">
+    <div className="grid overflow-hidden rounded-frame bg-surface lg:grid-cols-[1.05fr_1fr]">
+      <div className="flex flex-col justify-center gap-8 p-6 md:gap-12 md:p-10">
         <Slider label="Appels manqués par semaine" value={calls} set={setCalls} min={1} max={40} step={1} show={String(calls)} />
         <Slider label={"Sur 10 de ces appels, combien auraient réservé\u00a0?"} value={rate} set={setRate} min={1} max={10} step={1} show={`${rate} sur 10`} />
         <Slider label="Prix moyen d'un rendez-vous" value={price} set={setPrice} min={15} max={500} step={5} show={`${price} €`} />
       </div>
-      <div className="flex flex-col justify-center bg-ink p-6 text-white md:p-9">
+      <div className="relative flex flex-col bg-black text-white">
+        <Clip name="dominos" ratio="900 / 683" replay={monthly} label="Des cartes rouges « appel manqué », « demande oubliée » et « devis en attente » tombent comme des dominos" />
+        <div className="relative -mt-14 bg-gradient-to-b from-transparent via-black/90 via-20% to-black p-6 pt-8 md:p-9 md:pt-10">
         <p className="text-white/75">Ce qui vous échappe chaque mois</p>
-        <p className="tabular mt-1 font-display text-6xl font-semibold leading-none md:text-7xl" aria-hidden>{euros(shown)} €</p>
+        <p className="tabular mt-1 text-6xl font-extrabold leading-none tracking-[-0.05em] text-[#ff4d68] md:text-7xl" aria-hidden>{euros(shown)} €</p>
         <p className="sr-only" aria-live="polite">{euros(monthly)} euros par mois</p>
         <p className="mt-5 text-white/75">Veanio coûte 39 € par mois&nbsp;: {months === 1 ? "un seul rendez-vous récupéré suffit" : `${months} rendez-vous récupérés suffisent`} à le payer.</p>
         <Link href="/inscription" className={buttonClass("secondary", "lg", "mt-7 w-fit border-white bg-white")}>Essayer 14 jours gratuitement</Link>
         <p className="mt-5 text-xs text-white/60">Calcul fait avec vos chiffres, à titre d&apos;estimation. Tous les appels manqués ne se récupèrent pas.</p>
+        </div>
       </div>
     </div>
   );
