@@ -9,6 +9,7 @@ import { HeroDay } from "@/components/site/home/HeroDay";
 import { MetierPicker } from "@/components/site/home/MetierPicker";
 import { Reveal } from "@/components/site/Motion";
 import { buttonClass } from "@/components/ui";
+import { SOCIALS } from "@/content/nav";
 import { FAQ } from "@/content/faq";
 import { PRICE } from "@/lib/pricing";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
@@ -45,7 +46,7 @@ const HOME_FAQ = ["Mes clients doivent-ils créer un compte ?", "Comment Veanio 
 const QUESTIONS = FAQ.flatMap((g) => g.items).filter(([q]) => HOME_FAQ.includes(q)).sort((a, b) => HOME_FAQ.indexOf(a[0]) - HOME_FAQ.indexOf(b[0]));
 
 const LD = [
-  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png` },
+  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png`, sameAs: SOCIALS.map((s) => s.href) },
   { "@context": "https://schema.org", "@type": "WebSite", name: "Veanio", url: SITE, inLanguage: "fr-FR",
     potentialAction: { "@type": "SearchAction", target: `${SITE}/trouver?nom={search_term_string}`, "query-input": "required name=search_term_string" } },
   { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",

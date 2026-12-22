@@ -43,4 +43,9 @@ export const LEGAL: NavItem[] = [
   { href: "/legal/confidentialite", label: "Confidentialité" }, { href: "/legal/sous-traitance", label: "Sous-traitance des données" }, { href: "/legal/cookies", label: "Cookies" },
 ];
 
+export const SOCIALS: (NavItem & { handle: string })[] = [
+  { href: "https://www.instagram.com/veanio35/", label: "Instagram", handle: "@veanio35" },
+  { href: "https://www.tiktok.com/@veanio588", label: "TikTok", handle: "@veanio588" },
+];
+
 export const CONTACT_EMAIL = "veniopro.contact@gmail.com";

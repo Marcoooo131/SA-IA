@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
 import { fr } from "@/lib/typo";
-import { CONTACT_EMAIL, FOOTER, LEGAL } from "@/content/nav";
+import { CONTACT_EMAIL, FOOTER, LEGAL, SOCIALS } from "@/content/nav";
 
 export { SiteHeader } from "./SiteHeader";
 
@@ -15,6 +15,11 @@ export function SiteFooter() {
           <p className="mt-4 max-w-xs text-white/75">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-6 text-sm text-white/75">Une question ? Écrivez-nous :<br />
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-white underline decoration-signal decoration-2 underline-offset-4">{CONTACT_EMAIL}</a></p>
+          <ul className="mt-5 text-sm">
+            {SOCIALS.map((s) => (
+              <li key={s.href}><a href={s.href} target="_blank" rel="noreferrer me" className="group inline-flex gap-2 py-1.5"><span className="font-medium text-white underline decoration-transparent decoration-2 underline-offset-4 transition-colors group-hover:decoration-signal">{s.label}</span><span className="text-white/75">{s.handle}</span></a></li>
+            ))}
+          </ul>
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-[15px] md:grid-cols-[1.1fr_1.9fr_1fr_1.1fr]">
           {FOOTER.map((c) => (
