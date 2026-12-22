@@ -32,6 +32,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..security import signed_token
 from ..telephony.sms import segments as sms_segments
+from . import staffing
 
 log = logging.getLogger("venio.notifications")
 
@@ -145,6 +146,8 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     when = fr_datetime(b["starts_at"], t["timezone"])
     where = MEETING_LABELS.get(ctx["service"]["meeting_type"], "")
     service = ctx["service"]["name"]
+    staff = f" avec {ctx['staff']}" if ctx.get("staff") else ""   # seulement si le client a choisi la personne
+    asked = f"\nPersonne demandée : {ctx['staff']}" if ctx.get("staff") else ""
     first = (ctx.get("contact") or {}).get("first_name", "")
     contact_line = ""
     if ctx.get("contact"):
@@ -156,14 +159,14 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     signature = f"\n\n— {t['name']}\n(Message envoyé via Veanio)"
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} » {where} est confirmé pour le {when}.\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.\n\n"
                 f"Pour le reporter ou l'annuler : {manage}{signature}")
     if template_key == "client_reminder_sms":
         short = fr_datetime(b["starts_at"], t["timezone"])
         return (None, f"Rappel {t['name']} : RDV « {service} » le {short}. Empêchement ? {manage}")
     if template_key == "client_reminder":
         return (f"Rappel : votre rendez-vous {when}",
-                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} » {where} le {when}.\n\n"
+                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.\n\n"
                 f"Un empêchement ? Reportez ou annulez ici : {manage}{signature}")
     if template_key == "client_review_request":
         return (f"Votre avis sur {t['name']} ?",
@@ -177,11 +180,11 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Vous pouvez reprendre rendez-vous à tout moment : {get_settings().public_base_url}/r/{t['slug']}{signature}")
     if template_key == "client_rescheduled":
         return (f"Rendez-vous déplacé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} » a été déplacé au {when}.\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} a été déplacé au {when}.\n\n"
                 f"Pour le modifier : {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nouveau rendez-vous : {contact_line.split(' · ')[0]} — {when}",
-                f"Nouveau rendez-vous « {service} » le {when}.\n\nClient : {contact_line}\n\n"
+                f"Nouveau rendez-vous « {service} » le {when}.\n\nClient : {contact_line}{asked}\n\n"
                 f"{ctx.get('summary') or ''}\n\nDossier complet : {dash}")
     if template_key == "business_cancellation":
         return (f"Rendez-vous annulé par le client — {when}",
@@ -205,7 +208,8 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
         contact = await fetch_one(
             conn, "SELECT first_name, last_name, email, phone FROM contact WHERE id = :c", c=case["contact_id"]
         )
-    return {"tenant": tenant, "booking": booking, "service": service, "contact": contact,
+    asked = await staffing.requested_staff(conn, booking["id"])
+    return {"tenant": tenant, "booking": booking, "service": service, "contact": contact, "staff": asked["name"] if asked else None,
             "summary": case["summary"] if case else None, "manage_url": manage_url(tenant["slug"], booking["id"])}
 
 

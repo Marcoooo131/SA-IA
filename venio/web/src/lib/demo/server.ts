@@ -5,6 +5,8 @@ import { ApiError } from "@/lib/api";
 import { priceLabel, serviceLine } from "@/lib/format";
 import type { Answers, FlowDefinition } from "@/lib/flow";
 import { AnswerError, checkDefinition, isAnswered, resolveService, state, summarize, summaryText, validateAnswer, walk } from "./engine";
+import { type HrStore, registerHr } from "./hr";
+import type { StaffChoice } from "../hr";
 import { computeSlots, isHoliday, localDate, localTime, plusDays, zonedToUtc, type Rule } from "./slots";
 import data from "./templates.json";
 
@@ -18,10 +20,10 @@ type Service = { id: string; key: string; name: string; description: string | nu
   price_display: string | null; price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[] };
 type Booking = { id: string; session_id: string | null; case_file_id: string | null; service_id: string; resource_id: string;
   starts_at: number; ends_at: number; block: [number, number]; status: string; hold_expires_at: number | null;
-  location: unknown; token: string; events: { at: number; actor: string; action: string }[] };
-type Tenant = {
+  location: unknown; token: string; events: { at: number; actor: string; action: string }[]; staff_requested?: boolean };
+export type Tenant = {
   id: string; slug: string; name: string; vertical: string; timezone: string; holidays_country: string | null;
-  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean;
+  branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean; staff_choice?: StaffChoice; leave_period_month?: number;
     complement?: { enabled: boolean; provider: string; booking_url: string | null } };
   notification_email: string; trial_ends_at: number; owner_id: string;
   resources: { id: string; name: string; is_active: boolean; rules: Rule[]; color?: string; job_title?: string | null; email?: string | null }[];
@@ -39,6 +41,7 @@ type Tenant = {
   analytics: { type: string; session_id: string | null; step: string | null; at: number }[];
   time_off: { id: string; resource_id: string | null; starts_at: number; ends_at: number; reason: string | null }[];
   directory_listed?: boolean; city?: string | null; postal_code?: string | null;
+  hr?: HrStore;
   requests?: { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string;
     status: string; created_at: number; handled_at: number | null }[];
 };
@@ -111,8 +114,8 @@ export const manageUrl = (t: Tenant, b: Booking) => `${location.origin}${BASE_PA
 const blocking = (b: Booking, ignore?: string) =>
   b.id !== ignore && (b.status === "confirmed" || (b.status === "held" && (b.hold_expires_at ?? 0) > now()));
 
-function slotsFor(t: Tenant, s: Service, from: string, to: string, ignoreBooking?: string) {
-  const resources = t.resources.filter((r) => r.is_active && s.resource_ids.includes(r.id)).map((r) => ({
+function slotsFor(t: Tenant, s: Service, from: string, to: string, ignoreBooking?: string, only?: string | null) {
+  const resources = t.resources.filter((r) => r.is_active && (!only || r.id === only) && s.resource_ids.includes(r.id)).map((r) => ({
     id: r.id, rules: r.rules,
     busy: [
       ...t.bookings.filter((b) => b.resource_id === r.id && blocking(b, ignoreBooking)).map((b) => b.block),
@@ -121,11 +124,11 @@ function slotsFor(t: Tenant, s: Service, from: string, to: string, ignoreBooking
   }));
   return computeSlots(s, resources, from, to, t.timezone, now(), t.holidays_country);
 }
-function slotsResponse(t: Tenant, s: Service, fromParam: string | null, days: number, ignore?: string) {
+function slotsResponse(t: Tenant, s: Service, fromParam: string | null, days: number, ignore?: string, only?: string | null) {
   const today = localDate(now(), t.timezone);
   const from = fromParam && fromParam > today ? fromParam : today;
   const to = plusDays(from, Math.min(Math.max(days, 1), 31) - 1);
-  const found = slotsFor(t, s, from, to, ignore);
+  const found = slotsFor(t, s, from, to, ignore, only);
   const grouped = new Map<string, { start: string; time: string }[]>();
   for (const x of found) {
     const d = localDate(x.start, t.timezone);
@@ -134,10 +137,10 @@ function slotsResponse(t: Tenant, s: Service, fromParam: string | null, days: nu
   return { service: svcPublic(s), from, to, has_more: to < plusDays(today, s.max_horizon_days),
     days: [...grouped.entries()].map(([date, slots]) => ({ date, slots })) };
 }
-function takeSlot(t: Tenant, s: Service, startIso: string, ignore?: string) {
+function takeSlot(t: Tenant, s: Service, startIso: string, ignore?: string, only?: string | null) {
   const start = Date.parse(startIso);
   const day = localDate(start, t.timezone);
-  const slot = slotsFor(t, s, day, day, ignore).find((x) => x.start === start);
+  const slot = slotsFor(t, s, day, day, ignore, only).find((x) => x.start === start);
   if (!slot) throw err(409, "slot_taken", "Ce créneau n'est plus disponible. Choisissez-en un autre.");
   return { start, end: slot.end, resource_id: slot.resource_ids[0],
     block: [start - s.buffer_before_min * MIN, slot.end + s.buffer_after_min * MIN] as [number, number] };
@@ -164,7 +167,7 @@ function bookingView(t: Tenant, b: Booking, withLink = false) {
   const c = contactOf(t, b);
   const view = {
     booking: { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), status: b.status, location: b.location,
-      service_name: s.name, meeting_type: s.meeting_type, duration_min: s.duration_min, first_name: c?.first_name ?? null },
+      service_name: s.name, meeting_type: s.meeting_type, duration_min: s.duration_min, first_name: c?.first_name ?? null, staff_name: b.staff_requested ? staffName(t, b.resource_id) : null },
     tenant: { name: t.name, slug: t.slug, timezone: t.timezone, phone: (t.public_profile.phone as string) || null },
     can_modify: b.status === "confirmed" && now() < b.starts_at - t.settings.cancel_notice_min * MIN,
   };
@@ -224,6 +227,12 @@ function sessionOf(t: Tenant, id: string, req: Req) {
 }
 const activeHold = (t: Tenant, sid: string) => t.bookings.find((b) => b.session_id === sid && b.status === "held" && (b.hold_expires_at ?? 0) > now());
 const holdView = (b?: Booking) => (b ? { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), hold_expires_at: isoOf(b.hold_expires_at!), service_id: b.service_id } : null);
+export const staffName = (t: Tenant, id: string) => t.hr?.profiles[id]?.public_name || t.resources.find((r) => r.id === id)?.name.split(" ")[0] || "";
+function staffChoices(t: Tenant, s: Service) {
+  const team = t.resources.filter((r) => r.is_active && s.resource_ids.includes(r.id)), shown = team.filter((r) => t.hr?.profiles[r.id]?.public_visible !== false);
+  const mode = team.length > 1 && shown.length ? t.settings.staff_choice ?? "off" : "off";
+  return { mode, members: mode === "off" ? [] : shown.map((r) => ({ id: r.id, name: staffName(t, r.id), job_title: r.job_title ?? null, color: r.color ?? null })) };
+}
 const track = (t: Tenant, type: string, session_id: string | null = null, step: string | null = null) => t.analytics.push({ type, session_id, step, at: now() });
 function qualified(t: Tenant, s: Tenant["sessions"][number]) {
   const st = state(defOf(t, s.flow_version_id), s.answers);
@@ -698,7 +707,7 @@ on("POST", "/settings/time-off", (db, req) => {
   t.time_off.push(o);
   return { id: o.id };
 });
-on("DELETE", "/settings/time-off/:id", (db, _req, [id]) => { const { t } = auth(db); t.time_off = t.time_off.filter((o) => o.id !== id); });
+on("DELETE", "/settings/time-off/:id", (db, _req, [id]) => { const { t } = auth(db); if (t.hr?.absences.some((a) => a.time_off_id === id)) throw err(409, "hr_absence", "Cette absence se gère dans la rubrique Employés."); t.time_off = t.time_off.filter((o) => o.id !== id); });
 on("GET", "/settings/flow", (db) => {
   const { t } = auth(db);
   const pub = published(t);
@@ -809,7 +818,10 @@ on("GET", "/public/:slug/sessions/:id/slots", (db, req, [slug, id]) => {
   // Les créneaux bloqués par ce même parcours restent visibles pour pouvoir être re-choisis.
   const own = activeHold(t, s.id);
   track(t, "slots_view", s.id);
-  return slotsResponse(t, svc, req.query.get("from"), Number(req.query.get("days") ?? 7), own?.id);
+  const staff = staffChoices(t, svc), who = req.query.get("staff");
+  if (who && staff.mode !== "off" && !staff.members.some((m) => m.id === who)) throw err(409, "staff_unavailable", "Cette personne n'est plus proposée. Choisissez-en une autre.");
+  const r = slotsResponse(t, svc, req.query.get("from"), Number(req.query.get("days") ?? 7), own?.id, staff.mode === "off" ? null : who);
+  return { ...r, staff, days: staff.mode === "required" && !who ? [] : r.days };
 });
 on("POST", "/public/:slug/sessions/:id/hold", (db, req, [slug, id]) => {
   const t = publicTenant(db, slug);
@@ -817,9 +829,12 @@ on("POST", "/public/:slug/sessions/:id/hold", (db, req, [slug, id]) => {
   if (s.status !== "in_progress") throw err(409, "already_completed", "Cette demande est déjà envoyée.");
   const svc = qualified(t, s);
   for (const b of t.bookings) if (b.session_id === s.id && b.status === "held") b.status = "expired";
-  const slot = takeSlot(t, svc, (req.body as { start: string }).start);
+  const { start, staff } = req.body as { start: string; staff?: string | null };
+  const mode = staffChoices(t, svc).mode, who = mode === "off" ? null : staff ?? null;
+  if (mode === "required" && !who) throw err(422, "staff_required", "Choisissez d'abord avec qui vous souhaitez prendre rendez-vous.");
+  const slot = takeSlot(t, svc, start, undefined, who);
   const b: Booking = { id: uuid(), session_id: s.id, case_file_id: null, service_id: svc.id, resource_id: slot.resource_id, starts_at: slot.start,
-    ends_at: slot.end, block: slot.block, status: "held", hold_expires_at: now() + HOLD_MIN * MIN, location: null, token: uuid(), events: [] };
+    ends_at: slot.end, block: slot.block, status: "held", hold_expires_at: now() + HOLD_MIN * MIN, location: null, token: uuid(), events: [], staff_requested: !!who };
   t.bookings.push(b);
   track(t, "hold", s.id);
   return { hold: holdView(b) };
@@ -986,12 +1001,12 @@ on("DELETE", "/requests/:id", (db, _r, [id]) => {
 
 on("GET", "/public/:slug/manage/:token/slots", (db, req, [slug, token]) => {
   const { t, b } = managed(db, slug, token);
-  return slotsResponse(t, t.services.find((x) => x.id === b.service_id)!, req.query.get("from"), Number(req.query.get("days") ?? 7), b.id);
+  return slotsResponse(t, t.services.find((x) => x.id === b.service_id)!, req.query.get("from"), Number(req.query.get("days") ?? 7), b.id, b.staff_requested ? b.resource_id : null);
 });
 on("POST", "/public/:slug/manage/:token/reschedule", (db, req, [slug, token]) => {
   const { t, b } = managed(db, slug, token);
   if (!bookingView(t, b).can_modify) throw err(409, "too_late", "Ce rendez-vous ne peut plus être modifié en ligne. Contactez l'entreprise.");
-  const slot = takeSlot(t, t.services.find((x) => x.id === b.service_id)!, (req.body as { start: string }).start, b.id);
+  const slot = takeSlot(t, t.services.find((x) => x.id === b.service_id)!, (req.body as { start: string }).start, b.id, b.staff_requested ? b.resource_id : null);
   Object.assign(b, { starts_at: slot.start, ends_at: slot.end, block: slot.block, resource_id: slot.resource_id });
   b.events.push({ at: now(), actor: "client", action: "rescheduled" });
   cancelReminders(t, b);
@@ -1008,7 +1023,7 @@ function agendaRow(t: Tenant, b: Booking, clients = demoClients(t)) {
   const c = contactOf(t, b), cf = t.cases.find((x) => x.id === b.case_file_id);
   const k = c ? clients.find((x) => x.key === demoKey(c)) : undefined;
   return { ...row(t, b), ends_at: isoOf(b.ends_at), service_id: b.service_id, resource_id: b.resource_id, resource_name: t.resources[ri]?.name ?? "",
-    resource_color: t.resources[ri]?.color ?? TEAM_COLORS[Math.max(0, ri) % TEAM_COLORS.length], price_cents: s.price_cents ?? null, price_from: !!s.price_from, meeting_type: s.meeting_type,
+    resource_color: t.resources[ri]?.color ?? TEAM_COLORS[Math.max(0, ri) % TEAM_COLORS.length], price_cents: s.price_cents ?? null, price_from: !!s.price_from, meeting_type: s.meeting_type, staff_requested: !!b.staff_requested,
     location: b.location, note: cf?.notes.at(-1)?.body ?? null, origin: cf?.source.manual ? "manual" : cf?.source.mc ? "missed_call" : "online", deposit: null,
     client: k ? { key: k.key, visits: k.visits, no_shows: k.no_shows, cancelled: 0, last_visit: k.last_visit, favorite: k.favorite } : null };
 }
@@ -1096,6 +1111,7 @@ on("PATCH", "/agenda/bookings/:id", (db, req, [id]) => {
   const start = body.start ? Date.parse(body.start) : b.starts_at, end = start + (body.duration_min ? body.duration_min * MIN : b.ends_at - b.starts_at), who = body.resource_id ?? b.resource_id;
   checkPlace(t, who, start, end, !!body.force, b.id);
   const moved = start !== b.starts_at, c = contactOf(t, b);
+  if (who !== b.resource_id) b.staff_requested = false;
   Object.assign(b, { starts_at: start, ends_at: end, block: [start, end], resource_id: who });
   b.events.push({ at: now(), actor: `user:${u.id}`, action: moved ? "rescheduled" : "resized" });
   const emailed = !!(moved && body.notify !== false && c?.email && start > now());
@@ -1126,6 +1142,8 @@ on("POST", "/agenda/bookings/:id/notes", (db, req, [id]) => {
   const n = { id: uuid(), body: (req.body as { body: string }).body.trim(), created_at: now(), author: u.full_name };
   cf?.notes.push(n); return { ...n, created_at: isoOf(n.created_at) };
 });
+
+registerHr(on, { auth, err, teamView });
 
 /** Point d'entrée : même signature logique que l'API HTTP. */
 export async function demoApi(method: string, pathWithQuery: string, body: unknown, form: FormData | undefined, headers: Record<string, string>) {

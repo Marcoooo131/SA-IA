@@ -23,7 +23,7 @@ from ..db import execute, fetch_all, fetch_one, is_sqlstate, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
-from . import notifications
+from . import notifications, staffing
 from .booking_core import group_slots_by_day, log_booking_event, price_columns, service_by_id, service_slots, spec_of
 from .clients import KEY
 from .complement import external_rows
@@ -42,8 +42,6 @@ async def _tenant(conn, auth: Auth) -> dict[str, Any]:
                            t=auth.tenant_id)
 
 
-def _me(auth: Auth) -> str | None:
-    return str(auth.user_id) if auth.role == "employee" else None
 
 
 def _source_label(source: dict | None) -> str | None:
@@ -59,7 +57,7 @@ def _source_label(source: dict | None) -> str | None:
 
 BOOKING_SQL = (
     "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.service_id, b.resource_id, b.location,"
-    " r.name AS resource_name, r.color AS resource_color, s.name AS service_name, s.meeting_type, {price},"
+    " r.name AS resource_name, r.color AS resource_color, r.user_id AS staff_user, {asked}, s.name AS service_name, s.meeting_type, {price},"
     " c.first_name, c.last_name, c.phone, cf.source,"
     f" CASE WHEN c.id IS NULL THEN NULL ELSE {KEY} END AS client_key,"
     " (SELECT n.body FROM note n WHERE n.case_file_id = b.case_file_id ORDER BY n.created_at DESC LIMIT 1) AS note"
@@ -77,7 +75,8 @@ async def _price_sql(conn) -> str:
 
 
 async def _booking_sql(conn) -> str:
-    return BOOKING_SQL.replace("{price}", await _price_sql(conn))
+    asked = "b.staff_requested" if await staffing.ready(conn) else "false AS staff_requested"
+    return BOOKING_SQL.replace("{price}", await _price_sql(conn)).replace("{asked}", asked)
 
 
 async def _client_stats(conn, keys: list[str]) -> dict[str, dict]:
@@ -120,9 +119,9 @@ async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
     out = []
     for r in rows:
-        key, source = r.pop("client_key"), r.pop("source")
+        key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
-                "deposit": deposits.get(r["id"])}
+                "deposit": deposits.get(r["id"]), "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
             item.update(price_cents=None, price_from=False, origin=None)
             if item["client"]:
@@ -143,7 +142,7 @@ async def agenda(start: date = Query(alias="from"), end: date = Query(alias="to"
         tz = ZoneInfo(tenant["timezone"])
         a = datetime.combine(start, datetime.min.time(), tz)
         b = datetime.combine(end + timedelta(days=1), datetime.min.time(), tz)
-        me = _me(auth)
+        me = await staffing.agenda_owner(conn, auth)
         rows = await fetch_all(conn, await _booking_sql(conn) + " AND b.starts_at < :b AND b.ends_at > :a ORDER BY b.starts_at", me=me, a=a, b=b)
         bookings = await _decorate(conn, auth, rows)
         if auth.role != "employee":
@@ -183,7 +182,7 @@ async def search(q: str = Query(min_length=2, max_length=80), auth: Auth = Depen
 
 
 async def _load(conn, auth: Auth, booking_id: UUID) -> dict:
-    row = await fetch_one(conn, await _booking_sql(conn) + " AND b.id = :id", me=_me(auth), id=booking_id)
+    row = await fetch_one(conn, await _booking_sql(conn) + " AND b.id = :id", me=await staffing.agenda_owner(conn, auth), id=booking_id)
     if not row:
         raise api_error(404, "not_found", "Rendez-vous introuvable.")
     return row
@@ -514,6 +513,8 @@ async def add_note(booking_id: UUID, body: NoteIn, auth: Auth = Depends(current_
         raise api_error(422, "empty_note", "La note est vide.")
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         b = await _load(conn, auth, booking_id)
+        if auth.role == "employee" and b["staff_user"] != auth.user_id:
+            raise api_error(403, "employee_forbidden", "Vous pouvez annoter seulement vos propres rendez-vous.")
         if not b["case_file_id"]:
             raise api_error(409, "no_case", "Impossible d'ajouter une note à ce rendez-vous.")
         row = await fetch_one(conn, "INSERT INTO note (tenant_id, case_file_id, author_id, body) VALUES (:t, :c, :u, :b)"

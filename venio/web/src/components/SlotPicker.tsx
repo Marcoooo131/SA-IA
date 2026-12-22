@@ -9,6 +9,7 @@ export type SlotsResponse = {
   from: string; to: string; has_more: boolean;
   days: { date: string; slots: { start: string; time: string }[] }[];
   service: { name: string; duration_min: number; meeting_type: string };
+  staff?: { mode: "off" | "optional" | "required"; members: { id: string; name: string; job_title: string | null; color: string | null }[] };
 };
 
 const WINDOW = 7;

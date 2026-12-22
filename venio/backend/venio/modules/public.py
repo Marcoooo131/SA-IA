@@ -26,7 +26,7 @@ from ..flows.schema import FlowDefinition
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import deposits, notifications, reviews
+from . import deposits, notifications, reviews, staffing
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
@@ -197,6 +197,9 @@ async def get_session(slug: str, session_id: UUID, x_resume_token: str | None = 
         sess = await _session(conn, session_id, x_resume_token)
         defn = await load_flow_version(conn, sess["flow_version_id"])
         hold = await _active_hold(conn, session_id)
+        if hold:
+            asked = await staffing.requested_staff(conn, hold["id"])
+            hold = {**hold, "staff_name": asked["name"] if asked else None}
         files = await fetch_all(
             conn, "SELECT id, original_name, mime_type FROM file_object WHERE intake_session_id = :s", s=session_id
         )
@@ -301,9 +304,18 @@ async def _qualified_service(conn, sess) -> tuple[FlowDefinition, dict[str, Any]
     return defn, service
 
 
+def _chosen(who: dict[str, Any], staff: UUID | None) -> UUID | None:
+    """Personne demandée par le client, seulement si l'entreprise la propose pour cette prestation."""
+    if staff is None or who["mode"] == "off":
+        return None
+    if str(staff) not in {m["id"] for m in who["members"]}:
+        raise api_error(409, "staff_unavailable", "Cette personne n'est plus proposée. Choisissez-en une autre.")
+    return staff
+
+
 @router.get("/{slug}/sessions/{session_id}/slots", dependencies=[Depends(limit("slots", 120, 600))])
 async def slots(slug: str, session_id: UUID, start: date | None = Query(default=None, alias="from"),
-                days: int = Query(default=7, ge=1, le=MAX_DAYS_PER_QUERY),
+                days: int = Query(default=7, ge=1, le=MAX_DAYS_PER_QUERY), staff: UUID | None = None,
                 x_resume_token: str | None = Header(default=None)) -> dict:
     async with tx(public_slug=slug) as conn:
         tenant = await _tenant_or_404(conn, slug)
@@ -314,15 +326,19 @@ async def slots(slug: str, session_id: UUID, start: date | None = Query(default=
         today = datetime.now(ZoneInfo(tenant["timezone"])).date()
         day_from = max(start or today, today)
         day_to = day_from + timedelta(days=days - 1)
-        found = await service_slots(conn, tenant, service, day_from, day_to)
+        who = await staffing.choices(conn, tenant, service["id"])
+        only = _chosen(who, staff)
+        # Choix obligatoire : les horaires s'affichent une fois la personne choisie.
+        found = [] if who["mode"] == "required" and not only else await service_slots(conn, tenant, service, day_from, day_to, only=only)
         horizon_end = today + timedelta(days=service["max_horizon_days"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "slots_view", props={"count": len(found)})
     return {"service": _public_service(service), "from": day_from.isoformat(), "to": day_to.isoformat(),
-            "has_more": day_to < horizon_end, "days": group_slots_by_day(found, tenant["timezone"])}
+            "has_more": day_to < horizon_end, "staff": who, "days": group_slots_by_day(found, tenant["timezone"])}
 
 
 class HoldIn(BaseModel):
     start: datetime
+    staff: UUID | None = None   # personne choisie par le client
 
 
 @router.post("/{slug}/sessions/{session_id}/hold", dependencies=[Depends(limit("hold", 30, 600))])
@@ -337,10 +353,16 @@ async def hold(slug: str, session_id: UUID, body: HoldIn, x_resume_token: str | 
         if sess["status"] != "in_progress":
             raise api_error(409, "already_completed", "Cette demande est déjà envoyée.")
         _, service = await _qualified_service(conn, sess)
+        who = await staffing.choices(conn, tenant, service["id"])
+        only = _chosen(who, body.staff)
+        if who["mode"] == "required" and not only:
+            raise api_error(422, "staff_required", "Choisissez d'abord avec qui vous souhaitez prendre rendez-vous.")
         try:
-            booking = await create_hold(conn, tenant, service, body.start, session_id)
+            booking = await create_hold(conn, tenant, service, body.start, session_id, only=only)
         except SlotUnavailable:
             raise api_error(409, "slot_taken", "Ce créneau vient d'être pris. Choisissez-en un autre.") from None
+        if only:
+            await staffing.mark_requested(conn, booking["id"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "hold")
     return {"hold": {k: booking[k] for k in ("id", "starts_at", "ends_at", "hold_expires_at")}}
 
@@ -564,6 +586,8 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
                    "phone": (tenant["public_profile"] or {}).get("phone")},
         "can_modify": b["status"] == "confirmed" and utcnow() < cutoff,
     }
+    asked = await staffing.requested_staff(conn, b["id"])
+    view["booking"]["staff_name"] = asked["name"] if asked else None
     if include_link:
         view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"])
         view["manage_token"] = view["manage_url"].rsplit("/", 1)[-1]
@@ -670,7 +694,8 @@ async def manage_slots(slug: str, token: str, start: date | None = Query(default
         today = datetime.now(ZoneInfo(tenant["timezone"])).date()
         day_from = max(start or today, today)
         day_to = day_from + timedelta(days=days - 1)
-        found = await service_slots(conn, tenant, service, day_from, day_to, ignore_booking_id=booking["id"])
+        asked = await staffing.requested_staff(conn, booking["id"])   # la personne choisie est gardée
+        found = await service_slots(conn, tenant, service, day_from, day_to, ignore_booking_id=booking["id"], only=asked["id"] if asked else None)
     return {"service": _public_service(service), "from": day_from.isoformat(), "to": day_to.isoformat(),
             "has_more": day_to < today + timedelta(days=service["max_horizon_days"]),
             "days": group_slots_by_day(found, tenant["timezone"])}
@@ -688,7 +713,8 @@ async def manage_reschedule(slug: str, token: str, body: HoldIn) -> dict:
         if not view["can_modify"]:
             raise api_error(409, "too_late", "Ce rendez-vous ne peut plus être modifié en ligne. Contactez l'entreprise.")
         try:
-            updated = await reschedule(conn, tenant, booking, body.start, actor="client")
+            asked = await staffing.requested_staff(conn, booking["id"])
+            updated = await reschedule(conn, tenant, booking, body.start, actor="client", only=asked["id"] if asked else None)
         except SlotUnavailable:
             raise api_error(409, "slot_taken", "Ce créneau n'est plus disponible. Choisissez-en un autre.") from None
         await notifications.on_booking_rescheduled(

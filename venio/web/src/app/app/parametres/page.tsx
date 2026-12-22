@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { AccountSettings } from "@/components/AccountSettings";
 import { ComplementSettings } from "@/components/ComplementSettings";
-import { TeamSettings } from "@/components/TeamSettings";
+import { WeekEditor, type Rule } from "@/components/hr/parts";
 import { DepositSettings } from "@/components/DepositSettings";
 import { PushToggle } from "@/components/PushToggle";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
@@ -14,13 +14,14 @@ import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
-const TABS = [["page", "Page publique"], ["equipe", "Équipe"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
+const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("page");
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("onglet");
+    if (t === "equipe") window.location.replace(withBase("/app/employes"));
     if (t && TABS.some(([k]) => k === t)) setTab(t as Tab);
   }, []);
   // Assistant de configuration : l'étape « horaires » est validée quand l'entreprise les a consultés.
@@ -37,7 +38,6 @@ export default function SettingsPage() {
       {tab === "absences" && <TimeOffTab />}
       {tab === "appels" && <MissedCallSettings />}
       {tab === "acomptes" && <DepositSettings />}
-      {tab === "equipe" && <TeamSettings />}
       {tab === "planity" && <ComplementSettings />}
       {tab === "compte" && <div className="space-y-5"><PushToggle /><AccountSettings /></div>}
     </div>
@@ -142,8 +142,7 @@ function ProfileTab() {
   );
 }
 
-type Resource = { id: string; name: string; is_active: boolean; rules: { weekday: number; start_time: string; end_time: string }[] };
-const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+type Resource = { id: string; name: string; is_active: boolean; rules: Rule[] };
 
 function HoursTab() {
   const [resources, setResources] = useState<Resource[] | null>(null);
@@ -159,27 +158,7 @@ function HoursTab() {
       {resources.map((r) => (
         <Card key={r.id} className="space-y-3">
           <h2 className="font-semibold">{r.name}</h2>
-          {DAYS.map((label, i) => {
-            const wd = i + 1;
-            const dayRules = r.rules.filter((x) => x.weekday === wd);
-            return (
-              <div key={wd} className="grid items-start gap-2 border-t border-line pt-3 sm:grid-cols-[120px_1fr]">
-                <span className="pt-2 text-sm font-medium">{label}</span>
-                <div className="space-y-2">
-                  {dayRules.length === 0 && <p className="pt-2 text-sm text-ink-muted">Fermé</p>}
-                  {dayRules.map((rule, j) => (
-                    <div key={j} className="flex items-center gap-2">
-                      <Input type="time" className="max-w-32" value={rule.start_time} onChange={(e) => update(r.id, r.rules.map((x) => (x === rule ? { ...x, start_time: e.target.value } : x)))} />
-                      <span>–</span>
-                      <Input type="time" className="max-w-32" value={rule.end_time} onChange={(e) => update(r.id, r.rules.map((x) => (x === rule ? { ...x, end_time: e.target.value } : x)))} />
-                      <Button type="button" variant="ghost" onClick={() => update(r.id, r.rules.filter((x) => x !== rule))} aria-label="Supprimer la plage"><X aria-hidden className="h-4 w-4" /></Button>
-                    </div>
-                  ))}
-                  <button className="text-sm underline" onClick={() => update(r.id, [...r.rules, { weekday: wd, start_time: "09:00", end_time: "12:00" }])}>+ Ajouter une plage</button>
-                </div>
-              </div>
-            );
-          })}
+          <WeekEditor rules={r.rules} onChange={(rules) => update(r.id, rules)} />
           <Button loading={busy} onClick={() => run(() => api(`/settings/resources/${r.id}/availability`, { method: "PUT", body: { rules: r.rules } }), "Horaires enregistrés.")}>Enregistrer les horaires</Button>
         </Card>
       ))}
@@ -286,7 +265,8 @@ function TimeOffTab() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card>
-        <h2 className="mb-3 font-semibold">Bloquer une période</h2>
+        <h2 className="font-semibold">Fermer l&apos;entreprise</h2>
+        <p className="mb-3 mt-1 text-sm text-ink-muted">Pour tout le monde. Le congé d&apos;une seule personne se note dans <a className="underline" href={withBase("/app/employes?onglet=planning")}>Employés</a>.</p>
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
           run(async () => {

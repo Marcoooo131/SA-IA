@@ -50,7 +50,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
   return (
     <Sheet title={clientName(b)} onClose={onClose}
       subtitle={<span className="first-letter:uppercase">{when}</span>}
-      footer={b.status === "confirmed" && !b.external ? (
+      footer={b.status === "confirmed" && !b.external && b.can_act !== false ? (
         <div className="grid grid-cols-2 gap-2">
           <Button loading={busy === "completed"} icon={<Check className="h-4 w-4" />} onClick={() => setStatus("completed", "Rendez-vous terminé.")}>Terminé</Button>
           <Button variant="secondary" loading={busy === "no_show"} icon={<UserX className="h-4 w-4" />} onClick={() => setStatus("no_show", "Client noté absent.")}>Absent</Button>
@@ -106,10 +106,10 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">Notes du rendez-vous</h3>
               {d.notes.map((n) => <div key={n.id} className="rounded-control bg-paper p-3 text-sm"><p className="whitespace-pre-line">{n.body}</p><p className="mt-1 text-xs text-ink-muted">{[n.author, fmtDateTime(n.created_at, tz)].filter(Boolean).join(", ")}</p></div>)}
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (note.trim()) act("note", async () => { await api(`/agenda/bookings/${b.id}/notes`, { method: "POST", body: { body: note } }); setNote(""); }); }}>
+              {b.can_act !== false && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (note.trim()) act("note", async () => { await api(`/agenda/bookings/${b.id}/notes`, { method: "POST", body: { body: note } }); setNote(""); }); }}>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Ajouter une note (invisible pour le client)" aria-label="Nouvelle note" className="min-w-0 flex-1 rounded-control border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink" />
                 <Button type="submit" variant="secondary" loading={busy === "note"} disabled={!note.trim()}>Ajouter</Button>
-              </form>
+              </form>}
             </section>
             {d.answers.length > 0 && (
               <section className="space-y-2">
