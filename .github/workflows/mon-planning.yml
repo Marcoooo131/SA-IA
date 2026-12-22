@@ -1,0 +1,90 @@
+# Mon planning : construit l'APK Android, vérifie qu'il démarre, puis le publie dans une Release.
+name: Mon planning — Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["mon-planning/**", "!mon-planning/public/**", "!mon-planning/README.md", ".github/workflows/mon-planning.yml"]
+  pull_request:
+    paths: ["mon-planning/**", "!mon-planning/public/**", "!mon-planning/README.md", ".github/workflows/mon-planning.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env: { EXPO_NO_TELEMETRY: "1" }
+    defaults:
+      run:
+        working-directory: mon-planning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mon-planning/package-lock.json
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: npm ci
+      - run: npm test
+      - name: Numéro de version
+        run: |
+          jq '.expo.android.versionCode = ${{ github.run_number }} | .expo.version = "1.0.${{ github.run_number }}"' app.json > a && mv a app.json
+      - run: npx expo prebuild -p android --no-install
+      - name: APK
+        run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - run: cp android/app/build/outputs/apk/release/app-release.apk MonPlanning.apk && ls -lh MonPlanning.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonPlanning-apk
+          path: mon-planning/MonPlanning.apk
+          retention-days: 7
+
+  demarrage:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: MonPlanning-apk }
+      - name: Accélération matérielle de l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash mon-planning/scripts/test-demarrage.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures, path: "*.png", retention-days: 7 }
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: demarrage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: MonPlanning-apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mon-planning-android
+          target_commitish: ${{ github.sha }}
+          name: Mon planning (Android)
+          make_latest: false
+          files: MonPlanning.apk
+          body: |
+            Application Android « Mon planning » (version 1.0.${{ github.run_number }}).
+
+            1. Télécharge `MonPlanning.apk` sur ton téléphone et ouvre-le.
+            2. Si Android le demande, autorise l'installation depuis ton navigateur.
+            3. Entre le code de l'équipe, puis choisis ton prénom.
