@@ -1,7 +1,8 @@
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
+import { MobileMenu } from "./MobileMenu";
 
 export const NAV = [
   { href: "/fonctionnalites", label: "Fonctionnalités" },
@@ -28,20 +29,14 @@ export function SiteHeader() {
           <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
           <Link href="/inscription" className={cx(buttonClass("primary"), "whitespace-nowrap")}>Essai gratuit</Link>
         </div>
-        {/* Menu mobile sans JavaScript : <details> natif, accessible au clavier. */}
-        <details className="group relative xl:hidden">
-          <summary className={cx(buttonClass("ghost"), "list-none [&::-webkit-details-marker]:hidden")} aria-label="Ouvrir le menu">
-            <Menu aria-hidden className="h-5 w-5" />
-          </summary>
-          <nav aria-label="Navigation mobile" className="absolute right-0 top-12 w-64 rounded-card border border-line bg-surface p-2 shadow-float">
-            <Link href="/trouver" className="mb-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Particulier ? Trouver un pro</Link>
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
-            <div className="mt-2 grid gap-2 border-t border-line pt-2">
-              <Link href="/connexion" className={buttonClass("secondary")}>Se connecter</Link>
-              <Link href="/inscription" className={buttonClass("primary")}>Essai gratuit</Link>
-            </div>
-          </nav>
-        </details>
+        <MobileMenu>
+          <div className="mb-2 grid grid-cols-2 gap-2 border-b border-line pb-2">
+            <Link href="/connexion" className={cx(buttonClass("secondary"), "!px-2 whitespace-nowrap")}>Se connecter</Link>
+            <Link href="/inscription" className={cx(buttonClass("primary"), "!px-2 whitespace-nowrap")}>Essai gratuit</Link>
+          </div>
+          {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
+          <Link href="/trouver" className="mt-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
+        </MobileMenu>
       </div>
     </header>
   );
