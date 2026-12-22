@@ -1,0 +1,80 @@
+/* Carte de fidélité Veanio : un vrai volume (faces, tranche, lumière qui suit l'angle), sans bibliothèque 3D.
+   Les textes sont toujours au-dessus des matières et des reflets : ils restent nets et contrastés. */
+.lc-scene { perspective: 1100px; perspective-origin: 50% 40%; width: 100%; aspect-ratio: 1.586; container-type: inline-size; }
+.lc-body { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform;
+  transform: translate3d(0, var(--ty, 0px), -3.5px) scale(var(--sc, 1)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); cursor: grab; touch-action: pan-y;
+  border-radius: 5.4cqw; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.lc-body:active { cursor: grabbing; }
+.lc-body:focus-visible { outline: 3px solid var(--color-signal-strong); outline-offset: 6px; }
+.lc-face, .lc-slice { position: absolute; inset: 0; border-radius: 5.4cqw; }
+.lc-face { overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; color: var(--fg); background: var(--bg); }
+.lc-front { transform: translateZ(3.5px); }
+.lc-back { transform: rotateY(180deg) translateZ(3.5px); }
+.lc-slice { background: linear-gradient(100deg, var(--edge), var(--rim) 30%, var(--edge) 55%, var(--rim) 80%, var(--edge)); }
+.lc-body.lc-flat { transform: none; will-change: auto; }
+.lc-flat .lc-front, .lc-flat .lc-back { transform: none; }
+.lc-flat .lc-back { visibility: hidden; } .lc-flat.lc-flipped .lc-back { visibility: visible; } .lc-flat.lc-flipped .lc-front { visibility: hidden; }
+.lc-shadow { height: 26px; margin: 14px 7% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(20 33 61 / .34), rgb(20 33 61 / 0)); transform: scaleX(var(--shx, 1)); opacity: var(--sho, 1); }
+
+/* Matières */
+.lc-mat { position: absolute; inset: 0; background: linear-gradient(145deg, var(--bg), var(--deep)); }
+.lc-tex { position: absolute; inset: 0; opacity: .5; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.lc-metal .lc-tex { opacity: .8; background-size: 320px 160px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='320' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.lc-verre .lc-mat { background: radial-gradient(120% 90% at 12% 0%, color-mix(in srgb, var(--bg) 88%, var(--rim)), transparent 60%), linear-gradient(150deg, var(--bg), var(--deep)); }
+.lc-verre .lc-rim { box-shadow: inset 0 0 0 1.2px rgb(255 255 255 / .55), inset 0 0 22px rgb(255 255 255 / .16), inset 0 -10px 26px rgb(0 0 0 / .14); }
+.lc-rim { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 .8px 0 rgb(255 255 255 / .42), inset 0 0 0 .7px rgb(255 255 255 / .16), inset 0 -.8px 0 rgb(0 0 0 / .25); }
+.lc-metal .lc-rim { box-shadow: inset 0 0 0 1.6px rgb(255 255 255 / .3), inset 0 0 0 2.6px rgb(0 0 0 / .14), inset 0 1.4px 0 rgb(255 255 255 / .5); }
+/* Reflet : sa position dépend de l'angle réel de la carte (--lx, --ly posés par le composant). */
+.lc-light { position: absolute; inset: 0; opacity: var(--sheen, .5);
+  background: linear-gradient(112deg, transparent calc(var(--lx, 20%) - 26%), rgb(255 255 255 / .16) var(--lx, 20%), transparent calc(var(--lx, 20%) + 22%)),
+    radial-gradient(70% 90% at var(--lx, 20%) var(--ly, 0%), rgb(255 255 255 / .16), transparent 70%); }
+.lc-metal .lc-light { background: linear-gradient(97deg, transparent calc(var(--lx, 20%) - 34%), rgb(255 255 255 / .2) calc(var(--lx, 20%) - 6%), rgb(255 255 255 / .28) var(--lx, 20%), rgb(255 255 255 / .1) calc(var(--lx, 20%) + 9%), transparent calc(var(--lx, 20%) + 34%)); }
+.lc-verre .lc-light { background: linear-gradient(118deg, transparent calc(var(--lx, 20%) - 15%), rgb(255 255 255 / .22) calc(var(--lx, 20%) - 14%), rgb(255 255 255 / .1) calc(var(--lx, 20%) + 4%), transparent calc(var(--lx, 20%) + 5%), transparent calc(var(--lx, 20%) + 9%), rgb(255 255 255 / .12) calc(var(--lx, 20%) + 10%), transparent calc(var(--lx, 20%) + 15%)); }
+.lc-ink .lc-light { filter: brightness(1.6); }
+.lc-shade { position: absolute; inset: 0; background: #000; opacity: var(--shade, 0); pointer-events: none; }
+.lc-pattern { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--fg); opacity: .1; }
+
+/* Contenu : tout est proportionnel à la largeur de la carte (cqw), donc identique sur un petit et un grand écran. */
+.lc-content { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 5.4cqw 6cqw; }
+.lc-logo { width: 11cqw; height: 11cqw; border-radius: 50%; background: #fff; object-fit: cover; flex: none; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.lc-name { font-size: 5.1cqw; font-weight: 650; line-height: 1.12; letter-spacing: -.015em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.lc-title { font-size: 3.1cqw; line-height: 1.25; opacity: .92; }
+.lc-big { font-size: 10.5cqw; font-weight: 650; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.lc-foot { font-size: 3.35cqw; line-height: 1.25; }
+.lc-stamps { display: grid; gap: 1.9cqw; justify-content: start; }
+.lc-stamp { position: relative; display: grid; place-items: center; border-radius: 50%; aspect-ratio: 1; width: var(--st); box-shadow: inset 0 0 0 1.3px color-mix(in srgb, var(--fg) 62%, transparent), inset 0 2px 4px rgb(0 0 0 / .16); font-size: calc(var(--st) * .36); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lc-stamp > svg { width: 52%; height: 52%; }
+.lc-ink-stamp { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 34% 26%, #fff, var(--fg) 46%, color-mix(in srgb, var(--fg) 82%, var(--bg))); color: var(--bg); box-shadow: 0 1.5px 3px rgb(0 0 0 / .32), inset 0 -1.5px 2px rgb(0 0 0 / .18), inset 0 1px 1px rgb(255 255 255 / .7); }
+.lc-ink .lc-ink-stamp { background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--fg) 70%, #fff), var(--fg) 60%); }
+.lc-ink-stamp > svg { width: 56%; height: 56%; stroke-width: 3; }
+.lc-ink-stamp > img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.lc-bar { height: 2.6cqw; border-radius: 9px; background: color-mix(in srgb, var(--fg) 24%, transparent); overflow: hidden; }
+.lc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--fg); transition: width .9s var(--ease-out-soft); }
+
+/* Verso : le QR code est à plat, noir sur blanc, jamais recouvert par un reflet. */
+.lc-back .lc-content { flex-direction: row; gap: 4.4cqw; padding: 4.6cqw; align-items: stretch; justify-content: flex-start; }
+.lc-qr { height: 100%; aspect-ratio: 1; background: #fff; border-radius: 3cqw; display: grid; place-items: center; flex: none; overflow: hidden; }
+.lc-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.lc-qr-example { color: #14213d; text-align: center; font-size: 3.1cqw; line-height: 1.3; padding: 3cqw; }
+
+/* Validation : le tampon arrive de l'extérieur, tourne, et se pose à sa place. */
+@keyframes lc-land { 0% { transform: translate(38cqw, -44cqw) rotate(-75deg) scale(2.6); opacity: 0; } 22% { opacity: 1; } 68% { transform: translate(0, 0) rotate(7deg) scale(.86); } 84% { transform: rotate(-2deg) scale(1.08); } 100% { transform: none; } }
+@keyframes lc-ring { from { transform: scale(.9); opacity: .9; } to { transform: scale(2.3); opacity: 0; } }
+.lc-landing .lc-ink-stamp { animation: lc-land .78s cubic-bezier(.3, .75, .3, 1) .35s both; }
+.lc-landing::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--fg); opacity: 0; animation: lc-ring .7s ease-out .9s; }
+.lc-landing { z-index: 3; }
+@keyframes lc-pop { 0% { transform: translateY(10px) scale(.94); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.lc-pop { animation: lc-pop .45s var(--ease-out-soft) both; }
+@keyframes lc-gift { 0% { transform: perspective(700px) rotateY(-95deg) scale(.6); opacity: 0; } 60% { transform: perspective(700px) rotateY(14deg) scale(1.05); opacity: 1; } 100% { transform: perspective(700px) rotateY(0) scale(1); } }
+.lc-gift { animation: lc-gift .9s cubic-bezier(.25, .8, .3, 1) .15s both; }
+
+/* Scanner */
+@keyframes scan-line { from { transform: translateY(0); } to { transform: translateY(var(--scan-h)); } }
+.scan-line { position: absolute; left: 7%; right: 7%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--color-signal) 18%, #ffd9ac 50%, var(--color-signal) 82%, transparent); box-shadow: 0 0 14px 1px rgb(242 140 40 / .55); animation: scan-line 2.1s ease-in-out infinite alternate; }
+.scan-corner { position: absolute; width: 34px; height: 34px; border: 3.5px solid #fff; transition: border-color .2s; }
+.scan-ok .scan-corner { border-color: #4ade80; }
+
+.lc-eco *, .lc-eco { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .scan-line { animation: none; top: 50%; } .lc-landing .lc-ink-stamp, .lc-landing::after, .lc-gift, .lc-pop { animation: none; } }

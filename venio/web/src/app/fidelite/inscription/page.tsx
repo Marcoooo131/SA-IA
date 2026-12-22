@@ -3,10 +3,12 @@
 import { Gift } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Spinner } from "@/components/ui";
+import { CardFlat } from "@/components/loyalty/LoyaltyCard";
+import type { ProgramFace } from "@/components/loyalty/model";
 import { api, errorMessage } from "@/lib/api";
 
 type Info = { business: { name: string; slug: string; logo_url: string | null; color: string | null };
-  program: { mode: "cagnotte" | "tampons"; percent: number; stamps_goal: number; reward_label: string; winback_enabled: boolean } };
+  program: ProgramFace & { winback_enabled: boolean } };
 
 export default function JoinPage() {
   const [slug, setSlug] = useState("");
@@ -34,16 +36,16 @@ export default function JoinPage() {
   };
   if (error && !info) return <main className="mx-auto max-w-md p-6"><Alert>{error}</Alert></main>;
   if (!info) return <main className="grid min-h-screen place-items-center"><Spinner /></main>;
-  const color = info.business.color && /^#[0-9a-f]{6}$/i.test(info.business.color) ? info.business.color : "#14213D";
   const p = info.program;
   return (
     <main className="mx-auto max-w-md space-y-5 px-5 py-8">
-      <div className="rounded-[1.5rem] p-5 text-white shadow-float" style={{ background: color }}>
-        <p className="text-sm opacity-80">Carte de fidélité</p>
-        <h1 className="text-2xl font-semibold">{info.business.name}</h1>
-        <p className="mt-3 flex gap-2 text-sm"><Gift className="h-5 w-5 shrink-0" aria-hidden />
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Votre carte {info.business.name}</h1>
+        <p className="mt-1.5 flex gap-2 text-ink-muted"><Gift className="h-5 w-5 shrink-0 text-signal-strong" aria-hidden />
           {p.mode === "cagnotte" ? `${p.percent} % de chaque achat crédité sur votre cagnotte.` : `${p.stamps_goal} passages = ${p.reward_label}.`}</p>
       </div>
+      <CardFlat business={info.business} program={p} card={{ number: "00000000", first_name: f.first_name.trim() || "Votre prénom", stamps: 0, balance_cents: 0 }} />
+      {p.terms && <p className="text-sm text-ink-muted">Conditions : {p.terms}</p>}
       {done ? <Alert kind="success">{done}</Alert> : (
         <form onSubmit={submit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

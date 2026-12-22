@@ -90,7 +90,7 @@ function Root() {
     complement ? ["fidelite", "Fidélité", Gift] : ["demandes", "Demandes", Inbox],
     ["clients", "Clients", Users], ["menu", "Menu", MenuIcon],
   ].filter(([k]) => !employee || ["accueil", "agenda", "menu"].includes(k as string)) as [Tab, string, LucideIcon][];
-  const title = overlay?.kind === "scan" ? "Scanner une carte" : overlay ? "Veanio" : tabs.find((t) => t[0] === tab)?.[1] ?? "Veanio";
+  const title = overlay?.kind === "scan" ? "Scanner une carte" : overlay ? (overlay.path === "/cartes" ? "Mes cartes" : "Veanio") : tabs.find((t) => t[0] === tab)?.[1] ?? "Veanio";
 
   let body: React.ReactNode;
   if (me === null && offline) body = (
@@ -100,9 +100,10 @@ function Root() {
     </View>
   );
   else if (me === null) body = <Loading />;
-  else if (me === false) body = <Login onLogged={loadMe} />;
+  else if (me === false && overlay?.kind !== "web") body = <Login onLogged={loadMe} onCards={() => open("/cartes")} />;
   else if (overlay?.kind === "scan") body = <Scanner onClose={() => setOverlay(null)} />;
   else if (overlay?.kind === "web") body = <Web path={overlay.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />;
+  else if (!me) body = <Loading />;
   else if (tab === "accueil") body = <Home me={me} go={go} open={open} />;
   else if (tab === "agenda") body = <Agenda me={me} />;
   else if (tab === "demandes") body = <Cases me={me} open={open} />;
@@ -112,7 +113,7 @@ function Root() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.paper, paddingTop: insets.top }}>
-      {me && (
+      {(me || overlay) && (
         <View style={{ height: 54, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.line }}>
           {overlay ? (
             <Pressable onPress={() => setOverlay(null)} hitSlop={12}><X size={24} color={C.ink} strokeWidth={2} /></Pressable>
