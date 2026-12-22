@@ -206,7 +206,7 @@ export function theme(d: PageDesign & { legacy?: boolean }): Theme {
   const font = FONTS[d.font] ?? FONTS.moderne, c = CORNERS[d.corners];
   const vars: Record<string, string> = {
     "--brand": pair.bg, "--brand-fg": fg, "--brand-accent": raw.accent,
-    "--brand-text": readable(raw.brand, dark ? surface : mix(raw.bg, "#000000", 0.02), 4.5), "--accent-fg": [raw.ink, raw.bg, "#ffffff", "#141414"].reduce((a, b) => (contrast(a, raw.accent) >= 4.5 || contrast(a, raw.accent) >= contrast(b, raw.accent) ? a : b)),
+    "--brand-text": readable(raw.brand, dark ? surface : mix(raw.bg, "#000000", 0.02), 4.5), "--accent-fg": [raw.ink, raw.bg, "#ffffff", "#000000"].reduce((a, b) => (contrast(a, raw.accent) >= 4.5 || contrast(a, raw.accent) >= contrast(b, raw.accent) ? a : b)),
     "--pp-display": font.display, "--pp-weight": String(font.weight), "--pp-track": font.track, "--pp-size": String(font.size), "--pp-lead": String(font.lead), "--pp-case": font.upper ? "uppercase" : "none",
     "--font-sans": font.body, "--radius-control": c.control, "--radius-card": c.card, "--radius-frame": c.frame,
   };
