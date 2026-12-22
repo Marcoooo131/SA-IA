@@ -20,16 +20,16 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
   return (
     <div className="min-h-dvh bg-paper">
       <header className="border-b border-line bg-surface">
-        <div className="wrap flex h-16 items-center justify-between gap-4">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
           <Link href="/trouver" aria-label="Annuaire Veanio"><Logo className="text-lg" /></Link>
-          <Link href="/" className="py-2 text-[15px] text-ink-muted hover:text-ink">Vous êtes professionnel ?</Link>
+          <Link href="/" className="text-sm text-ink-muted underline-offset-2 hover:underline">Vous êtes professionnel ?</Link>
         </div>
       </header>
       <section className="bg-ink text-white">
-        <div className="wrap py-10 md:py-16">
-          <h1 className="t-h1 max-w-3xl !text-white">{title}</h1>
+        <div className="mx-auto max-w-6xl px-5 py-10 md:py-14">
+          <h1 className="font-display text-3xl font-semibold tracking-tight md:text-5xl">{title}</h1>
           <p className="mt-3 max-w-2xl text-white/75">Choisissez un professionnel, consultez ses prestations et réservez votre créneau en ligne, sans appeler.</p>
-          <form method="get" action={DEMO ? withBase("/trouver/") : "/trouver"} className="mt-8 grid gap-3 rounded-frame bg-surface p-3 text-ink md:p-4 md:grid-cols-[1fr_1fr_1fr_auto]" role="search">
+          <form method="get" action={DEMO ? withBase("/trouver/") : "/trouver"} className="mt-6 grid gap-2 rounded-card bg-surface p-2 text-ink shadow-float md:grid-cols-[1fr_1fr_1fr_auto]" role="search">
             {exclure && <input type="hidden" name="exclure" value={exclure} />}
             <label className="sr-only" htmlFor="metier">Métier</label>
             <select id="metier" name="metier" defaultValue={metier} className={controlClass()}>
@@ -40,12 +40,12 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
             <input id="ville" name="ville" defaultValue={ville} placeholder="Code postal ou ville" maxLength={80} className={controlClass()} autoComplete="postal-code" />
             <label className="sr-only" htmlFor="nom">Nom de la boutique</label>
             <input id="nom" name="nom" defaultValue={nom} placeholder="Nom de la boutique (facultatif)" maxLength={80} className={controlClass()} />
-            <button type="submit" className={buttonClass("accent", "lg", "gap-2")}><Search aria-hidden className="h-4 w-4" />Rechercher</button>
-            <fieldset className="flex flex-wrap items-center gap-x-5 px-1 text-[15px] md:col-span-4">
+            <button type="submit" className={buttonClass("accent", "md", "gap-2")}><Search aria-hidden className="h-4 w-4" />Rechercher</button>
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 pb-1 text-sm md:col-span-4">
               <legend className="sr-only">Disponibilité</legend>
               {[["", "Toutes les disponibilités"], ["48h", "Disponible sous 48 h"], ["7j", "Disponible cette semaine"]].map(([v, l]) => (
-                <label key={v} className="inline-flex min-h-10 cursor-pointer items-center gap-2">
-                  <input type="radio" name="dispo" value={v} defaultChecked={dispo === v} className="h-4 w-4 accent-[var(--color-ink)]" />{l}
+                <label key={v} className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input type="radio" name="dispo" value={v} defaultChecked={dispo === v} className="accent-[var(--color-signal)]" />{l}
                 </label>
               ))}
             </fieldset>
@@ -53,11 +53,11 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
         </div>
       </section>
 
-      <main className="wrap py-8 md:py-12">
+      <main className="mx-auto max-w-6xl px-5 py-8">
         <nav aria-label="Métiers" className="mb-6 flex flex-wrap gap-2">
           {TRADES.map((t) => (
             <Link key={t.key} href={(!DEMO && !nom && !dispo && !exclure && directoryPath(t.key, ville)) || `/trouver${params({ metier: t.key, page: "" })}`}
-              className={cx("rounded-control border px-3.5 py-2.5 text-[15px]", metier === t.key ? "border-ink bg-ink text-white" : "border-line-strong bg-surface hover:border-ink")}>
+              className={cx("rounded-full border px-3 py-1.5 text-sm", metier === t.key ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink/40")}>
               {t.plural}
             </Link>
           ))}
@@ -75,11 +75,11 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
               const cover = img(i, "cover"), logo = img(i, "logo");
               return (
                 <li key={i.slug}>
-                  <Link href={publicPagePath(i.slug)} className="group block overflow-hidden rounded-card border border-line bg-surface transition-colors hover:border-ink">
+                  <Link href={publicPagePath(i.slug)} className="group block overflow-hidden rounded-card border border-line bg-surface shadow-sm transition-shadow hover:shadow-float">
                     <div className="relative aspect-[5/2] bg-sunken">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {cover && <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
-                      <div className="absolute -bottom-6 left-4 grid h-14 w-14 place-items-center overflow-hidden rounded-card border border-line bg-white text-xl font-semibold text-ink">
+                      <div className="absolute -bottom-6 left-4 grid h-14 w-14 place-items-center overflow-hidden rounded-card border border-line bg-white text-xl font-semibold text-ink shadow-sm">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {logo ? <img src={logo} alt="" loading="lazy" className="h-full w-full object-contain p-1" /> : i.name.slice(0, 1)}
                       </div>
@@ -111,15 +111,15 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
             {result.has_more && <Link className={buttonClass("secondary")} href={`/trouver${query(result.page + 1)}`}>Suivant</Link>}
           </nav>
         )}
-        <section className="mt-14 rounded-frame bg-signal p-6 md:p-8 md:flex md:items-center md:justify-between md:gap-6">
+        <section className="mt-14 rounded-card border border-line bg-surface p-6 md:flex md:items-center md:justify-between md:gap-6">
           <div>
-            <h2 className="t-h3">Vous êtes professionnel ?</h2>
-            <p className="mt-1 text-ink">Créez votre page de réservation en quelques minutes et apparaissez dans l&apos;annuaire. Essai gratuit.</p>
+            <h2 className="font-semibold">Vous êtes professionnel ?</h2>
+            <p className="mt-1 text-sm text-ink-muted">Créez votre page de réservation en quelques minutes et apparaissez dans l&apos;annuaire. Essai gratuit.</p>
           </div>
-          <Link href="/inscription" className={buttonClass("primary", "lg", "mt-5 w-full shrink-0 md:mt-0 md:w-auto")}>Créer ma page</Link>
+          <Link href="/inscription" className={buttonClass("primary", "md", "mt-4 md:mt-0")}>Créer ma page</Link>
         </section>
         <details className="mt-6 text-sm text-ink-muted">
-          <summary className="py-2 font-medium text-ink underline underline-offset-4">Comment les résultats sont-ils classés ?</summary>
+          <summary className="cursor-pointer font-medium text-ink">Comment les résultats sont-ils classés ?</summary>
           <p className="mt-2 max-w-3xl">
             Selon vos critères (métier, lieu, nom, disponibilité), puis par proximité (même code postal d&apos;abord, puis les
             plus proches dans le même département), les fiches complètes avant les autres, puis par ancienneté. Aucun

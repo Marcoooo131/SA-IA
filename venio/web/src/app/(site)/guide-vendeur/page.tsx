@@ -56,9 +56,9 @@ const CHAPTERS: GuideChapter[] = [
 export default function SellerGuidePage() {
   return (
     <>
-      <PageHero title="Le guide du vendeur, étape par étape."
+      <PageHero eyebrow="Vendeurs Veanio" title="Le guide du vendeur, étape par étape."
         intro="De la démonstration à l'activation du numéro Veanio : chaque écran avec les zones à toucher entourées en rouge." />
-      <div className="wrap py-10 md:py-16">
+      <div className="mx-auto max-w-6xl px-5 pb-24">
         <GuideToc chapters={CHAPTERS} />
         <div className="mt-16"><GuideChapters chapters={CHAPTERS} /></div>
       </div>

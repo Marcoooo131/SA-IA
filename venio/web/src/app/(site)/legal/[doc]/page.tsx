@@ -28,19 +28,19 @@ export default async function LegalPage({ params }: Props) {
   if (!d) notFound();
   return (
     <article className="mx-auto max-w-2xl px-5 pb-24 pt-14">
-      <h1 className="t-h2">{d.title}</h1>
+      <h1 className="font-display text-4xl font-semibold text-ink md:text-5xl">{d.title}</h1>
       <p className="mt-3 text-sm text-ink-muted">Version du {d.version}</p>
       {d.sections.some((s) => s.paragraphs.some((p) => p.includes("[À compléter"))) && (
         <div className="mt-6"><Alert kind="warning" title="Document en cours de finalisation">Les informations surlignées seront renseignées à la création de l&apos;entreprise.</Alert></div>
       )}
       {d.sections.map((s) => (
         <section key={s.title} className="mt-10">
-          <h2 className="t-h3">{s.title}</h2>
+          <h2 className="text-xl font-semibold text-ink">{s.title}</h2>
           {s.paragraphs.map((p) => <p key={p.slice(0, 40)} className="mt-3 leading-relaxed text-ink"><Text text={p} /></p>)}
         </section>
       ))}
       <nav aria-label="Autres documents" className="mt-14 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-6 text-sm">
-        {LEGAL_DOCS.filter((x) => x.slug !== d.slug).map((x) => <Link key={x.slug} href={`/legal/${x.slug}`} className="py-1.5 text-ink-muted hover:text-ink">{x.title}</Link>)}
+        {LEGAL_DOCS.filter((x) => x.slug !== d.slug).map((x) => <Link key={x.slug} href={`/legal/${x.slug}`} className="text-ink-muted hover:text-ink">{x.title}</Link>)}
       </nav>
     </article>
   );

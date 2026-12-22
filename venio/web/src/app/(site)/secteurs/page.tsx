@@ -1,19 +1,58 @@
+import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { CallToAction, PageHero } from "@/components/site/SiteChrome";
-import { SectorList } from "@/components/site/SectorList";
+import Link from "next/link";
+import { PageHero } from "@/components/site/SiteChrome";
+import { buttonClass, cx } from "@/components/ui";
+import { LANDING, SECTORS } from "@/content/secteurs";
 
 export const metadata: Metadata = {
   title: "Prise de rendez-vous en ligne par métier : artisans, coiffeurs, ongles",
   description: "Des parcours de réservation prêts à l'emploi pour les artisans, garages, salons de coiffure, prothésistes ongulaires, agences immobilières, déménageurs et indépendants.",
 };
 
+const ICONS: Record<string, LucideIcon> = { artisans: Hammer, garages: Car, coiffure: Scissors, ongles: Gem, menage: SprayCan, "garde-enfants": Baby, creche: School, "pet-sitting": Dog, immobilier: KeyRound, demenagement: Truck, independants: Sparkles };
+
 export default function SectorsPage() {
   return (
     <>
-      <PageHero title="Un modèle prêt pour votre métier."
-        intro="Ouvrez le vôtre pour voir les questions posées à vos clients et les rendez-vous proposés. Tout se modifie, sans rien coder." />
-      <SectorList />
-      <CallToAction title="Votre métier n'est pas dans la liste ?" text="Le modèle « Autre activité » convient à tout métier qui commence par un rendez-vous. 14 jours gratuits, sans carte bancaire." href="/inscription?metier=generique" label="Partir du modèle général" />
+      <PageHero eyebrow="Secteurs" title="Un parcours qui parle votre métier."
+        intro="Chaque entreprise part d'un modèle prêt à l'emploi. Vous changez les questions, les conditions et les prestations proposées sans rien coder.">
+        <nav aria-label="Secteurs" className="flex flex-wrap gap-2 text-sm">
+          {SECTORS.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-ink-muted hover:text-ink">{s.name}</a>)}
+        </nav>
+      </PageHero>
+      {SECTORS.map(({ id, name, who, questions, appointments, example }, i) => { const Icon = ICONS[id]; return (
+        <section key={id} id={id} className={cx("scroll-mt-20", i % 2 === 0 && "border-y border-line bg-surface")}>
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[1fr_1.1fr]">
+            <div>
+              <Icon aria-hidden className="h-8 w-8 text-signal-strong" strokeWidth={1.5} />
+              <h2 className="mt-4 font-display text-3xl font-semibold text-ink md:text-4xl">{name}</h2>
+              <p className="mt-3 text-ink-muted">{who}</p>
+              <p className="mt-6 font-semibold text-ink">Rendez-vous proposés</p>
+              <p className="mt-1 text-ink-muted">{appointments}</p>
+              <p className="mt-6 border-l-2 border-signal pl-4 text-ink">{example}</p>
+              {LANDING[id] && <Link href={`/${LANDING[id]}`} className="mt-6 inline-block font-medium text-ink underline underline-offset-2">Tout savoir sur Veanio pour ce métier</Link>}
+            </div>
+            <div className="rounded-frame border border-line bg-paper p-6">
+              <p className="text-sm font-semibold text-ink">Exemple de parcours (modèle livré)</p>
+              <ol className="mt-4 space-y-3">
+                {questions.map((q, n) => (
+                  <li key={q} className="flex gap-3">
+                    <span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line-strong text-xs text-ink-muted">{n + 1}</span>
+                    <span className="text-ink">{q}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-5 text-xs text-ink-subtle">Puis : choix du créneau, coordonnées, confirmation.</p>
+            </div>
+          </div>
+        </section>
+      ); })}
+      <div className="mx-auto max-w-6xl px-5 py-20 text-center">
+        <h2 className="font-display text-4xl font-semibold text-ink">Votre métier n&apos;est pas dans la liste ?</h2>
+        <p className="mx-auto mt-4 max-w-xl text-ink-muted">Le modèle générique s&apos;adapte à toute activité qui commence par un premier rendez-vous.</p>
+        <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-8")}>Créer ma page de réservation</Link>
+      </div>
     </>
   );
 }

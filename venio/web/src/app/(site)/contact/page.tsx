@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { CalendarCheck, Clock, PhoneCall, ShieldCheck } from "lucide-react";
 import { MeetingForm } from "@/components/site/LeadForms";
 import { PageHero } from "@/components/site/SiteChrome";
-import { CONTACT_EMAIL } from "@/content/nav";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Prendre rendez-vous avec Veanio",
@@ -9,28 +10,28 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-const NEXT = [
-  ["Nous vous recontactons sous 24 h ouvrées", "Pour fixer l'heure de l'appel ou de la visite qui vous arrange."],
-  ["Nous regardons votre activité avec vous", "Vos appels manqués, votre agenda, vos prestations. Comptez une vingtaine de minutes."],
-  ["Vous repartez avec votre page", "Si vous le souhaitez, nous la créons pendant l'échange. L'essai dure 14 jours, sans engagement."],
+const POINTS = [
+  { Icon: PhoneCall, title: "Un échange concret", text: "Nous regardons ensemble vos appels manqués, votre agenda et vos prestations." },
+  { Icon: CalendarCheck, title: "Votre page prête en direct", text: "Nous pouvons créer votre espace pendant le rendez-vous et l'essayer avec vous." },
+  { Icon: Clock, title: "Réponse sous 24 h ouvrées", text: "Nous vous recontactons pour fixer l'heure qui vous convient." },
+  { Icon: ShieldCheck, title: "Sans engagement", text: `14 jours d'essai gratuit, puis ${PRICE.month}, résiliable à tout moment.` },
 ];
 
 export default function ContactPage() {
   return (
     <>
-      <PageHero title="Parlons de votre entreprise."
-        intro="Par téléphone ou en personne, un conseiller vous montre Veanio sur votre propre activité." />
-      <div className="wrap grid gap-x-16 gap-y-14 py-10 md:py-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <PageHero eyebrow="Rendez-vous" title="Parlons de votre entreprise."
+        intro="Par téléphone ou en personne : un conseiller vous montre Veanio sur votre propre activité et répond à vos questions." />
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[1fr_1.4fr]">
+        <ul className="space-y-6">
+          {POINTS.map(({ Icon, title, text }) => (
+            <li key={title} className="flex gap-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-signal/15"><Icon aria-hidden className="h-5 w-5 text-signal-strong" /></span>
+              <span><span className="block font-semibold text-ink">{title}</span><span className="text-ink-muted">{text}</span></span>
+            </li>
+          ))}
+        </ul>
         <MeetingForm />
-        <div className="lg:pt-2">
-          <h2 className="t-h3">Et ensuite ?</h2>
-          <ol className="mt-5">
-            {NEXT.map(([t, d], i) => (
-              <li key={t} className="grid grid-cols-[2rem_1fr] gap-3 border-t border-line py-5"><span className="tabular font-display text-xl font-bold text-ink">{i + 1}</span><div><p className="font-medium text-ink">{t}</p><p className="mt-1 text-ink-muted">{d}</p></div></li>
-            ))}
-          </ol>
-          <p className="border-t border-line pt-5 text-ink-muted">Vous préférez écrire ? <a href={`mailto:${CONTACT_EMAIL}`} className="link [overflow-wrap:anywhere]">{CONTACT_EMAIL}</a></p>
-        </div>
       </div>
     </>
   );

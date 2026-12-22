@@ -22,3 +22,19 @@ export function Reveal({ children, className, delay = 0, as: Tag = "div" }: { ch
     </Tag>
   );
 }
+
+/** Mot qui alterne dans un titre (le texte complet reste lisible par les lecteurs d'écran). */
+export function RotatingWord({ words, interval = 2200, className }: { words: string[]; interval?: number; className?: string }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((x) => (x + 1) % words.length), interval);
+    return () => clearInterval(t);
+  }, [words.length, interval]);
+  return (
+    <>
+      <span className="sr-only">{words.join(", ")}</span>
+      <span aria-hidden key={i} className={cx("word-swap inline-block", className)}>{words[i]}</span>
+    </>
+  );
+}

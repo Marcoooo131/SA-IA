@@ -6,20 +6,20 @@
  * Contrastes vérifiés (WCAG AA, texte ≥ 4,5:1) : ne pas ajouter de couleur sans la vérifier.
  */
 @theme {
-  /* Texte et fonds : bleu nuit, blanc franc, gris bleutés (jamais de crème) */
-  --color-ink: #14213d;          /* texte principal, bouton principal, sections sombres */
-  --color-ink-muted: #46506a;    /* texte secondaire — 7,6:1 sur paper */
-  --color-ink-subtle: #616a7f;   /* légendes ≥ 14 px — 5,0:1 sur paper */
-  --color-paper: #f5f7fa;        /* fond de l'espace entreprise, bandes en retrait de la vitrine */
-  --color-surface: #ffffff;      /* fond de la vitrine, cartes, champs */
-  --color-sunken: #ebeff5;       /* survol, zones en retrait */
-  --color-line: #dfe4ec;         /* séparateurs décoratifs */
-  --color-line-strong: #c3cad7;  /* bordures de champs, survol */
+  /* Texte et fonds */
+  --color-ink: #14213d;          /* texte principal, bouton principal — 15,2:1 sur paper */
+  --color-ink-muted: #4a5468;    /* texte secondaire — 7,2:1 */
+  --color-ink-subtle: #6b7385;   /* légendes ≥ 14 px — 4,5:1 */
+  --color-paper: #faf9f6;        /* fond général, blanc chaud */
+  --color-surface: #ffffff;      /* cartes, tableaux, champs */
+  --color-sunken: #f1efea;       /* survol, zones en retrait */
+  --color-line: #e6e3dc;         /* séparateurs décoratifs */
+  --color-line-strong: #cfcbc1;  /* bordures de champs, survol */
 
-  /* Accent « signal » : l'orange du logo, en aplat, toujours avec du texte ink dessus (6,5:1) */
-  --color-signal: #f28c28;       /* bouton d'appel, aplats, le fil */
-  --color-signal-strong: #9c420a;/* liens et texte accentué sur fond clair (6,6:1) */
-  --color-signal-soft: #feeedd;  /* fond d'accent léger */
+  /* Accent « signal » : jamais en fond avec du texte blanc (2,5:1) */
+  --color-signal: #f28c28;       /* pastilles, le fil, graphiques ; texte dessus en ink (6,5:1) */
+  --color-signal-strong: #a6470a;/* liens, texte accentué, bouton accent avec texte blanc (6,0:1) */
+  --color-signal-soft: #fdebd8;  /* fond d'accent léger, texte signal-strong (5,1:1) */
 
   /* États */
   --color-success: #1f7a4d;  --color-success-soft: #e8f3ec;
@@ -29,13 +29,13 @@
 
   /* Typographies auto-hébergées (aucun appel à un serveur tiers) */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Formes */
-  --radius-control: 8px;
+  --radius-control: 6px;
   --radius-card: 10px;
-  --radius-frame: 14px;
+  --radius-frame: 16px;
   --shadow-float: 0 1px 2px rgb(20 33 61 / 0.06), 0 8px 24px rgb(20 33 61 / 0.08);
 
   /* Mouvement */
@@ -58,15 +58,8 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
-/* Titres en Bricolage Grotesque (dessin inspiré des enseignes françaises) : l'optique varie avec la taille. */
-.font-display { font-optical-sizing: auto; letter-spacing: -0.022em; }
-
-/* Vitrine : une largeur, trois tailles de titre, un texte d'introduction. */
-@utility wrap { @apply mx-auto w-full max-w-[1240px] px-5 md:px-8; }
-@utility t-h1 { @apply font-display font-bold text-ink; font-size: clamp(2.375rem, 1.55rem + 3.3vw, 4rem); line-height: 1.02; letter-spacing: -0.025em; text-wrap: balance; }
-@utility t-h2 { @apply font-display font-bold text-ink; font-size: clamp(1.75rem, 1.35rem + 1.7vw, 2.625rem); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
-@utility t-h3 { @apply font-display font-semibold text-ink; font-size: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem); line-height: 1.2; }
-@utility t-lead { @apply text-ink-muted; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); line-height: 1.55; text-wrap: pretty; }
+/* Titres de la vitrine en Fraunces : la graisse et l'optique varient avec la taille. */
+.font-display { font-optical-sizing: auto; letter-spacing: -0.015em; }
 
 /* Chiffres alignés dans les tableaux, horaires et indicateurs. */
 .tabular { font-variant-numeric: tabular-nums; }
@@ -90,31 +83,57 @@ body {
   @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 
   /* Vitrine : apparition au défilement (classe posée par <Reveal>, le contenu reste visible sans JavaScript). */
-  .reveal-ready { opacity: 0; transform: translateY(12px); transition: opacity 500ms var(--ease-out-soft), transform 500ms var(--ease-out-soft); }
+  .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out-soft), transform 700ms var(--ease-out-soft); }
   .reveal-ready.reveal-in { opacity: 1; transform: none; }
+  /* Mot qui change dans le titre. */
+  .word-swap { animation: word-swap 450ms var(--ease-out-soft); }
+  @keyframes word-swap { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+  /* Notifications du héros : arrivent l'une après l'autre, comme dans la pub. */
+  .notif { opacity: 0; animation: notif-in 600ms var(--ease-out-soft) forwards; }
+  @keyframes notif-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
   .pulse-ring { animation: pulse-ring 2.4s ease-out infinite; }
 
-  /* Conversation d'exemple : les bulles s'affichent l'une après l'autre quand on change de moment. */
-  .bubble-in { animation: bubble-in 320ms var(--ease-out-soft) both; transform-origin: bottom left; }
-  @keyframes bubble-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
-  .panel-in { animation: fade-in 260ms var(--ease-out-soft) both; }
-  details[open] > .answer { animation: fade-in 220ms var(--ease-out-soft); }
+  /* Accueil : conversation SMS, onglets, bandeau défilant, cartes éclairées, liens soulignés. */
+  .chat-pop { animation: chat-pop 380ms var(--ease-out-soft) both; transform-origin: bottom; }
+  @keyframes chat-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+  .call-hint { animation: call-hint 1.8s ease-in-out infinite; }
+  @keyframes call-hint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-signal) 60%, transparent); } 55% { box-shadow: 0 0 0 12px transparent; } }
+  .phone-shake { animation: phone-shake 500ms linear infinite; }
+  @keyframes phone-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+  .typing-dot { animation: typing 1s ease-in-out infinite; }
+  @keyframes typing { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  .scene-in { animation: fade-in 500ms var(--ease-out-soft) both; }
+  .scene-progress { width: 0; animation: scene-progress linear forwards; }
+  @keyframes scene-progress { to { width: 100%; } }
+  .marquee { mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+  .marquee-track { animation: marquee 38s linear infinite; }
+  @keyframes marquee { to { transform: translateX(calc(-50% - 0.375rem)); } }
+  [data-spot] { position: relative; isolation: isolate; transition: transform 300ms var(--ease-out-soft), border-color 300ms, box-shadow 300ms; }
+  [data-spot]::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 300ms;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--color-signal) 14%, transparent), transparent 70%); }
+  [data-spot]:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--color-ink) 30%, transparent); box-shadow: 0 14px 30px -18px rgb(20 26 46 / .35); }
+  [data-spot]:hover::before { opacity: 1; }
+  .link-grow { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; transition: background-size 300ms var(--ease-out-soft); }
+  .link-grow:hover { background-size: 40% 1px; }
+  .link-grow::after { content: " →"; display: inline-block; transition: transform 300ms var(--ease-out-soft); }
+  .link-grow:hover::after { transform: translateX(4px); }
+  .step-line { transform-origin: left; transition: transform 1200ms var(--ease-out-soft) 300ms; }
+  .reveal-ready .step-line { transform: scaleX(0); }
+  .reveal-ready.reveal-in .step-line { transform: scaleX(1); }
+  .float-slow { animation: float-slow 6s ease-in-out infinite; }
+  @keyframes float-slow { 50% { transform: translateY(-8px); } }
+  details[open] .faq-answer { animation: fade-in 300ms var(--ease-out-soft); }
   @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-signal) 55%, transparent); } 80%, 100% { box-shadow: 0 0 0 14px transparent; } }
 }
+
+/* Curseur du simulateur : piste remplie jusqu'à la valeur, poignée large pour le pouce. */
+.range { appearance: none; height: 44px; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--color-signal) var(--v, 50%), var(--color-line) var(--v, 50%)); }
+.range::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--color-signal) var(--v, 50%), var(--color-line) var(--v, 50%)); }
+.range::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--color-ink); border: 4px solid #fff; box-shadow: 0 2px 8px rgb(20 33 61 / .35); }
+.range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--color-ink); border: 4px solid #fff; box-shadow: 0 2px 8px rgb(20 33 61 / .35); }
 
 :focus-visible { outline: 2px solid var(--color-signal-strong); outline-offset: 2px; }
 .brand-scope :focus-visible { outline-color: var(--brand); }
 
 ::selection { background: var(--color-signal-soft); color: var(--color-ink); }
-
-/* Liens du texte courant de la vitrine : soulignement net qui s'épaissit au survol. */
-@utility link { @apply font-medium text-ink underline decoration-signal decoration-2 underline-offset-4 transition-[text-decoration-thickness] hover:decoration-4; }
-
-/* Accordéons natifs : le + devient un − à l'ouverture. */
-.plus { position: relative; width: 14px; height: 14px; flex: none; }
-.plus::before, .plus::after { content: ""; position: absolute; background: currentColor; border-radius: 1px; transition: transform 220ms var(--ease-out-soft); }
-.plus::before { inset: 6px 0; }
-.plus::after { inset: 0 6px; }
-details[open] > summary .plus::after, [aria-expanded="true"] .plus::after { transform: scaleY(0); }
-summary { list-style: none; cursor: pointer; }
-summary::-webkit-details-marker { display: none; }

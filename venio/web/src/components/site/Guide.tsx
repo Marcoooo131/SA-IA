@@ -35,7 +35,8 @@ export function GuideChapters({ chapters }: { chapters: GuideChapter[] }) {
     <div className="space-y-20">
       {chapters.map((c, ci) => (
         <section key={c.id} id={c.id} className="scroll-mt-24">
-          <h2 className="t-h2">{ci + 1}. {c.title}</h2>
+          <p className="text-sm font-semibold text-signal-strong">Chapitre {ci + 1}</p>
+          <h2 className="mt-1 font-display text-3xl font-semibold text-ink md:text-4xl">{c.title}</h2>
           {c.intro && <div className="mt-3 max-w-3xl text-ink-muted">{c.intro}</div>}
           <ol className="mt-8 space-y-12">
             {c.steps.map((s) => {
@@ -48,7 +49,7 @@ export function GuideChapters({ chapters }: { chapters: GuideChapter[] }) {
                       <span className="text-lg font-semibold text-ink">{s.title}</span>
                     </p>
                     <div className="mt-3 space-y-2 text-ink-muted [&_strong]:text-ink">{s.text}</div>
-                    {s.tip && <p className="mt-4 border-l-[3px] border-signal pl-4 text-ink"><strong>Astuce. </strong>{s.tip}</p>}
+                    {s.tip && <p className="mt-4 rounded-card border border-signal/40 bg-signal/5 px-4 py-3 text-sm text-ink">💡 {s.tip}</p>}
                   </div>
                   {s.img && <Shot src={s.img} alt={s.title} mobile={s.mobile} />}
                 </li>
