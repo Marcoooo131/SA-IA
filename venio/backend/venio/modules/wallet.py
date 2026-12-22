@@ -72,7 +72,7 @@ def _google_objects(tenant: dict, program: dict, card: dict) -> tuple[dict, dict
     logo = branding.get("logo_url") or "https://marcoooo131.github.io/SA-IA/signature-veanio/logo-veanio.png"
     label, value = _balance_text(program, card)
     klass = {"id": class_id, "issuerName": tenant["name"][:60], "programName": f"Fidélité {tenant['name']}"[:60],
-             "programLogo": {"sourceUri": {"uri": logo}}, "hexBackgroundColor": _hex(branding.get("primary_color"), INK),
+             "programLogo": {"sourceUri": {"uri": logo}}, "hexBackgroundColor": _hex(program.get("card_color") or branding.get("primary_color"), INK),
              "reviewStatus": "UNDER_REVIEW", "countryCode": "FR"}
     points = ({"label": label, "balance": {"money": {"micros": card["balance_cents"] * 10_000, "currencyCode": "EUR"}}}
               if program["mode"] == "cagnotte" else {"label": label, "balance": {"string": value}})
@@ -148,7 +148,7 @@ def apple_pkpass(tenant: dict, program: dict, card: dict) -> bytes:
     from cryptography.x509 import load_pem_x509_certificate
     s = get_settings()
     label, value = _balance_text(program, card)
-    bg = _hex((tenant.get("branding") or {}).get("primary_color"), INK)
+    bg = _hex(program.get("card_color") or (tenant.get("branding") or {}).get("primary_color"), INK)
     pass_json = {
         "formatVersion": 1, "passTypeIdentifier": s.apple_pass_type_id, "teamIdentifier": s.apple_team_id,
         "serialNumber": str(card["id"]), "organizationName": tenant["name"][:60], "description": f"Carte de fidélité {tenant['name']}"[:120],

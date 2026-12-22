@@ -49,9 +49,9 @@ async def test_stamps_and_isolation(client_factory, database):
     c, _ = await _setup(client_factory, "tampons")
     card = (await c.post("/api/loyalty/cards", json={"first_name": "Hugo", "email": "hugo@exemple.fr"})).json()
     for _ in range(2):
-        await c.post(f"/api/loyalty/cards/{card['id']}/earn", json={})
+        await c.post(f"/api/loyalty/cards/{card['id']}/earn", json={"confirm": True})
     assert (await c.post(f"/api/loyalty/cards/{card['id']}/redeem", json={})).status_code == 409
-    r = await c.post(f"/api/loyalty/cards/{card['id']}/earn", json={})
+    r = await c.post(f"/api/loyalty/cards/{card['id']}/earn", json={"confirm": True})
     assert r.json()["stamps"] == 3
     r = await c.post(f"/api/loyalty/cards/{card['id']}/redeem", json={})
     assert r.json()["stamps"] == 0 and "Une coupe offerte" in r.json()["entries"][0]["note"]
@@ -107,3 +107,76 @@ async def test_client_self_enrollment(client_factory, database):
     await c.put("/api/loyalty/program", json={"enabled": False, "mode": "tampons", "percent": 5, "stamps_goal": 3, "reward_label": "x",
                                               "winback_enabled": True, "winback_days": 30})
     assert (await anon.get(f"/api/public/loyalty/join/{slug}")).status_code == 404
+
+
+async def test_no_double_credit(client_factory, database):
+    import asyncio
+    c, _ = await _setup(client_factory, "tampons")
+    card = (await c.post("/api/loyalty/cards", json={"first_name": "Paul", "email": "paul@exemple.fr"})).json()
+    url = f"/api/loyalty/cards/{card['id']}"
+    # Même demande envoyée 5 fois en même temps (double toucher, réseau instable) : un seul tampon.
+    rs = await asyncio.gather(*[c.post(f"{url}/earn", json={"request_id": "demande-0001"}) for _ in range(5)])
+    assert [r.status_code for r in rs] == [200] * 5 and {r.json()["stamps"] for r in rs} == {1}
+    assert all(r.json()["credited_stamps"] == 1 for r in rs)
+    # Nouvelle demande dans la minute : refusée sauf confirmation explicite.
+    r = await c.post(f"{url}/earn", json={"request_id": "demande-0002"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "recent_credit"
+    assert (await c.post(f"{url}/earn", json={"request_id": "demande-0002", "confirm": True})).json()["stamps"] == 2
+    assert (await c.post(f"{url}/earn", json={"request_id": "demande-0003", "confirm": True})).json()["stamps"] == 3
+    # Récompense : la même demande renvoyée ne consomme pas deux fois ; une demande ne change pas d'usage.
+    for _ in range(2):
+        r = await c.post(f"{url}/redeem", json={"request_id": "recompense-0001"})
+        assert r.status_code == 200 and r.json()["stamps"] == 0
+    assert (await c.post(f"{url}/earn", json={"request_id": "recompense-0001", "confirm": True})).status_code == 409
+
+
+async def test_cancel_is_traced(client_factory, database):
+    c, me = await _setup(client_factory, "cagnotte")
+    card = (await c.post("/api/loyalty/cards", json={"first_name": "Lina", "email": "lina@exemple.fr"})).json()
+    url = f"/api/loyalty/cards/{card['id']}"
+    first = (await c.post(f"{url}/earn", json={"amount_cents": 45000})).json()["entries"][0]
+    assert first["cancellable"] is True and first["author"]
+    r = await c.post(f"{url}/entries/{first['id']}/cancel")
+    d = r.json()
+    assert r.status_code == 200 and d["balance_cents"] == 0 and d["visits"] == 0 and d["last_visit_at"] is None
+    assert [e["kind"] for e in d["entries"]] == ["adjust", "earn"] and d["entries"][1]["cancelled"] is True
+    assert (await c.post(f"{url}/entries/{first['id']}/cancel")).status_code == 409
+    assert (await c.post(f"{url}/entries/{d['entries'][0]['id']}/cancel")).status_code == 409
+    # Crédit déjà dépensé, ou trop ancien : pas d'annulation.
+    e2 = (await c.post(f"{url}/earn", json={"amount_cents": 1000})).json()["entries"][0]
+    await c.post(f"{url}/redeem", json={})
+    assert (await c.post(f"{url}/entries/{e2['id']}/cancel")).json()["detail"]["code"] == "already_used"
+    e3 = (await c.post(f"{url}/earn", json={"amount_cents": 1000, "confirm": True})).json()["entries"][0]
+    await _sql(database, "UPDATE loyalty_entry SET created_at = now() - interval '25 hours' WHERE id = $1::uuid", e3["id"])
+    assert (await c.post(f"{url}/entries/{e3['id']}/cancel")).json()["detail"]["code"] == "too_old"
+    # Une autre entreprise ne peut rien annuler.
+    other, _ = await _setup(client_factory, "cagnotte")
+    assert (await other.post(f"{url}/entries/{e2['id']}/cancel")).status_code == 404
+
+
+async def test_card_number_style_and_public_history(client_factory, database):
+    c, _ = await _setup(client_factory, "tampons")
+    card = (await c.post("/api/loyalty/cards", json={"first_name": "Noé", "email": "noe@exemple.fr"})).json()
+    n = card["number"]
+    for typed in (n, f"{n[:4]} {n[4:]}"):
+        assert (await c.get("/api/loyalty/scan", params={"c": typed})).json()["id"] == card["id"]
+    assert (await c.get("/api/loyalty/scan", params={"c": "bonjour"})).status_code == 404
+    other, _ = await _setup(client_factory, "tampons")
+    assert (await other.get("/api/loyalty/scan", params={"c": n})).status_code == 404
+    base = {"enabled": True, "mode": "tampons", "percent": 5, "stamps_goal": 8, "reward_label": "Un soin offert", "winback_days": 30}
+    p = (await c.put("/api/loyalty/program", json={**base, "card_title": " Carte Privilège ", "card_finish": "metal", "card_color": "#7A1F3D",
+                                                   "card_pattern": "lignes", "terms": "Hors promotions."})).json()
+    assert (p["card_title"], p["card_finish"], p["card_color"], p["terms"]) == ("Carte Privilège", "metal", "#7A1F3D", "Hors promotions.")
+    # Un ancien écran qui n'envoie pas l'apparence ne l'efface pas ; un champ vidé revient à la valeur d'origine.
+    assert (await c.put("/api/loyalty/program", json=base)).json()["card_finish"] == "metal"
+    assert (await c.put("/api/loyalty/program", json={**base, "card_color": "", "terms": ""})).json()["card_color"] is None
+    assert (await c.put("/api/loyalty/program", json={**base, "card_color": "rouge"})).status_code == 422
+    # Côté client : même apparence, historique sans note interne ni nom d'employé, état relu après validation.
+    anon = client_factory()
+    assert (await anon.get(f"/api/public/loyalty/{card['token']}/state")).json()["entries"] == []
+    await c.post(f"/api/loyalty/cards/{card['id']}/earn", json={"note": "cliente pénible"})
+    pub = await anon.get(f"/api/public/loyalty/{card['token']}")
+    assert pub.json()["program"]["card_finish"] == "metal" and "pénible" not in pub.text and "author" not in pub.text
+    st = (await anon.get(f"/api/public/loyalty/{card['token']}/state")).json()
+    assert st["stamps"] == 1 and st["entries"][0]["kind"] == "earn"
+    assert (await anon.post(f"/api/loyalty/cards/{card['id']}/earn", json={})).status_code == 401

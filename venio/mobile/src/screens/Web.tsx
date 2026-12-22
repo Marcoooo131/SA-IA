@@ -13,7 +13,7 @@ export function Web({ path, onNavigate }: { path: string; onNavigate?: (canGoBac
   const [loading, setLoading] = useState(true);
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}>
-      <WV ref={ref} source={{ uri: `${SITE}${path}` }} sharedCookiesEnabled thirdPartyCookiesEnabled
+      <WV ref={ref} source={{ uri: `${SITE}${path}` }} sharedCookiesEnabled mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grantIfSameHostElsePrompt" thirdPartyCookiesEnabled
         onLoadEnd={() => setLoading(false)} setSupportMultipleWindows={false}
         onNavigationStateChange={(n: WebViewNavigation) => onNavigate?.(n.canGoBack, () => ref.current?.goBack())} />
       {loading && <View style={{ position: "absolute", top: 40, left: 0, right: 0 }}><ActivityIndicator color={C.ink} /></View>}

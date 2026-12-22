@@ -24,7 +24,7 @@ module.exports = {
         foregroundImage: "./assets/android-icon-foreground.png",
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
-      permissions: ["android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS"],
+      permissions: ["android.permission.CAMERA", "android.permission.VIBRATE", "android.permission.POST_NOTIFICATIONS"],
       ...(googleServicesFile ? { googleServicesFile } : {}),
       predictiveBackGestureEnabled: false,
     },

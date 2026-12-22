@@ -67,7 +67,7 @@ async def test_code_at_signup_and_access_rules(client_factory, database):
     pro = client_factory()
     r = await _signup_with(pro, " " + info["code"][:3].lower() + "-" + info["code"][3:].lower() + " ")  # saisie approximative
     assert r.status_code == 201, r.text
-    t = r.json()
+    r.json()
     # Sans code : inscription normale, aucun rattachement.
     assert (await _signup_with(client_factory(), None, "Sans vendeur")).status_code == 201
 

@@ -5,6 +5,10 @@ Le professionnel choisit un mode : « tampons » (un tampon par passage, une ré
 le client reçoit un lien personnel (page de sa carte, ajout à Google Wallet ou Apple Wallet) avec un QR code.
 En caisse, le professionnel scanne ce QR code avec son téléphone et crédite la carte (ou utilise la récompense).
 
+Fiabilité : tout est décidé ici, jamais sur le téléphone. Une demande porte un identifiant (request_id) : renvoyée après
+une coupure réseau, elle ne compte qu'une fois. Un second crédit dans la minute demande une confirmation. Une erreur de
+caisse s'annule pendant 24 h par une opération inverse, tracée : l'historique n'est jamais modifié.
+
 Relance : un client qui a quelque chose sur sa carte et qui ne revient pas depuis N jours reçoit un SMS avec sa
 cagnotte, une seule fois par absence, s'il a accepté les SMS (désinscription en un clic depuis sa carte), en journée,
 hors dimanche, et seulement si aucun rendez-vous n'est déjà prévu.
@@ -36,7 +40,11 @@ public_router = APIRouter(prefix="/api/public/loyalty", tags=["public"])
 member, admin = require_role("member"), require_role("admin")
 
 DEFAULT_PROGRAM = {"enabled": False, "mode": "cagnotte", "percent": 5, "stamps_goal": 10,
-                   "reward_label": "Une prestation offerte", "winback_enabled": True, "winback_days": 45}
+                   "reward_label": "Une prestation offerte", "winback_enabled": True, "winback_days": 45,
+                   "card_title": None, "card_finish": "mat", "card_color": None, "card_pattern": "fil", "terms": None}
+STYLE = ("card_title", "card_finish", "card_color", "card_pattern", "terms")
+NUMBER_RE = re.compile(r"^[0-9]{8}$")
+RECENT_SECONDS, CANCEL_HOURS = 60, 24
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 
@@ -49,7 +57,8 @@ def euros(cents: int) -> str:
 
 
 async def get_program(conn, tenant_id) -> dict[str, Any]:
-    row = await fetch_one(conn, "SELECT enabled, mode, percent, stamps_goal, reward_label, winback_enabled, winback_days"
+    row = await fetch_one(conn, "SELECT enabled, mode, percent, stamps_goal, reward_label, winback_enabled, winback_days,"
+                                " card_title, card_finish, card_color, card_pattern, terms"
                                 " FROM loyalty_program WHERE tenant_id = :t", t=tenant_id)
     return dict(row) if row else dict(DEFAULT_PROGRAM)
 
@@ -74,8 +83,13 @@ async def _card_detail(conn, card_id) -> dict[str, Any]:
     card = await _card(conn, card_id)
     if not card:
         raise api_error(404, "not_found", "Carte introuvable.")
-    entries = await fetch_all(conn, "SELECT kind, amount_cents, stamps, note, created_at FROM loyalty_entry"
-                                    " WHERE card_id = :i ORDER BY created_at DESC LIMIT 50", i=card_id)
+    entries = await fetch_all(
+        conn, "SELECT e.id, e.kind, e.amount_cents, e.stamps, e.note, e.created_at, u.full_name AS author, e.cancels,"
+              " EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id) AS cancelled,"
+              " (e.cancels IS NULL AND e.created_at > now() - make_interval(hours => :h)"
+              "  AND NOT EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id)) AS cancellable"
+              " FROM loyalty_entry e LEFT JOIN app_user u ON u.id = e.created_by"
+              " WHERE e.card_id = :i ORDER BY e.created_at DESC LIMIT 50", i=card_id, h=CANCEL_HOURS)
     card["entries"] = [{k: _iso(v) for k, v in e.items()} for e in entries]
     return card
 
@@ -90,6 +104,12 @@ class ProgramIn(BaseModel):
     reward_label: str = Field(min_length=1, max_length=80)
     winback_enabled: bool = True
     winback_days: int = Field(ge=14, le=365)
+    # Apparence : un écran qui ne connaît pas ces champs (ancienne application) les laisse inchangés.
+    card_title: str | None = Field(default=None, max_length=40)
+    card_finish: Literal["mat", "verre", "metal"] = "mat"
+    card_color: str | None = Field(default=None, pattern=r"^(#[0-9A-Fa-f]{6})?$")
+    card_pattern: Literal["fil", "lignes", "aucun"] = "fil"
+    terms: str | None = Field(default=None, max_length=300)
 
 
 @router.get("/program")
@@ -98,20 +118,24 @@ async def read_program(auth: Auth = Depends(member)) -> dict:
         program = await get_program(conn, auth.tenant_id)
         stats = await fetch_one(conn, "SELECT count(*)::int AS cards, coalesce(sum(balance_cents), 0)::int AS balance,"
                                       " count(*) FILTER (WHERE sms_consent)::int AS sms FROM loyalty_card")
-        slug = (await fetch_one(conn, "SELECT slug FROM tenant WHERE id = :t", t=auth.tenant_id))["slug"]
-    return {**program, "stats": stats, "wallet": wallet_status(), "join_url": join_url(slug), "slug": slug}
+        tenant = await fetch_one(conn, "SELECT slug, name, branding FROM tenant WHERE id = :t", t=auth.tenant_id)
+    branding, slug = tenant["branding"] or {}, tenant["slug"]
+    return {**program, "stats": stats, "wallet": wallet_status(), "join_url": join_url(slug), "slug": slug,
+            "business": {"name": tenant["name"], "logo_url": branding.get("logo_url"), "color": branding.get("primary_color")}}
 
 
 @router.put("/program")
 async def save_program(body: ProgramIn, auth: Auth = Depends(admin)) -> dict:
+    given = body.model_dump(exclude_unset=True)
     async with tx(tenant_id=auth.tenant_id) as conn:
+        current = await get_program(conn, auth.tenant_id)
+        style = {k: ((given[k] or "").strip() or DEFAULT_PROGRAM[k]) if k in given else current[k] for k in STYLE}
+        values = {**body.model_dump(exclude=set(STYLE)), "reward_label": body.reward_label.strip(), **style}
+        columns = list(values)
         await execute(
-            conn, "INSERT INTO loyalty_program (tenant_id, enabled, mode, percent, stamps_goal, reward_label, winback_enabled,"
-                  " winback_days) VALUES (:t, :enabled, :mode, :percent, :stamps_goal, :reward_label, :winback_enabled, :winback_days)"
-                  " ON CONFLICT (tenant_id) DO UPDATE SET enabled = :enabled, mode = :mode, percent = :percent,"
-                  " stamps_goal = :stamps_goal, reward_label = :reward_label, winback_enabled = :winback_enabled,"
-                  " winback_days = :winback_days, updated_at = now()",
-            t=auth.tenant_id, **{**body.model_dump(), "reward_label": body.reward_label.strip()})
+            conn, f"INSERT INTO loyalty_program (tenant_id, {', '.join(columns)}) VALUES (:t, {', '.join(':' + c for c in columns)})"
+                  f" ON CONFLICT (tenant_id) DO UPDATE SET {', '.join(f'{c} = :{c}' for c in columns)}, updated_at = now()",
+            t=auth.tenant_id, **values)
         return await get_program(conn, auth.tenant_id)
 
 
@@ -199,18 +223,38 @@ async def card_detail(card_id: UUID, auth: Auth = Depends(member)) -> dict:
 @router.get("/scan")
 async def scan(c: str = Query(max_length=300), auth: Auth = Depends(member)) -> dict:
     """Le QR code de la carte contient son lien : on accepte le lien complet ou le seul jeton."""
-    m = re.search(r"[?&]c=([A-Za-z0-9_-]{16,64})", c)
-    token = m.group(1) if m else c.strip()
-    if not TOKEN_RE.match(token):
-        raise api_error(404, "not_found", "QR code non reconnu : ce n'est pas une carte de fidélité Veanio.")
+    value = c.strip()
+    m = re.search(r"[?&]c=([A-Za-z0-9_-]{16,64})", value)
+    token = m.group(1) if m else value
+    number = re.sub(r"[\s.-]", "", value)
     async with tx(tenant_id=auth.tenant_id) as conn:
-        row = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE token = :k", k=token)
+        if NUMBER_RE.match(number):   # numéro imprimé sur la carte, saisi à la main
+            row = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE number = :n", n=number)
+        elif TOKEN_RE.match(token):
+            row = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE token = :k", k=token)
+        else:
+            raise api_error(404, "not_found", "QR code non reconnu : ce n'est pas une carte de fidélité Veanio.")
         if not row:
             raise api_error(404, "not_found", "Cette carte n'appartient pas à votre établissement.")
         return await _card_detail(conn, row["id"])
 
 
+REQUEST_ID = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+async def _replayed(conn, request_id: str | None, card_id: UUID, kind: str) -> dict | None:
+    """Demande déjà traitée (à appeler carte verrouillée) : on rend le résultat sans rien recompter."""
+    if not request_id:
+        return None
+    done = await fetch_one(conn, "SELECT card_id, kind, amount_cents, stamps FROM loyalty_entry WHERE request_id = :r", r=request_id)
+    if done and (done["card_id"] != card_id or done["kind"] != kind):
+        raise api_error(409, "request_reused", "Cette demande a déjà servi pour une autre opération.")
+    return dict(done) if done else None
+
+
 class EarnIn(BaseModel):
+    request_id: str | None = REQUEST_ID
+    confirm: bool = False
     amount_cents: int | None = Field(default=None, ge=1, le=10_000_000)
     note: str | None = Field(default=None, max_length=200)
 
@@ -224,14 +268,24 @@ async def earn(card_id: UUID, body: EarnIn, bg: BackgroundTasks, auth: Auth = De
         card = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE id = :i FOR UPDATE", i=card_id)
         if not card:
             raise api_error(404, "not_found", "Carte introuvable.")
+        done = await _replayed(conn, body.request_id, card_id, "earn")
+        if done:
+            return {**await _card_detail(conn, card_id), "credited_cents": done["amount_cents"], "credited_stamps": done["stamps"]}
+        if program["mode"] == "cagnotte" and not body.amount_cents:
+            raise api_error(422, "amount_required", "Indiquez le montant de l'achat.")
+        if not body.confirm and await fetch_one(
+                conn, "SELECT 1 FROM loyalty_entry e WHERE e.card_id = :i AND e.kind = 'earn'"
+                      " AND e.created_at > now() - make_interval(secs => :s)"
+                      " AND NOT EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id) LIMIT 1", i=card_id, s=RECENT_SECONDS):
+            raise api_error(409, "recent_credit", "Cette carte vient d'être créditée il y a moins d'une minute.")
         if program["mode"] == "cagnotte":
             if not body.amount_cents:
                 raise api_error(422, "amount_required", "Indiquez le montant de l'achat.")
             credit, stamps = body.amount_cents * program["percent"] // 100, 0
         else:
             credit, stamps = 0, 1
-        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note)"
-                            " VALUES (:t, :c, 'earn', :a, :s, :n)", t=auth.tenant_id, c=card_id, a=credit, s=stamps,
+        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note, request_id, created_by)"
+                            " VALUES (:t, :c, 'earn', :a, :s, :n, :r, :u)", r=body.request_id, u=auth.user_id, t=auth.tenant_id, c=card_id, a=credit, s=stamps,
                       n=(body.note or "").strip() or (f"Achat de {euros(body.amount_cents)}" if body.amount_cents else "Passage"))
         await execute(conn, "UPDATE loyalty_card SET balance_cents = balance_cents + :a, stamps = stamps + :s, visits = visits + 1,"
                             " last_visit_at = now() WHERE id = :i", a=credit, s=stamps, i=card_id)
@@ -241,6 +295,7 @@ async def earn(card_id: UUID, body: EarnIn, bg: BackgroundTasks, auth: Auth = De
 
 
 class RedeemIn(BaseModel):
+    request_id: str | None = REQUEST_ID
     amount_cents: int | None = Field(default=None, ge=1, le=10_000_000)
 
 
@@ -251,6 +306,8 @@ async def redeem(card_id: UUID, body: RedeemIn, bg: BackgroundTasks, auth: Auth 
         card = await fetch_one(conn, "SELECT balance_cents, stamps FROM loyalty_card WHERE id = :i FOR UPDATE", i=card_id)
         if not card:
             raise api_error(404, "not_found", "Carte introuvable.")
+        if await _replayed(conn, body.request_id, card_id, "redeem"):
+            return await _card_detail(conn, card_id)
         if program["mode"] == "cagnotte":
             amount = body.amount_cents or card["balance_cents"]
             if amount <= 0 or amount > card["balance_cents"]:
@@ -260,10 +317,40 @@ async def redeem(card_id: UUID, body: RedeemIn, bg: BackgroundTasks, auth: Auth 
             if card["stamps"] < program["stamps_goal"]:
                 raise api_error(409, "insufficient", f"Il faut {program['stamps_goal']} tampons pour la récompense.")
             amount, stamps, note = 0, program["stamps_goal"], f"Récompense : {program['reward_label']}"
-        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note)"
-                            " VALUES (:t, :c, 'redeem', :a, :s, :n)", t=auth.tenant_id, c=card_id, a=-amount, s=-stamps, n=note)
+        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note, request_id, created_by)"
+                            " VALUES (:t, :c, 'redeem', :a, :s, :n, :r, :u)", r=body.request_id, u=auth.user_id, t=auth.tenant_id, c=card_id, a=-amount, s=-stamps, n=note)
         await execute(conn, "UPDATE loyalty_card SET balance_cents = balance_cents - :a, stamps = stamps - :s WHERE id = :i",
                       a=amount, s=stamps, i=card_id)
+        out = await _card_detail(conn, card_id)
+    bg.add_task(sync_google, auth.tenant_id, card_id)
+    return out
+
+
+@router.post("/cards/{card_id}/entries/{entry_id}/cancel")
+async def cancel_entry(card_id: UUID, entry_id: UUID, bg: BackgroundTasks, auth: Auth = Depends(member)) -> dict:
+    """Erreur de caisse : opération inverse, visible dans l'historique. L'opération d'origine reste intacte."""
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        card = await fetch_one(conn, "SELECT balance_cents, stamps FROM loyalty_card WHERE id = :i FOR UPDATE", i=card_id)
+        entry = card and await fetch_one(
+            conn, "SELECT kind, amount_cents, stamps, note, cancels, created_at > now() - make_interval(hours => :h) AS recent,"
+                  " EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id) AS cancelled"
+                  " FROM loyalty_entry e WHERE e.id = :e AND e.card_id = :i", e=entry_id, i=card_id, h=CANCEL_HOURS)
+        if not entry:
+            raise api_error(404, "not_found", "Opération introuvable.")
+        if entry["cancels"] or entry["cancelled"]:
+            raise api_error(409, "already_cancelled", "Cette opération est déjà annulée.")
+        if not entry["recent"]:
+            raise api_error(409, "too_old", f"Une opération ne peut plus être annulée après {CANCEL_HOURS} h.")
+        if card["balance_cents"] < entry["amount_cents"] or card["stamps"] < entry["stamps"]:
+            raise api_error(409, "already_used", "Impossible d'annuler : ce crédit a déjà été utilisé.")
+        await execute(conn, "INSERT INTO loyalty_entry (tenant_id, card_id, kind, amount_cents, stamps, note, created_by, cancels)"
+                            " VALUES (:t, :c, 'adjust', :a, :s, :n, :u, :e)", t=auth.tenant_id, c=card_id, a=-entry["amount_cents"],
+                      s=-entry["stamps"], n=f"Annulation : {entry['note'] or 'opération'}"[:200], u=auth.user_id, e=entry_id)
+        await execute(
+            conn, "UPDATE loyalty_card SET balance_cents = balance_cents - :a, stamps = stamps - :s, visits = greatest(visits - :v, 0),"
+                  " last_visit_at = (SELECT max(e.created_at) FROM loyalty_entry e WHERE e.card_id = :i AND e.kind = 'earn'"
+                  "  AND NOT EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id)) WHERE id = :i",
+            a=entry["amount_cents"], s=entry["stamps"], v=1 if entry["kind"] == "earn" else 0, i=card_id)
         out = await _card_detail(conn, card_id)
     bg.add_task(sync_google, auth.tenant_id, card_id)
     return out
@@ -307,15 +394,28 @@ async def _public(token: str) -> tuple[dict, dict, dict]:
     return tenant, program, card
 
 
+PUBLIC_PROGRAM = ("enabled", "mode", "percent", "stamps_goal", "reward_label", *STYLE)
+
+
+async def _public_entries(tenant_id, card_id) -> list[dict]:
+    """Historique vu par le client : ni la note saisie par le professionnel, ni le nom de l'employé."""
+    async with tx(tenant_id=tenant_id) as conn:
+        rows = await fetch_all(
+            conn, "SELECT e.id, e.kind, e.amount_cents, e.stamps, e.created_at,"
+                  " EXISTS (SELECT 1 FROM loyalty_entry x WHERE x.cancels = e.id) AS cancelled"
+                  " FROM loyalty_entry e WHERE e.card_id = :i ORDER BY e.created_at DESC LIMIT 20", i=card_id)
+    return [{k: _iso(v) for k, v in r.items()} for r in rows]
+
+
 def public_view(tenant: dict, program: dict, card: dict) -> dict:
     branding = tenant["branding"] or {}
     return {
         "business": {"name": tenant["name"], "slug": tenant["slug"], "logo_url": branding.get("logo_url"),
                      "color": branding.get("primary_color"),
                      "booking_url": f"{get_settings().public_base_url.rstrip('/')}/r/{tenant['slug']}"},
-        "program": {k: program[k] for k in ("enabled", "mode", "percent", "stamps_goal", "reward_label")},
+        "program": {k: program[k] for k in PUBLIC_PROGRAM},
         "card": {"number": card["number"], "first_name": card["first_name"], "balance_cents": card["balance_cents"],
-                 "stamps": card["stamps"], "visits": card["visits"], "sms_consent": card["sms_consent"], "url": card["url"]},
+                 "stamps": card["stamps"], "visits": card["visits"], "last_visit_at": card["last_visit_at"], "sms_consent": card["sms_consent"], "url": card["url"]},
         "wallet": wallet_status(),
     }
 
@@ -352,7 +452,7 @@ async def join_info(slug: str) -> dict:
     branding = t["branding"] or {}
     p = t["program"]
     return {"business": {"name": t["name"], "slug": t["slug"], "logo_url": branding.get("logo_url"), "color": branding.get("primary_color")},
-            "program": {k: p[k] for k in ("mode", "percent", "stamps_goal", "reward_label", "winback_enabled")}}
+            "program": {k: p[k] for k in ("mode", "percent", "stamps_goal", "reward_label", "winback_enabled", *STYLE)}}
 
 
 @public_router.post("/join/{slug}", status_code=201, dependencies=[Depends(limit("loyalty_join", 10, 3600))])
@@ -419,7 +519,18 @@ async def join_qr(slug: str, download: bool = False) -> Response:
 
 @public_router.get("/{token}", dependencies=[Depends(limit("loyalty_card", 120, 3600))])
 async def public_card(token: str) -> dict:
-    return public_view(*(await _public(token)))
+    tenant, program, card = await _public(token)
+    return {**public_view(tenant, program, card), "entries": await _public_entries(tenant["id"], card["id"])}
+
+
+@public_router.get("/{token}/state", dependencies=[Depends(limit("loyalty_state", 3000, 3600))])
+async def public_state(token: str) -> dict:
+    """Interrogé pendant que le client présente son QR code : son écran ne s'anime qu'après la validation réelle.
+    Plafond large : plusieurs clients partagent souvent le wifi de la boutique."""
+    tenant, _, card = await _public(token)
+    entries = await _public_entries(tenant["id"], card["id"])
+    return {"balance_cents": card["balance_cents"], "stamps": card["stamps"], "visits": card["visits"],
+            "last_visit_at": card["last_visit_at"], "entries": entries}
 
 
 @public_router.post("/{token}/sms-optout", dependencies=[Depends(limit("loyalty_optout", 20, 3600))])

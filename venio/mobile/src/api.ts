@@ -3,7 +3,7 @@
 export const SITE = "https://veanio.fr";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code = "") { super(message); }
 }
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -21,7 +21,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   const data = await r.json().catch(() => null);
   if (!r.ok) {
     const msg = data?.detail?.message ?? (typeof data?.detail === "string" ? data.detail : null) ?? "Une erreur est survenue.";
-    throw new ApiError(r.status, msg);
+    throw new ApiError(r.status, msg, data?.detail?.code ?? "");
   }
   return data as T;
 }
