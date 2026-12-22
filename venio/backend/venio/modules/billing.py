@@ -132,12 +132,11 @@ async def checkout(body: CheckoutIn, auth: Auth = Depends(admin)) -> dict:
     if sub["status"] == "trialing" and sub["trial_ends_at"] and (sub["trial_ends_at"] - now).total_seconds() > 48 * 3600:
         sub_data["trial_end"] = int(sub["trial_ends_at"].timestamp())
     # Remise accordée par le back-office avant l'abonnement : appliquée ici (Stripe interdit alors les codes promo).
+    # Elle reste « en attente » jusqu'à la première facture : un paiement abandonné ne la fait pas perdre.
     promo: dict[str, Any] = {"allow_promotion_codes": True}
     if discount:
         from .referrals import coupon_for
         promo = {"discounts": [{"coupon": await coupon_for(discount["percent"], discount["duration"], discount["months"])}]}
-        async with tx(tenant_id=auth.tenant_id) as conn:
-            await execute(conn, "UPDATE billing_gift SET status = 'applied' WHERE id = :i", i=discount["id"])
     session = await _stripe("POST", "/checkout/sessions", {
         "mode": "subscription", "customer": customer, "client_reference_id": str(auth.tenant_id),
         "line_items": [{"price": price, "quantity": 1}], "subscription_data": sub_data,

@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift } from "lucide-react";
+import { HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -33,6 +33,7 @@ const NAV = [
   { href: "/app/parcours", label: "Parcours", Icon: Workflow },
   { href: "/app/avis", label: "Avis", Icon: Star },
   { href: "/app/fidelite", label: "Fidélité", Icon: Gift },
+  { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake },
   { href: "/app/envois", label: "Envois", Icon: Send },
   { href: "/app/parametres", label: "Paramètres", Icon: Settings },
 ];

@@ -162,6 +162,8 @@ async def pending_discount(conn) -> dict | None:
 
 async def on_invoice_paid(tenant_id, invoice: dict[str, Any]) -> bool:
     """Premier paiement d'une filleule : un mois offert à la marraine. Idempotent."""
+    async with tx(tenant_id=tenant_id) as conn:   # abonnement souscrit (même en essai, facture à 0 €) : remise utilisée
+        await execute(conn, "UPDATE billing_gift SET status = 'applied' WHERE kind = 'discount' AND status = 'pending'")
     if int(invoice.get("amount_paid") or 0) <= 0:
         return False
     async with tx(tenant_id=tenant_id) as conn:
@@ -186,7 +188,7 @@ async def on_invoice_paid(tenant_id, invoice: dict[str, Any]) -> bool:
             await account_mail.send(owner["email"], "Un mois offert grâce à votre parrainage",
                                     f"Bonjour {first},\n\n{name} vient de s'abonner à Veanio avec votre code de parrainage : "
                                     f"merci ! Un mois d'abonnement vous est offert ({detail.lower()}).\n\n"
-                                    f"Continuez à parrainer depuis votre espace : {base}/app/abonnement{account_mail.SIGNATURE}")
+                                    f"Continuez à parrainer depuis votre espace : {base}/app/parrainage{account_mail.SIGNATURE}")
         except Exception:  # noqa: BLE001
             log.exception("email de parrainage non envoyé")
     return True
