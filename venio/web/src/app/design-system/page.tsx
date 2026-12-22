@@ -10,20 +10,20 @@ import { brandPair, brandStyle, contrast } from "@/lib/color";
 import { FlowIcon, ICONS } from "@/lib/icons";
 
 const COLORS: { token: string; hex: string; use: string; on?: string }[] = [
-  { token: "ink", hex: "#14213d", use: "Texte principal, bouton principal", on: "#faf9f6" },
-  { token: "ink-muted", hex: "#4a5468", use: "Texte secondaire", on: "#faf9f6" },
-  { token: "ink-subtle", hex: "#6b7385", use: "Légendes (≥ 14 px)", on: "#faf9f6" },
-  { token: "paper", hex: "#faf9f6", use: "Fond général" },
+  { token: "ink", hex: "#14213d", use: "Texte principal, bouton principal", on: "#f5f7fa" },
+  { token: "ink-muted", hex: "#46506a", use: "Texte secondaire", on: "#f5f7fa" },
+  { token: "ink-subtle", hex: "#616a7f", use: "Légendes (≥ 14 px)", on: "#f5f7fa" },
+  { token: "paper", hex: "#f5f7fa", use: "Fond général" },
   { token: "surface", hex: "#ffffff", use: "Cartes, champs" },
-  { token: "sunken", hex: "#f1efea", use: "Survol, zones en retrait" },
-  { token: "line", hex: "#e6e3dc", use: "Séparateurs (décoratif)" },
-  { token: "line-strong", hex: "#cfcbc1", use: "Bordures de champs" },
-  { token: "signal", hex: "#f28c28", use: "Accent : le fil, pastilles — texte ink dessus", on: "#14213d" },
-  { token: "signal-strong", hex: "#a6470a", use: "Liens, bouton accent (texte blanc)", on: "#faf9f6" },
-  { token: "success", hex: "#1f7a4d", use: "Réussite", on: "#faf9f6" },
-  { token: "warning", hex: "#8a5a00", use: "Attention", on: "#faf9f6" },
-  { token: "danger", hex: "#b42318", use: "Erreur, suppression", on: "#faf9f6" },
-  { token: "info", hex: "#1f4e8c", use: "Information", on: "#faf9f6" },
+  { token: "sunken", hex: "#ebeff5", use: "Survol, zones en retrait" },
+  { token: "line", hex: "#dfe4ec", use: "Séparateurs (décoratif)" },
+  { token: "line-strong", hex: "#c3cad7", use: "Bordures de champs" },
+  { token: "signal", hex: "#f28c28", use: "Bouton accent, aplats, le fil — texte ink dessus", on: "#14213d" },
+  { token: "signal-strong", hex: "#9c420a", use: "Liens, texte accentué", on: "#f5f7fa" },
+  { token: "success", hex: "#1f7a4d", use: "Réussite", on: "#f5f7fa" },
+  { token: "warning", hex: "#8a5a00", use: "Attention", on: "#f5f7fa" },
+  { token: "danger", hex: "#b42318", use: "Erreur, suppression", on: "#f5f7fa" },
+  { token: "info", hex: "#1f4e8c", use: "Information", on: "#f5f7fa" },
 ];
 
 const SECTIONS = ["Identité", "Couleurs", "Typographie", "Espacements", "Boutons", "Champs", "Contenus", "Retours", "Spécifiques"];
@@ -117,9 +117,9 @@ function Catalogue() {
         </Card>
       </Section>
 
-      <Section title="Typographie" intro="Fraunces (titres de la vitrine uniquement), Inter (toute l'interface, chiffres tabulaires), JetBrains Mono (identifiants). Polices auto-hébergées.">
+      <Section title="Typographie" intro="Bricolage Grotesque (titres de la vitrine uniquement), Inter (toute l'interface, chiffres tabulaires), JetBrains Mono (identifiants). Polices auto-hébergées.">
         <div className="space-y-6">
-          <Specimen label="font-display · 72 / 60 / 48 / 36 px · Fraunces 600">
+          <Specimen label="font-display · 72 / 60 / 48 / 36 px · Bricolage Grotesque 600">
             <p className="font-display text-6xl font-semibold leading-[1.05] md:text-7xl">Chaque appel compte.</p>
             <p className="font-display text-4xl font-semibold">Une opportunité de rendez-vous.</p>
           </Specimen>

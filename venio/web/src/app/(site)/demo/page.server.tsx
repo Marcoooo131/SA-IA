@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 export default function DemoPage() {
   return (
     <>
-      <PageHero eyebrow="Démonstration" title="De l'appel manqué au rendez-vous, en deux minutes."
+      <PageHero title="De l'appel manqué au rendez-vous, en deux minutes."
         intro="Le vrai produit, sur une entreprise fictive créée pour vous. Aucun SMS ni email n'est envoyé ; tout est effacé automatiquement." />
-      <div className="mx-auto max-w-6xl px-5 pb-24"><InteractiveDemo /><PresentationVideo /></div>
+      <div className="wrap py-10 md:py-16"><InteractiveDemo /><PresentationVideo /></div>
     </>
   );
 }

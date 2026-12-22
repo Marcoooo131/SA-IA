@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Alert, Button, Field, Input, Logo } from "@/components/ui";
+import { AuthShell } from "@/components/AuthShell";
+import { Alert, Button, Field, Input } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 
 export default function ForgotPassword() {
@@ -19,18 +20,16 @@ export default function ForgotPassword() {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
-      <Link href="/"><Logo className="text-lg" /></Link>
-      <h1 className="mt-10 font-display text-4xl font-semibold">Mot de passe oublié</h1>
+    <AuthShell title="Mot de passe oublié" action={<Link className="link" href="/connexion">Se connecter</Link>}>
       {sent ? (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-5">
           <Alert kind="success" title="Vérifiez votre boîte mail">
             Si un compte existe pour {email}, vous allez recevoir un lien pour choisir un nouveau mot de passe. Il est valable 30 minutes. Pensez à regarder dans les courriers indésirables.
           </Alert>
           <p className="text-sm text-ink-muted"><Link className="font-medium text-signal-strong underline underline-offset-2" href="/connexion">Retour à la connexion</Link></p>
         </div>
       ) : (
-        <form onSubmit={submit} className="mt-6 space-y-4">
+        <form onSubmit={submit} className="space-y-5">
           <p className="text-ink-muted">Indiquez l&apos;email de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
           <Field label="Email"><Input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
           {error && <Alert>{error}</Alert>}
@@ -38,6 +37,6 @@ export default function ForgotPassword() {
           <p className="text-center text-sm text-ink-muted"><Link className="font-medium text-signal-strong underline underline-offset-2" href="/connexion">Retour à la connexion</Link></p>
         </form>
       )}
-    </main>
+    </AuthShell>
   );
 }

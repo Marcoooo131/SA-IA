@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, Section } from "@/components/site/SiteChrome";
-import { Alert } from "@/components/ui";
+import { Alert, buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Aide",
@@ -24,11 +24,11 @@ const Code = ({ children }: { children: React.ReactNode }) => <code className="r
 export default function HelpPage() {
   return (
     <>
-      <PageHero eyebrow="Aide" title="Bien démarrer avec Veanio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous.">
-        <Link href="/guide" className="inline-flex items-center rounded-lg bg-ink px-5 py-3 font-semibold text-white hover:bg-ink/90">Ouvrir le guide complet illustré, écran par écran</Link>
+      <PageHero title="Bien démarrer avec Veanio." intro="Trois étapes, une dizaine de minutes, puis votre page de réservation travaille pour vous.">
+        <Link href="/guide" className={buttonClass("primary", "lg")}>Ouvrir le guide illustré</Link>
       </PageHero>
 
-      <Section eyebrow="1" title="Préparer votre espace (5 minutes)">
+      <Section title="1. Préparez votre espace">
         <Steps items={[
           <>Dans <strong>Paramètres → Page publique</strong> : votre accroche, vos coordonnées, votre zone d&apos;intervention (codes postaux) et vos couleurs.</>,
           <>Dans <strong>Paramètres → Horaires</strong> : vos jours et heures de rendez-vous. Ajoutez vos congés et chantiers bloquants dans <strong>Absences</strong>.</>,
@@ -38,7 +38,7 @@ export default function HelpPage() {
         ]} />
       </Section>
 
-      <Section tone="surface" eyebrow="2" title="Partager votre lien de réservation">
+      <Section tone="mist" title="2. Partagez votre lien de réservation">
         <p className="max-w-2xl text-ink-muted">Le lien est affiché sur votre tableau de bord (bouton « Copier mon lien de réservation »). Plus il est visible, plus vos clients réservent seuls.</p>
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
           {[
@@ -46,11 +46,11 @@ export default function HelpPage() {
             ["Signature de vos emails et devis", "« Prenez rendez-vous en ligne : » suivi du lien."],
             ["Message de votre répondeur", "« Décrivez votre projet et réservez sur … » (le lien court est plus facile à dicter)."],
             ["Réseaux sociaux, site, panneau de chantier", "Le lien, ou un QR code qui pointe vers lui."],
-          ].map(([t, d]) => <li key={t} className="rounded-card border border-line bg-paper p-4"><p className="font-semibold text-ink">{t}</p><p className="mt-1 text-sm text-ink-muted">{d}</p></li>)}
+          ].map(([t, d]) => <li key={t} className="border-t border-line-strong pt-3"><p className="font-semibold text-ink">{t}</p><p className="mt-1 text-sm text-ink-muted">{d}</p></li>)}
         </ul>
       </Section>
 
-      <Section eyebrow="3" title="Récupérer vos appels manqués">
+      <Section title="3. Récupérez vos appels manqués">
         <Alert kind="info" title="Votre numéro Veanio">Le numéro vers lequel renvoyer vos appels vous est communiqué par votre conseiller (il apparaît dans Paramètres → Appels manqués). Vous avez un téléphone Android ? L&apos;<a href="#macrodroid">option gratuite avec MacroDroid</a> fonctionne dès maintenant, sans renvoi d&apos;appel. Pour un simple essai, la ligne de test de <strong>Appels manqués</strong> n&apos;envoie aucun SMS.</Alert>
         <h3 className="mt-8 text-lg font-semibold text-ink">Sur un téléphone mobile</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Le « renvoi d&apos;appel sur non-réponse » se programme avec un code tapé comme un numéro de téléphone. Ces codes sont communs aux opérateurs mobiles (Orange, SFR, Bouygues Telecom, Free Mobile et la plupart des opérateurs virtuels).</p>
@@ -67,7 +67,7 @@ export default function HelpPage() {
         <p className="mt-2 max-w-2xl text-ink-muted">Un seul SMS, à votre nom, en journée : il peut décrire son projet et réserver, signaler qu&apos;il a déjà un rendez-vous, ou demander à être rappelé. Les demandes de rappel apparaissent dans <strong>Appels manqués</strong> et vous sont envoyées par email.</p>
       </Section>
 
-      <Section id="macrodroid" tone="surface" eyebrow="Option gratuite" title="Envoyer le SMS depuis votre téléphone Android">
+      <Section id="macrodroid" tone="mist" title="Envoyer le SMS depuis votre téléphone Android">
         <p className="max-w-2xl text-ink-muted">Sans renvoi d&apos;appel ni abonnement : l&apos;application gratuite <strong>MacroDroid</strong> prévient Veanio de chaque appel manqué. Veanio applique vos réglages (horaires, numéros exclus, démarchage, clients déjà connus…) et renvoie le texte du SMS ; votre téléphone l&apos;envoie avec votre forfait. Aucun crédit SMS n&apos;est utilisé.</p>
         <Alert kind="warning" title="À savoir" className="mt-6 max-w-2xl">Android uniquement (un iPhone ne permet pas l&apos;envoi automatique de SMS). Le téléphone doit être allumé et connecté. Les forfaits « SMS illimités » excluent en principe les envois massifs : cette solution convient à quelques appels manqués par jour.</Alert>
         <h3 className="mt-8 text-lg font-semibold text-ink">1. Dans Veanio (1 minute)</h3>
@@ -79,7 +79,7 @@ export default function HelpPage() {
         <h3 className="mt-8 text-lg font-semibold text-ink">2. Dans MacroDroid (5 minutes)</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Les noms peuvent varier légèrement selon la version : utilisez la loupe de recherche dans les listes de déclencheurs et d&apos;actions.</p>
         <Steps items={[
-          <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Vecall ».</>,
+          <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Veanio ».</>,
           <><strong>Déclencheur</strong> : catégorie Appels → <strong>Appel manqué</strong> → <em>Tous les numéros</em>.</>,
           <><strong>Action</strong> : <strong>Requête HTTP</strong> (catégorie Web / Connectivité). Méthode <Code>GET</Code>. Dans l&apos;adresse (URL), collez l&apos;adresse copiée depuis Veanio, qui se termine par <Code>?from=</Code>, puis ajoutez juste derrière, avec le bouton <strong>…</strong> (texte magique), <strong>Numéro de l&apos;appel</strong>, qui s&apos;écrit <Code>[call_number]</Code>.</>,
           <>Toujours dans la requête HTTP, onglet <strong>Réponse</strong> : cochez l&apos;enregistrement de la réponse dans une <strong>variable texte</strong> ; créez une variable locale nommée <Code>sms</Code>. Laissez cochée l&apos;option qui attend la fin de la requête avant l&apos;action suivante.</>,
@@ -89,13 +89,13 @@ export default function HelpPage() {
         ]} />
         <h3 className="mt-8 text-lg font-semibold text-ink">3. Tester</h3>
         <Steps items={[
-          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Vecall OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
+          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Veanio OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
           <>Appelez votre mobile depuis un autre téléphone mobile, en journée, et raccrochez après quelques sonneries sans décrocher : le SMS arrive sur l&apos;autre téléphone en quelques secondes et l&apos;appel apparaît dans <strong>Appels manqués</strong>.</>,
           <>Un même numéro ne reçoit qu&apos;un SMS par 24 heures : pour refaire l&apos;essai, utilisez un autre téléphone.</>,
         ]} />
       </Section>
 
-      <Section eyebrow="Besoin d'aide ?" title="Une question, un blocage ?">
+      <Section title="Une question, un blocage ?">
         <p className="max-w-2xl text-ink-muted">Vous avez un contact direct avec l&apos;équipe Veanio. Consultez aussi les <Link href="/faq" className="font-medium text-signal-strong underline underline-offset-2">questions fréquentes</Link>.</p>
       </Section>
     </>

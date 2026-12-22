@@ -30,7 +30,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous coiffeur", "réservation en ligne salon de coiffure", "agenda en ligne coiffure", "prise de rendez-vous coiffeur"],
     h1: "La réservation en ligne pour votre salon de coiffure.",
     intro: "Vos clients choisissent leur prestation, voient le prix et la durée, puis prennent un créneau libre. Vous coupez, Veanio répond.",
-    capture: { src: "mobile-coiffure-prestations.jpg", alt: "Réservation en ligne d'un salon de coiffure sur téléphone : choix de la prestation avec durée et prix (données de démonstration)" },
+    capture: { src: "mobile-coiffure-prestations", alt: "Réservation en ligne d'un salon de coiffure sur téléphone : choix de la prestation avec durée et prix (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Coupe, couleur, mèches, brushing : chaque prestation affiche sa durée et son prix, « à partir de » si besoin. Vous ajoutez les vôtres en quelques secondes." },
       { title: "Des créneaux de la bonne durée", text: "Une couleur bloque 1 h 30, une coupe homme 30 min : l'agenda ne propose que des créneaux où la prestation tient, tous les quarts d'heure." },
@@ -54,7 +54,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous prothésiste ongulaire", "réservation en ligne onglerie", "prise de rendez-vous ongles", "agenda prothésiste ongulaire"],
     h1: "Vos rendez-vous ongles réservés en ligne, sans répondre aux messages.",
     intro: "Pose complète, remplissage, semi-permanent : vos clientes choisissent, voient le prix et la durée, et réservent le créneau qui tient vraiment.",
-    capture: { src: "mobile-ongles-prestations.jpg", alt: "Réservation en ligne d'une prothésiste ongulaire sur téléphone : prestations avec durée et prix (données de démonstration)" },
+    capture: { src: "mobile-ongles-prestations", alt: "Réservation en ligne d'une prothésiste ongulaire sur téléphone : prestations avec durée et prix (données de démonstration)" },
     benefits: [
       { title: "Chaque prestation a sa durée", text: "Une pose complète bloque 2 h, un semi-permanent 45 min : plus de créneau trop court ni de journée qui déborde." },
       { title: "Dépose à prévoir ? Vous le savez", text: "Avant de réserver, la cliente indique ce qu'elle a sur les ongles : rien, du semi-permanent, du gel ou des capsules." },
@@ -78,7 +78,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous artisan", "prise de rendez-vous artisan bâtiment", "agenda en ligne artisan", "rendez-vous devis en ligne"],
     h1: "Des rendez-vous de devis qualifiés, même quand vous êtes sur le chantier.",
     intro: "Le client décrit son projet, ajoute ses photos et choisit un créneau libre. Vous arrivez au rendez-vous en sachant déjà ce qu'il veut.",
-    capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation d'un artisan sur téléphone : le client ajoute des photos de son projet (données de démonstration)" },
+    capture: { src: "mobile-photos", alt: "Parcours de réservation d'un artisan sur téléphone : le client ajoute des photos de son projet (données de démonstration)" },
     benefits: [
       { title: "Un dossier avant le déplacement", text: "Type de travaux, surface, délai, budget indicatif, photos : tout arrive dans un dossier clair avant la visite." },
       { title: "Les appels manqués rattrapés", text: "Sur le chantier, vous ne pouvez pas décrocher. Le client reçoit un SMS avec votre lien et réserve sa visite seul." },
@@ -102,7 +102,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel réservation ménage", "femme de ménage réservation en ligne", "agenda aide ménagère", "prise de rendez-vous ménage à domicile"],
     h1: "Vos ménages réservés en ligne, sans passer vos soirées au téléphone.",
     intro: "Ménage, repassage, fin de bail : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Ménage 2 h, 3 h, grand ménage, repassage, fin de bail : chaque prestation affiche sa durée et votre prix." },
       { title: "Le trajet est compté", text: "Un battement est prévu après chaque intervention : vous n'êtes jamais réservée chez deux clients à la fois." },
@@ -126,7 +126,7 @@ export const METIERS: Metier[] = [
     keywords: ["réservation baby-sitter en ligne", "logiciel garde d'enfants", "agenda baby-sitting", "planning nounou à domicile"],
     h1: "Les parents réservent vos gardes en ligne, soirées comprises.",
     intro: "Garde de quelques heures, sortie d'école, soirée, journée complète : les familles choisissent, voient votre tarif et réservent le créneau libre.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-creneaux", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
     benefits: [
       { title: "Types de garde et tarifs", text: "Garde 3 h, sortie d'école, soirée, journée : chaque type de garde affiche sa durée et votre prix." },
       { title: "Tous les jours, jusqu'à 23 h", text: "Les horaires par défaut couvrent les soirées et les week-ends. Vous les ajustez à vos disponibilités." },
@@ -150,7 +150,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous plombier", "prise de rendez-vous plombier en ligne", "agenda plombier chauffagiste", "réservation intervention plomberie"],
     h1: "Plombier : les demandes arrivent complètes, même quand vous êtes sous un évier.",
     intro: "Fuite, chauffe-eau, salle de bain : le client décrit son besoin, joint une photo et choisit un créneau libre. Vous savez quoi emporter avant de partir.",
-    capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation sur téléphone : le client joint des photos de son installation (données de démonstration)" },
+    capture: { src: "mobile-photos", alt: "Parcours de réservation sur téléphone : le client joint des photos de son installation (données de démonstration)" },
     benefits: [
       { title: "Une photo vaut un appel", text: "Le client joint une photo de la fuite, du ballon ou de la robinetterie : vous préparez la bonne pièce avant de vous déplacer." },
       { title: "Les appels manqués rattrapés", text: "Les mains dans l'eau, vous ne décrochez pas. L'appelant reçoit un SMS avec votre lien et décrit son besoin seul." },
@@ -174,7 +174,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous électricien", "prise de rendez-vous électricien en ligne", "agenda électricien", "devis électricité en ligne"],
     h1: "Électricien : des rendez-vous de devis préparés, sans décrocher en plein chantier.",
     intro: "Mise aux normes, tableau, prises, borne de recharge : le client décrit son projet, joint ses photos et réserve. Vous arrivez en sachant ce qui vous attend.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
     benefits: [
       { title: "Le projet avant la visite", text: "Type de travaux, logement, ancienneté de l'installation, délai, photos du tableau : tout est réuni dans un dossier." },
       { title: "Les appels manqués rattrapés", text: "Sur le chantier, l'appelant reçoit un SMS avec votre lien et réserve sa visite sans attendre votre rappel." },
@@ -198,7 +198,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous cuisiniste", "prise de rendez-vous salle de bain", "rendez-vous projet cuisine en ligne", "agenda cuisiniste"],
     h1: "Cuisine, salle de bain : des projets qualifiés avant le premier rendez-vous.",
     intro: "Cuisine neuve, rénovation partielle, douche à l'italienne : le client décrit son projet, sa surface, son délai et son budget, puis réserve.",
-    capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation : le client ajoute des photos de sa pièce (données de démonstration)" },
+    capture: { src: "mobile-photos", alt: "Parcours de réservation : le client ajoute des photos de sa pièce (données de démonstration)" },
     benefits: [
       { title: "Un parcours déjà prêt", text: "Le modèle « Rénovation » pose les bonnes questions pour une cuisine ou une salle de bain : type de projet, surface, logement, délai." },
       { title: "Budget indicatif et délai", text: "Vous savez qui est prêt à lancer son projet et qui se renseigne, avant de bloquer une visite." },
@@ -222,7 +222,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous menuisier", "prise de rendez-vous fenêtres", "rendez-vous prise de cotes en ligne", "agenda menuiserie"],
     h1: "Menuisier : la prise de cotes réservée en ligne, le projet déjà décrit.",
     intro: "Fenêtres, porte d'entrée, baie vitrée, volets : le client précise ce qu'il veut remplacer, joint des photos et choisit un créneau libre.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : choix du type de projet (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : choix du type de projet (données de démonstration)" },
     benefits: [
       { title: "Questions menuiserie prêtes", text: "Fenêtres, porte d'entrée, baie vitrée, volets : le modèle « Rénovation » propose déjà ces choix." },
       { title: "Nombre et photos", text: "Le client indique ce qu'il veut changer et joint des photos : vous estimez avant la prise de cotes." },
@@ -245,7 +245,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous barbier", "réservation en ligne barbier", "prise de rendez-vous barber shop", "agenda coiffeur homme"],
     h1: "Votre barber shop réservé en ligne, sans lâcher la tondeuse.",
     intro: "Coupe, barbe, dégradé : vos clients voient le prix et la durée, choisissent un créneau libre et reçoivent un rappel.",
-    capture: { src: "mobile-coiffure-page.jpg", alt: "Page de réservation d'un salon sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-coiffure-page", alt: "Page de réservation d'un salon sur téléphone (données de démonstration)" },
     benefits: [
       { title: "Vos prestations, vos prix", text: "Coupe homme, taille de barbe, coupe et barbe, enfant : vous créez vos prestations avec leur durée et leur prix." },
       { title: "Créneaux à la bonne durée", text: "Une coupe 30 min, coupe et barbe 45 min : l'agenda ne propose que des créneaux où la prestation tient." },
@@ -268,7 +268,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel micro-crèche", "logiciel crèche rendez-vous", "réservation visite crèche", "inscription crèche en ligne", "gestion des visites micro-crèche"],
     h1: "Les visites et inscriptions de votre crèche, réservées en ligne.",
     intro: "Micro-crèche ou crèche : les parents choisissent une visite ou un rendez-vous d'inscription, disent l'âge de l'enfant et la date d'entrée souhaitée, puis réservent un créneau libre.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
     benefits: [
       { title: "Visites sans appels", text: "Les parents réservent la visite de la crèche sur votre agenda, au lieu d'appeler pendant les temps de change ou de repas." },
       { title: "La demande déjà qualifiée", text: "Âge de l'enfant, date d'entrée, jours et type d'accueil souhaités : vous savez avant la visite si une place peut convenir." },
@@ -292,7 +292,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel pet sitter", "réservation pet sitting en ligne", "agenda pet sitter", "réservation promenade chien", "garde de chat à domicile réservation"],
     h1: "Vos visites et promenades réservées en ligne, même pendant les vacances.",
     intro: "Visite de 30 minutes, promenade, garde en soirée : vos clients choisissent, voient votre tarif, décrivent leurs animaux et réservent.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-creneaux", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
     benefits: [
       { title: "Prestations et tarifs", text: "Visite 30 min ou 1 h, promenade, garde en soirée, rencontre : chaque prestation affiche sa durée et votre prix." },
       { title: "Tout savoir sur les animaux", text: "Chien, chat, lapin, oiseau, nombre d'animaux et consignes : repas, caractère, traitement à donner." },
@@ -316,7 +316,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous garage", "prise de rendez-vous garage en ligne", "agenda atelier automobile", "réservation en ligne garage"],
     h1: "Les rendez-vous de votre atelier, pris en ligne.",
     intro: "Entretien, panne, pneus, freins : le client décrit le besoin de son véhicule, indique la marque et le modèle, puis choisit un créneau atelier. Vous restez sous le capot.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
     benefits: [
       { title: "Le besoin avant l'arrivée", text: "Entretien, panne ou bruit anormal, pneus, freins, climatisation, carrosserie, préparation au contrôle technique : vous savez quoi préparer." },
       { title: "Le véhicule identifié", text: "Marque, modèle, année et kilométrage sont demandés au client : vous commandez la bonne pièce avant le rendez-vous." },
@@ -340,7 +340,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel déménageur", "rendez-vous estimation déménagement", "prise de rendez-vous déménagement en ligne", "devis déménagement en ligne"],
     h1: "Les visites d'estimation de vos déménagements, réservées en ligne.",
     intro: "Type de logement, surface, étage, ascenseur, distance : le prospect décrit son déménagement, puis réserve une visite sur place ou une estimation en visio.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
     benefits: [
       { title: "Le volume avant la visite", text: "Studio, T2, T3, maison, surface approximative : vous préparez votre estimation avant de vous déplacer." },
       { title: "Les accès connus", text: "Étage et ascenseur au départ, distance du déménagement : les contraintes sont posées dès la demande." },
@@ -364,7 +364,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel rendez-vous agence immobilière", "prise de rendez-vous estimation immobilière", "agenda agent immobilier", "réservation en ligne agence immobilière"],
     h1: "Les rendez-vous de votre agence immobilière, pris en ligne.",
     intro: "Vendre, mettre en location, acheter ou louer : le prospect décrit son projet et son bien, puis réserve une estimation, un rendez-vous en agence ou un appel.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-parcours", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
     benefits: [
       { title: "Le projet qualifié", text: "Vente, mise en location, achat ou location : chaque demande arrive avec son contexte." },
       { title: "Le bien décrit", text: "Type de bien, surface, nombre de pièces et délai du projet : vous préparez l'estimation avant la visite." },
@@ -388,7 +388,7 @@ export const METIERS: Metier[] = [
     keywords: ["logiciel prise de rendez-vous", "prise de rendez-vous en ligne", "logiciel de réservation en ligne", "agenda en ligne professionnel"],
     h1: "Le logiciel de prise de rendez-vous des indépendants.",
     intro: "Une page de réservation à votre nom, un agenda qui ne propose que vos vrais créneaux, et un SMS automatique quand vous ratez un appel. Sans commission sur vos rendez-vous.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix du créneau sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-creneaux", alt: "Choix du créneau sur téléphone (données de démonstration)" },
     benefits: [
       { title: "Réservation 24 h/24", text: "Vos clients choisissent la prestation, répondent à vos questions et réservent un créneau libre, sans créer de compte." },
       { title: "SMS après un appel manqué", text: "Quand vous ne pouvez pas décrocher, l'appelant reçoit un SMS avec votre lien et réserve seul." },
@@ -412,7 +412,7 @@ export const METIERS: Metier[] = [
     keywords: ["SMS appel manqué", "réponse automatique appel manqué", "SMS automatique appel en absence", "appel manqué client perdu"],
     h1: "Un appel manqué n'est plus un client perdu.",
     intro: "Quand vous ne pouvez pas décrocher, l'appelant reçoit un SMS avec votre lien. Il réserve seul, ou demande à être rappelé.",
-    capture: { src: "mobile-lien-sms.jpg", alt: "Page ouverte depuis le SMS après un appel manqué : nouveau projet, rendez-vous existant ou être rappelé (données de démonstration)" },
+    capture: { src: "mobile-lien-sms", alt: "Page ouverte depuis le SMS après un appel manqué : nouveau projet, rendez-vous existant ou être rappelé (données de démonstration)" },
     benefits: [
       { title: "Un SMS dans la minute", text: "L'appelant reçoit un message court avec votre lien de réservation, pendant qu'il pense encore à vous." },
       { title: "Trois choix simples", text: "Nouveau projet, question sur un rendez-vous existant, ou demande de rappel : chaque demande arrive au bon endroit." },

@@ -1,46 +1,48 @@
-import { ArrowRight, Baby, CalendarCheck, Car, CreditCard, Dog, Gem, Gift, Hammer, KeyRound, Link2, School, Scissors, Search, Smartphone, Sparkles, SprayCan, Star, Truck, Users } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AdPlayer } from "@/components/site/AdPlayer";
-import { SITE, SITE_DESCRIPTION } from "@/lib/site";
-import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
-import { PhoneChat } from "@/components/site/home/PhoneChat";
-import { Scenes } from "@/components/site/home/Scenes";
-import { SCENES } from "@/content/scenes";
-import { Reveal, RotatingWord } from "@/components/site/Motion";
+import { CallToAction, Faq, PhoneScreen, Screen, Section } from "@/components/site/SiteChrome";
+import { LoyaltyCard } from "@/components/site/LoyaltyCard";
+import { DayMoments } from "@/components/site/home/DayMoments";
+import { HeroDay } from "@/components/site/home/HeroDay";
+import { MetierPicker } from "@/components/site/home/MetierPicker";
+import { Reveal } from "@/components/site/Motion";
+import { buttonClass } from "@/components/ui";
 import { FAQ } from "@/content/faq";
-import { Section } from "@/components/site/SiteChrome";
-import { buttonClass, cx } from "@/components/ui";
+import { PRICE } from "@/lib/pricing";
+import { SITE, SITE_DESCRIPTION } from "@/lib/site";
 
 const STEPS = [
-  ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct."],
-  ["Branchez votre téléphone", "Les appels sans réponse sont renvoyés vers Veanio. Vous gardez votre numéro, rien à installer."],
-  ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous."],
+  ["Créez votre page", "Choisissez votre métier : les questions et les prestations sont déjà là. Ajoutez vos horaires, vos prix et vos photos."],
+  ["Renvoyez vos appels sans réponse", "Un code à composer sur votre téléphone, une seule fois. Vous gardez votre numéro et il n'y a rien à installer."],
+  ["Continuez à travailler", "Les rendez-vous arrivent dans votre agenda, avec une notification. Veanio les confirme et les rappelle."],
 ] as const;
 
-const BENTO: { Icon: typeof Star; title: string; text: string; href: string; wide?: boolean }[] = [
-  { Icon: Gift, title: "Fidélité dans Google Wallet", text: "Tampons ou cagnotte, scan à la caisse, relance SMS des clients qui ne reviennent pas.", href: "/fonctionnalites", wide: true },
-  { Icon: CreditCard, title: "Acomptes en ligne", text: "Un acompte par carte à la réservation. Fini les absences gratuites.", href: "/fonctionnalites#acomptes" },
-  { Icon: Star, title: "Avis vérifiés", text: "Seuls les clients venus peuvent noter. Votre note s'affiche sur votre page.", href: "/fonctionnalites#avis" },
-  { Icon: Users, title: "Fiches clients", text: "Historique, notes privées, liste d'attente qui remplit les créneaux annulés.", href: "/fonctionnalites#clients" },
-  { Icon: Smartphone, title: "Appli Android", text: "Agenda, demandes, appel ou SMS en un geste, scanner de cartes.", href: "/application" },
-  { Icon: Link2, title: "Déjà sur Planity ?", text: "Gardez Planity pour vos réservations : Veanio ajoute la fidélité, les SMS et les avis.", href: "/faq", wide: true },
-  { Icon: Search, title: "Annuaire Veanio", text: "Les particuliers vous trouvent par métier et par ville, et réservent.", href: "/trouver" },
+const ALSO: [string, string, string][] = [
+  ["Carte de fidélité", "Tampons ou cagnotte, dans Google Wallet. Vous scannez la carte à la caisse, Veanio relance ceux qui ne reviennent pas.", "/fonctionnalites#fidelite"],
+  ["Acomptes en ligne", "Un paiement par carte à la réservation, versé sur votre compte. Veanio ne prend aucune commission.", "/fonctionnalites#acomptes"],
+  ["Avis vérifiés", "Seuls les clients venus peuvent noter. La note s'affiche sur votre page et dans l'annuaire.", "/fonctionnalites#avis"],
+  ["Équipe", "Un accès pour chaque salarié, et chaque rendez-vous attribué à la bonne personne.", "/fonctionnalites#equipe"],
+  ["Avec Planity", "Gardez Planity pour vos réservations. Veanio ajoute la fidélité, les SMS et les avis.", "/fonctionnalites#planity"],
 ];
 
-const SECTORS = [
-  { Icon: Hammer, label: "Artisans du bâtiment", href: "/secteurs#artisans" },
-  { Icon: Car, label: "Garages", href: "/secteurs#garages" },
-  { Icon: Scissors, label: "Coiffeurs", href: "/secteurs#coiffure" },
-  { Icon: Gem, label: "Prothésistes ongulaires", href: "/secteurs#ongles" },
-  { Icon: SprayCan, label: "Ménage à domicile", href: "/secteurs#menage" },
-  { Icon: Baby, label: "Baby-sitters", href: "/secteurs#garde-enfants" },
-  { Icon: School, label: "Crèches", href: "/secteurs#creche" },
-  { Icon: Dog, label: "Pet sitters", href: "/secteurs#pet-sitting" },
-  { Icon: KeyRound, label: "Immobilier", href: "/secteurs#immobilier" },
-  { Icon: Truck, label: "Déménagement", href: "/secteurs#demenagement" },
-  { Icon: Sparkles, label: "Indépendants et services", href: "/secteurs#independants" },
+const DOES = [
+  "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
+  "Poser les questions du métier, récupérer les photos et l'adresse",
+  "Proposer uniquement les créneaux libres de votre agenda",
+  "Confirmer le rendez-vous et le rappeler la veille",
+  "Gérer les reports et les annulations sans vous déranger",
 ];
+const DOES_NOT = [
+  "Il ne répond pas de vive voix : il recontacte par SMS",
+  "Il ne rédige ni vos devis ni vos factures",
+  "Il ne décide pas à votre place : vous gardez la main sur tout",
+];
+
+const HOME_FAQ = ["Mes clients doivent-ils créer un compte ?", "Comment Veanio sait-il qu'un appel n'a pas été pris ?", "Un prospect peut-il recevoir plusieurs SMS ?",
+  "J'utilise déjà Planity : Veanio sert à quoi ?", "Y a-t-il un engagement ?", "Où sont hébergées les données ?"];
+const QUESTIONS = FAQ.flatMap((g) => g.items).filter(([q]) => HOME_FAQ.includes(q)).sort((a, b) => HOME_FAQ.indexOf(a[0]) - HOME_FAQ.indexOf(b[0]));
 
 const LD = [
   { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png` },
@@ -55,151 +57,116 @@ export default function Home() {
   return (
     <>
       <JsonLd data={LD} />
-      <Link href="/fonctionnalites" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
-        <span className="mr-2 rounded-full bg-signal px-2 py-0.5 text-xs font-semibold text-ink">Nouveau</span>
-        Carte de fidélité dans Google Wallet et relances SMS automatiques
-        <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-      </Link>
-
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
-        <div>
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink-muted">
-            <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
-            <RotatingWord words={["artisans", "coiffeurs", "prothésistes ongulaires", "garages", "déménageurs", "indépendants"]} className="font-semibold text-ink" />
-          </p>
-          <h1 className="font-display text-5xl font-semibold leading-[1.04] text-ink md:text-6xl">
-            Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">
-            Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie votre lien à l&apos;appelant,
-            prend le rendez-vous, le confirme et le rappelle la veille.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-            <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
+      {/* Texte à gauche, aligné sur la grille ; la scène va jusqu'au bord droit de l'écran. */}
+      <div className="grid lg:min-h-[min(720px,calc(100dvh-4rem))] lg:grid-cols-2">
+        <div className="flex items-center px-5 pb-10 pt-8 md:px-8 md:py-16 lg:pl-[max(2rem,calc((100vw-1240px)/2+2rem))] lg:pr-14">
+          <div>
+            <h1 className="t-h1">Vous travaillez. Veanio prend vos rendez-vous.</h1>
+            <p className="t-lead mt-5 max-w-lg">
+              Vous ne pouvez pas décrocher&nbsp;? L&apos;appelant reçoit un SMS avec votre lien, choisit un créneau libre et réserve seul.
+              Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href="/inscription" className={buttonClass("primary", "lg")}>Créer ma page gratuitement</Link>
+              <Link href="/demo" className={buttonClass("secondary", "lg")}>Tester la démo en 2 minutes</Link>
+            </div>
+            <p className="mt-5 text-[15px] text-ink-muted">14 jours d&apos;essai sans carte bancaire, puis 39&nbsp;€ par mois sans engagement.</p>
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-subtle">
-            {["Sans carte bancaire", "Sans engagement", "39 € par mois, tout compris", "Fait en France"].map((t) => (
-              <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="h-1 w-1 rounded-full bg-ink-subtle" />{t}</li>
+        </div>
+        <HeroDay />
+      </div>
+
+      <Section title="Ce qui se passe pendant que vous travaillez."
+        intro="Une journée ordinaire dans un salon. La même chose vaut pour un plombier sur un chantier ou un garage en plein service.">
+        <DayMoments />
+      </Section>
+
+      <Section id="metiers" tone="mist" title="Quel est votre métier ?"
+        intro="Un plombier et une prothésiste ongulaire n'ont pas besoin des mêmes informations. Chaque métier a son modèle, que vous modifiez comme vous voulez.">
+        <MetierPicker />
+        <p className="mt-10 text-ink-muted">Vous êtes un particulier et vous cherchez un professionnel ? <Link href="/trouver" className="link">Trouvez un pro disponible près de chez vous</Link></p>
+      </Section>
+
+      <section className="overflow-hidden bg-ink text-white">
+        <div className="wrap grid items-center gap-10 py-16 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14">
+          <div>
+            <h2 className="t-h2 text-white">Toute votre journée sur un seul écran.</h2>
+            <p className="t-lead mt-4 text-white/75">Les rendez-vous de chacun, les demandes à traiter, les appels récupérés. Sur ordinateur, sur le téléphone ou dans l&apos;application Android.</p>
+            <Link href="/fonctionnalites" className="mt-6 inline-block font-medium text-white underline decoration-signal decoration-2 underline-offset-4 hover:decoration-4">Parcourir les fonctionnalités</Link>
+          </div>
+          <Reveal className="lg:-mr-24 xl:-mr-32">
+            <Screen src="app-agenda" alt="Agenda de la semaine dans l'espace professionnel Veanio (données de démonstration)" className="border-white/20 max-md:hidden" />
+            <PhoneScreen src="mobile-app" alt="Agenda du jour dans la version mobile de Veanio (données de démonstration)" tone="signal" className="md:hidden" />
+          </Reveal>
+        </div>
+      </section>
+
+      <Section title="En place en une dizaine de minutes." side>
+        <ol className="relative">
+          {STEPS.map(([t, d], i) => (
+            <li key={t} className="relative grid grid-cols-[40px_1fr] gap-5 pb-9 last:pb-0">
+              {i < STEPS.length - 1 && <span aria-hidden className="absolute bottom-0 left-[19px] top-10 w-[2.5px] bg-ink" />}
+              <span className={`tabular grid h-10 w-10 place-items-center rounded-full border-[2.5px] border-ink font-semibold text-ink ${i === 0 ? "bg-signal" : "bg-surface"}`}>{i + 1}</span>
+              <div className="pt-1.5"><h3 className="t-h3">{t}</h3><p className="mt-2 max-w-lg text-ink-muted">{d}</p></div>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section tone="mist" title="Tout le reste est déjà compris.">
+        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <LoyaltyCard />
+          <ul className="divide-y divide-line-strong border-y border-line-strong">
+            {ALSO.map(([t, d, href]) => (
+              <li key={t}><Link href={href} className="group grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[11rem_1fr]">
+                <span className="font-display text-lg font-semibold tracking-tight text-ink underline decoration-transparent decoration-2 underline-offset-4 transition-colors group-hover:decoration-signal">{t}</span>
+                <span className="text-ink-muted">{d}</span>
+              </Link></li>
             ))}
           </ul>
         </div>
-        <div className="relative">
-          <span aria-hidden className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal/20 blur-3xl" />
-          <PhoneChat lines={SCENES[0].lines} contact="Salon Camille" time="10:42" className="relative" />
-        </div>
-      </div>
-
-      <Marquee className="border-y border-line bg-surface py-4">
-        {SECTORS.map(({ Icon, label, href }) => (
-          <Link key={href} href={href} className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-paper px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-ink/40">
-            <Icon aria-hidden className="h-4 w-4 text-signal-strong" strokeWidth={1.75} />{label}
-          </Link>
-        ))}
-      </Marquee>
-
-      <Section eyebrow="Une journée avec Veanio" title="Ce qui se passe pendant que vous travaillez.">
-        <Scenes />
       </Section>
 
-      <Section tone="ink" eyebrow="En vidéo" title="Veanio en quelques minutes."
-        intro="La présentation complète, écran par écran, puis trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
-        <Reveal><AdPlayer /></Reveal>
-      </Section>
-
-      <Section eyebrow="Mise en route" title="Prêt en dix minutes.">
-        <Reveal as="div" className="relative">
-          <span aria-hidden className="step-line absolute left-5 right-[16%] top-5 hidden h-0.5 bg-signal md:block" />
-          <ol className="relative grid gap-10 md:grid-cols-3">
-            {STEPS.map(([t, d], i) => (
-              <li key={t}>
-                <span className="tabular relative grid h-10 w-10 place-items-center rounded-full bg-ink text-sm font-semibold text-white ring-8 ring-paper">{i + 1}</span>
-                <p className="mt-5 text-xl font-semibold text-ink">{t}</p>
-                <p className="mt-2 text-ink-muted">{d}</p>
-              </li>
-            ))}
-          </ol>
-        </Reveal>
-      </Section>
-
-      <Section tone="surface" eyebrow="Pour être clair" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Veanio le fait seul.">
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-card border border-line bg-paper p-6">
-            <p className="font-semibold text-ink">Ce que Veanio fait à votre place</p>
-            <ul className="mt-4 space-y-3 text-ink-muted">
-              {[
-                "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
-                "Poser les questions du métier et récupérer photos et adresse",
-                "Proposer uniquement des créneaux libres dans votre agenda",
-                "Confirmer le rendez-vous et le rappeler la veille",
-                "Gérer les reports et les annulations sans vous déranger",
-              ].map((t) => <li key={t} className="flex gap-3"><CalendarCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-signal-strong" strokeWidth={1.75} />{t}</li>)}
-            </ul>
-          </div>
-          <div className="rounded-card border border-line p-6">
-            <p className="font-semibold text-ink">Ce qu&apos;il ne fait pas</p>
-            <ul className="mt-4 space-y-3 text-ink-muted">
-              {[
-                "Il ne répond pas au téléphone de vive voix : il recontacte par SMS",
-                "Il ne rédige ni vos devis ni vos factures",
-                "Il ne remplace pas votre relation avec le client : vous décidez de tout",
-              ].map((t) => <li key={t} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-subtle" />{t}</li>)}
-            </ul>
-            <p className="mt-6 text-sm text-ink-subtle">
-              À titre de repère, une secrétaire à mi-temps payée au SMIC coûte près de 1 000 € par mois à l&apos;employeur.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      <Section eyebrow="Et aussi" title="Tout ce qu'il faut, rien de compliqué.">
-        <SpotlightGrid className="grid gap-4 md:grid-cols-3">
-          {BENTO.map(({ Icon, title, text, href, wide }, i) => (
-            <Reveal key={title} delay={i * 80} className={cx(wide && "md:col-span-2")}>
-              <Link href={href} data-spot className="flex h-full flex-col rounded-frame border border-line bg-surface p-6">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-sunken"><Icon aria-hidden className="h-5 w-5 text-ink" strokeWidth={1.75} /></span>
-                <span className="mt-5 text-lg font-semibold text-ink">{title}</span>
-                <span className="mt-1.5 text-ink-muted">{text}</span>
-              </Link>
-            </Reveal>
-          ))}
-        </SpotlightGrid>
-      </Section>
-
-      <Section tone="surface" eyebrow="Des parcours par métier" title="Les bonnes questions, posées avant le rendez-vous."
-        intro="Chaque métier part d'un modèle prêt à l'emploi, entièrement modifiable : questions, conditions, prestations proposées selon les réponses.">
-        <SpotlightGrid className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {SECTORS.map(({ Icon, label, href }, i) => (
-            <Reveal key={href} delay={i * 50}>
-              <Link href={href} data-spot className="flex h-full items-center gap-3 rounded-card border border-line bg-paper p-4">
-                <Icon aria-hidden className="h-5 w-5 shrink-0 text-ink" strokeWidth={1.5} />
-                <span className="font-medium text-ink">{label}</span>
-              </Link>
-            </Reveal>
-          ))}
-        </SpotlightGrid>
-        <div className="mt-10 flex flex-col gap-4 rounded-card border border-line bg-paper p-6 md:flex-row md:items-center md:justify-between">
+      <Section title="Ce que Veanio fait, et ce qu'il ne fait pas.">
+        <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
           <div>
-            <p className="font-semibold text-ink">Vous êtes un particulier ?</p>
-            <p className="mt-1 text-ink-muted">Trouvez un coiffeur, une prothésiste ongulaire, un artisan ou un garage disponible près de chez vous.</p>
+            <h3 className="border-b-[2.5px] border-ink pb-3 font-semibold text-ink">À votre place</h3>
+            <ul className="divide-y divide-line">{DOES.map((t) => <li key={t} className="flex gap-3 py-3.5 text-ink"><Check aria-hidden className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2.25} />{t}</li>)}</ul>
           </div>
-          <Link href="/trouver" className={buttonClass("secondary", "lg")}><Search aria-hidden className="h-4 w-4" />Trouver un professionnel</Link>
+          <div>
+            <h3 className="border-b-[2.5px] border-line-strong pb-3 font-semibold text-ink">Pas à votre place</h3>
+            <ul className="divide-y divide-line">{DOES_NOT.map((t) => <li key={t} className="flex gap-3 py-3.5 text-ink-muted"><Minus aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />{t}</li>)}</ul>
+          </div>
         </div>
       </Section>
 
-      <Section eyebrow="Questions fréquentes" title="Vous vous demandez sûrement…">
-        <FaqTabs groups={FAQ.filter((g) => ["Fonctionnement", "Appels manqués et SMS", "Avec Planity", "Abonnement"].includes(g.group))} />
-        <Link href="/faq" className="link-grow mt-6 inline-block font-medium text-ink">Toutes les questions</Link>
+      <section id="prix" className="border-y border-line">
+        <div className="wrap grid gap-10 py-16 md:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16">
+          <div>
+            <h2 className="t-h2">Un seul prix, tout compris.</h2>
+            <p className="t-lead mt-4">À titre de repère, une secrétaire à mi-temps payée au SMIC coûte près de 1&nbsp;000&nbsp;€ par mois à l&apos;employeur.</p>
+          </div>
+          <div className="grid items-end gap-6 sm:grid-cols-[auto_1fr] sm:gap-10">
+            <p className="font-display text-ink"><span className="tabular text-[5.5rem] font-bold leading-[0.85] tracking-[-0.05em] md:text-[7rem]">39 €</span><span className="mt-3 block font-sans text-base tracking-normal text-ink-muted">par mois et par entreprise</span></p>
+            <div>
+              <p className="max-w-sm text-ink">Toutes les fonctions, toute l&apos;équipe, 100&nbsp;SMS chaque mois. Sans engagement, ou 33,15&nbsp;€ par mois en payant à l&apos;année.</p>
+              <p className="mt-2 text-sm text-ink-muted">{PRICE.note}</p>
+              <Link href="/tarifs" className="link mt-4 inline-block">Voir ce qui est compris</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <Section title="Veanio en vidéo." side intro="La présentation complète, écran par écran, ou un film d'une minute pour votre métier.">
+        <AdPlayer />
       </Section>
 
-      <Section tone="ink" eyebrow="Essayer" title="Voyez le parcours complet en deux minutes."
-        intro="La démonstration simule un appel manqué, le SMS, la réservation par le prospect et son arrivée dans l'espace entreprise. Données fictives, rien n'est envoyé.">
-        <div className="flex flex-wrap gap-3">
-          <Link href="/demo" className={buttonClass("accent", "lg")}>Lancer la démonstration<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-          <Link href="/inscription" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Essai gratuit 14 jours</Link>
-          <Link href="/contact" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
-        </div>
+      <Section tone="mist" title="Vos questions." side intro={<>Il en manque une ? <Link href="/contact" className="link">Demandez à être rappelé</Link></>}>
+        <Faq items={QUESTIONS} />
+        <Link href="/faq" className="link mt-7 inline-block">Voir toutes les questions</Link>
       </Section>
+
+      <CallToAction />
     </>
   );
 }

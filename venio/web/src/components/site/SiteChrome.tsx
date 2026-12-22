@@ -1,130 +1,132 @@
-import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
+import { fr } from "@/lib/typo";
+import { CONTACT_EMAIL, FOOTER, LEGAL } from "@/content/nav";
 
-export const NAV = [
-  { href: "/fonctionnalites", label: "Fonctionnalités" },
-  { href: "/secteurs", label: "Secteurs" },
-  { href: "/tarifs", label: "Tarifs" },
-  { href: "/demo", label: "Démo" },
-  { href: "/ressources", label: "Ressources" },
-  { href: "/faq", label: "FAQ" },
-  { href: "/aide", label: "Aide" },
-  { href: "/application", label: "Appli" },
-  { href: "/contact", label: "Rendez-vous" },
-];
-
-export function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur supports-[backdrop-filter]:bg-paper/75">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
-        <Link href="/" aria-label="Veanio, accueil"><Logo className="text-lg" /></Link>
-        <nav aria-label="Navigation principale" className="hidden items-center text-sm xl:flex">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-control px-2.5 py-2 text-ink-muted transition-colors hover:text-ink">{n.label}</Link>)}
-        </nav>
-        <div className="hidden shrink-0 items-center gap-1 xl:flex">
-          <Link href="/trouver" className={cx(buttonClass("ghost"), "gap-1.5 whitespace-nowrap")}><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
-          <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
-          <Link href="/inscription" className={cx(buttonClass("primary"), "whitespace-nowrap")}>Essai gratuit</Link>
-        </div>
-        {/* Menu mobile sans JavaScript : <details> natif, accessible au clavier. */}
-        <details className="group relative xl:hidden">
-          <summary className={cx(buttonClass("ghost"), "list-none [&::-webkit-details-marker]:hidden")} aria-label="Ouvrir le menu">
-            <Menu aria-hidden className="h-5 w-5" />
-          </summary>
-          <nav aria-label="Navigation mobile" className="absolute right-0 top-12 w-64 rounded-card border border-line bg-surface p-2 shadow-float">
-            <Link href="/trouver" className="mb-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Particulier ? Trouver un pro</Link>
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
-            <div className="mt-2 grid gap-2 border-t border-line pt-2">
-              <Link href="/connexion" className={buttonClass("secondary")}>Se connecter</Link>
-              <Link href="/inscription" className={buttonClass("primary")}>Essai gratuit</Link>
-            </div>
-          </nav>
-        </details>
-      </div>
-    </header>
-  );
-}
-
-const LEGAL = [
-  { href: "/legal/mentions-legales", label: "Mentions légales" },
-  { href: "/legal/cgv", label: "CGV" },
-  { href: "/legal/cgu", label: "CGU" },
-  { href: "/legal/confidentialite", label: "Confidentialité" },
-  { href: "/legal/sous-traitance", label: "Sous-traitance des données" },
-  { href: "/legal/cookies", label: "Cookies" },
-];
+export { SiteHeader } from "./SiteHeader";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="bg-ink text-white">
+      <div className="wrap grid gap-x-8 gap-y-12 pb-12 pt-16 lg:grid-cols-[1.1fr_3fr]">
         <div>
-          <Logo className="text-lg" />
-          <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
-          <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
-          <p className="mt-4 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/trouver">Particulier ? Trouvez un professionnel et réservez</Link></p>
-          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Veanio</Link></p>
+          <Logo inverted className="text-xl" />
+          <p className="mt-4 max-w-xs text-white/75">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
+          <p className="mt-6 text-sm text-white/75">Une question ? Écrivez-nous :<br />
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-white underline decoration-signal decoration-2 underline-offset-4">{CONTACT_EMAIL}</a></p>
         </div>
-        <nav aria-label="Produit" className="text-sm">
-          <p className="mb-3 font-semibold text-ink">Produit</p>
-          <ul className="space-y-2">{NAV.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
-        </nav>
-        <nav aria-label="Par métier" className="text-sm">
-          <p className="mb-3 font-semibold text-ink">Par métier</p>
-          <ul className="space-y-2">
-            {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
-              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
-              ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["logiciel-reservation-creche", "Crèches et micro-crèches"],
-              ["logiciel-reservation-pet-sitting", "Pet sitters"], ["logiciel-rendez-vous-garage", "Garages"], ["logiciel-rendez-vous-demenageur", "Déménageurs"],
-              ["logiciel-rendez-vous-agence-immobiliere", "Agences immobilières"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
-              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
-          </ul>
-        </nav>
-        <nav aria-label="Informations légales" className="text-sm">
-          <p className="mb-3 font-semibold text-ink">Comparer</p>
-          <ul className="mb-8 space-y-2">
-            {[["logiciel-prise-de-rendez-vous", "Logiciel de prise de rendez-vous"], ["alternative-planity", "Alternative à Planity"], ["veanio-vs-calendly", "Veanio ou Calendly"]].map(([slug, label]) => (
-              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
-          </ul>
-          <p className="mb-3 font-semibold text-ink">Légal</p>
-          <ul className="space-y-2">{LEGAL.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
-        </nav>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-[15px] md:grid-cols-[1.1fr_1.9fr_1fr_1.1fr]">
+          {FOOTER.map((c) => (
+            <nav key={c.title} aria-label={c.title} className={cx(c.items.length > 8 && "col-span-2 md:col-span-1")}>
+              <p className="mb-3 font-semibold">{c.title}</p>
+              <ul className={cx("text-white/75", c.items.length > 8 && "columns-2 gap-6", c.items.length < 11 && "md:columns-1")}>
+                {c.items.map((n) => <li key={n.href} className="break-inside-avoid"><Link className="inline-block py-1.5 leading-snug transition-colors hover:text-white" href={n.href}>{n.label}</Link></li>)}
+              </ul>
+            </nav>
+          ))}
+        </div>
+      </div>
+      <div className="border-t border-white/15">
+        <div className="wrap flex flex-col gap-x-8 gap-y-3 py-6 text-sm text-white/70 md:flex-row md:items-center md:justify-between">
+          <ul className="flex flex-wrap gap-x-5">{LEGAL.map((n) => <li key={n.href}><Link className="inline-block py-1.5 hover:text-white" href={n.href}>{n.label}</Link></li>)}</ul>
+          <p>Données hébergées dans l&apos;Union européenne.</p>
+        </div>
       </div>
     </footer>
   );
 }
 
-/** Bloc de section de la vitrine : espaces généreux, une idée par section. */
-export function Section({ id, eyebrow, title, intro, children, tone = "paper", className }:
-  { id?: string; eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tone?: "paper" | "surface" | "ink"; className?: string }) {
+type Tone = "white" | "mist" | "ink";
+const TONES: Record<Tone, string> = { white: "bg-surface", mist: "bg-paper", ink: "bg-ink text-white" };
+
+/** Bloc de la vitrine. `side` place le titre à gauche et le contenu à droite sur grand écran. */
+export function Section({ id, title, intro, children, tone = "white", side, className }:
+  { id?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tone?: Tone; side?: boolean; className?: string }) {
+  const ink = tone === "ink";
   return (
-    <section id={id} className={cx(tone === "surface" && "border-y border-line bg-surface", tone === "ink" && "bg-ink text-white", className)}>
-      <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
-        {eyebrow && <p className={cx("mb-3 text-sm font-semibold", tone === "ink" ? "text-signal" : "text-signal-strong")}>{eyebrow}</p>}
-        <h2 className={cx("max-w-3xl font-display text-4xl font-semibold leading-tight md:text-5xl", tone === "ink" ? "text-white" : "text-ink")}>{title}</h2>
-        {intro && <p className={cx("mt-5 max-w-2xl text-lg", tone === "ink" ? "text-white/80" : "text-ink-muted")}>{intro}</p>}
-        {children && <div className="mt-12">{children}</div>}
+    <section id={id} className={cx("scroll-mt-16", TONES[tone], className)}>
+      <div className={cx("wrap py-16 md:py-24", side && "grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16")}>
+        <div>
+          <h2 className={cx("t-h2 max-w-2xl", ink && "text-white")}>{title}</h2>
+          {intro && <div className={cx("t-lead mt-4 max-w-xl", ink && "text-white/75")}>{intro}</div>}
+        </div>
+        {children && <div className={cx(!side && "mt-10 md:mt-12", side && "lg:pt-2")}>{children}</div>}
       </div>
     </section>
   );
 }
 
-export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode }) {
+/** Ouverture des pages intérieures : titre à gauche, explication à droite sur grand écran. */
+export function PageHero({ title, intro, children }: { title: ReactNode; intro?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-12 pt-16 md:pb-16 md:pt-24">
-      {eyebrow && <p className="mb-4 text-sm font-semibold text-signal-strong">{eyebrow}</p>}
-      <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[1.05] text-ink md:text-6xl">{title}</h1>
-      {intro && <p className="mt-6 max-w-2xl text-lg text-ink-muted md:text-xl">{intro}</p>}
-      {children && <div className="mt-8">{children}</div>}
+    <div className="border-b border-line bg-surface">
+      <div className="wrap pb-10 pt-10 md:pb-14 md:pt-20">
+        <div className="grid items-end gap-x-16 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <h1 className="t-h1">{title}</h1>
+          {intro && <div className="t-lead max-w-xl lg:pb-1.5">{intro}</div>}
+        </div>
+        {children && <div className="mt-8">{children}</div>}
+      </div>
     </div>
   );
 }
 
-/** Capture réelle du produit (générée depuis l'espace de démonstration). */
-export function Capture({ src, alt, width, height, className }: { src: string; alt: string; width: number; height: number; className?: string }) {
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${base}/captures/${src}`} alt={alt} width={width} height={height} loading="lazy" decoding="async" className={cx("h-auto w-full", className)} />;
+/** Fin de page : une action principale, et une personne à qui parler. */
+export function CallToAction({ title = "Le prochain rendez-vous peut se prendre sans vous.", text = "14 jours gratuits, sans carte bancaire. Votre page est prête en une dizaine de minutes.", href = "/inscription", label = "Créer ma page de réservation" }:
+  { title?: string; text?: string; href?: string; label?: string }) {
+  return (
+    <section className="bg-signal text-ink">
+      <div className="wrap grid items-end gap-8 py-14 md:py-20 lg:grid-cols-[minmax(0,7fr)_auto]">
+        <div>
+          <h2 className="t-h2 max-w-2xl">{title}</h2>
+          <p className="mt-4 max-w-xl text-lg text-ink">{text}</p>
+        </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center lg:flex-col lg:items-start">
+          <Link href={href} className={buttonClass("primary", "lg")}>{label}</Link>
+          <Link href="/contact" className="py-1 font-medium text-ink underline decoration-ink/40 decoration-2 underline-offset-4 hover:decoration-ink">Je préfère qu&apos;on me rappelle</Link>
+        </div>
+      </div>
+    </section>
+  );
 }
+
+/** Questions et réponses, en accordéon natif. */
+export function Faq({ items, className }: { items: readonly (readonly [string, string])[]; className?: string }) {
+  return (
+    <div className={cx("divide-y divide-line border-y border-line", className)}>
+      {items.map(([q, a]) => (
+        <details key={q}>
+          <summary className="flex items-start justify-between gap-6 py-4 font-medium text-ink md:py-5 md:text-lg">{fr(q)}<span aria-hidden className="plus mt-1.5 text-ink-muted" /></summary>
+          <p className="answer max-w-2xl pb-5 pr-8 text-ink-muted">{fr(a)}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+/** Capture réelle du produit (générée depuis l'espace de démonstration), en WebP et en deux tailles. */
+export function Capture({ src, alt, width, height, className, eager }: { src: string; alt: string; width: number; height: number; className?: string; eager?: boolean }) {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const mobile = width < height;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`${base}/captures/${src}.webp`} srcSet={mobile ? undefined : `${base}/captures/${src}-s.webp 960w, ${base}/captures/${src}.webp 1920w`}
+      sizes={mobile ? undefined : "(min-width: 1024px) 720px, 100vw"} alt={alt} width={width} height={height}
+      loading={eager ? "eager" : "lazy"} decoding="async" className={cx("h-auto w-full", className)} />
+  );
+}
+
+/** Écran d'ordinateur, sans fausse barre de navigateur. Sur téléphone, recadré sur le contenu (sans le menu) pour rester lisible. */
+export const Screen = ({ src, alt, className }: { src: string; alt: string; className?: string }) => (
+  <figure className={cx("overflow-hidden rounded-frame border border-line-strong bg-surface max-md:aspect-[5/4]", className)}><Capture src={src} alt={alt} width={1280} height={800} className="max-md:-ml-[30%] max-md:w-[165%] max-md:max-w-none" /></figure>
+);
+
+/** Écran de téléphone, coupé en bas par le panneau qui le porte. */
+export const PhoneScreen = ({ src, alt, className, tone = "mist" }: { src: string; alt: string; className?: string; tone?: "mist" | "signal" | "ink" }) => (
+  <figure className={cx("overflow-hidden rounded-frame px-6 pt-8 md:px-10 md:pt-12", tone === "signal" ? "bg-signal" : tone === "ink" ? "bg-ink" : "bg-sunken", className)}>
+    <div className="mx-auto max-h-[460px] max-w-[290px] overflow-hidden rounded-t-[1.75rem] border-x-[7px] border-t-[7px] border-ink bg-surface ring-1 ring-white/20">
+      <Capture src={src} alt={alt} width={390} height={844} />
+    </div>
+  </figure>
+);

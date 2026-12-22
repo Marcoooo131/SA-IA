@@ -87,8 +87,8 @@ export function InteractiveDemo() {
 
   if (phase === "intro") {
     return (
-      <div className="rounded-frame border border-line bg-surface p-8 md:p-10">
-        <h2 className="font-display text-3xl font-semibold text-ink">Comment se déroule la démonstration</h2>
+      <div className="rounded-frame bg-paper p-5 md:p-10">
+        <h2 className="t-h3">Comment se déroule la démonstration</h2>
         <ol className="mt-6 grid gap-x-8 gap-y-3 md:grid-cols-2">
           {STEPS.map((s, i) => <li key={s} className="flex gap-3"><span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white">{i + 1}</span><span className="text-ink">{s}</span></li>)}
         </ol>
@@ -146,7 +146,7 @@ export function InteractiveDemo() {
 
         <div>
           <p className="mb-3 text-sm font-medium text-ink-muted">Espace de l&apos;entreprise (démonstration)</p>
-          <BrowserFrame url="venio — appels manqués">
+          <BrowserFrame url="veanio.fr/app/appels">
             <div className="space-y-4 p-5">
               {phase === "ready" && <Button onClick={simulate} loading={busy} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>1. Simuler un appel manqué</Button>}
               {!call ? <p className="text-sm text-ink-muted">Aucun appel pour l&apos;instant.</p> : (
