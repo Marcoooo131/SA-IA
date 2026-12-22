@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 const CHAPTERS: GuideChapter[] = [
   { id: "compte", title: "Créer votre compte", intro: "Deux minutes, sans carte bancaire. L'essai gratuit dure 14 jours.", steps: [
-    { title: "Choisissez votre métier", img: "c01-metier", text: <><p>Allez sur <strong>veanio.fr</strong> puis touchez <Key>Essai gratuit</Key> en haut à droite.</p><p>Touchez la carte qui correspond à votre activité (coiffure, ongles, artisan, ménage…). Veanio prépare alors vos prestations, vos horaires et les questions posées aux clients pour ce métier.</p></>,
+    { title: "Choisissez votre métier", img: "c01-metier", text: <><p>Allez sur <strong>veanio.fr</strong> puis touchez <Key>Essai gratuit</Key> en haut à droite.</p><p>Touchez le bouton qui correspond à votre activité (coiffure, ongles, artisan, ménage…). Veanio prépare alors vos prestations, vos horaires et les questions posées aux clients pour ce métier.</p></>,
       tip: "Votre métier n'est pas dans la liste ? Choisissez « Autre activité » : tout est modifiable ensuite." },
     { title: "Remplissez le formulaire", img: "c01-inscription", text: <><p>Saisissez le <strong>nom de votre entreprise</strong> (celui que verront vos clients), votre nom, votre email professionnel et un mot de passe de <strong>10 caractères minimum</strong>.</p><p>Cochez l&apos;acceptation des conditions puis touchez <Key>Créer mon espace</Key>. Vous arrivez directement sur votre tableau de bord.</p></> },
   ] },
@@ -84,9 +84,9 @@ const CHAPTERS: GuideChapter[] = [
 export default function GuidePage() {
   return (
     <>
-      <PageHero eyebrow="Guide complet" title="Veanio, écran par écran."
+      <PageHero title="Veanio, écran par écran."
         intro="Chaque étape avec une capture : les zones entourées en rouge et numérotées sont celles où toucher. Touchez une image pour l'agrandir." />
-      <div className="mx-auto max-w-6xl px-5 pb-24">
+      <div className="wrap py-10 md:py-16">
         <GuideToc chapters={CHAPTERS} />
         <div className="mt-16"><GuideChapters chapters={CHAPTERS} /></div>
       </div>

@@ -9,8 +9,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: "bg-surface text-ink border border-line-strong hover:border-ink/50 hover:bg-sunken/60",
   ghost: "text-ink-muted hover:bg-sunken hover:text-ink",
   danger: "bg-surface text-danger border border-danger/30 hover:bg-danger-soft",
-  // Accent : orange foncé avec texte blanc (6,0:1). L'orange clair n'accepte que du texte ink.
-  accent: "bg-signal-strong text-white hover:bg-signal-strong/90",
+  // Accent : l'orange du logo, avec du texte ink (6,5:1). Sur fond sombre ou pour l'action principale d'une page.
+  accent: "bg-signal text-ink hover:bg-[#ffa044]",
   // Couleur de l'entreprise cliente (pages de réservation) ; --brand-fg garantit le contraste.
   brand: "bg-[var(--brand)] text-[var(--brand-fg)] hover:opacity-90",
 };
@@ -21,7 +21,7 @@ const SIZES: Record<ButtonSize, string> = {
 };
 
 export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) =>
-  cx("inline-flex select-none items-center justify-center rounded-control font-medium transition-colors duration-150",
+  cx("inline-flex select-none items-center justify-center rounded-control font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100",
     "disabled:cursor-not-allowed disabled:opacity-50", VARIANTS[variant], SIZES[size], className);
 
 export function Button({ variant = "primary", size = "md", className, loading, icon, children, ...p }:

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 // Polices auto-hébergées (fichiers servis par notre site, aucun appel à un serveur tiers).
 import "@fontsource-variable/inter";
-import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
