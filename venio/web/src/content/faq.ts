@@ -4,6 +4,8 @@ export const FAQ: { group: string; items: [string, string][] }[] = [
     ["Mes clients doivent-ils créer un compte ?", "Non. Ils répondent aux questions, choisissent un créneau et laissent leurs coordonnées. Un lien personnel leur permet ensuite de reporter ou d'annuler."],
     ["Puis-je modifier les questions du parcours ?", "Oui : textes, icônes et caractère obligatoire depuis votre espace, avec un brouillon et une publication versionnée. Les demandes en cours restent sur la version qu'elles ont commencée."],
     ["Comment sont calculés les créneaux ?", "À partir des horaires de chaque collaborateur, de vos pauses, absences et jours fériés, du délai minimum et du temps de trajet entre deux rendez-vous. Un créneau réservé n'est plus proposé à personne d'autre."],
+    ["Mes clients peuvent-ils choisir l'employé ?", "Oui, si vous l'activez. Le client choisit la personne juste avant l'horaire, parmi celles qui font la prestation demandée. Le choix peut être facultatif ou obligatoire."],
+    ["Puis-je gérer les congés et les heures de mon équipe ?", "Oui, dans la rubrique Employés : congés, absences, heures supplémentaires et récapitulatif du mois pour votre comptable. Vos salariés font leurs demandes depuis leur accès, vous validez, et l'agenda se bloque tout seul. Veanio ne fait pas la paie."],
   ] },
   { group: "Appels manqués et SMS", items: [
     ["Comment Veanio sait-il qu'un appel n'a pas été pris ?", "Votre ligne renvoie les appels sans réponse vers un numéro Veanio : si l'appel arrive chez nous, c'est que vous n'avez pas décroché. Vous gardez votre numéro et vous n'installez aucune application."],

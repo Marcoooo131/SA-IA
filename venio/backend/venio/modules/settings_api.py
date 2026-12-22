@@ -14,6 +14,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
+from . import staffing
 from .booking_core import price_columns
 from .business import _sid
 
@@ -344,6 +345,8 @@ async def create_time_off(body: TimeOffIn, auth: Auth = Depends(current_auth)) -
 @router.delete("/time-off/{time_off_id}", status_code=204, response_class=Response, response_model=None)
 async def delete_time_off(time_off_id: UUID, auth: Auth = Depends(current_auth)) -> None:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        if await staffing.ready(conn) and await fetch_one(conn, "SELECT 1 FROM absence WHERE time_off_id = :i AND status = 'approved'", i=time_off_id):
+            raise api_error(409, "hr_absence", "Cette absence se gère dans la rubrique Employés.")
         await execute(conn, "DELETE FROM time_off WHERE id = :i", i=time_off_id)
 
 

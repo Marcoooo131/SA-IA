@@ -1,5 +1,5 @@
 "use client";
-import { HeartHandshake, CreditCard, ExternalLink, Gift, LifeBuoy, LogOut, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store } from "lucide-react";
+import { HeartHandshake, CreditCard, ExternalLink, Gift, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMe } from "@/components/AppShell";
 import { LinkItem, List, Section } from "@/components/mobile/parts";
@@ -38,7 +38,8 @@ export default function MobileMenu() {
       <Section title="Réglages">
         <List>
           <LinkItem href="/app/ma-page" icon={<Store className={ic} />} title="Ma page" text="Prestations, photos, présentation" />
-          <LinkItem href="/app/parametres" icon={<Settings className={ic} />} title="Paramètres" text="Horaires, coordonnées, équipe" />
+          <LinkItem href="/app/employes" icon={<IdCard className={ic} />} title="Employés" text="Équipe, congés, heures" />
+          <LinkItem href="/app/parametres" icon={<Settings className={ic} />} title="Paramètres" text="Horaires, coordonnées, alertes" />
           <LinkItem href="/app/abonnement" icon={<CreditCard className={ic} />} title="Abonnement" />
           <LinkItem href="/app/parrainage" icon={<HeartHandshake className={ic} />} title="Parrainage" text="Mon code et mes mois gagnés" />
           <LinkItem href={withBase("/guide")} external icon={<LifeBuoy className={ic} />} title="Aide" text="Le guide illustré" />
@@ -46,6 +47,12 @@ export default function MobileMenu() {
         </List>
       </Section>
       </>}
+
+      {me.role === "employee" && (
+        <List>
+          <LinkItem href="/app/mon-espace" icon={<Palmtree className={ic} />} title="Congés et heures" text="Demander un congé, déclarer des heures" />
+        </List>
+      )}
 
       <button type="button" onClick={logout}
         className="flex w-full items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 py-3 text-sm font-medium text-danger active:bg-sunken">

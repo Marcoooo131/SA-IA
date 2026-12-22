@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from .. import storage
+from . import staffing
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
@@ -30,6 +31,8 @@ ACTION_LABELS = {
     "data.export": "Export des données de l'entreprise",
     "flow.publish": "Publication du parcours",
     "case_file.status": "Changement de statut d'un dossier",
+    "employee.erase": "Données RH d'une personne effacées",
+    "employee.export": "Export du récapitulatif des employés",
     "google.connect": "Connexion de la fiche Google",
     "google.publish": "Lien de réservation publié sur la fiche Google",
     "google.unpublish": "Lien de réservation retiré de la fiche Google",
@@ -103,7 +106,8 @@ async def export(auth: Auth = Depends(owner)) -> Response:
     """Portabilité et réversibilité : toutes les données de l'entreprise, en JSON lisible."""
     out: dict[str, Any] = {"exported_at": datetime.now().isoformat(), "format": "venio-export-1"}
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        for table in EXPORT_TABLES:
+        extra = ["employee_profile", "absence", "work_entry"] if await staffing.ready(conn) else []
+        for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)
             out[table] = [{k: _json(v) for k, v in r.items() if k not in SECRET_COLUMNS} for r in rows]
@@ -130,6 +134,8 @@ async def purge(conn) -> int:
     """Durées de conservation : appelé chaque jour par le worker."""
     keys = [r["purge_retention"] for r in await fetch_all(conn, "SELECT purge_retention()")]
     await fetch_all(conn, "SELECT purge_contact_requests()")
+    if await staffing.ready(conn):
+        await fetch_all(conn, "SELECT purge_hr()")   # absences et heures : 5 ans
     if keys:
         await asyncio.to_thread(_delete_files, keys)
     return len(keys)

@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift } from "lucide-react";
+import { ChevronDown, HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift, IdCard, Palmtree } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -30,12 +30,19 @@ const NAV = [
   { href: "/app/messages", label: "Messages", Icon: MessageSquare },
   { href: "/app/agenda", label: "Agenda", Icon: CalendarDays },
   { href: "/app/clients", label: "Clients", Icon: Users },
+  { href: "/app/employes", label: "Employés", Icon: IdCard },
   { href: "/app/parcours", label: "Parcours", Icon: Workflow },
   { href: "/app/avis", label: "Avis", Icon: Star },
   { href: "/app/fidelite", label: "Fidélité", Icon: Gift },
   { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake },
   { href: "/app/envois", label: "Envois", Icon: Send },
   { href: "/app/parametres", label: "Paramètres", Icon: Settings },
+];
+
+// Salarié : son agenda, ses congés et ses heures.
+const EMPLOYEE_NAV = [
+  { href: "/app/agenda", label: "Agenda", Icon: CalendarDays },
+  { href: "/app/mon-espace", label: "Congés et heures", Icon: Palmtree },
 ];
 
 // Complément Planity : la prise de rendez-vous se fait sur Planity, ces rubriques ne servent pas.
@@ -63,9 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Sans abonnement payé, seul l'onglet Abonnement est ouvert (la démo n'est jamais bloquée).
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
   const onBilling = path.startsWith("/app/abonnement");
-  // Salarié : accès réduit à son agenda.
+  // Salarié : accès réduit à son agenda et à son espace.
   const employee = me?.role === "employee";
-  const onAgenda = path.startsWith("/app/agenda");
+  const onAgenda = EMPLOYEE_NAV.some((n) => path.startsWith(n.href));
   useEffect(() => { if (locked && !onBilling && !employee) router.replace("/app/abonnement"); }, [locked, onBilling, employee, router]);
   useEffect(() => { if (employee && !onAgenda) router.replace("/app/agenda"); }, [employee, onAgenda, router]);
 
@@ -96,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <p className="truncate text-xs text-ink-subtle">{employee ? `Accès salarié · ${me.user.full_name}` : <>{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</>}</p>
             </div>
             <nav ref={nav} aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
-              {!locked && NAV.filter((n) => (employee ? n.href === "/app/agenda" : !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href)))).map(({ href, label, Icon }) => {
+              {!locked && (employee ? EMPLOYEE_NAV : NAV.filter((n) => !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href)) && !(n.href === "/app/employes" && me.role === "member"))).map(({ href, label, Icon }) => {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}

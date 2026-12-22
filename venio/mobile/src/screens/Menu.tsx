@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Gift, Globe, HeartHandshake, LifeBuoy, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CreditCard, Gift, Globe, HeartHandshake, IdCard, LifeBuoy, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, type LucideIcon } from "lucide-react-native";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { Button, Card, Divider, Section, s } from "../components/ui";
@@ -17,6 +17,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
   ];
   const settings: Item[] = [
     { Icon: Store, title: "Ma page", text: "Prestations, photos, présentation", path: "/app/ma-page" },
+    { Icon: IdCard, title: "Employés", text: "Équipe, congés, heures", path: "/app/employes" },
     { Icon: Settings, title: "Paramètres", text: "Horaires, coordonnées, Planity", path: "/app/parametres" },
     { Icon: CreditCard, title: "Abonnement", path: "/app/abonnement" },
     { Icon: LifeBuoy, title: "Aide", text: "Le guide illustré", path: "/guide" },
@@ -43,7 +44,8 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
         <Text style={s.sub}>{me.user.email}</Text>
       </Card>
       {me.role === "employee" ? (
-        <Section title="Mon accès">{list([{ Icon: Monitor, title: "Mon agenda sur le site", text: "Version complète", path: "/app/agenda" }])}</Section>
+        <Section title="Mon accès">{list([{ Icon: Palmtree, title: "Congés et heures", text: "Demander un congé, déclarer des heures", path: "/app/mon-espace" },
+          { Icon: Monitor, title: "Mon agenda sur le site", text: "Version complète", path: "/app/agenda" }])}</Section>
       ) : (
         <>
           <Section title="Mon activité">{list(activity)}</Section>

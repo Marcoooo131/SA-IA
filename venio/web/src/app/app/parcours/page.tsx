@@ -7,6 +7,8 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { pct } from "@/lib/format";
 import type { FlowDefinition } from "@/lib/flow";
 import { withBase } from "@/lib/routes";
+import { StaffChoiceCard } from "@/components/hr/StaffChoiceCard";
+import type { StaffChoice } from "@/lib/hr";
 
 type FlowInfo = {
   name: string;
@@ -34,6 +36,8 @@ export default function FlowPage() {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string; details?: string[] } | null>(null);
   const canEdit = me.role !== "member";
+  const [staff, setStaff] = useState<StaffChoice | null>(null);
+  useEffect(() => { if (canEdit) api<{ staff_choice: StaffChoice }>("/hr/settings").then((r) => setStaff(r.staff_choice)).catch(() => {}); }, [canEdit]);
 
   const load = useCallback(async () => {
     const [i, f] = await Promise.all([api<FlowInfo>("/settings/flow"), api<Funnel>("/funnel?days=30")]);
@@ -133,6 +137,7 @@ export default function FlowPage() {
           </Card>
         );
       })}
+      {staff && <StaffChoiceCard value={staff} onChange={setStaff}><p className="mt-4 text-sm text-ink-muted">Ce réglage s&apos;applique tout de suite, sans republier le parcours. Les personnes et leurs prestations se gèrent dans <a className="underline" href={withBase("/app/employes")}>Employés</a>.</p></StaffChoiceCard>}
       <p className="text-xs text-ink-muted">Cet éditeur modifie les textes, les icônes et le caractère obligatoire des questions. L&apos;ajout de questions et de conditions depuis l&apos;interface arrive dans la prochaine version ; en attendant, nous les configurons pour vous.</p>
     </div>
   );

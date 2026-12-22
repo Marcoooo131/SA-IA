@@ -6,7 +6,7 @@ export type Booking = {
   id: string; starts_at: string; ends_at: string; status: string; case_file_id: string | null; service_id?: string; resource_id?: string;
   resource_name: string; resource_color?: string | null; service_name: string; meeting_type: string | null; price_cents?: number | null; price_from?: boolean;
   first_name: string | null; last_name: string | null; phone: string | null; note?: string | null; location?: { line?: string; postal_code?: string; city?: string } | null;
-  client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean;
+  client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean; can_act?: boolean; staff_requested?: boolean;
 };
 export type Resource = { id: string; name: string; color: string | null; is_active: boolean; rules: { weekday: number; start: string; end: string }[] };
 export type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null };
@@ -146,6 +146,7 @@ export function clientTags(b: Booking): Tag[] {
     else out.push({ key: "known", label: c.visits > 1 ? `${c.visits} visites` : "1 visite", tone: "neutral" });
   }
   if (b.deposit?.status === "paid" || b.deposit?.status === "kept") out.push({ key: "deposit", label: "Acompte payé", tone: "good" });
+  if (b.staff_requested) out.push({ key: "asked", label: `Le client a choisi ${b.resource_name.split(" ")[0]}`, tone: "accent" });
   return out;
 }
 /** Chaque personne a toujours une couleur, même si aucune n'a été choisie. */

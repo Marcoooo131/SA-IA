@@ -13,7 +13,7 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 /** Les rappels par SMS ne sont pas encore envoyés : on ne recueille pas un consentement sans finalité réelle. */
 const SMS_REMINDERS_AVAILABLE = false;
 
-type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string } | null;
+type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
 type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
@@ -22,7 +22,7 @@ type Contact = {
   address: { line: string; postal_code: string; city: string };
   consent_sms_reminders: boolean; accept_privacy: boolean;
 };
-type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string }; manage_url: string };
+type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
@@ -48,6 +48,9 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const [booting, setBooting] = useState(true);
   const [resumed, setResumed] = useState(false);
   const [pickingStart, setPickingStart] = useState<string | null>(null);
+  // Personne choisie par le client, si l'entreprise le propose pour cette prestation.
+  const [staff, setStaff] = useState<string | null>(null);
+  const [choice, setChoice] = useState<SlotsResponse["staff"]>(undefined);
   const topRef = useRef<HTMLDivElement>(null);
 
   const headers = useMemo(() => (session ? { "X-Resume-Token": session.token } : undefined), [session]);
@@ -168,15 +171,26 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     if (prev) setViewStep(prev);
   }
 
-  const loadSlots = useCallback((from: string, days: number) =>
-    api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}`, { headers }), [base, headers]);
+  const serviceKey = state?.service_key ?? null;
+  useEffect(() => { setStaff(null); setChoice(undefined); }, [serviceKey]);
+  const loadSlots = useCallback(async (from: string, days: number) => {
+    try {
+      const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}`, { headers });
+      setChoice(r.staff);
+      return r;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "staff_unavailable") setStaff(null);
+      throw e;
+    }
+  }, [base, headers, staff]);
+  const chosen = choice?.members.find((m) => m.id === staff)?.name ?? hold?.staff_name ?? null;
 
   async function pick(startIso: string) {
     setPickingStart(startIso);
     setError("");
     try {
-      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso }, headers });
-      setHold(d.hold);
+      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff }, headers });
+      setHold(d.hold && { ...d.hold, staff_name: choice?.members.find((m) => m.id === staff)?.name ?? null });
       setPhase("details");
     } catch (e) {
       setError(errorMessage(e));
@@ -250,8 +264,11 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
         <div className="fade-in space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
-          <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
-          <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
+          {choice && choice.mode !== "off" && <StaffPicker choice={choice} value={staff} onChange={setStaff} />}
+          <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
+            <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
+            <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
+          </div>
           {<WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
         </div>
       )}
@@ -265,7 +282,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
         <div className="fade-in space-y-5">
           <h2 className="text-2xl font-semibold tracking-tight">Vérifiez votre demande</h2>
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
-            <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}</p>
+            <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}{chosen && `, avec ${chosen}`}</p>
             {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           </RecapBlock>
           <RecapBlock title="Votre projet">
@@ -300,6 +317,28 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       )}
 
       {phase === "done" && done && <Success done={done} tenantName={tenantName} timezone={timezone} />}
+    </div>
+  );
+}
+
+function StaffPicker({ choice, value, onChange }: { choice: NonNullable<SlotsResponse["staff"]>; value: string | null; onChange: (id: string | null) => void }) {
+  const cls = (on: boolean) => cx("flex min-h-14 items-center gap-3 rounded-card border bg-surface px-3 py-2 text-left transition", on ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-[var(--brand)]");
+  return (
+    <div role="radiogroup" aria-label="Avec qui ?" className="space-y-2">
+      <h3 className="font-semibold">Avec qui ?</h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {choice.mode === "optional" && (
+          <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)} className={cls(value === null)}>
+            <span className="min-w-0"><span className="block font-medium leading-tight">Peu importe</span><span className="block text-xs text-ink-muted">Le plus de choix</span></span>
+          </button>
+        )}
+        {choice.members.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={value === m.id} onClick={() => onChange(m.id)} className={cls(value === m.id)}>
+            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand)] text-sm font-semibold text-[var(--brand-fg)]">{m.name.charAt(0).toUpperCase()}</span>
+            <span className="min-w-0"><span className="block truncate font-medium leading-tight">{m.name}</span>{m.job_title && <span className="block truncate text-xs text-ink-muted">{m.job_title}</span>}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -545,7 +584,7 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
     <div className="fade-in space-y-5 text-center">
       <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success-soft text-success"><CalendarCheck aria-hidden className="h-7 w-7" /></div>
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
-      <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}</p>
+      <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
       <p className="text-ink-muted">{done.booking.service_name} · {MEETING_LABELS[done.booking.meeting_type]}</p>
       <p className="text-sm text-ink-muted">{DEMO ? "Démonstration : aucun email n'est envoyé." : "Un email de confirmation vous est envoyé."} {tenantName} a bien reçu votre demande.</p>
       <div className="flex flex-col gap-2">

@@ -119,6 +119,7 @@ async def service_slots(
     *,
     ignore_booking_id: UUID | None = None,
     now: datetime | None = None,
+    only: UUID | None = None,
 ) -> list[Slot]:
     now = now or utcnow()
     tz = ZoneInfo(tenant["timezone"])
@@ -128,8 +129,8 @@ async def service_slots(
     resources = await fetch_all(
         conn,
         "SELECT r.id FROM resource r JOIN service_resource sr ON sr.resource_id = r.id"
-        " WHERE sr.service_id = :s AND r.is_active ORDER BY r.created_at",
-        s=service["id"],
+        " WHERE sr.service_id = :s AND r.is_active AND (CAST(:only AS uuid) IS NULL OR r.id = CAST(:only AS uuid)) ORDER BY r.created_at",
+        s=service["id"], only=only,
     )
     if not resources:
         return []
@@ -160,16 +161,17 @@ async def service_slots(
                          tenant["holidays_country"])
 
 
-async def find_slot(conn, tenant, service, start: datetime, ignore_booking_id: UUID | None = None) -> Slot:
+async def find_slot(conn, tenant, service, start: datetime, ignore_booking_id: UUID | None = None, only: UUID | None = None) -> Slot:
     local_day = start.astimezone(ZoneInfo(tenant["timezone"])).date()
-    for slot in await service_slots(conn, tenant, service, local_day, local_day, ignore_booking_id=ignore_booking_id):
+    for slot in await service_slots(conn, tenant, service, local_day, local_day, ignore_booking_id=ignore_booking_id, only=only):
         if slot.start == start:
             return slot
     raise SlotUnavailable()
 
 
 async def create_hold(
-    conn: AsyncConnection, tenant: dict[str, Any], service: dict[str, Any], start: datetime, intake_session_id: UUID
+    conn: AsyncConnection, tenant: dict[str, Any], service: dict[str, Any], start: datetime, intake_session_id: UUID,
+    only: UUID | None = None,
 ) -> dict[str, Any]:
     """Bloque temporairement un créneau. La contrainte d'exclusion garantit l'absence de doublon."""
     start = start.astimezone(timezone.utc)
@@ -178,7 +180,7 @@ async def create_hold(
         conn, "UPDATE booking SET status = 'expired' WHERE intake_session_id = :s AND status = 'held'",
         s=intake_session_id,
     )
-    slot = await find_slot(conn, tenant, service, start)
+    slot = await find_slot(conn, tenant, service, start, only=only)
     block_start, block_end = spec_of(service).block(start)
     hold_until = utcnow() + timedelta(minutes=get_settings().hold_minutes)
     for resource_id in slot.resource_ids:
@@ -208,11 +210,12 @@ async def create_hold(
 
 
 async def reschedule(
-    conn: AsyncConnection, tenant: dict[str, Any], booking: dict[str, Any], start: datetime, actor: str
+    conn: AsyncConnection, tenant: dict[str, Any], booking: dict[str, Any], start: datetime, actor: str,
+    only: UUID | None = None,
 ) -> dict[str, Any]:
     service = await service_by_id(conn, booking["service_id"])
     start = start.astimezone(timezone.utc)
-    slot = await find_slot(conn, tenant, service, start, ignore_booking_id=booking["id"])
+    slot = await find_slot(conn, tenant, service, start, ignore_booking_id=booking["id"], only=only)
     block_start, block_end = spec_of(service).block(start)
     resource_ids = list(slot.resource_ids)
     if str(booking["resource_id"]) in resource_ids:  # garder le même interlocuteur si possible
