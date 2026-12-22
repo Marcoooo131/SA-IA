@@ -576,7 +576,7 @@ async def phone_missed_call(token: str, request: Request) -> PlainTextResponse:
     async with tx() as conn:
         ep = await fetch_one(conn, "SELECT tenant_id, line_id FROM telephony_endpoint WHERE token_hash = :h", h=token_hash(token))
     if not ep:
-        raise api_error(404, "not_found", "Adresse inconnue : régénérez-la dans Veanio (Paramètres > Appels manqués).")
+        raise api_error(404, "not_found", "Adresse inconnue : régénérez-la dans Vecall (Paramètres > Appels manqués).")
     raw_from = _caller_number(params.get("from"))
     async with tx(tenant_id=ep["tenant_id"]) as conn:
         line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE id = :l", l=ep["line_id"])
@@ -585,7 +585,7 @@ async def phone_missed_call(token: str, request: Request) -> PlainTextResponse:
         if raw_from is None:
             # Essai de la connexion depuis MacroDroid (bouton « Tester l'action ») : rien n'est enregistré.
             await execute(conn, "UPDATE telephony_line SET last_event_at = now() WHERE id = :l", l=line["id"])
-            return PlainTextResponse("Connexion Veanio OK. Aucun SMS : numero de l'appelant absent.")
+            return PlainTextResponse("Connexion Vecall OK. Aucun SMS : numero de l'appelant absent.")
         now = utcnow()
         norm = phone.normalize(raw_from) or raw_from
         digits = "".join(c for c in norm if c.isdigit()) or "masque"

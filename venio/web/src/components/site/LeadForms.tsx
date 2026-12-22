@@ -50,14 +50,14 @@ export function MeetingForm() {
     );
   }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); s.send(f); }} className="relative space-y-5">
+    <form onSubmit={(e) => { e.preventDefault(); s.send(f); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">Comment préférez-vous échanger ?</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <ChoiceTile selected={f.mode === "telephone"} onClick={() => setF({ ...f, mode: "telephone" })}
-            icon={<Phone className="h-5 w-5" />} title="Par téléphone" description="20 minutes, au créneau qui vous arrange." />
+            icon={<Phone className="h-5 w-5 text-signal-strong" />} title="Par téléphone" description="20 minutes, au créneau qui vous arrange." />
           <ChoiceTile selected={f.mode === "physique"} onClick={() => setF({ ...f, mode: "physique" })}
-            icon={<MapPin className="h-5 w-5" />} title="En personne" description="Un conseiller se déplace dans votre entreprise ou votre salon." />
+            icon={<MapPin className="h-5 w-5 text-signal-strong" />} title="En personne" description="Un conseiller se déplace dans votre entreprise ou votre salon." />
         </div>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -79,7 +79,7 @@ export function MeetingForm() {
       <Honeypot value={f.website} onChange={(v) => setF({ ...f, website: v })} />
       <Privacy checked={f.accept_privacy} onChange={(v) => setF({ ...f, accept_privacy: v })} purpose="organiser ce rendez-vous et me recontacter" />
       {s.error && <Alert>{s.error}</Alert>}
-      <Button type="submit" size="lg" loading={s.busy} className="w-full sm:w-auto">Demander à être recontacté</Button>
+      <Button type="submit" size="lg" loading={s.busy}>Demander un rendez-vous</Button>
       <DemoNote />
     </form>
   );
@@ -93,7 +93,7 @@ export function ResellerForm() {
     return <Alert kind="success" title="Candidature envoyée">Merci ! Nous étudions votre profil et vous appelons sous quelques jours pour en parler.</Alert>;
   }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); s.send(f); }} className="relative space-y-5">
+    <form onSubmit={(e) => { e.preventDefault(); s.send(f); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nom et prénom"><Input required maxLength={120} autoComplete="name" value={f.name} onChange={set("name")} /></Field>
         <Field label="Secteur géographique" hint="Ville, département ou région"><Input required maxLength={120} value={f.city} onChange={set("city")} /></Field>
@@ -115,7 +115,7 @@ export function ResellerForm() {
       <Honeypot value={f.website} onChange={(v) => setF({ ...f, website: v })} />
       <Privacy checked={f.accept_privacy} onChange={(v) => setF({ ...f, accept_privacy: v })} purpose="étudier ma candidature et me recontacter" />
       {s.error && <Alert>{s.error}</Alert>}
-      <Button type="submit" size="lg" loading={s.busy} className="w-full sm:w-auto">Envoyer ma candidature</Button>
+      <Button type="submit" size="lg" loading={s.busy}>Envoyer ma candidature</Button>
       <DemoNote />
     </form>
   );

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { CallToAction, Faq, PageHero, Section } from "@/components/site/SiteChrome";
+import { PageHero } from "@/components/site/SiteChrome";
 import { PricingTable } from "@/components/site/PricingTable";
 import { Alert } from "@/components/ui";
 import { getPublicPlans } from "@/lib/server";
-import { PRICING_FAQ } from "@/content/tarifs";
-import { PRICE } from "@/lib/pricing";
+import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Tarifs : 39 € par mois, essai gratuit 14 jours",
@@ -12,17 +11,38 @@ export const metadata: Metadata = {
 };
 export const revalidate = 600;
 
+const FAQ = [
+  ["Le prix est-il par utilisateur ?", "Non : par entreprise, quelle que soit la taille de l'équipe. Chaque salarié peut avoir son propre accès à son agenda, sans supplément."],
+  ["Faut-il une carte bancaire pour l'essai ?", "Non. Si vous vous abonnez pendant l'essai, la carte est enregistrée et le premier prélèvement a lieu à la fin de l'essai."],
+  ["Que se passe-t-il si je ne m'abonne pas à la fin de l'essai ?", "Votre page cesse d'accepter de nouvelles réservations, vos données restent consultables. Vous pouvez souscrire à tout moment pour la réactiver."],
+  ["Puis-je passer à l'annuel ou résilier ?", "Oui, depuis votre espace. L'annuel vous engage 12 mois avec 15 % de remise ; la formule mensuelle se résilie à tout moment. La résiliation prend effet à la fin de la période déjà payée, sans frais."],
+  ["Combien coûtent les SMS ?", "100 SMS sont inclus chaque mois. Au-delà, des packs prépayés (100 SMS pour 10 €, 500 pour 40 €) : jamais de facturation surprise."],
+  ["Les prix sont-ils TTC ?", PRICE.faqTtc],
+  ["Combien coûte l'annuel ?", `${PRICE.annual} : 15 % de remise en échange d'un engagement de 12 mois.`],
+];
+
 export default async function PricingPage() {
   const data = await getPublicPlans();
   return (
     <>
-      <PageHero title="Un seul prix, tout compris."
-        intro="Pas d'option cachée ni de prix par utilisateur. Vous essayez 14 jours, et vous décidez ensuite." />
-      <div className="wrap py-12 md:py-20">
-        {data ? <PricingTable data={data} /> : <Alert kind="warning">Les tarifs sont momentanément indisponibles. L&apos;abonnement est à {PRICE.month}. Rechargez la page dans un instant pour voir le détail.</Alert>}
+      <PageHero eyebrow="Tarifs" title="Un prix simple, par entreprise."
+        intro="Un rendez-vous de plus par mois rembourse largement l'abonnement d'une entreprise à devis. Sans engagement, avec un essai gratuit." />
+      <div className="mx-auto max-w-6xl px-5 pb-20">
+        {data ? <PricingTable data={data} /> : <Alert kind="warning">Les tarifs sont momentanément indisponibles. Réessayez dans un instant.</Alert>}
       </div>
-      <Section title="Questions sur les tarifs" tone="mist" side><Faq items={PRICING_FAQ} /></Section>
-      <CallToAction />
+      <section className="border-t border-line bg-surface">
+        <div className="mx-auto max-w-3xl px-5 py-20">
+          <h2 className="font-display text-4xl font-semibold text-ink">Questions sur les tarifs</h2>
+          <dl className="mt-10 divide-y divide-line">
+            {FAQ.map(([q, a]) => (
+              <div key={q} className="py-5">
+                <dt className="font-semibold text-ink">{q}</dt>
+                <dd className="mt-2 text-ink-muted">{a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
     </>
   );
 }

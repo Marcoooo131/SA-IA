@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BadgeEuro, Handshake, Presentation, UserCheck } from "lucide-react";
 import { ResellerForm } from "@/components/site/LeadForms";
 import { PageHero, Section } from "@/components/site/SiteChrome";
-import { buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Devenir vendeur indépendant Veanio",
@@ -11,41 +11,54 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { title: "Candidatez", text: "Envoyez le formulaire. Nous vous appelons pour faire connaissance et signer un contrat d'apporteur indépendant." },
-  { title: "Présentez Veanio", text: "Démonstration, vidéos et argumentaire fournis. Vous créez l'espace du professionnel avec lui, en quelques minutes." },
-  { title: "Le client s'abonne", text: "Vous nous signalez chaque professionnel inscrit grâce à vous : il vous est attribué dans notre suivi des commissions." },
-  { title: "Vous êtes payé", text: "Votre commission est versée sur ses deux premiers mois d'abonnement payés." },
+  { Icon: UserCheck, title: "Candidatez", text: "Envoyez le formulaire. Nous vous appelons pour faire connaissance et signer un contrat d'apporteur indépendant." },
+  { Icon: Presentation, title: "Présentez Veanio", text: "Démonstration, vidéos et argumentaire fournis. Vous créez l'espace du professionnel avec lui, en quelques minutes." },
+  { Icon: Handshake, title: "Le client s'abonne", text: "Vous nous signalez chaque professionnel inscrit grâce à vous : il vous est attribué dans notre suivi des commissions." },
+  { Icon: BadgeEuro, title: "Vous êtes payé", text: "Votre commission est versée sur ses deux premiers mois d'abonnement payés." },
 ];
 
 export default function ResellerPage() {
   return (
     <>
-      <PageHero title="Vendez Veanio près de chez vous."
-        intro="Artisans, salons, prothésistes ongulaires : tous perdent des clients sur appel manqué. Vous leur apportez la solution, nous vous payons pour chaque abonnement.">
-        <a href="#candidature" className={buttonClass("primary", "lg")}>Envoyer ma candidature</a>
-      </PageHero>
+      <PageHero eyebrow="Vendeurs indépendants" title="Vendez Veanio près de chez vous."
+        intro="Artisans, salons de coiffure, prothésistes ongulaires : tous perdent des clients sur appel manqué. Vous leur apportez la solution, nous vous rémunérons pour chaque abonnement." />
 
-      <Section title="Deux mois d'abonnement pour vous." side
-        intro="Chaque versement correspond à un mois réellement payé par le client. L'essai gratuit de 14 jours n'est pas commissionné.">
-        <dl className="border-t-[2.5px] border-ink">
-          {[["Client sans engagement", "80 €", "40 € le 1er mois, puis 40 € le 2e mois"], ["Client engagé un an", "120 €", "60 € le 1er mois, puis 60 € le 2e mois"]].map(([t, n, d]) => (
-            <div key={t} className="grid items-end gap-x-8 gap-y-1 border-b border-line py-6 sm:grid-cols-[1fr_auto]"><dt><span className="t-h3 block">{t}</span><span className="mt-1 block text-ink-muted">{d}</span></dt><dd className="tabular font-display text-6xl font-bold tracking-[-0.04em] text-ink">{n}</dd></div>
-          ))}
-        </dl>
-        <p className="mt-5 text-sm text-ink-muted">Montants hors taxes, par client, sans plafond. Activité exercée en indépendant (micro-entreprise, société ou agent commercial), sans lien de subordination ni objectif imposé.</p>
+      <Section eyebrow="Rémunération" title="Le prix de l'abonnement, reversé sur deux mois." tone="surface">
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="rounded-frame border border-line bg-paper p-6">
+            <p className="text-sm font-semibold text-ink-muted">Client sans engagement</p>
+            <p className="mt-2 font-display text-5xl font-semibold text-ink">80 €</p>
+            <p className="mt-3 text-ink-muted"><strong className="text-ink">40 €</strong> le 1<sup>er</sup> mois, puis <strong className="text-ink">40 €</strong> le 2<sup>e</sup> mois.</p>
+          </div>
+          <div className="rounded-frame border border-signal bg-paper p-6 ring-1 ring-signal">
+            <p className="text-sm font-semibold text-signal-strong">Client engagé 1 an</p>
+            <p className="mt-2 font-display text-5xl font-semibold text-ink">120 €</p>
+            <p className="mt-3 text-ink-muted"><strong className="text-ink">60 €</strong> le 1<sup>er</sup> mois, puis <strong className="text-ink">60 €</strong> le 2<sup>e</sup> mois.</p>
+          </div>
+        </div>
+        <p className="mt-6 max-w-3xl text-sm text-ink-muted">
+          Montants hors taxes, par client. Chaque versement correspond à un mois d&apos;abonnement réellement payé par le client
+          (l&apos;essai gratuit de 14 jours n&apos;est pas commissionné). Aucun plafond : vous êtes rémunéré pour chaque client apporté.
+          Activité exercée en indépendant (micro-entreprise, société ou agent commercial), sans lien de subordination ni objectif imposé.
+        </p>
       </Section>
 
-      <Section title="Quatre étapes, aucun stock, aucun investissement." tone="mist">
-        <ol className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map(({ title, text }, i) => (
-            <li key={title} className="border-t-[2.5px] border-ink pt-4"><span className="tabular font-display text-3xl font-bold text-ink">{i + 1}</span><span className="t-h3 mt-2 block">{title}</span><span className="mt-1.5 block text-ink-muted">{text}</span></li>
+      <Section eyebrow="Comment ça marche" title="Quatre étapes, aucun stock, aucun investissement.">
+        <ol className="grid gap-6 md:grid-cols-4">
+          {STEPS.map(({ Icon, title, text }, i) => (
+            <li key={title} className="rounded-frame border border-line bg-surface p-5">
+              <span className="flex items-center gap-2 text-sm font-semibold text-signal-strong"><Icon aria-hidden className="h-5 w-5" />Étape {i + 1}</span>
+              <span className="mt-3 block font-semibold text-ink">{title}</span>
+              <span className="mt-1 block text-ink-muted">{text}</span>
+            </li>
           ))}
         </ol>
       </Section>
 
-      <Section id="candidature" title="Rejoignez le réseau Veanio." side
-        intro={<>L&apos;expérience de la vente terrain est appréciée, pas obligatoire. Ce qui compte, c&apos;est votre réseau local.<span className="mt-4 block text-base">Déjà vendeur ? <Link className="link" href="/guide-vendeur">Ouvrir le guide du vendeur</Link></span></>}>
-        <ResellerForm />
+      <Section id="candidature" eyebrow="Candidature" title="Rejoignez le réseau Veanio." tone="surface"
+        intro="Expérience de la vente terrain appréciée, mais pas obligatoire : ce qui compte, c'est votre réseau local et l'envie d'aider les indépendants.">
+        <div className="max-w-3xl"><ResellerForm /></div>
+        <p className="mt-6 text-sm text-ink-muted">Déjà vendeur ? <Link className="underline underline-offset-2" href="/guide-vendeur">Ouvrir le guide du vendeur illustré</Link>.</p>
       </Section>
     </>
   );
