@@ -17,7 +17,7 @@ export const NAV = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur supports-[backdrop-filter]:bg-paper/75">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
         <Link href="/" aria-label="Veanio, accueil"><Logo className="text-lg" /></Link>
         <nav aria-label="Navigation principale" className="hidden items-center text-sm xl:flex">
@@ -107,13 +107,13 @@ export function SiteFooter() {
 
 /** Bloc de section de la vitrine : espaces généreux, une idée par section. */
 export function Section({ id, eyebrow, title, intro, children, tone = "paper", className }:
-  { id?: string; eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tone?: "paper" | "surface" | "ink"; className?: string }) {
+  { id?: string; eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tone?: "paper" | "surface" | "ink" | "night"; className?: string }) {
   return (
-    <section id={id} className={cx(tone === "surface" && "border-y border-line bg-surface", tone === "ink" && "bg-ink text-white", className)}>
+    <section id={id} className={cx(tone === "surface" && "border-y border-line bg-surface", tone === "ink" && "bg-ink text-white", tone === "night" && "night relative overflow-hidden text-white", className)}>
       <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
-        {eyebrow && <p className={cx("mb-3 text-sm font-semibold", tone === "ink" ? "text-signal" : "text-signal-strong")}>{eyebrow}</p>}
-        <h2 className={cx("max-w-3xl font-display text-4xl font-semibold leading-tight md:text-5xl", tone === "ink" ? "text-white" : "text-ink")}>{title}</h2>
-        {intro && <p className={cx("mt-5 max-w-2xl text-lg", tone === "ink" ? "text-white/80" : "text-ink-muted")}>{intro}</p>}
+        {eyebrow && <p className={cx("mb-3 text-sm font-semibold", tone === "ink" || tone === "night" ? "text-signal" : "text-signal-strong")}>{eyebrow}</p>}
+        <h2 className={tone === "night" ? "caps max-w-3xl text-[2rem] md:text-5xl" : cx("max-w-3xl font-display text-4xl font-semibold leading-tight md:text-5xl", tone === "ink" ? "text-white" : "text-ink")}>{title}</h2>
+        {intro && <p className={cx("mt-5 max-w-2xl text-lg", tone === "ink" || tone === "night" ? "text-white/80" : "text-ink-muted")}>{intro}</p>}
         {children && <div className="mt-12">{children}</div>}
       </div>
     </section>

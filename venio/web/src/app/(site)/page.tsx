@@ -4,7 +4,8 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AdPlayer } from "@/components/site/AdPlayer";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
 import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
-import { HeroFilm } from "@/components/site/home/HeroFilm";
+import { HeroVideo } from "@/components/site/home/HeroVideo";
+import { Clip } from "@/components/site/home/Stage";
 import { MetierExplorer } from "@/components/site/home/MetierExplorer";
 import { MissedCallsSimulator } from "@/components/site/home/MissedCallsSimulator";
 import { TryPhone } from "@/components/site/home/TryPhone";
@@ -51,6 +52,9 @@ const LD = [
   { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
     operatingSystem: "Web", url: SITE, description: SITE_DESCRIPTION, inLanguage: "fr-FR",
     offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
+  { "@context": "https://schema.org", "@type": "VideoObject", name: "Veanio : un appel manqué ne doit plus devenir un client perdu", inLanguage: "fr-FR",
+    description: "En 45 secondes : l'appel manqué, le SMS automatique, la réservation en ligne et l'agenda qui se remplit.", uploadDate: "2026-12-22T15:00:00+01:00", duration: "PT45S",
+    thumbnailUrl: `${SITE}/video/veanio-pub.jpg`, contentUrl: `${SITE}/video/veanio-pub.mp4` },
 ];
 
 export default function Home() {
@@ -63,32 +67,31 @@ export default function Home() {
         <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
       </Link>
 
-      <div className="mx-auto grid max-w-6xl items-center gap-12 overflow-x-clip px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
-        <div>
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink-muted">
-            <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
-            <RotatingWord words={["artisans", "coiffeurs", "prothésistes ongulaires", "garages", "déménageurs", "indépendants"]} className="font-semibold text-ink" />
-          </p>
-          <h1 className="font-display text-5xl font-semibold leading-[1.04] text-ink md:text-6xl">
-            Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">
-            Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie votre lien à l&apos;appelant,
-            prend le rendez-vous, le confirme et le rappelle la veille.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-            <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
+      <div data-tilt-zone className="night overflow-hidden text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-14 pt-12 md:py-20 lg:grid-cols-[1.25fr_1fr]">
+          <div>
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm text-white/80">
+              <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
+              <RotatingWord words={["artisans", "coiffeurs", "prothésistes ongulaires", "garages", "déménageurs", "indépendants"]} className="font-semibold text-white" />
+            </p>
+            <h1 className="caps text-[2.375rem] md:text-6xl">
+              Le secrétariat de vos rendez-vous, <span className="text-signal">sans embaucher de secrétaire.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg text-white/80 md:text-xl">
+              Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie votre lien à l&apos;appelant,
+              prend le rendez-vous, le confirme et le rappelle la veille.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
+              <Link href="/demo" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Voir la démo</Link>
+            </div>
+            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
+              {["Sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="h-1 w-1 rounded-full bg-signal" />{t}</li>
+              ))}
+            </ul>
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-subtle">
-            {["Sans carte bancaire", "Sans engagement", "39 € par mois, tout compris", "Fait en France"].map((t) => (
-              <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="h-1 w-1 rounded-full bg-ink-subtle" />{t}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="relative">
-          <span aria-hidden className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal/20 blur-3xl" />
-          <TryPhone />
+          <HeroVideo />
         </div>
       </div>
 
@@ -100,35 +103,35 @@ export default function Home() {
         ))}
       </Marquee>
 
-      <div className="mx-auto max-w-6xl px-5 pt-16 md:pt-24"><Reveal><HeroFilm /></Reveal></div>
+      <TryPhone />
 
       <Section eyebrow="Une journée avec Veanio" title="Ce qui se passe pendant que vous travaillez.">
         <Scenes />
       </Section>
 
-      <Section tone="surface" eyebrow="Faites le calcul" title={"Combien vous coûtent vos appels manqués\u00a0?"}
-        intro="Déplacez les curseurs avec vos propres chiffres.">
+      <Section tone="night" title={<>Combien de clients <span className="text-[#ff4d68]">vous passent sous le nez&nbsp;?</span></>}
+        intro="Déplacez les curseurs avec vos propres chiffres : les dominos tombent.">
         <MissedCallsSimulator />
       </Section>
 
-      <Section tone="ink" eyebrow="Aller plus loin" title="La présentation complète, écran par écran."
-        intro="Et trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
-        <Reveal><AdPlayer /></Reveal>
-      </Section>
-
       <Section eyebrow="Mise en route" title="Prêt en dix minutes.">
-        <Reveal as="div" className="relative">
-          <span aria-hidden className="step-line absolute left-5 right-[16%] top-5 hidden h-0.5 bg-signal md:block" />
-          <ol className="relative grid gap-10 md:grid-cols-3">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
+          <ol>
             {STEPS.map(([t, d], i) => (
-              <li key={t}>
-                <span className="tabular relative grid h-10 w-10 place-items-center rounded-full bg-ink text-sm font-semibold text-white ring-8 ring-paper">{i + 1}</span>
-                <p className="mt-5 text-xl font-semibold text-ink">{t}</p>
-                <p className="mt-2 text-ink-muted">{d}</p>
+              <li key={t} className="relative grid grid-cols-[2.75rem_1fr] gap-4 pb-9 last:pb-0">
+                {i < STEPS.length - 1 && <span aria-hidden className="absolute bottom-0 left-[21px] top-11 w-0.5 bg-signal" />}
+                <span className="tabular grid h-11 w-11 place-items-center rounded-full bg-signal font-bold text-ink">{i + 1}</span>
+                <div className="pt-1.5"><p className="text-xl font-semibold text-ink">{t}</p><p className="mt-1.5 text-ink-muted">{d}</p></div>
               </li>
             ))}
           </ol>
-        </Reveal>
+          <div className="overflow-hidden rounded-frame bg-[#140d08]"><Clip name="agenda" ratio="900 / 1030" label="Un agenda en relief se remplit de rendez-vous, un par un" /></div>
+        </div>
+      </Section>
+
+      <Section tone="night" title={<>La présentation complète, <span className="text-signal">écran par écran.</span></>}
+        intro="Et trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
+        <Reveal><AdPlayer /></Reveal>
       </Section>
 
       <Section tone="surface" eyebrow="Pour être clair" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Veanio le fait seul.">
@@ -162,6 +165,13 @@ export default function Home() {
       </Section>
 
       <Section eyebrow="Et aussi" title="Tout ce qu'il faut, rien de compliqué.">
+        <div className="night mb-4 grid items-center overflow-hidden rounded-frame text-white md:grid-cols-[1fr_1.1fr]">
+          <div className="p-6 pb-2 md:p-10">
+            <p className="caps text-[1.75rem] md:text-4xl">Moins d&apos;opportunités perdues. <span className="text-signal">Plus de suivi.</span></p>
+            <p className="mt-4 text-white/80">Les appels, les demandes, l&apos;agenda, les clients et leur suivi : tout est dans le même outil.</p>
+          </div>
+          <Clip name="telephone" ratio="900 / 974" className="clip-edge" label="Un téléphone s'ouvre en couches : appels, demandes, agenda, clients, suivi" />
+        </div>
         <SpotlightGrid className="grid gap-4 md:grid-cols-3">
           {BENTO.map(({ Icon, title, text, href, wide }, i) => (
             <Reveal key={title} delay={i * 80} className={cx(wide && "md:col-span-2")}>
@@ -192,14 +202,20 @@ export default function Home() {
         <Link href="/faq" className="link-grow mt-6 inline-block font-medium text-ink">Toutes les questions</Link>
       </Section>
 
-      <Section tone="ink" eyebrow="Essayer" title="Voyez le parcours complet en deux minutes."
-        intro="La démonstration simule un appel manqué, le SMS, la réservation par le prospect et son arrivée dans l'espace entreprise. Données fictives, rien n'est envoyé.">
-        <div className="flex flex-wrap gap-3">
-          <Link href="/demo" className={buttonClass("accent", "lg")}>Lancer la démonstration<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-          <Link href="/inscription" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Essai gratuit 14 jours</Link>
-          <Link href="/contact" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
+      <section className="overflow-hidden bg-black text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-x-12 px-5 pb-16 pt-6 md:py-16 lg:grid-cols-[1fr_1.1fr]">
+          <Clip name="logo" ratio="1 / 1" className="clip-fade mx-auto max-w-[460px]" label="Des éclats rouges se rassemblent et forment le logo Veanio" />
+          <div>
+            <h2 className="caps text-[2rem] md:text-5xl">Un appel manqué ne doit plus devenir <span className="text-signal">un client perdu.</span></h2>
+            <p className="mt-5 max-w-xl text-lg text-white/80">La démonstration rejoue un appel manqué, le SMS, la réservation et son arrivée dans l&apos;espace entreprise. Données fictives, rien n&apos;est envoyé.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
+              <Link href="/demo" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Lancer la démonstration</Link>
+              <Link href="/contact" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
+            </div>
+          </div>
         </div>
-      </Section>
+      </section>
     </>
   );
 }

@@ -4,6 +4,7 @@
 import { CalendarCheck, PhoneMissed, Star, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui";
+import { Phone3D } from "./Stage";
 
 export type ChatLine =
   | { kind: "me" | "them"; text: string }
@@ -42,10 +43,9 @@ export function PhoneChat({ lines, contact, time, className }: { lines: ChatLine
 
   const next = lines[shown];
   return (
-    <div ref={ref} className={cx("mx-auto w-[290px] rounded-[2.4rem] border border-ink/15 bg-ink p-2.5 shadow-float", className)}
+    <div ref={ref} data-tilt-zone className={cx("night overflow-hidden rounded-frame px-4 pb-4 pt-10", className)}
       role="img" aria-label={`Conversation d'exemple avec ${contact} : ${lines.map((l) => l.text).join(" · ")}`}>
-      <div className="relative flex h-[540px] flex-col overflow-hidden rounded-[1.9rem] bg-[#f4f2ee]">
-        <span aria-hidden className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-full bg-ink" />
+      <Phone3D><div className="absolute inset-0 flex flex-col bg-[#f6f7fa]">
         <div aria-hidden className="flex items-center justify-between px-6 pt-2.5 text-[11px] font-semibold text-ink"><span>{time}</span><span>5G</span></div>
         <div aria-hidden className="mt-5 flex flex-col items-center border-b border-ink/10 pb-3">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-ink/80 text-sm font-semibold text-white">{contact.charAt(0)}</span>
@@ -56,23 +56,23 @@ export function PhoneChat({ lines, contact, time, className }: { lines: ChatLine
             if (l.kind === "event") {
               const I = ICONS[l.icon ?? "booked"];
               return (
-                <div key={`${run}-${i}`} className="chat-pop mx-auto flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-ink shadow-sm">
-                  <I className={cx("h-3.5 w-3.5", l.icon === "missed" ? "text-danger" : "text-success")} strokeWidth={2} />{l.text}
+                <div key={`${run}-${i}`} className={cx("slab-in mx-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold", l.icon === "missed" ? "bg-[#d8183a] text-white shadow-[2px_2px_0_#7c0d20]" : "bg-signal text-ink shadow-[2px_2px_0_#b8610f]")}>
+                  <I className="h-3.5 w-3.5" strokeWidth={2.25} />{l.text}
                 </div>
               );
             }
             return (
               <p key={`${run}-${i}`} className={cx("chat-pop max-w-[82%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
-                l.kind === "me" ? "self-end rounded-br-md bg-[#2f6fed] text-white" : "self-start rounded-bl-md bg-white text-ink")}>{l.text}</p>
+                l.kind === "me" ? "self-end rounded-br-md bg-ink text-white" : "self-start rounded-bl-md bg-white text-ink")}>{l.text}</p>
             );
           })}
           {typing && next && next.kind !== "event" && (
-            <span className={cx("chat-pop flex gap-1 rounded-2xl px-3 py-2.5", next.kind === "me" ? "self-end bg-[#2f6fed]/80" : "self-start bg-white")}>
+            <span className={cx("chat-pop flex gap-1 rounded-2xl px-3 py-2.5", next.kind === "me" ? "self-end bg-ink/80" : "self-start bg-white")}>
               {[0, 1, 2].map((d) => <i key={d} className={cx("typing-dot h-1.5 w-1.5 rounded-full", next.kind === "me" ? "bg-white" : "bg-ink/50")} style={{ animationDelay: `${d * 150}ms` }} />)}
             </span>
           )}
         </div>
-      </div>
+      </div></Phone3D>
     </div>
   );
 }
