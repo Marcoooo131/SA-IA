@@ -29,6 +29,10 @@ logement, la maquette 3D, l'audit de sécurité, la comparaison des offres et le
 > des tâches attribuées par l'agent Dispatch, lues depuis le dossier Teams de l'équipe —
 > [tutoriel](rappels-equipe/TUTORIEL.md).
 
+> 🗓️ **Mon planning** (React Native / Expo, page `…/SA-IA/mon-planning/` et APK Android) : horaires du jour et du lendemain,
+> pause déjeuner, changements d'activité et demande d'absence pour les équipes Mover & Takeover ; planning chiffré par un
+> code d'équipe — [`mon-planning/`](mon-planning/README.md).
+
 > 🧾 **Calculette NID / LID** (page `…/SA-IA/nid/`) : pose de la LID (veille de la NID) pour une installation
 > (1 mois max) ou une résiliation (3 factures complètes, sans écraser de mois) — [`calculette-nid/`](calculette-nid/index.html).
 

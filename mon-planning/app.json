@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Mon planning",
+    "slug": "mon-planning",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "fr.monplanning.equipe",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#12303B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-font"],
+    "experiments": { "baseUrl": "/SA-IA/mon-planning" }
+  }
+}

@@ -111,6 +111,16 @@ jobs:
       # Planning de coaching des vendeurs Veanio (…/coaching-veanio/) : page statique, réservation par e-mail
       - name: Coaching Veanio
         run: mkdir -p dist/coaching-veanio && cp coaching-veanio/index.html dist/coaching-veanio/index.html
+      # Mon planning (…/mon-planning/) : app React Native (Expo) des équipes Mover & Takeover, version web.
+      # planning.json est chiffré : il ne s'ouvre qu'avec le code d'équipe.
+      - name: Mon planning (web)
+        working-directory: mon-planning
+        env: { EXPO_NO_TELEMETRY: "1" }
+        run: |
+          npm ci
+          npm test
+          npm run build:web
+          mkdir -p ../dist/mon-planning && cp -r dist/. ../dist/mon-planning/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
