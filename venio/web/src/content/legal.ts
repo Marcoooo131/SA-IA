@@ -141,7 +141,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     ],
   },
   {
-    slug: "confidentialite", title: "Politique de confidentialité", version: VERSION,
+    slug: "confidentialite", title: "Politique de confidentialité", version: "22 décembre 2026",
     sections: [
       { title: "1. Qui est responsable de vos données", paragraphs: [
         `Pour les comptes des entreprises clientes (identité, email, facturation, utilisation du Service), le responsable du traitement est ${PROVIDER}. Contact : ${CONTACT}.`,
@@ -157,6 +157,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { title: "3. Destinataires et sous-traitants", paragraphs: [
         "Les données ne sont accessibles qu'à l'entreprise concernée et, si nécessaire, au Prestataire pour assurer le Service ou l'assistance.",
         "Sous-traitants techniques : Supabase (base de données et fichiers, serveurs à Paris), Render (application, serveurs à Francfort), Netlify (site internet), Brevo (emails et SMS, France), Stripe (paiements des abonnements et, pour le compte des entreprises qui l'activent, des acomptes de rendez-vous : le numéro de carte est saisi chez Stripe et n'est jamais transmis à Veanio ni à l'entreprise), Twilio (réception des appels renvoyés vers les numéros Veanio : numéro de l'appelant, numéro appelé, date et durée ; aucun enregistrement de la conversation).",
+        "Fiche Google (facultatif, à l'initiative de l'entreprise) : si l'entreprise connecte son compte Google pour publier son lien de réservation, Veanio reçoit une autorisation d'accès à ses fiches d'établissement, conservée chiffrée. Elle sert uniquement à afficher la liste de ses fiches et à y ajouter, modifier ou retirer ce lien. Aucune autre donnée du compte Google n'est lue ni conservée, rien n'est vendu, partagé ou utilisé pour la publicité ou l'entraînement d'une intelligence artificielle. L'utilisation des informations reçues des API Google respecte les règles relatives aux données utilisateur des services API Google, y compris les exigences d'utilisation limitée. L'entreprise peut déconnecter son compte à tout moment (Ma page › Partager) : l'autorisation est alors révoquée et supprimée.",
         "Render, Netlify, Stripe et Twilio ont leur siège aux États-Unis, Supabase à Singapour ; la messagerie de l'équipe commerciale est Google Gmail (États-Unis). Les données des entreprises et de leurs prospects sont stockées dans l'Union européenne (Paris et Francfort). Tout accès ou transfert hors de l'Union européenne est encadré par le Data Privacy Framework UE–États-Unis lorsque la société y est certifiée et, à défaut ou en complément, par les clauses contractuelles types de la Commission européenne prévues dans les accords de traitement des données de ces prestataires." ] },
       { title: "4. Durées de conservation", paragraphs: [
         "Comptes clients : pendant le contrat, puis 3 ans (prescription). Factures : 10 ans (obligation comptable), chez le prestataire de paiement.",

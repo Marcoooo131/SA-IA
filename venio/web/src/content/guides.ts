@@ -100,7 +100,7 @@ export const GUIDES: Guide[] = [
       { title: "Les informations à compléter", paragraphs: [],
         list: ["Le nom exact de l'entreprise, sans mots-clés ajoutés (Google peut suspendre une fiche pour cela).", "La catégorie principale la plus précise possible : « Plombier » plutôt que « Entrepreneur ».", "Les horaires, y compris les fermetures exceptionnelles.", "La zone d'intervention si vous vous déplacez chez les clients.", "Des photos récentes : devanture, réalisations, équipe.", "Vos prestations, avec un prix si vous le souhaitez."] },
       { title: "Ajouter le lien de réservation", paragraphs: [
-        "Dans la gestion de votre fiche, la rubrique « Réservations » ou « Lien de prise de rendez-vous » accepte l'adresse de votre page de réservation. Collez-y votre lien Veanio : un bouton apparaît sur la fiche.",
+        "Dans la gestion de votre fiche, la rubrique « Réservations » accepte l'adresse de votre page de réservation. Dans Veanio, ouvrez Ma page → Partager et touchez « Ajouter à ma fiche Google » : le lien est copié et les étapes s'affichent.",
         "Ajoutez aussi ce lien dans le champ « Site web » si vous n'avez pas de site : votre page Veanio présente vos prestations, vos horaires et votre adresse." ] },
       { title: "Les avis", paragraphs: [
         "Les avis comptent beaucoup dans le classement local. Demandez-en simplement après un rendez-vous réussi, et répondez à chacun, y compris aux avis négatifs, calmement et sans détail personnel sur le client.",
@@ -165,7 +165,7 @@ export const GUIDES: Guide[] = [
       { title: "Pourquoi c'est la priorité", paragraphs: [
         "Quand un client tape le nom de votre commerce ou « coiffeur près de chez moi », Google affiche votre fiche d'établissement avant votre site. Si un lien de réservation y figure, le client peut prendre rendez-vous sans appeler, même quand vous êtes occupé ou fermé." ] },
       { title: "Les étapes", paragraphs: ["Depuis le compte Google qui gère votre fiche :"],
-        list: ["Ouvrez votre fiche d'établissement (recherchez le nom de votre entreprise une fois connecté, ou passez par business.google.com).", "Choisissez « Modifier le profil », puis la rubrique des liens (selon votre catégorie : « Réservations », « Rendez-vous » ou « Liens de prise de rendez-vous »).", "Collez votre lien de réservation Veanio (Tableau de bord → Copier mon lien de réservation).", "Enregistrez : la modification peut demander quelques jours de validation par Google."] },
+        list: ["Ouvrez votre fiche d'établissement (recherchez le nom de votre entreprise une fois connecté, ou passez par business.google.com).", "Choisissez « Réservations ». Dans Google Maps : « Modifier le profil », puis « Réservations ».", "Touchez « Ajouter un lien » et collez votre lien. Dans Veanio, le bouton « Ajouter à ma fiche Google » (Ma page → Partager) le copie et ouvre Google pour vous.", "Enregistrez. Si d'autres liens sont déjà présents, choisissez « Définir un lien préféré » pour mettre le vôtre en avant."] },
       { title: "Si l'option n'apparaît pas", paragraphs: [
         "Les liens de réservation ne sont proposés que pour certaines catégories d'établissement. Vérifiez que votre catégorie principale correspond bien à votre métier. À défaut, mettez votre lien de réservation dans le champ « Site web » et dans vos posts Google." ] },
       { title: "Compléter la fiche", paragraphs: [],

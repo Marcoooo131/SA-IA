@@ -612,6 +612,8 @@ function teamView(t: Tenant) {
   };
 }
 on("GET", "/team", (db) => teamView(auth(db).t));
+on("GET", "/google-business", (db) => ({ link: `https://veanio.fr/r/${auth(db).t.slug}?utm_source=google&utm_medium=fiche`,
+  available: false, connected: false, location_title: null, published_at: null, bookings: 0 }));
 on("GET", "/referral", (db) => {
   const code = auth(db).t.name.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) + "7K2";
   return { code, link: `https://veanio.fr/inscription?parrain=${code}`, months_earned: 0, referrals: [], gifts: [] };

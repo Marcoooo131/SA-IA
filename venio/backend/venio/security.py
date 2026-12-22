@@ -5,6 +5,9 @@ import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 _hasher = PasswordHasher()
 
@@ -46,3 +49,21 @@ def unsign_token(secret: str, purpose: str, token: str) -> str | None:
     if not value or not hmac.compare_digest(sig, _sign(secret, purpose, value)):
         return None
     return value
+
+
+def _fernet(secret: str, purpose: str) -> Fernet:
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=f"veanio:{purpose}".encode()).derive(secret.encode())
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def encrypt_secret(secret: str, purpose: str, value: str) -> str:
+    """Chiffre un secret à relire plus tard (ex. jeton d'accès à un service tiers) avant de le stocker."""
+    return _fernet(secret, purpose).encrypt(value.encode()).decode()
+
+
+def decrypt_secret(secret: str, purpose: str, value: str) -> str | None:
+    """None si la clé du serveur a changé ou si la valeur a été altérée : la connexion est alors à refaire."""
+    try:
+        return _fernet(secret, purpose).decrypt(value.encode()).decode()
+    except InvalidToken:
+        return None
