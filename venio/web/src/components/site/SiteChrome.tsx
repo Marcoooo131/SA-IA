@@ -56,6 +56,12 @@ const LEGAL = [
   { href: "/legal/cookies", label: "Cookies" },
 ];
 
+/** Comptes officiels (pied de page et données structurées de l'accueil). */
+export const SOCIALS = [
+  { href: "https://www.instagram.com/veanio35/", label: "Instagram", handle: "@veanio35" },
+  { href: "https://www.tiktok.com/@veanio588", label: "TikTok", handle: "@veanio588" },
+];
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
@@ -66,6 +72,9 @@ export function SiteFooter() {
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
           <p className="mt-4 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/trouver">Particulier ? Trouvez un professionnel et réservez</Link></p>
           <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Veanio</Link></p>
+          <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {SOCIALS.map((s) => <a key={s.href} href={s.href} target="_blank" rel="noreferrer me" className="text-ink-muted hover:text-ink"><span className="font-medium text-ink">{s.label}</span> {s.handle}</a>)}
+          </p>
         </div>
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>

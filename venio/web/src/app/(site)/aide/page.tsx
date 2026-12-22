@@ -79,7 +79,7 @@ export default function HelpPage() {
         <h3 className="mt-8 text-lg font-semibold text-ink">2. Dans MacroDroid (5 minutes)</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Les noms peuvent varier légèrement selon la version : utilisez la loupe de recherche dans les listes de déclencheurs et d&apos;actions.</p>
         <Steps items={[
-          <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Vecall ».</>,
+          <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Veanio ».</>,
           <><strong>Déclencheur</strong> : catégorie Appels → <strong>Appel manqué</strong> → <em>Tous les numéros</em>.</>,
           <><strong>Action</strong> : <strong>Requête HTTP</strong> (catégorie Web / Connectivité). Méthode <Code>GET</Code>. Dans l&apos;adresse (URL), collez l&apos;adresse copiée depuis Veanio, qui se termine par <Code>?from=</Code>, puis ajoutez juste derrière, avec le bouton <strong>…</strong> (texte magique), <strong>Numéro de l&apos;appel</strong>, qui s&apos;écrit <Code>[call_number]</Code>.</>,
           <>Toujours dans la requête HTTP, onglet <strong>Réponse</strong> : cochez l&apos;enregistrement de la réponse dans une <strong>variable texte</strong> ; créez une variable locale nommée <Code>sms</Code>. Laissez cochée l&apos;option qui attend la fin de la requête avant l&apos;action suivante.</>,
@@ -89,7 +89,7 @@ export default function HelpPage() {
         ]} />
         <h3 className="mt-8 text-lg font-semibold text-ink">3. Tester</h3>
         <Steps items={[
-          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Vecall OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
+          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Veanio OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
           <>Appelez votre mobile depuis un autre téléphone mobile, en journée, et raccrochez après quelques sonneries sans décrocher : le SMS arrive sur l&apos;autre téléphone en quelques secondes et l&apos;appel apparaît dans <strong>Appels manqués</strong>.</>,
           <>Un même numéro ne reçoit qu&apos;un SMS par 24 heures : pour refaire l&apos;essai, utilisez un autre téléphone.</>,
         ]} />

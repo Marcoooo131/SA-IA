@@ -9,7 +9,7 @@ import { Scenes } from "@/components/site/home/Scenes";
 import { SCENES } from "@/content/scenes";
 import { Reveal, RotatingWord } from "@/components/site/Motion";
 import { FAQ } from "@/content/faq";
-import { Section } from "@/components/site/SiteChrome";
+import { SOCIALS, Section } from "@/components/site/SiteChrome";
 import { buttonClass, cx } from "@/components/ui";
 
 const STEPS = [
@@ -43,7 +43,7 @@ const SECTORS = [
 ];
 
 const LD = [
-  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png` },
+  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png`, sameAs: SOCIALS.map((s) => s.href) },
   { "@context": "https://schema.org", "@type": "WebSite", name: "Veanio", url: SITE, inLanguage: "fr-FR",
     potentialAction: { "@type": "SearchAction", target: `${SITE}/trouver?nom={search_term_string}`, "query-input": "required name=search_term_string" } },
   { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
@@ -61,7 +61,7 @@ export default function Home() {
         <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
       </Link>
 
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 overflow-x-clip px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink-muted">
             <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
