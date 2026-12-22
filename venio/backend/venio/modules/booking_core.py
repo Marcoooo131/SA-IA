@@ -51,7 +51,7 @@ async def load_flow_version(conn: AsyncConnection, version_id: UUID) -> FlowDefi
     return await with_service_choices(conn, FlowDefinition.model_validate(row["definition"]))
 
 
-_price_columns: dict[str, float | bool] = {"ok": False, "checked": 0.0}
+_price_columns: dict[str, float | bool] = {"ok": False, "checked": float("-inf")}   # jamais vérifié : la première demande vérifie toujours
 
 
 async def price_columns(conn: AsyncConnection) -> str:
