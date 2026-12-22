@@ -204,6 +204,8 @@ export function demoCrm(method: string, path: string): unknown {
   if (/^\/crm\/accounts\/[^/]+$/.test(path)) return detail(cache, path.split("/")[3]);
   if (path === "/crm/staff") return { staff: [{ user_id: "demo-staff", full_name: "Alex (démo)", email: DEMO_STAFF.email, role: "owner", active: true, created_at: new Date().toISOString(), last_login_at: new Date().toISOString(), created_by: null }] };
   if (path === "/crm/audit") return { events: [] };
+  if (path === "/crm/google") return { migration: true, configured: false, open: false, redirect_uri: "https://veanio.fr/api/google-business/callback",
+    merchants: cache.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, vertical: a.vertical, city: a.city, connected: false, published_at: null, google_bookings: 0, missing: i % 3 ? [] : ["adresse", "téléphone"] })) };
   const iso = new Date().toISOString();
   if (path === "/crm/prospects/trades") return { trades: [
     { key: "plombier", label: "Plombier, chauffagiste", naf: ["43.22A"] }, { key: "electricien", label: "Électricien", naf: ["43.21A"] },

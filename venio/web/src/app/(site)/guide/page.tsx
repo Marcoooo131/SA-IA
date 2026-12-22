@@ -22,7 +22,7 @@ const CHAPTERS: GuideChapter[] = [
     { title: "Étape 2 : infos pratiques", img: "c03-ma-page-infos", text: <p>Adresse, ville, code postal, téléphone et horaires affichés. Ces informations apparaissent sur votre page et dans l&apos;annuaire Veanio (recherche par métier et par ville). Puis <Key>Enregistrer et continuer</Key>.</p> },
     { title: "Étape 3 : prestations et prix", img: "c03-ma-page-prestations", text: <p>Pour chaque prestation : durée, prix (ou « à partir de »), et la case pour la rendre réservable en ligne. Décochez ce que vous ne voulez pas proposer en ligne.</p> },
     { title: "Étape 4 : partager", img: "c03-ma-page-partager", text: <><p>Votre lien, un <strong>QR code</strong> à imprimer, des messages tout prêts à copier (Instagram, Facebook, WhatsApp, Google) et l&apos;<strong>affiche A4</strong> à poser en boutique.</p><p>Touchez <Key>Copier</Key> à côté de chaque message puis collez-le dans l&apos;application voulue.</p></>,
-      tip: "Sur votre fiche Google, collez le lien dans « Prendre rendez-vous » : c'est là que vos clients le trouvent le plus." },
+      tip: "Pour Google, touchez « Ajouter à ma fiche Google » : le lien est copié et les étapes s'affichent." },
   ] },
   { id: "reglages", title: "Les réglages : horaires, prestations, absences", intro: <p>Tout se trouve dans <Key>Paramètres</Key>, en bas du menu. Les onglets en haut de la page changent de rubrique.</p>, steps: [
     { title: "Onglet Page publique : apparence", img: "c04-page-publique", text: <p>Logo, photo de couverture, couleurs, présentation, points forts. Cochez <strong>Afficher les prix</strong> si vous voulez que vos tarifs soient visibles.</p> },

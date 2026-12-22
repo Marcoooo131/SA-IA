@@ -3,6 +3,7 @@ import { Check, Copy, Download, ExternalLink, RefreshCw, Search } from "lucide-r
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
+import { GoogleProfileCard } from "@/components/GoogleProfileCard";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -25,7 +26,7 @@ const STEPS = [
   { key: "vitrine", title: "Votre vitrine", text: "Nom, accroche, logo et photo" },
   { key: "infos", title: "Infos pratiques", text: "Adresse, ville, téléphone, horaires" },
   { key: "prestations", title: "Prestations et prix", text: "Ce que vos clients peuvent réserver" },
-  { key: "partager", title: "Partager", text: "Lien, QR code et annuaire" },
+  { key: "partager", title: "Partager", text: "Lien, Google, QR code et annuaire" },
 ] as const;
 type StepKey = (typeof STEPS)[number]["key"];
 
@@ -52,6 +53,11 @@ export default function MyPage() {
     setServices(s);
   }, []);
   useEffect(() => { load().catch((e) => setError(errorMessage(e))); }, [load]);
+  // Lien direct vers une étape (?etape=partager), utilisé au retour de Google.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("etape");
+    if (STEPS.some((x) => x.key === t)) setStep(t as StepKey);
+  }, []);
 
   if (!p || !services) return error ? <Alert>{error}</Alert> : <Spinner label="Chargement de votre page…" />;
   const pp = p.public_profile;
@@ -181,8 +187,9 @@ export default function MyPage() {
                   <Input readOnly value={pageUrl} onFocus={(e) => e.target.select()} aria-label="Lien de votre page" />
                   <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Copier</Button>
                 </div>
-                <p className="text-sm text-ink-muted">À mettre sur Instagram, Facebook, Google (fiche établissement), votre site, vos SMS et emails.</p>
+                <p className="text-sm text-ink-muted">À mettre sur Instagram, Facebook, votre site, vos SMS et emails.</p>
               </Card>
+              <GoogleProfileCard />
               {!DEMO && (
                 <Card className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -259,7 +266,6 @@ function ShareKit({ url, name }: { url: string; name: string }) {
     { title: "Bio Instagram / TikTok", text: `📅 Réservez en ligne 24h/24 👉 ${url}` },
     { title: "Message WhatsApp ou SMS à vos clients", text: `Bonjour ! Vous pouvez désormais réserver directement en ligne avec ${name}, 24h/24 : ${url} À bientôt !` },
     { title: "Signature d'e-mail", text: `${name}\nRéservez en ligne : ${url}` },
-    { title: "Fiche Google (Google Maps)", text: `Dans Google Business Profile › Modifier le profil › Lien de réservation (ou Site web), collez : ${url}` },
   ];
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); toast("Copié."); } catch { toast("Copie impossible.", "error"); } };
   return (
