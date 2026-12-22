@@ -5,6 +5,7 @@ export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const publicPagePath = (slug: string) => (DEMO ? `/r/?slug=${encodeURIComponent(slug)}` : `/r/${slug}`);
 export const caseFilePath = (id: string) => (DEMO ? `/app/dossier/?id=${id}` : `/app/dossiers/${id}`);
+export const bookingPath = (id: string) => `/app/agenda${DEMO ? "/" : ""}?rdv=${id}`;
 /** Pour les liens <a> bruts (les <Link> ajoutent le préfixe eux-mêmes). */
 export const withBase = (path: string) => `${BASE_PATH}${path}`;
 

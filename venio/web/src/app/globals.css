@@ -173,3 +173,30 @@ body {
 .brand-scope :focus-visible { outline-color: var(--brand); }
 
 ::selection { background: var(--color-signal-soft); color: var(--color-ink); }
+
+/* ----------------------------------------------------------------- agenda du pro */
+.agenda-sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: 100%; height: auto; max-height: 92dvh;
+  border: 0; border-radius: var(--radius-frame) var(--radius-frame) 0 0; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-float); overflow: hidden;
+}
+.agenda-sheet::backdrop { background: rgb(20 33 61 / 0.4); }
+@media (min-width: 768px) {
+  .agenda-sheet { inset: 0 0 0 auto; width: 460px; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-sheet[open] { animation: sheet-up 220ms var(--ease-out-soft); }
+  @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+  @media (min-width: 768px) {
+    .agenda-sheet[open] { animation-name: sheet-in; }
+    @keyframes sheet-in { from { transform: translateX(40px); opacity: 0; } }
+  }
+}
+/* Période fermée (discrète) et période bloquée (hachurée, touchable). */
+.agenda-closed { background: color-mix(in srgb, var(--color-sunken) 70%, transparent); }
+.agenda-off { background: repeating-linear-gradient(135deg, var(--color-sunken) 0 6px, #e4e0d7 6px 8px); }
+.agenda-event { background: color-mix(in srgb, var(--c) 17%, white); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, white); }
+.agenda-event:hover { background: color-mix(in srgb, var(--c) 25%, white); }
+.agenda-event[data-status="completed"] { background: color-mix(in srgb, var(--c) 7%, white); }
+.agenda-event[data-status="no_show"], .agenda-event[data-status="cancelled"] { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.agenda-event[data-dragging] { opacity: 0.35; }
+.agenda-ghost { background: color-mix(in srgb, var(--c) 30%, white); box-shadow: inset 0 0 0 2px var(--c), var(--shadow-float); }

@@ -45,7 +45,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
         <>
           <Section title={`Aujourd'hui · ${d.today.length} rendez-vous`} action={<LinkText title="Agenda" onPress={() => go("agenda")} />}>
             {d.today.length === 0 ? <Empty>Aucun rendez-vous aujourd&apos;hui.</Empty> : (
-              <Card>{d.today.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} /></View>)}</Card>
+              <Card>{d.today.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} onPress={b.case_file_id ? () => open(`/app/agenda?rdv=${b.id}`) : undefined} /></View>)}</Card>
             )}
           </Section>
           {!complement && me.role !== "employee" && (
@@ -67,7 +67,7 @@ export function Home({ me, go, open }: { me: Me; go: (tab: string) => void; open
           )}
           {d.upcoming.length > 0 && (
             <Section title="Prochains jours">
-              <Card>{d.upcoming.slice(0, 5).map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} withDate /></View>)}</Card>
+              <Card>{d.upcoming.slice(0, 5).map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} withDate onPress={b.case_file_id ? () => open(`/app/agenda?rdv=${b.id}`) : undefined} /></View>)}</Card>
             </Section>
           )}
         </>

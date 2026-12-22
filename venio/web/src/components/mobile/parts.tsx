@@ -6,7 +6,7 @@ import { useMe } from "@/components/AppShell";
 import { type Row } from "@/components/BookingRow";
 import { Badge, cx } from "@/components/ui";
 import { BOOKING_STATUS, fmtTime } from "@/lib/format";
-import { caseFilePath } from "@/lib/routes";
+import { bookingPath } from "@/lib/routes";
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -53,8 +53,8 @@ export function BookingItem({ b, tz, withDate }: { b: Row; tz: string; withDate?
         <span className="block text-base font-semibold tabular-nums text-ink">{fmtTime(b.starts_at, tz)}</span>
       </span>
       <span className="min-w-0 flex-1">
-        {b.case_file_id && !employee
-          ? <Link href={caseFilePath(b.case_file_id)} className="block truncate text-sm font-medium text-ink">{name}</Link>
+        {b.case_file_id
+          ? <Link href={bookingPath(b.id)} className="block truncate text-sm font-medium text-ink">{name}</Link>
           : <span className="block truncate text-sm font-medium text-ink">{name}</span>}
         <span className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
           {!employee && b.resource_color && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: b.resource_color }} />}

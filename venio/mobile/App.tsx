@@ -105,7 +105,7 @@ function Root() {
   else if (overlay?.kind === "web") body = <Web path={overlay.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />;
   else if (!me) body = <Loading />;
   else if (tab === "accueil") body = <Home me={me} go={go} open={open} />;
-  else if (tab === "agenda") body = <Agenda me={me} />;
+  else if (tab === "agenda") body = <Agenda me={me} open={open} />;
   else if (tab === "demandes") body = <Cases me={me} open={open} />;
   else if (tab === "fidelite") body = <Scanner onClose={() => setTab("accueil")} />;
   else if (tab === "clients") body = <Clients />;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui";
-import { caseFilePath } from "@/lib/routes";
+import { bookingPath, caseFilePath } from "@/lib/routes";
 import { BOOKING_STATUS, fmtDateTime, fmtTime } from "@/lib/format";
 
 export type Row = { id: string; starts_at: string; status: string; case_file_id: string | null; service_name: string; first_name: string | null;
@@ -17,7 +17,7 @@ export function BookingRow({ b, tz, timeOnly, team, onAssign, hideCase }: {
       <div className="flex min-w-0 items-start gap-2.5">
         <span aria-hidden className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: b.resource_color ?? "var(--color-line-strong)" }} />
         <div className="min-w-0">
-          <p className="text-sm font-medium first-letter:uppercase">{timeOnly ? fmtTime(b.starts_at, tz) : fmtDateTime(b.starts_at, tz)} · {b.first_name} {b.last_name}</p>
+          <p className="text-sm font-medium first-letter:uppercase">{timeOnly ? fmtTime(b.starts_at, tz) : fmtDateTime(b.starts_at, tz)} · {b.source ? <>{b.first_name} {b.last_name}</> : <Link className="hover:underline" href={bookingPath(b.id)}>{b.first_name} {b.last_name}</Link>}</p>
           <p className="truncate text-xs text-ink-muted">{b.service_name}{!canAssign && ` · ${b.resource_name}`}{b.phone && ` · ${b.phone}`}</p>
         </div>
       </div>
