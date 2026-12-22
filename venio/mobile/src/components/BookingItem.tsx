@@ -1,14 +1,15 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { type Booking } from "../api";
 import { C, fmtDate, fmtTime } from "../theme";
 import { ContactButtons, s } from "./ui";
 
 const STATUS: Record<string, string> = { cancelled: "Annulé", completed: "Terminé", no_show: "Absent", pending: "En attente" };
 
-export function BookingItem({ b, tz, withDate }: { b: Booking; tz: string; withDate?: boolean }) {
+/** Un rendez-vous ; toucher la ligne ouvre sa fiche (client, notes, terminé, déplacer). */
+export function BookingItem({ b, tz, withDate, onPress }: { b: Booking; tz: string; withDate?: boolean; onPress?: () => void }) {
   const name = [b.first_name, b.last_name].filter(Boolean).join(" ") || "Client";
   return (
-    <View style={s.row}>
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sunken }]}>
       <View style={{ width: 58 }}>
         {withDate && <Text style={{ fontSize: 11, color: C.muted, fontWeight: "600" }}>{fmtDate(b.starts_at, tz)}</Text>}
         <Text style={{ fontSize: 16, fontWeight: "700", color: C.ink }}>{fmtTime(b.starts_at, tz)}</Text>
@@ -23,6 +24,6 @@ export function BookingItem({ b, tz, withDate }: { b: Booking; tz: string; withD
         </View>
       </View>
       <ContactButtons phone={b.phone} />
-    </View>
+    </Pressable>
   );
 }

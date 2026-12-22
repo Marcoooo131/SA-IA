@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api";
 import { priceLabel, serviceLine } from "@/lib/format";
 import type { Answers, FlowDefinition } from "@/lib/flow";
 import { AnswerError, checkDefinition, isAnswered, resolveService, state, summarize, summaryText, validateAnswer, walk } from "./engine";
-import { computeSlots, localDate, localTime, plusDays, type Rule } from "./slots";
+import { computeSlots, isHoliday, localDate, localTime, plusDays, zonedToUtc, type Rule } from "./slots";
 import data from "./templates.json";
 
 const KEY = "venio-demo-v1";
@@ -314,12 +314,13 @@ on("POST", "/public/:slug/waitlist", (db, req, [slug]) => {
 on("GET", "/reviews", (db) => ({ summary: demoRating(), reviews: demoReviews(auth(db).t) }));
 on("PUT", "/reviews/:id/reply", (db, req, [id]) => ({ ...demoReviews(auth(db).t).find((r) => r.id === id), reply: (req.body as { reply: string }).reply }));
 on("POST", "/reviews/:id/report", (db, _req, [id]) => ({ ...demoReviews(auth(db).t).find((r) => r.id === id), reported: true }));
+const demoKey = (c: { id: string; email: string; phone: string | null }) => (c.email ? `e:${c.email.toLowerCase()}` : c.phone ? `p:${c.phone.replace(/[^0-9+]/g, "")}` : `c:${c.id}`);
 function demoClients(t: Tenant) {
   type Row = { key: string; first_name: string; last_name: string | null; email: string; phone: string | null; bookings: Booking[] };
   const out = new Map<string, Row>();
   const visible = t.bookings.filter((b) => !["held", "expired"].includes(b.status));
   for (const c of t.contacts) {
-    const key = `e:${c.email.toLowerCase()}`;
+    const key = demoKey(c);
     const cases = t.cases.filter((x) => x.contact_id === c.id).map((x) => x.id);
     const bk = visible.filter((b) => b.case_file_id && cases.includes(b.case_file_id));
     const prev = out.get(key);
@@ -998,6 +999,132 @@ on("POST", "/public/:slug/manage/:token/reschedule", (db, req, [slug, token]) =>
   if (c) { notify(t, b, "client_rescheduled", c.email); scheduleReminder(t, b, c.email); }
   notify(t, b, "business_rescheduled", t.notification_email);
   return bookingView(t, b);
+});
+
+// Agenda du pro (mêmes règles que venio/modules/agenda.py)
+function agendaRow(t: Tenant, b: Booking, clients = demoClients(t)) {
+  const s = t.services.find((x) => x.id === b.service_id)!;
+  const ri = t.resources.findIndex((r) => r.id === b.resource_id);
+  const c = contactOf(t, b), cf = t.cases.find((x) => x.id === b.case_file_id);
+  const k = c ? clients.find((x) => x.key === demoKey(c)) : undefined;
+  return { ...row(t, b), ends_at: isoOf(b.ends_at), service_id: b.service_id, resource_id: b.resource_id, resource_name: t.resources[ri]?.name ?? "",
+    resource_color: t.resources[ri]?.color ?? TEAM_COLORS[Math.max(0, ri) % TEAM_COLORS.length], price_cents: s.price_cents ?? null, price_from: !!s.price_from, meeting_type: s.meeting_type,
+    location: b.location, note: cf?.notes.at(-1)?.body ?? null, origin: cf?.source.manual ? "manual" : cf?.source.mc ? "missed_call" : "online", deposit: null,
+    client: k ? { key: k.key, visits: k.visits, no_shows: k.no_shows, cancelled: 0, last_visit: k.last_visit, favorite: k.favorite } : null };
+}
+const agendaRows = (t: Tenant, list: Booking[]) => { const clients = demoClients(t); return list.map((b) => agendaRow(t, b, clients)); };
+const shown = (t: Tenant) => t.bookings.filter((b) => !["held", "expired"].includes(b.status));
+const agendaBooking = (t: Tenant, id: string) => { const b = shown(t).find((x) => x.id === id); if (!b) throw err(404, "not_found", "Rendez-vous introuvable."); return b; };
+/** Contrôles de placement : hors horaires et période bloquée se confirment, un chevauchement jamais. */
+function checkPlace(t: Tenant, resource_id: string, a: number, z: number, force: boolean, ignore?: string) {
+  if (t.bookings.some((x) => blocking(x, ignore) && x.resource_id === resource_id && x.starts_at < z && a < x.ends_at)) throw err(409, "slot_busy", "Il y a déjà un rendez-vous sur ce créneau.", { forceable: false });
+  if (force) return;
+  const off = t.time_off.find((o) => (!o.resource_id || o.resource_id === resource_id) && o.starts_at < z && a < o.ends_at);
+  if (off) throw err(409, "time_off", `Cette période est bloquée${off.reason ? ` (${off.reason})` : ""}.`, { forceable: true });
+  const day = localDate(a, t.timezone);
+  if (isHoliday(t.holidays_country, day)) throw err(409, "holiday", "Ce jour est férié.", { forceable: true });
+  const wd = ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const ok = t.resources.find((r) => r.id === resource_id)?.rules.some((r) => r.weekday === wd && zonedToUtc(day, r.start_time, t.timezone) <= a && z <= zonedToUtc(day, r.end_time, t.timezone));
+  if (!ok) throw err(409, "outside_hours", "Ce créneau est en dehors des horaires d'ouverture.", { forceable: true });
+}
+on("GET", "/agenda", (db, req) => {
+  const { t } = auth(db);
+  const from = req.query.get("from")!, to = req.query.get("to")!;
+  const holidays: string[] = [];
+  for (let d = from; d <= to; d = plusDays(d, 1)) if (isHoliday(t.holidays_country, d)) holidays.push(d);
+  return {
+    bookings: agendaRows(t, shown(t).filter((b) => { const d = localDate(b.starts_at, t.timezone); return d >= from && d <= to; }).sort((a, b) => a.starts_at - b.starts_at)),
+    resources: t.resources.map((r, i) => ({ id: r.id, name: r.name, is_active: r.is_active, color: r.color ?? TEAM_COLORS[i % TEAM_COLORS.length], rules: r.rules.map((x) => ({ weekday: x.weekday, start: x.start_time.slice(0, 5), end: x.end_time.slice(0, 5) })) })),
+    time_off: t.time_off.filter((o) => localDate(o.starts_at, t.timezone) <= to && localDate(o.ends_at, t.timezone) >= from).map((o) => ({ ...o, starts_at: isoOf(o.starts_at), ends_at: isoOf(o.ends_at) })),
+    holidays,
+  };
+});
+on("GET", "/agenda/search", (db, req) => {
+  const { t } = auth(db);
+  const q = (req.query.get("q") ?? "").toLowerCase(), digits = q.replace(/\D/g, "");
+  return agendaRows(t, shown(t).filter((b) => { const c = contactOf(t, b); return !!c && (`${c.first_name} ${c.last_name ?? ""}`.toLowerCase().includes(q) || (digits.length >= 4 && (c.phone ?? "").replace(/\D/g, "").includes(digits))); })
+    .sort((a, b) => Number(b.starts_at >= now()) - Number(a.starts_at >= now()) || Math.abs(a.starts_at - now()) - Math.abs(b.starts_at - now())).slice(0, 20));
+});
+on("GET", "/agenda/slots", (db, req) => {
+  const { t } = auth(db);
+  const s = t.services.find((x) => x.id === req.query.get("service_id"));
+  if (!s) throw err(404, "not_found", "Prestation introuvable.");
+  const from = req.query.get("from")!, who = req.query.get("resource_id");
+  const spec = req.query.get("online") === "true" ? s : { ...s, min_notice_min: 0, max_horizon_days: 365 };
+  const days = new Map<string, { start: string; time: string }[]>();
+  for (const x of slotsFor(t, spec, from, plusDays(from, Number(req.query.get("days") ?? 7) - 1), req.query.get("ignore") ?? undefined)) {
+    if (who && !x.resource_ids.includes(who)) continue;
+    const d = localDate(x.start, t.timezone);
+    days.set(d, [...(days.get(d) ?? []), { start: isoOf(x.start), time: localTime(x.start, t.timezone) }]);
+  }
+  return { days: [...days.entries()].map(([date, slots]) => ({ date, slots })) };
+});
+on("POST", "/agenda/bookings", (db, req) => {
+  const { t, u } = auth(db);
+  const b = req.body as { service_id: string; resource_id: string; start: string; duration_min: number | null; client_key?: string; first_name?: string; last_name?: string; phone?: string;
+    email?: string; address?: string; note?: string; notify: boolean; force: boolean; repeat_weeks: number; repeat_count: number };
+  const s = t.services.find((x) => x.id === b.service_id);
+  if (!s) throw err(404, "not_found", "Prestation introuvable.");
+  const len = (b.duration_min ?? s.duration_min) * MIN, first = Date.parse(b.start), day0 = localDate(first, t.timezone), time = localTime(first, t.timezone);
+  checkPlace(t, b.resource_id, first, first + len, b.force);
+  let contact = b.client_key ? t.contacts.find((c) => demoKey(c) === b.client_key) : undefined;
+  if (!contact) {
+    if (!b.first_name?.trim()) throw err(422, "name_required", "Indiquez au moins le prénom ou le nom du client.");
+    contact = { id: uuid(), first_name: b.first_name.trim(), last_name: b.last_name?.trim() || null, email: b.email?.trim() ?? "", phone: b.phone?.trim() || null, address: null };
+    t.contacts.push(contact);
+  }
+  const created: { id: string }[] = [], skipped: { start: string; reason: string }[] = [];
+  for (let i = 0; i < (b.repeat_weeks ? b.repeat_count : 1); i++) {
+    const start = i ? zonedToUtc(plusDays(day0, 7 * i * b.repeat_weeks), time, t.timezone) : first;
+    try { checkPlace(t, b.resource_id, start, start + len, b.force); } catch (e) { skipped.push({ start: isoOf(start), reason: (e as Error).message }); continue; }
+    const cf = { id: uuid(), contact_id: contact.id, service_id: s.id, status: "confirmed", summary: "Rendez-vous ajouté depuis l'agenda", answers: [], completeness: 100, source: { manual: "1" } as Record<string, string>,
+      created_at: now(), notes: b.note?.trim() ? [{ id: uuid(), body: b.note.trim(), created_at: now(), author: u.full_name }] : [], consents: [] };
+    t.cases.push(cf);
+    const bk: Booking = { id: uuid(), session_id: null, status: "confirmed", hold_expires_at: null, token: uuid(), service_id: s.id, resource_id: b.resource_id, case_file_id: cf.id, starts_at: start, ends_at: start + len, block: [start, start + len],
+      location: b.address?.trim() ? { line: b.address.trim() } : null, events: [{ at: now(), actor: `user:${u.id}`, action: "created_by_business" }] };
+    t.bookings.push(bk);
+    if (b.notify && contact.email && start > now()) { if (!i) notify(t, bk, "client_confirmation", contact.email); scheduleReminder(t, bk, contact.email); }
+    created.push({ id: bk.id });
+  }
+  return { created, skipped, emailed: !!(b.notify && contact.email && first > now()) };
+});
+on("PATCH", "/agenda/bookings/:id", (db, req, [id]) => {
+  const { t, u } = auth(db);
+  const b = agendaBooking(t, id);
+  const body = req.body as { start?: string; resource_id?: string | null; duration_min?: number; notify?: boolean; force?: boolean };
+  if (b.status !== "confirmed") throw err(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.");
+  const start = body.start ? Date.parse(body.start) : b.starts_at, end = start + (body.duration_min ? body.duration_min * MIN : b.ends_at - b.starts_at), who = body.resource_id ?? b.resource_id;
+  checkPlace(t, who, start, end, !!body.force, b.id);
+  const moved = start !== b.starts_at, c = contactOf(t, b);
+  Object.assign(b, { starts_at: start, ends_at: end, block: [start, end], resource_id: who });
+  b.events.push({ at: now(), actor: `user:${u.id}`, action: moved ? "rescheduled" : "resized" });
+  const emailed = !!(moved && body.notify !== false && c?.email && start > now());
+  if (moved) cancelReminders(t, b);
+  if (emailed) { notify(t, b, "client_rescheduled", c!.email); scheduleReminder(t, b, c!.email); }
+  return { ok: true, emailed };
+});
+on("GET", "/agenda/bookings/:id", (db, _req, [id]) => {
+  const { t } = auth(db);
+  const b = agendaBooking(t, id), r = agendaRow(t, b), cf = t.cases.find((x) => x.id === b.case_file_id), c = contactOf(t, b);
+  const k = c ? demoClients(t).find((x) => x.key === demoKey(c)) : undefined;
+  const others = (k?._bookings ?? []).filter((x) => x.id !== b.id).sort((x, y) => y.starts_at - x.starts_at);
+  const price = (x: Booking) => t.services.find((s) => s.id === x.service_id)?.price_cents ?? null;
+  return { ...r, email: c?.email || null, client_note: k?.favorite ? "Préfère les rendez-vous du matin. Couleur : châtain 6.3." : "",
+    spent_cents: (k?._bookings ?? []).filter((x) => ["confirmed", "completed"].includes(x.status) && x.starts_at < now()).reduce((n, x) => n + (price(x) ?? 0), 0),
+    answers: cf?.answers ?? [], files: t.files.filter((f) => f.case_file_id === b.case_file_id).length, notes: [...(cf?.notes ?? [])].reverse().map((n) => ({ ...n, created_at: isoOf(n.created_at) })),
+    history: others.slice(0, 8).map((x) => ({ id: x.id, starts_at: isoOf(x.starts_at), status: x.status, service_name: t.services.find((s) => s.id === x.service_id)?.name ?? "", price_cents: price(x) })),
+    reminder_at: null, manage_url: manageUrl(t, b) };
+});
+on("POST", "/agenda/bookings/:id/reopen", (db, _req, [id]) => {
+  const { t } = auth(db); const b = agendaBooking(t, id);
+  if (!["completed", "no_show"].includes(b.status)) throw err(409, "invalid_status", "Ce rendez-vous ne peut pas être rouvert.");
+  checkPlace(t, b.resource_id, b.starts_at, b.ends_at, true, b.id);
+  b.status = "confirmed"; return { ok: true };
+});
+on("POST", "/agenda/bookings/:id/notes", (db, req, [id]) => {
+  const { t, u } = auth(db); const b = agendaBooking(t, id), cf = t.cases.find((x) => x.id === b.case_file_id);
+  const n = { id: uuid(), body: (req.body as { body: string }).body.trim(), created_at: now(), author: u.full_name };
+  cf?.notes.push(n); return { ...n, created_at: isoOf(n.created_at) };
 });
 
 /** Point d'entrée : même signature logique que l'API HTTP. */

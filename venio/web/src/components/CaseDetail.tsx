@@ -12,7 +12,7 @@ import { BOOKING_STATUS, CASE_STATUS, MEETING_LABELS, NOTIF_STATUS, TEMPLATE_LAB
 type Detail = {
   case: { id: string; status: string; summary: string; completeness: number; created_at: string; service_name: string; meeting_type: string; source: Record<string, string>;
     answers: { step: string; question: string; display: string; type: string; value: unknown }[] };
-  contact: { id: string; first_name: string; last_name: string | null; email: string; phone: string | null; address: { line: string; postal_code: string; city: string } | null };
+  contact: { id: string; first_name: string; last_name: string | null; email: string; phone: string | null; address: { line: string; postal_code?: string; city?: string } | null };
   bookings: { id: string; starts_at: string; status: string; resource_name: string }[];
   notes: { id: string; body: string; created_at: string; author: string | null }[];
   files: { id: string; original_name: string; mime_type: string }[];
@@ -21,7 +21,7 @@ type Detail = {
   consents: { channel: string; purpose: string; granted: boolean }[];
 };
 
-const ACTIONS: Record<string, string> = { confirmed: "Rendez-vous confirmé", rescheduled: "Rendez-vous déplacé", cancelled: "Rendez-vous annulé", completed: "Rendez-vous terminé", no_show: "Client absent" };
+const ACTIONS: Record<string, string> = { created_by_business: "Rendez-vous ajouté par l'entreprise", reassigned: "Changement de collaborateur", resized: "Durée modifiée", reopened: "Rendez-vous rouvert", confirmed: "Rendez-vous confirmé", rescheduled: "Rendez-vous déplacé", cancelled: "Rendez-vous annulé", completed: "Rendez-vous terminé", no_show: "Client absent" };
 
 export function CaseDetail({ id }: { id: string }) {
   const me = useMe();
@@ -108,7 +108,7 @@ export function CaseDetail({ id }: { id: string }) {
             <ul className="space-y-1 text-sm">
               <li><a className="underline" href={`mailto:${c.email}`}>{c.email}</a></li>
               {c.phone && <li><a className="underline" href={`tel:${c.phone}`}>{c.phone}</a></li>}
-              {c.address && <li>{c.address.line}, {c.address.postal_code} {c.address.city} · <a className="underline" target="_blank" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(`${c.address.line} ${c.address.postal_code} ${c.address.city}`)}`}>Carte</a></li>}
+              {c.address && <li>{[c.address.line, [c.address.postal_code, c.address.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")} · <a className="underline" target="_blank" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent([c.address.line, c.address.postal_code, c.address.city].filter(Boolean).join(" "))}`}>Carte</a></li>}
             </ul>
             {me.role !== "member" && (
               <button type="button" onClick={() => setAskDelete(true)} className="mt-4 text-sm text-danger underline underline-offset-2">Supprimer ce client et ses données</button>

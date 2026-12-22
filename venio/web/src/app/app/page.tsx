@@ -60,7 +60,7 @@ export default function DashboardPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
-              <h2 className="mb-3 font-semibold">Aujourd&apos;hui</h2>
+              <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-semibold">Aujourd&apos;hui</h2><span className="flex gap-4 text-sm"><Link className="underline" href="/app/agenda?nouveau=1">Ajouter un rendez-vous</Link><Link className="underline" href="/app/agenda">Agenda</Link></span></div>
               {d.today.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous aujourd&apos;hui.</p> : (
                 <ul className="divide-y divide-line">{d.today.map((b) => <BookingRow key={b.id} b={b} tz={tz} timeOnly />)}</ul>
               )}

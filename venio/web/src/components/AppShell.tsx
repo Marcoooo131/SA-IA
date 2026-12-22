@@ -1,8 +1,8 @@
 "use client";
-import { HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift } from "lucide-react";
+import { ChevronDown, HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Alert, Logo, Spinner, ToastProvider, cx } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
@@ -45,6 +45,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const router = useRouter();
   const path = usePathname();
+  // Téléphone : le menu du compte est replié, et la rubrique ouverte reste visible dans la barre défilante.
+  const [menu, setMenu] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setMenu(false);
+    const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && nav.current) nav.current.scrollLeft = el.offsetLeft - nav.current.offsetLeft - 24;
+  }, [path, me]);
 
   useEffect(() => {
     api<Me>("/auth/me").then(setMe).catch((e) => {
@@ -77,12 +85,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <ToastProvider>
         <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
           <aside className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-b-0 md:border-r">
-            <div className="px-4 pt-4 pb-3"><Link href="/app" aria-label="Veanio, tableau de bord"><Logo /></Link></div>
-            <div className="mx-3 mb-3 rounded-control border border-line px-2.5 py-2">
+            <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 md:pb-3 md:pt-4">
+              <Link href="/app" aria-label="Veanio, tableau de bord"><Logo /></Link>
+              <button type="button" aria-expanded={menu} aria-controls="menu-compte" onClick={() => setMenu(!menu)} className="flex min-w-0 items-center gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-sm font-medium md:hidden">
+                <span className="truncate">{me.tenant.name}</span><ChevronDown aria-hidden className={cx("h-4 w-4 shrink-0 transition-transform", menu && "rotate-180")} />
+              </button>
+            </div>
+            <div className="mx-3 mb-3 hidden rounded-control border md:block border-line px-2.5 py-2">
               <p className="truncate text-sm font-medium text-ink">{me.tenant.name}</p>
               <p className="truncate text-xs text-ink-subtle">{employee ? `Accès salarié · ${me.user.full_name}` : <>{me.subscription?.plan_name ?? "Espace entreprise"}{trialDays !== null && ` · essai : ${trialDays} j`}</>}</p>
             </div>
-            <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
+            <nav ref={nav} aria-label="Navigation principale" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:pb-0">
               {!locked && NAV.filter((n) => (employee ? n.href === "/app/agenda" : !(me.tenant.complement?.enabled && COMPLEMENT_HIDDEN.includes(n.href)))).map(({ href, label, Icon }) => {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
@@ -94,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-auto flex flex-wrap gap-0.5 border-t border-line px-3 py-2 md:block md:space-y-0.5 md:p-3">
+            <div id="menu-compte" className={cx("mt-auto grid-cols-2 gap-0.5 border-t border-line px-3 py-2 md:block md:space-y-0.5 md:p-3", menu ? "grid" : "hidden")}>
               {!employee && (
                 <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
                   <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement

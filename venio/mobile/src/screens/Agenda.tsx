@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, LayoutGrid, Plus } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { api, errorMessage, type Booking, type Me } from "../api";
@@ -6,10 +6,14 @@ import { BookingItem } from "../components/BookingItem";
 import { Card, Divider, Empty, ErrorText, LinkText, Loading } from "../components/ui";
 import { C, addDays, isoDay } from "../theme";
 
-export function Agenda({ me }: { me: Me }) {
+// Jour consulté, retrouvé en revenant de la fiche d'un rendez-vous.
+let last: { day: string; start: string; at: number } | null = null;
+
+export function Agenda({ me, open }: { me: Me; open: (path: string) => void }) {
   const today = isoDay(new Date());
-  const [day, setDay] = useState(today);
-  const [start, setStart] = useState(today);
+  const [day, setDay] = useState(() => (last && Date.now() - last.at < 600000 ? last.day : today));
+  const [start, setStart] = useState(() => (last && Date.now() - last.at < 600000 ? last.start : today));
+  useEffect(() => { last = { day, start, at: Date.now() }; }, [day, start]);
   const [rows, setRows] = useState<Booking[] | null>(null);
   const [error, setError] = useState("");
 
@@ -20,6 +24,14 @@ export function Agenda({ me }: { me: Me }) {
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const long = new Date(`${day}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+
+  const employee = me.role === "employee";
+  const action = (title: string, Icon: typeof Plus, path: string, main: boolean) => (
+    <Pressable onPress={() => open(path)} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: 12,
+      borderWidth: 1, borderColor: main ? C.ink : C.line, backgroundColor: main ? C.ink : pressed ? C.sunken : C.surface, opacity: pressed && main ? 0.85 : 1 })}>
+      <Icon size={18} color={main ? "#fff" : C.ink} /><Text style={{ fontWeight: "600", color: main ? "#fff" : C.ink }}>{title}</Text>
+    </Pressable>
+  );
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
@@ -43,9 +55,13 @@ export function Agenda({ me }: { me: Me }) {
         <Text style={{ fontSize: 15, fontWeight: "700", color: C.ink }}>{long.charAt(0).toUpperCase() + long.slice(1)}</Text>
         {day !== today && <LinkText title="Aujourd'hui" onPress={() => { setDay(today); setStart(today); }} />}
       </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {!employee && action("Rendez-vous", Plus, `/app/agenda?nouveau=1&jour=${day}`, true)}
+        {action("Vue agenda", LayoutGrid, `/app/agenda?jour=${day}`, false)}
+      </View>
       {!!error && <ErrorText>{error}</ErrorText>}
       {!rows ? <Loading /> : rows.length === 0 ? <Empty>Aucun rendez-vous ce jour-là.</Empty> : (
-        <Card>{rows.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} /></View>)}</Card>
+        <Card>{rows.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} onPress={b.case_file_id ? () => open(`/app/agenda?rdv=${b.id}`) : undefined} /></View>)}</Card>
       )}
     </ScrollView>
   );
