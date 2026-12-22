@@ -1,5 +1,5 @@
 "use client";
-import { CreditCard, ExternalLink, Gift, LifeBuoy, LogOut, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store } from "lucide-react";
+import { HeartHandshake, CreditCard, ExternalLink, Gift, LifeBuoy, LogOut, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMe } from "@/components/AppShell";
 import { LinkItem, List, Section } from "@/components/mobile/parts";
@@ -40,7 +40,7 @@ export default function MobileMenu() {
           <LinkItem href="/app/ma-page" icon={<Store className={ic} />} title="Ma page" text="Prestations, photos, présentation" />
           <LinkItem href="/app/parametres" icon={<Settings className={ic} />} title="Paramètres" text="Horaires, coordonnées, équipe" />
           <LinkItem href="/app/abonnement" icon={<CreditCard className={ic} />} title="Abonnement" />
-          <LinkItem href="/app/abonnement#parrainage" icon={<Gift className={ic} />} title="Parrainer un pro" text="Un mois offert par filleul abonné" />
+          <LinkItem href="/app/parrainage" icon={<HeartHandshake className={ic} />} title="Parrainage" text="Mon code et mes mois gagnés" />
           <LinkItem href={withBase("/guide")} external icon={<LifeBuoy className={ic} />} title="Aide" text="Le guide illustré" />
           <LinkItem href="/app" icon={<Monitor className={ic} />} title="Version complète" text="Toutes les fonctions de Veanio" />
         </List>

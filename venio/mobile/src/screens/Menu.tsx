@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Gift, Globe, LifeBuoy, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CreditCard, Gift, Globe, HeartHandshake, LifeBuoy, MessageSquare, Monitor, PhoneMissed, Settings, Star, Store, type LucideIcon } from "lucide-react-native";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { Button, Card, Divider, Section, s } from "../components/ui";
@@ -13,6 +13,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
     { Icon: MessageSquare, title: "Messages", path: "/app/messages" },
     { Icon: Gift, title: "Fidélité", text: "Programme, cartes, relances", path: "/app/fidelite" },
     { Icon: Star, title: "Avis clients", path: "/app/avis" },
+    { Icon: HeartHandshake, title: "Parrainage", text: "Mon code et mes mois gagnés", path: "/app/parrainage" },
   ];
   const settings: Item[] = [
     { Icon: Store, title: "Ma page", text: "Prestations, photos, présentation", path: "/app/ma-page" },

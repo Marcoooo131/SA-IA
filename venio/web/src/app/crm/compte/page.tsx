@@ -1,9 +1,10 @@
 "use client";
-import { ArrowLeft, ExternalLink, Gift, LogOut, Mail, ShieldOff, ShieldCheck, Trash2, UserX } from "lucide-react";
+import { ArrowLeft, ExternalLink, LogOut, Mail, ShieldOff, ShieldCheck, Trash2, UserX } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BarChart, Meter } from "@/components/crm/BarChart";
 import { useStaff } from "@/components/crm/CrmShell";
+import { GestureButtons } from "@/components/crm/GestureButtons";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Modal, Select, Spinner, Tabs, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -63,6 +64,16 @@ export default function AccountPage() {
         </div>
         <HealthCard d={d} />
       </header>
+
+      {staff.can.manage_access && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div>
+            <p className="font-semibold">Gestes commerciaux</p>
+            <p className="text-xs text-ink-muted">Offrir des mois, appliquer une remise ou offrir des SMS à ce client. Historique dans « Abonnement &amp; CA ».</p>
+          </div>
+          <GestureButtons id={id} act={act} />
+        </Card>
+      )}
 
       <Tabs label="Sections de la fiche" value={tab} onChange={setTab} items={[
         { value: "overview", label: "Vue d'ensemble" }, { value: "usage", label: "Utilisation & consommation" },
@@ -417,14 +428,11 @@ function Follow({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
 function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
   const staff = useStaff();
   const a = d.account;
-  const [credits, setCredits] = useState({ open: false, n: 50, reason: "" });
-  const [free, setFree] = useState({ open: false, months: 1, reason: "" });
-  const [disc, setDisc] = useState({ open: false, percent: 20, duration: "repeating", months: 3, reason: "" });
   type Gifts = { code: string | null; gifts: { kind: string; months: number | null; percent: number | null; source: string; reason: string | null; detail: string | null; created_at: string }[];
     referrals: { name: string; status: string; sponsor: boolean; created_at: string }[] };
   const [gifts, setGifts] = useState<Gifts | null>(null);
   const loadGifts = useCallback(() => api<Gifts>(`/crm/accounts/${id}/gifts`).then(setGifts).catch(() => {}), [id]);
-  useEffect(() => { loadGifts(); }, [loadGifts]);
+  useEffect(() => { loadGifts(); }, [loadGifts, d]); // relu après chaque geste (la fiche est rechargée)
   const [cancel, setCancel] = useState({ open: false, reason: "too_expensive", comment: "", date: "" });
   const [busy, setBusy] = useState(false);
   const sub = d.subscription;
@@ -456,13 +464,7 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
         </Card>
         <Card>
           <CardHeader title="Gestes commerciaux" />
-          {staff.can.manage_access && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon={<Gift className="h-4 w-4" />} onClick={() => setFree({ ...free, open: true })}>Offrir des mois</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDisc({ ...disc, open: true })}>Remise</Button>
-              <Button size="sm" variant="ghost" onClick={() => setCredits({ ...credits, open: true })}>Offrir des SMS</Button>
-            </div>
-          )}
+          <div className="mb-3"><GestureButtons id={id} act={act} /></div>
           {gifts && gifts.gifts.length > 0 && (
             <ul className="mb-2 divide-y divide-line text-sm">{gifts.gifts.map((g, i) => (
               <li key={i} className="py-1.5">
@@ -495,56 +497,6 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
           </table>
         )}
       </Card>
-
-      <Modal open={credits.open} onClose={() => setCredits({ ...credits, open: false })} title="Offrir des crédits SMS" size="sm"
-        footer={<><Button variant="secondary" onClick={() => setCredits({ ...credits, open: false })}>Annuler</Button>
-          <Button loading={busy} disabled={credits.reason.trim().length < 3 || credits.n < 1} onClick={async () => {
-            setBusy(true);
-            if (await act(() => api(`/crm/accounts/${id}/credits`, { method: "POST", body: { credits: credits.n, reason: credits.reason } }), `${credits.n} crédits offerts`)) setCredits({ open: false, n: 50, reason: "" });
-            setBusy(false);
-          }}>Offrir</Button></>}>
-        <div className="space-y-3">
-          <Field label="Nombre de crédits"><Input type="number" min={1} max={5000} value={credits.n} onChange={(e) => setCredits({ ...credits, n: Number(e.target.value) })} /></Field>
-          <Field label="Raison"><Input value={credits.reason} onChange={(e) => setCredits({ ...credits, reason: e.target.value })} placeholder="Geste suite à un incident" /></Field>
-          <p className="text-xs text-ink-muted">Les crédits n&apos;expirent pas et s&apos;ajoutent au forfait mensuel.</p>
-        </div>
-      </Modal>
-
-      <Modal open={free.open} onClose={() => setFree({ ...free, open: false })} title="Offrir des mois d'abonnement" size="sm"
-        footer={<><Button variant="secondary" onClick={() => setFree({ ...free, open: false })}>Annuler</Button>
-          <Button loading={busy} disabled={free.reason.trim().length < 3} onClick={async () => {
-            setBusy(true);
-            if (await act(() => api(`/crm/accounts/${id}/free-months`, { method: "POST", body: { months: free.months, reason: free.reason } }), `${free.months} mois offert${free.months > 1 ? "s" : ""}`)) { setFree({ open: false, months: 1, reason: "" }); loadGifts(); }
-            setBusy(false);
-          }}>Offrir</Button></>}>
-        <div className="space-y-3">
-          <Field label="Nombre de mois"><Select value={String(free.months)} onChange={(e) => setFree({ ...free, months: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5, 6, 12].map((n) => <option key={n} value={n}>{n} mois</option>)}
-          </Select></Field>
-          <Field label="Raison"><Input value={free.reason} onChange={(e) => setFree({ ...free, reason: e.target.value })} placeholder="Geste suite à un incident" /></Field>
-          <p className="text-xs text-ink-muted">En essai : l&apos;essai est prolongé. Abonné : un avoir du montant mensuel est déduit des prochaines factures Stripe.</p>
-        </div>
-      </Modal>
-
-      <Modal open={disc.open} onClose={() => setDisc({ ...disc, open: false })} title="Appliquer une remise" size="sm"
-        footer={<><Button variant="secondary" onClick={() => setDisc({ ...disc, open: false })}>Annuler</Button>
-          <Button loading={busy} disabled={disc.reason.trim().length < 3 || disc.percent < 1 || disc.percent > 100} onClick={async () => {
-            setBusy(true);
-            if (await act(() => api(`/crm/accounts/${id}/discount`, { method: "POST", body: { percent: disc.percent, duration: disc.duration, months: disc.duration === "repeating" ? disc.months : null, reason: disc.reason } }), `Remise de ${disc.percent} % appliquée`)) { setDisc({ ...disc, open: false, reason: "" }); loadGifts(); }
-            setBusy(false);
-          }}>Appliquer</Button></>}>
-        <div className="space-y-3">
-          <Field label="Remise (%)"><Input type="number" min={1} max={100} value={disc.percent} onChange={(e) => setDisc({ ...disc, percent: Number(e.target.value) })} /></Field>
-          <Field label="Durée"><Select value={disc.duration} onChange={(e) => setDisc({ ...disc, duration: e.target.value })}>
-            <option value="once">Prochaine facture uniquement</option>
-            <option value="repeating">Pendant plusieurs mois</option>
-            <option value="forever">Sans limite de durée</option>
-          </Select></Field>
-          {disc.duration === "repeating" && <Field label="Nombre de mois"><Input type="number" min={1} max={24} value={disc.months} onChange={(e) => setDisc({ ...disc, months: Number(e.target.value) })} /></Field>}
-          <Field label="Raison"><Input value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} placeholder="Client fidèle, partenariat…" /></Field>
-          <p className="text-xs text-ink-muted">Client abonné : la remise s&apos;applique tout de suite à son abonnement Stripe. Sinon, elle sera appliquée quand il souscrira.</p>
-        </div>
-      </Modal>
 
       <Modal open={cancel.open} onClose={() => setCancel({ ...cancel, open: false })} title="Résiliation" size="sm"
         footer={<><Button variant="secondary" onClick={() => setCancel({ ...cancel, open: false })}>Annuler</Button>

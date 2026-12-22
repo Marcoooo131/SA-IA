@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Check, CreditCard, ExternalLink, MessageSquareText, Minus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
@@ -7,7 +8,6 @@ import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { DEMO, withBase } from "@/lib/routes";
 import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
-import { ReferralCard } from "@/components/ReferralCard";
 
 type Plan = { code: string; name: string; monthly_cents: number; yearly_cents: number; purchasable: boolean; entitlements: Record<string, unknown> };
 type Billing = {
@@ -77,7 +77,7 @@ export default function SubscriptionPage() {
     catch (e) { toast(errorMessage(e), "error"); setBusy(""); }
   };
 
-  if (DEMO) return <div className="space-y-5"><h1 className="text-2xl font-semibold tracking-tight">Abonnement</h1><Alert kind="info">La démonstration hors ligne ne comprend pas le paiement : il est disponible dans la version en ligne (Stripe, mode test).</Alert><ReferralCard /></div>;
+  if (DEMO) return <div className="space-y-5"><h1 className="text-2xl font-semibold tracking-tight">Abonnement</h1><Alert kind="info">La démonstration hors ligne ne comprend pas le paiement : il est disponible dans la version en ligne (Stripe, mode test).</Alert></div>;
 
   const sub = b?.subscription;
   const st = b ? STATUS[b.access.state] ?? STATUS.none : null;
@@ -205,7 +205,7 @@ export default function SubscriptionPage() {
           )}
         </Card>
       )}
-      <ReferralCard />
+      <p className="text-sm text-ink-muted">Un mois offert par professionnel parrainé : <Link className="font-medium text-ink underline underline-offset-2" href="/app/parrainage">voir mon code de parrainage</Link>.</p>
     </div>
   );
 }

@@ -73,6 +73,11 @@ async def test_staff_free_months_and_discounts(client_factory, database, monkeyp
     r = await staff.post(f"/api/crm/accounts/{tid}/discount", json={"percent": 20, "duration": "repeating", "months": 3, "reason": "Fidélité"})
     assert r.status_code == 200 and "souscription" in r.json()["detail"]
     assert calls == []
+    # Un paiement abandonné ne consomme pas la remise ; la première facture (même à 0 €) la marque utilisée.
+    status = "SELECT status FROM billing_gift WHERE tenant_id = $1::uuid AND kind = 'discount'"
+    assert (await _sql(database, status, tid, fetch=True))[0]["status"] == "pending"
+    await referrals.on_invoice_paid(tid, {"amount_paid": 0})
+    assert (await _sql(database, status, tid, fetch=True))[0]["status"] == "applied"
     assert (await staff.post(f"/api/crm/accounts/{tid}/discount", json={"percent": 20, "duration": "repeating", "reason": "x x x"})).status_code == 422
 
     # Abonnement Stripe payant : avoir sur le compte client, coupon sur l'abonnement.
