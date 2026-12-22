@@ -30,6 +30,10 @@ ACTION_LABELS = {
     "data.export": "Export des données de l'entreprise",
     "flow.publish": "Publication du parcours",
     "case_file.status": "Changement de statut d'un dossier",
+    "google.connect": "Connexion de la fiche Google",
+    "google.publish": "Lien de réservation publié sur la fiche Google",
+    "google.unpublish": "Lien de réservation retiré de la fiche Google",
+    "google.disconnect": "Déconnexion de la fiche Google",
 }
 
 

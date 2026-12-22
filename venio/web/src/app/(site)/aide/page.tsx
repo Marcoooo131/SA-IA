@@ -42,7 +42,7 @@ export default function HelpPage() {
         <p className="max-w-2xl text-ink-muted">Le lien est affiché sur votre tableau de bord (bouton « Copier mon lien de réservation »). Plus il est visible, plus vos clients réservent seuls.</p>
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
           {[
-            ["Fiche Google de votre entreprise", "Ajoutez-le comme lien « Prendre rendez-vous » ou « Site web »."],
+            ["Fiche Google de votre entreprise", "Ma page › Partager › « Ajouter à ma fiche Google » : le lien est copié, vous suivez les étapes."],
             ["Signature de vos emails et devis", "« Prenez rendez-vous en ligne : » suivi du lien."],
             ["Message de votre répondeur", "« Décrivez votre projet et réservez sur … » (le lien court est plus facile à dicter)."],
             ["Réseaux sociaux, site, panneau de chantier", "Le lien, ou un QR code qui pointe vers lui."],

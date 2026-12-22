@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     inbound_secret: str = ""
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
+    # Bouton « Publier sur ma fiche Google » : client OAuth du projet Google Cloud autorisé par Google pour les API
+    # Business Profile. Sans ces valeurs, seul le bouton guidé est proposé. Tant que google_business_open vaut False,
+    # le bouton automatique n'apparaît que pour l'équipe Veanio (essais, vidéo demandée par Google).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_business_open: bool = False
     # Cartes de fidélité Wallet (facultatives) : Google Wallet (émetteur + compte de service) et Apple Wallet (Pass Type ID).
     google_wallet_issuer_id: str = ""
     google_wallet_service_account: str = ""
