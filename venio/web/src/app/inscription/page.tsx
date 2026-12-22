@@ -38,6 +38,8 @@ export default function Signup() {
   }
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    const m = q.get("metier");
+    if (m && VERTICALS.some((v) => v.code === m)) setVertical(m);
     const c = q.get("code") ?? q.get("parrain");
     if (c) { setCode(c.toUpperCase()); checkCode(c); }
   }, []);

@@ -4,9 +4,11 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AdPlayer } from "@/components/site/AdPlayer";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
 import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
-import { PhoneChat } from "@/components/site/home/PhoneChat";
+import { HeroFilm } from "@/components/site/home/HeroFilm";
+import { MetierExplorer } from "@/components/site/home/MetierExplorer";
+import { MissedCallsSimulator } from "@/components/site/home/MissedCallsSimulator";
+import { TryPhone } from "@/components/site/home/TryPhone";
 import { Scenes } from "@/components/site/home/Scenes";
-import { SCENES } from "@/content/scenes";
 import { Reveal, RotatingWord } from "@/components/site/Motion";
 import { FAQ } from "@/content/faq";
 import { SOCIALS, Section } from "@/components/site/SiteChrome";
@@ -86,7 +88,7 @@ export default function Home() {
         </div>
         <div className="relative">
           <span aria-hidden className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal/20 blur-3xl" />
-          <PhoneChat lines={SCENES[0].lines} contact="Salon Camille" time="10:42" className="relative" />
+          <TryPhone />
         </div>
       </div>
 
@@ -98,12 +100,19 @@ export default function Home() {
         ))}
       </Marquee>
 
+      <div className="mx-auto max-w-6xl px-5 pt-16 md:pt-24"><Reveal><HeroFilm /></Reveal></div>
+
       <Section eyebrow="Une journée avec Veanio" title="Ce qui se passe pendant que vous travaillez.">
         <Scenes />
       </Section>
 
-      <Section tone="ink" eyebrow="En vidéo" title="Veanio en quelques minutes."
-        intro="La présentation complète, écran par écran, puis trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
+      <Section tone="surface" eyebrow="Faites le calcul" title={"Combien vous coûtent vos appels manqués\u00a0?"}
+        intro="Déplacez les curseurs avec vos propres chiffres.">
+        <MissedCallsSimulator />
+      </Section>
+
+      <Section tone="ink" eyebrow="Aller plus loin" title="La présentation complète, écran par écran."
+        intro="Et trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
         <Reveal><AdPlayer /></Reveal>
       </Section>
 
@@ -166,18 +175,9 @@ export default function Home() {
         </SpotlightGrid>
       </Section>
 
-      <Section tone="surface" eyebrow="Des parcours par métier" title="Les bonnes questions, posées avant le rendez-vous."
-        intro="Chaque métier part d'un modèle prêt à l'emploi, entièrement modifiable : questions, conditions, prestations proposées selon les réponses.">
-        <SpotlightGrid className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {SECTORS.map(({ Icon, label, href }, i) => (
-            <Reveal key={href} delay={i * 50}>
-              <Link href={href} data-spot className="flex h-full items-center gap-3 rounded-card border border-line bg-paper p-4">
-                <Icon aria-hidden className="h-5 w-5 shrink-0 text-ink" strokeWidth={1.5} />
-                <span className="font-medium text-ink">{label}</span>
-              </Link>
-            </Reveal>
-          ))}
-        </SpotlightGrid>
+      <Section tone="surface" eyebrow="Des parcours par métier" title={"Quel est votre métier\u00a0?"}
+        intro="Touchez le vôtre pour voir les questions posées à vos clients avant le rendez-vous. Tout est modifiable.">
+        <MetierExplorer />
         <div className="mt-10 flex flex-col gap-4 rounded-card border border-line bg-paper p-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="font-semibold text-ink">Vous êtes un particulier ?</p>
