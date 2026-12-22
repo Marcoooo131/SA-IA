@@ -1159,7 +1159,9 @@ export async function demoApi(method: string, pathWithQuery: string, body: unkno
     // Les rappels programmés dont l'heure est passée sont considérés comme « préparés » (aucun envoi en démo).
     for (const t of db.tenants) for (const n of t.notifications)
       if (n.status === "scheduled" && n.scheduled_for <= now()) Object.assign(n, { status: "logged", sent_at: n.scheduled_for, attempts: 1 });
-    const result = await handler(db, { method, path, query: new URLSearchParams(qs ?? ""), body, form, headers }, match.slice(1));
+    const pending = handler(db, { method, path, query: new URLSearchParams(qs ?? ""), body, form, headers }, match.slice(1));
+    // Enregistré sans pause quand c'est possible : sinon deux demandes simultanées s'écrasent l'une l'autre.
+    const result = pending instanceof Promise ? await pending : pending;
     save(db);
     return result;
   }
