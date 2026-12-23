@@ -3,6 +3,7 @@
 // ouvrent la version complète par-dessus, connectée, et se referment en glissant depuis le bord gauche.
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { Bell, CalendarDays, ChevronLeft, Gift, House, Inbox, LayoutGrid, Users, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -29,18 +30,24 @@ import { buzz, C, SETTLE, SNAP } from "./src/theme";
 type Tab = "accueil" | "agenda" | "demandes" | "fidelite" | "clients" | "menu";
 type Over = { kind: "scan" } | { kind: "web"; path: string; title: string } | null;
 
+// L'écran de lancement reste jusqu'à la première image de l'introduction.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: 120, fade: true });
+
 export default function App() {
   const [fonts, failed] = useFonts({ Fraunces: require("./assets/Fraunces-SemiBold.ttf") });
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#fff" }}>
-      <SafeAreaProvider><StatusBar style="dark" />{(fonts || failed) && <ToastProvider><Root /></ToastProvider>}</SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.blue }}>
+      <SafeAreaProvider>{(fonts || failed) && <ToastProvider><Root /></ToastProvider>}</SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
 function Root() {
   const insets = useSafeAreaInsets();
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(true), enter = useSharedValue(1);   // enter : l'application arrive derrière l'anneau de l'introduction
+  const arrive = useAnimatedStyle(() => ({ flex: 1, transform: [{ scale: 0.9 + enter.value * 0.1 }] }));
+  const done = useCallback(() => setIntro(false), []);
   const [me, setMe] = useState<Me | null | false>(null);
   const [offline, setOffline] = useState("");
   const [tab, setTabState] = useState<Tab>("accueil");
@@ -112,7 +119,8 @@ function Root() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.paper, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: C.paper }}><StatusBar style={intro ? "light" : "dark"} />
+      <Animated.View style={[{ paddingTop: insets.top }, arrive]}>
       {me === null ? (offline ? (
         <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}><View style={{ alignItems: "center" }}><LogoMark size={56} /></View><Text style={{ fontSize: 17, color: C.ink, textAlign: "center" }}>{offline}</Text><Button title="Réessayer" onPress={loadMe} /></Animated.View>
       ) : <View style={{ padding: 16, paddingTop: 70 }}><Loading rows={6} /></View>)
@@ -130,7 +138,8 @@ function Root() {
       {over && <Overlay key={over.kind === "web" ? over.path : "scan"} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? "Scanner une carte" : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>
         {over.kind === "scan" ? <Scanner onClose={() => close.current()} /> : <Web path={over.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />}</Overlay>}
       {news && <ActivitySheet items={feed.items} seen={feed.seen} open={open} onClose={() => { setNews(false); feed.markSeen(); }} />}
-      {intro && <Splash onDone={() => setIntro(false)} />}
+      </Animated.View>
+      {intro && <Splash enter={enter} onDone={done} />}
     </View>
   );
 }

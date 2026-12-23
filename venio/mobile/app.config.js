@@ -14,13 +14,13 @@ module.exports = {
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "light",
-    backgroundColor: "#ffffff",
-    splash: { image: "./assets/splash-icon.png", resizeMode: "contain", backgroundColor: "#ffffff" },
+    backgroundColor: "#17326b",
     android: {
       package: "fr.veanio.app",
       versionCode,
       adaptiveIcon: {
-        backgroundColor: "#ffffff",
+        backgroundColor: "#17326b",
+        backgroundImage: "./assets/android-icon-background.png",
         foregroundImage: "./assets/android-icon-foreground.png",
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
@@ -30,6 +30,7 @@ module.exports = {
     },
     ios: { bundleIdentifier: "fr.veanio.app", supportsTablet: false },
     plugins: [
+      ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 132, backgroundColor: "#17326b" }],
       ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#f28c28" }],
       ["expo-camera", { cameraPermission: "Veanio utilise l'appareil photo pour scanner les cartes de fidélité de vos clients.", microphonePermission: false, recordAudioAndroid: false }],
     ],

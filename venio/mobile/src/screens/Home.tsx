@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { CalendarPlus, Phone, PhoneMissed, ScanLine, Share2, Tag } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { Image, Linking, RefreshControl, ScrollView, Share, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { api, errorMessage, type Activity, type Booking, type Me, type Services } from "../api";
 import { ActivityRow } from "../components/Activity";
@@ -39,7 +39,8 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 24 }} showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <Rise><View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: C.night, boxShadow: SHADOW }}>
-        <LinearGradient colors={["rgba(38,88,178,0.62)", "rgba(7,13,30,0)", "rgba(176,86,18,0.30)"]} locations={[0, 0.55, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <LinearGradient colors={[C.blueLight, C.blue, "#14213d"]} locations={[0, 0.55, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -170, bottom: -190, width: 420, height: 420, opacity: 0.8 }} />
         <View style={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 12 }}>
           <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 40, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
           <Text style={{ marginTop: 6, fontSize: 16, lineHeight: 23, color: "rgba(255,255,255,0.76)" }}>{line}</Text>
