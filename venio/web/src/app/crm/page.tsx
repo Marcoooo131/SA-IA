@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BarChart } from "@/components/crm/BarChart";
 import { PageTitle } from "@/components/crm/CrmShell";
+import { TodayPanel, WeekButton } from "@/components/pilot/TodayPanel";
 import { InboundSetup } from "@/components/crm/InboundSetup";
 import { Alert, Badge, Card, CardHeader, Kpi, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -22,7 +23,8 @@ export default function CrmDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Tableau de bord" sub="Chiffre d'affaires, abonnements, résiliations et fidélité des clients Veanio (hors espaces de démonstration)." />
+      <PageTitle title="Tableau de bord" sub="Chiffre d'affaires, abonnements, résiliations et fidélité des clients Veanio (hors espaces de démonstration)." action={<WeekButton />} />
+      <TodayPanel />
 
       <section aria-label="Revenus" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card><Kpi label="MRR (revenu mensuel récurrent)" value={eur(k.mrr_cents)} delta={delta(cur?.mrr_cents, prev?.mrr_cents)} hint={`ARR : ${eur(k.arr_cents)}`} /></Card>
@@ -56,7 +58,7 @@ export default function CrmDashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader title="Comptes à surveiller" description="Santé calculée sur les connexions, les rendez-vous, les paiements et les résiliations programmées." />
           {d.at_risk.length === 0 ? <p className="text-sm text-ink-muted">Aucun compte à risque.</p> : (
             <ul className="divide-y divide-line">

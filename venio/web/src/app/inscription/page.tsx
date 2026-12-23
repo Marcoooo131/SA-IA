@@ -3,8 +3,9 @@ import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, Spra
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, Field, Input, Logo, cx } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, Input, Logo, Select, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { SOURCES } from "@/lib/pilot";
 
 const VERTICALS = [
   { code: "renovation", label: "Rénovation de l'habitat", Icon: Hammer, hint: "Salle de bain, cuisine, menuiseries, isolation…" },
@@ -24,6 +25,7 @@ export default function Signup() {
   const router = useRouter();
   const [vertical, setVertical] = useState("renovation");
   const [form, setForm] = useState({ company_name: "", full_name: "", email: "", password: "" });
+  const [source, setSource] = useState("");   // facultatif, prérempli par le lien (?src=tiktok)
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,6 +42,8 @@ export default function Signup() {
     const q = new URLSearchParams(window.location.search);
     const m = q.get("metier");
     if (m && VERTICALS.some((v) => v.code === m)) setVertical(m);
+    const src = q.get("src");
+    if (src && SOURCES.some(([k]) => k === src)) setSource(src);
     const c = q.get("code") ?? q.get("parrain");
     if (c) { setCode(c.toUpperCase()); checkCode(c); }
   }, []);
@@ -49,7 +53,7 @@ export default function Signup() {
     setError("");
     setLoading(true);
     try {
-      await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms, reseller_code: code.trim() || null } });
+      await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null } });
       router.push("/app?bienvenue=1");
     } catch (err) {
       setError(errorMessage(err));
@@ -88,6 +92,7 @@ export default function Signup() {
         {codeCheck && (codeCheck.valid
           ? <p className="-mt-3 text-sm text-signal-strong">{codeCheck.seller ? `Code reconnu : vous serez accompagné par ${codeCheck.seller}.` : `Code de parrainage de ${codeCheck.sponsor} : bienvenue !`}</p>
           : <p className="-mt-3 text-sm text-red-700">Code inconnu : vérifiez-le ou laissez le champ vide.</p>)}
+        <Field label="Comment avez-vous connu Veanio ?" optional><Select value={source} onChange={(e) => setSource(e.target.value)}><option value="">Je préfère ne pas répondre</option>{SOURCES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Checkbox required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)}
           label={<>J&apos;accepte les <Link className="underline underline-offset-2" href="/legal/cgv" target="_blank">conditions générales de vente</Link>, les <Link className="underline underline-offset-2" href="/legal/cgu" target="_blank">conditions d&apos;utilisation</Link> et le <Link className="underline underline-offset-2" href="/legal/sous-traitance" target="_blank">contrat de sous-traitance des données</Link>.</>} />
         {error && <Alert>{error}</Alert>}

@@ -32,6 +32,8 @@ class SignupIn(BaseModel):
     accept_terms: bool = False
     # Code du vendeur Veanio qui a accompagné l'inscription (facultatif) : le compte lui est rattaché.
     reseller_code: str | None = Field(default=None, max_length=24)
+    # « Comment avez-vous connu Veanio ? » (facultatif) : seule mesure de l'origine des inscriptions, sans traceur.
+    source: Literal["instagram", "tiktok", "facebook", "google", "bouche_a_oreille", "terrain", "autre"] | None = None
 
 
 class LoginIn(BaseModel):
@@ -142,6 +144,9 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
             await resellers.attribute(conn, tenant_id, seller["id"])
         if sponsor:
             await referrals.attach(conn, tenant_id, body.company_name.strip(), sponsor)
+        source = body.source or ("vendeur" if seller else "parrainage" if sponsor else None)
+        if source:
+            await execute(conn, "UPDATE tenant SET settings = settings || jsonb_build_object('signup_source', CAST(:s AS text)) WHERE id = :t", s=source, t=tenant_id)
     await _open_session(response, user["id"], tenant_id)
     s, name = get_settings(), body.full_name.strip()
     page_link = f"{s.public_base_url}/r/{slug}"

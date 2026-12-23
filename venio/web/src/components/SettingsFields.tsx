@@ -52,10 +52,10 @@ export function ImageField({ label, hint, value, onChange, maxW, maxH, square }:
 }
 
 /** Prix saisi en euros (virgule ou point, 2 décimales), enregistré en centimes. */
-export function PriceInput({ cents, onChange }: { cents: number | null; onChange: (c: number | null) => void }) {
+export function PriceInput({ cents, onChange, placeholder = "Non affiché" }: { cents: number | null; placeholder?: string; onChange: (c: number | null) => void }) {
   const [text, setText] = useState(cents === null || cents === undefined ? "" : String(cents / 100).replace(".", ","));
   return (
-    <Input inputMode="decimal" value={text} placeholder="Non affiché" onChange={(e) => {
+    <Input inputMode="decimal" value={text} placeholder={placeholder} onChange={(e) => {
       const v = e.target.value.trim();
       if (!/^\d{0,7}([.,]\d{0,2})?$/.test(v)) return;
       setText(v);
