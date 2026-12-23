@@ -10,12 +10,14 @@ import { dayOf, shortDay, spanLabel } from "@/lib/agenda";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { type Absence, type AbsenceType, type Member, type Overview, type RecapRow, TYPES, counterLabel, daysLabel, monthDays, periodLabel } from "@/lib/hr";
 import { DEMO } from "@/lib/routes";
+import { Access } from "@/components/org/Access";
+import { Activity } from "@/components/org/Activity";
 import { MemberView } from "./MemberView";
 import { Face, MonthNav } from "./parts";
 import { AbsenceDetail, AbsenceRow, AbsenceSheet, EntryRow, HoursSheet } from "./Sheets";
 import { StaffChoiceCard } from "./StaffChoiceCard";
 
-type Tab = "equipe" | "planning" | "heures" | "reglages";
+type Tab = "equipe" | "planning" | "heures" | "activite" | "acces" | "reglages";
 type Panel = { kind: "add" } | { kind: "absence"; who?: string; day?: string } | { kind: "hours" } | { kind: "detail"; a: Absence } | null;
 
 export function EmployeesView() {
@@ -32,7 +34,7 @@ export function EmployeesView() {
   const load = useCallback(() => api<Overview>(`/hr/overview?month=${month}`).then((x) => { setD(x); setError(null); setVersion((v) => v + 1); })
     .catch((e) => setError({ code: e instanceof ApiError ? e.code : "", text: errorMessage(e) })), [month]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("fiche")) setOpen(q.get("fiche")); const t = q.get("onglet"); if (t === "planning" || t === "heures" || t === "reglages") setTab(t); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("fiche")) setOpen(q.get("fiche")); const t = q.get("onglet"); if (t === "planning" || t === "heures" || t === "activite" || t === "acces" || t === "reglages") setTab(t); }, []);
   const show = (id: string | null) => { setOpen(id); window.history.replaceState(null, "", `${window.location.pathname}${id ? `?fiche=${id}` : ""}`); window.scrollTo({ top: 0 }); };
 
   if (error && !d) return error.code === "migration_needed"
@@ -72,7 +74,7 @@ export function EmployeesView() {
         </Card>
       )}
 
-      <Tabs<Tab> label="Employés" value={tab} onChange={setTab} items={[{ value: "equipe", label: "Équipe", count: active.length }, { value: "planning", label: "Planning" }, { value: "heures", label: "Heures du mois" }, { value: "reglages", label: "Réglages" }]} />
+      <Tabs<Tab> label="Employés" value={tab} onChange={setTab} items={[{ value: "equipe", label: "Équipe", count: active.length }, { value: "planning", label: "Planning" }, { value: "heures", label: "Heures du mois" }, ...(DEMO ? [] : [{ value: "activite" as const, label: "Activité" }, { value: "acces" as const, label: "Accès" }]), { value: "reglages", label: "Réglages" }]} />
 
       {tab === "equipe" && (
         <div className="space-y-5">
@@ -83,6 +85,8 @@ export function EmployeesView() {
       )}
       {tab === "planning" && <Planning d={d} people={active} month={month} today={today} onMonth={setMonth} onAdd={(who, day) => setPanel({ kind: "absence", who, day })} onOpen={(a) => setPanel({ kind: "detail", a })} />}
       {tab === "heures" && <Recap d={d} month={month} version={version} onMonth={setMonth} onChanged={load} />}
+      {tab === "activite" && <Activity />}
+      {tab === "acces" && <Access />}
       {tab === "reglages" && (
         <div className="space-y-5">
           <StaffChoiceCard value={d.settings.staff_choice} onChange={(v) => setD({ ...d, settings: { ...d.settings, staff_choice: v } })}>

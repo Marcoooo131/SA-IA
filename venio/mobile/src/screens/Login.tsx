@@ -2,7 +2,7 @@ import { ChevronRight, Eye, EyeOff, WalletCards } from "lucide-react-native";
 import { useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { api, errorMessage, SITE } from "../api";
+import { api, ApiError, errorMessage, SITE } from "../api";
 import { Button, ErrorText, LogoMark, Rise, s, Touch, useShake } from "../components/ui";
 import { buzz, C, SHADOW, TITLE } from "../theme";
 
@@ -11,6 +11,7 @@ export function Login({ onLogged, onCards }: { onLogged: () => void; onCards: ()
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState<string | null>(null);   // demandé si la double vérification est active
   const [error, setError] = useState("");
   const pass = useRef<ComponentRef<typeof TextInput>>(null);
   const { style, shake } = useShake();
@@ -19,10 +20,13 @@ export function Login({ onLogged, onCards }: { onLogged: () => void; onCards: ()
     if (!email || !password || busy) return;
     setBusy(true); setError("");
     try {
-      const r = await api<{ workspace: boolean }>("/auth/login", { method: "POST", body: { email: email.trim(), password } });
+      const r = await api<{ workspace: boolean }>("/auth/login", { method: "POST", body: { email: email.trim(), password, ...(code ? { code: code.trim() } : {}) } });
       if (r.workspace === false) throw new Error("Ce compte n'a pas d'espace professionnel.");
       buzz.done(); onLogged();
-    } catch (e) { setError(errorMessage(e)); shake(); } finally { setBusy(false); }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "second_factor_required") setCode((c) => c ?? "");
+      else { setError(errorMessage(e)); shake(); }
+    } finally { setBusy(false); }
   };
   const link = (label: string, path: string) => <Touch haptic="tap" onPress={() => Linking.openURL(`${SITE}${path}`)} style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ color: C.muted, textAlign: "center", fontSize: 15 }}>{label}</Text></Touch>;
 
@@ -34,6 +38,7 @@ export function Login({ onLogged, onCards }: { onLogged: () => void; onCards: ()
           <TextInput style={s.input} placeholder="Email" accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => pass.current?.focus()} value={email} onChangeText={setEmail} placeholderTextColor={C.subtle} />
           <View style={{ justifyContent: "center" }}><TextInput ref={pass} style={[s.input, { paddingRight: 52 }]} placeholder="Mot de passe" accessibilityLabel="Mot de passe" secureTextEntry={!show} autoCapitalize="none" autoComplete="password" returnKeyType="go" value={password} onChangeText={setPassword} onSubmitEditing={submit} placeholderTextColor={C.subtle} />
             <View style={{ position: "absolute", right: 4 }}><Touch accessibilityLabel={show ? "Masquer le mot de passe" : "Afficher le mot de passe"} onPress={() => setShow(!show)} style={s.round}>{show ? <EyeOff size={20} color={C.muted} /> : <Eye size={20} color={C.muted} />}</Touch></View></View>
+          {code !== null && <TextInput style={s.input} placeholder="Code de vérification" accessibilityLabel="Code de vérification" autoFocus autoCapitalize="none" autoComplete="one-time-code" returnKeyType="go" value={code} onChangeText={setCode} onSubmitEditing={submit} placeholderTextColor={C.subtle} />}
           {!!error && <ErrorText>{error}</ErrorText>}
           <Button title="Se connecter" onPress={submit} busy={busy} disabled={!email || !password} />
         </Animated.View></Rise>

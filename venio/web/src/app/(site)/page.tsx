@@ -1,16 +1,13 @@
 import { ArrowRight, Baby, CalendarCheck, Car, CreditCard, Dog, Gem, Gift, Hammer, KeyRound, Link2, School, Scissors, Search, Smartphone, Sparkles, SprayCan, Star, Truck, Users } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { AdPlayer } from "@/components/site/AdPlayer";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
 import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
 import { DayPreview } from "@/components/site/home/DayPreview";
 import { HeroVideo } from "@/components/site/home/HeroVideo";
 import { Clip } from "@/components/site/home/Stage";
-import { MetierExplorer } from "@/components/site/home/MetierExplorer";
 import { MissedCallsSimulator } from "@/components/site/home/MissedCallsSimulator";
 import { TryPhone } from "@/components/site/home/TryPhone";
-import { Scenes } from "@/components/site/home/Scenes";
 import { Reveal, RotatingWord } from "@/components/site/Motion";
 import { FAQ } from "@/content/faq";
 import { SOCIALS, Section } from "@/components/site/SiteChrome";
@@ -53,9 +50,6 @@ const LD = [
   { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
     operatingSystem: "Web", url: SITE, description: SITE_DESCRIPTION, inLanguage: "fr-FR",
     offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
-  { "@context": "https://schema.org", "@type": "VideoObject", name: "Veanio : un appel manqué ne doit plus devenir un client perdu", inLanguage: "fr-FR",
-    description: "En 45 secondes : l'appel manqué, le SMS automatique, la réservation en ligne et l'agenda qui se remplit.", uploadDate: "2026-12-22T15:00:00+01:00", duration: "PT45S",
-    thumbnailUrl: `${SITE}/video/veanio-pub.jpg`, contentUrl: `${SITE}/video/veanio-pub.mp4` },
 ];
 
 export default function Home() {
@@ -106,11 +100,7 @@ export default function Home() {
 
       <TryPhone />
 
-      <Section eyebrow="Une journée avec Veanio" title="Ce qui se passe pendant que vous travaillez.">
-        <Scenes />
-      </Section>
-
-      <Section tone="surface" eyebrow="De votre côté" title="Toute la journée tient sur un fil."
+      <Section eyebrow="Votre journée avec Veanio" title="Choisissez votre métier, regardez la journée se remplir."
         intro="C'est l'accueil de votre espace. Chaque anneau est un rendez-vous, le point orange avance avec l'heure, et ce qui se passe s'annonce tout seul.">
         <DayPreview />
       </Section>
@@ -135,41 +125,6 @@ export default function Home() {
         </div>
       </Section>
 
-      <Section tone="night" title={<>La présentation complète, <span className="text-signal">écran par écran.</span></>}
-        intro="Et trois films d'une minute pour un artisan, un salon de coiffure ou une prothésiste ongulaire.">
-        <Reveal><AdPlayer /></Reveal>
-      </Section>
-
-      <Section tone="surface" eyebrow="Pour être clair" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Veanio le fait seul.">
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-card border border-line bg-paper p-6">
-            <p className="font-semibold text-ink">Ce que Veanio fait à votre place</p>
-            <ul className="mt-4 space-y-3 text-ink-muted">
-              {[
-                "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
-                "Poser les questions du métier et récupérer photos et adresse",
-                "Proposer uniquement des créneaux libres dans votre agenda",
-                "Confirmer le rendez-vous et le rappeler la veille",
-                "Gérer les reports et les annulations sans vous déranger",
-              ].map((t) => <li key={t} className="flex gap-3"><CalendarCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-signal-strong" strokeWidth={1.75} />{t}</li>)}
-            </ul>
-          </div>
-          <div className="rounded-card border border-line p-6">
-            <p className="font-semibold text-ink">Ce qu&apos;il ne fait pas</p>
-            <ul className="mt-4 space-y-3 text-ink-muted">
-              {[
-                "Il ne répond pas au téléphone de vive voix : il recontacte par SMS",
-                "Il ne rédige ni vos devis ni vos factures",
-                "Il ne remplace pas votre relation avec le client : vous décidez de tout",
-              ].map((t) => <li key={t} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-subtle" />{t}</li>)}
-            </ul>
-            <p className="mt-6 text-sm text-ink-subtle">
-              À titre de repère, une secrétaire à mi-temps payée au SMIC coûte près de 1 000 € par mois à l&apos;employeur.
-            </p>
-          </div>
-        </div>
-      </Section>
-
       <Section eyebrow="Et aussi" title="Tout ce qu'il faut, rien de compliqué.">
         <div className="night mb-4 grid items-center overflow-hidden rounded-frame text-white md:grid-cols-[1fr_1.1fr]">
           <div className="p-6 pb-2 md:p-10">
@@ -191,9 +146,9 @@ export default function Home() {
         </SpotlightGrid>
       </Section>
 
-      <Section tone="surface" eyebrow="Des parcours par métier" title={"Quel est votre métier\u00a0?"}
-        intro="Touchez le vôtre pour voir les questions posées à vos clients avant le rendez-vous. Tout est modifiable.">
-        <MetierExplorer />
+      <Section tone="surface" eyebrow="Questions fréquentes" title="Vous vous demandez sûrement…">
+        <FaqTabs groups={FAQ.filter((g) => ["Fonctionnement", "Appels manqués et SMS", "Avec Planity", "Abonnement"].includes(g.group))} />
+        <Link href="/faq" className="link-grow mt-6 inline-block font-medium text-ink">Toutes les questions</Link>
         <div className="mt-10 flex flex-col gap-4 rounded-card border border-line bg-paper p-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="font-semibold text-ink">Vous êtes un particulier ?</p>
@@ -201,11 +156,6 @@ export default function Home() {
           </div>
           <Link href="/trouver" className={buttonClass("secondary", "lg")}><Search aria-hidden className="h-4 w-4" />Trouver un professionnel</Link>
         </div>
-      </Section>
-
-      <Section eyebrow="Questions fréquentes" title="Vous vous demandez sûrement…">
-        <FaqTabs groups={FAQ.filter((g) => ["Fonctionnement", "Appels manqués et SMS", "Avec Planity", "Abonnement"].includes(g.group))} />
-        <Link href="/faq" className="link-grow mt-6 inline-block font-medium text-ink">Toutes les questions</Link>
       </Section>
 
       <section className="overflow-hidden bg-black text-white">

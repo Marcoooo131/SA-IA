@@ -59,6 +59,10 @@ async def marks(conn, keys: list[str] | None = None) -> dict[str, dict]:
     return {r["key"]: r for r in rows}
 
 
+def fullname(c: dict) -> str:
+    return " ".join(x for x in (c["first_name"], c["last_name"]) if x)
+
+
 def _iso(v: Any) -> Any:
     return v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, UUID) else v
 
@@ -84,6 +88,7 @@ STATS = """WITH visit AS (
       count(v.starts_at) FILTER (WHERE v.status = 'no_show')::int AS no_shows,
       count(v.starts_at) FILTER (WHERE v.status = 'cancelled')::int AS cancelled,
       max(v.starts_at) FILTER (WHERE v.status IN ('confirmed', 'completed') AND v.starts_at < now()) AS last_visit,
+      min(v.starts_at) FILTER (WHERE v.status IN ('confirmed', 'completed') AND v.starts_at < now()) AS first_visit,
       min(v.starts_at) FILTER (WHERE v.status = 'confirmed' AND v.starts_at >= now()) AS next_visit,
       max(c.created_at) AS last_seen
     FROM contact c LEFT JOIN visit v ON v.contact_id = c.id WHERE c.deleted_at IS NULL AND c.client_id IS NOT NULL GROUP BY c.client_id
@@ -95,7 +100,7 @@ STATS = """WITH visit AS (
 ), wait_mail AS (SELECT DISTINCT email FROM waiting WHERE email IS NOT NULL
 ), fiche AS (
     SELECT k.id, k.first_name, k.last_name, k.email::text AS email, k.phone, k.favorite, k.tags, k.created_at, k.note <> '' AS has_note, s.visits, s.no_shows,
-      s.cancelled, s.last_visit, s.next_visit, s.last_seen,
+      s.cancelled, s.last_visit, s.first_visit, s.next_visit, s.last_seen,
       (phone_key(k.phone) IN (SELECT phone FROM wait_phone) OR lower(k.email::text) IN (SELECT email FROM wait_mail)) IS TRUE AS to_call
     FROM client k JOIN stat s ON s.id = k.id
 )"""
@@ -234,7 +239,7 @@ async def mark_distinct(body: PairIn, auth: Auth = Depends(member)) -> dict:
 TEMPLATES = {
     "client_confirmation": "Confirmation du rendez-vous", "client_reminder": "Rappel du rendez-vous", "client_reminder_sms": "Rappel du rendez-vous",
     "client_review_request": "Demande d'avis", "client_cancellation": "Annulation du rendez-vous", "client_rescheduled": "Rendez-vous déplacé",
-    "missed_call_sms": "Lien de réservation après un appel manqué", "loyalty_winback": "Relance fidélité", "loyalty_card": "Carte de fidélité",
+    "missed_call_sms": "Lien de réservation après un appel manqué", "loyalty_winback": "Relance fidélité", "loyalty_card": "Carte de fidélité", "reply": "Votre réponse", "campaign": "Campagne",
 }
 SEND_STATE = {"sent": "envoyé", "logged": "enregistré, non envoyé", "failed": "échec de l'envoi", "scheduled": "prévu", "sending": "en cours", "skipped": "non envoyé"}
 KIND = {"sav": "SAV", "question": "Question", "autre": "Demande"}
@@ -260,19 +265,19 @@ async def _timeline(conn, ids: list[UUID], phones: list[str], emails: list[str],
     for b in bookings:
         add("booking", b["starts_at"], labels.get(b["status"], "Rendez-vous"), b["service"], f"/app/dossiers/{b['case_file_id']}" if b["case_file_id"] else None,
             "bad" if b["status"] in ("cancelled", "no_show") else "good" if b["status"] == "completed" else "neutral")
-    for r in await _safe(conn, "SELECT created_at, decision, booked_at, handled_at FROM missed_call_recovery WHERE from_number = ANY(:p)"
+    for r in await _safe(conn, "SELECT id, created_at, decision, booked_at, handled_at FROM missed_call_recovery WHERE from_number = ANY(:p)"
                                " ORDER BY created_at DESC LIMIT 50", p=phones):
         text = "a réservé ensuite" if r["booked_at"] else "traité" if r["handled_at"] else "SMS envoyé" if r["decision"] == "sent" else "à rappeler"
-        add("call", r["created_at"], "Appel manqué", text, "/app/appels", "good" if r["booked_at"] else "neutral" if r["handled_at"] or r["decision"] == "sent" else "warn")
+        add("call", r["created_at"], "Appel manqué", text, f"/app/messages?id=a-{r['id']}", "good" if r["booked_at"] else "neutral" if r["handled_at"] or r["decision"] == "sent" else "warn")
     for r in await _safe(conn, "SELECT channel, template_key, status, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
                                " WHERE status <> 'cancelled' AND (contact_id = ANY(:ids) OR (channel = 'sms' AND to_address = ANY(:p)))"
                                " ORDER BY at DESC LIMIT 60", ids=ids, p=phones):
         add("sms" if r["channel"] == "sms" else "email", r["at"], TEMPLATES.get(r["template_key"], "Message"),
             f"{'SMS' if r['channel'] == 'sms' else 'E-mail'} {SEND_STATE.get(r['status'], r['status'])}"
             + (f" ({r['last_error']})" if r["status"] == "skipped" and r["last_error"] else ""), None, "bad" if r["status"] == "failed" else "neutral")
-    for r in await _safe(conn, "SELECT created_at, kind, message, status FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)"
+    for r in await _safe(conn, "SELECT id, created_at, kind, message, status FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)"
                                " ORDER BY created_at DESC LIMIT 30", p=phones, e=emails):
-        add("message", r["created_at"], KIND.get(r["kind"], "Message"), r["message"][:240], "/app/messages", "warn" if r["status"] == "new" else "neutral")
+        add("message", r["created_at"], KIND.get(r["kind"], "Message"), r["message"][:240], f"/app/messages?id=m-{r['id']}", "warn" if r["status"] == "new" else "neutral")
     for r in await _safe(conn, "SELECT e.created_at, e.kind, e.amount_cents, e.stamps FROM loyalty_entry e JOIN loyalty_card l ON l.id = e.card_id"
                                " WHERE l.contact_id = ANY(:ids) ORDER BY e.created_at DESC LIMIT 50", ids=ids):
         gain = f"{abs(r['amount_cents']) / 100:.2f} €".replace(".", ",") if r["amount_cents"] else f"{abs(r['stamps'])} tampon{'s' if abs(r['stamps']) > 1 else ''}"
@@ -323,7 +328,8 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
         "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" for b in bookings),
         "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
-        "spent_cents": sum(b["price_cents"] or 0 for b in done), "has_note": bool(head["note"]),
+        "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
+        "has_note": bool(head["note"]),
         "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped),
         "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs,
     }
@@ -518,6 +524,9 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         done, keys = await erase_contacts(conn, [c["id"] for c in contacts], phones)
         await execute(conn, "DELETE FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)", p=phones, e=emails)
         await execute(conn, "DELETE FROM notification WHERE to_address = ANY(:a) OR lower(to_address) = ANY(:a)", a=[*phones, *emails])
+        from . import lots
+        if await lots.ready(conn):   # le refus de publicité est gardé : l'effacer reviendrait à pouvoir réécrire à la personne
+            await execute(conn, "DELETE FROM marketing_choice WHERE granted AND address = ANY(:a)", a=[*phones, *emails])
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})

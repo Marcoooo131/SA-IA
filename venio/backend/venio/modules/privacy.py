@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from .. import storage
-from . import clients, staffing, support
+from . import clients, lots, staffing, support
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
@@ -35,6 +35,9 @@ ACTION_LABELS = {
     "client.merge": "Fiches clients fusionnées",
     "client.unmerge": "Fusion de fiches annulée",
     "client.split": "Fiche client séparée",
+    "campaign.send": "Campagne envoyée",
+    "assistant.action": "Action confirmée depuis l'assistant",
+    "team.role": "Droits d'une personne modifiés",
     "employee.erase": "Données RH d'une personne effacées",
     "employee.export": "Export du récapitulatif des employés",
     "google.connect": "Connexion de la fiche Google",
@@ -116,6 +119,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra = ["employee_profile", "absence", "work_entry"] if await staffing.ready(conn) else []
         extra += ["promotion", "support_ticket", "support_message"] if await support.ready(conn) else []
         extra += ["client"] if await clients.ready(conn) else []
+        extra += ["exchange", "message_template", "marketing_choice", "campaign", "campaign_recipient"] if await lots.ready(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)
@@ -143,6 +147,8 @@ async def purge(conn) -> int:
     """Durées de conservation : appelé chaque jour par le worker."""
     keys = [r["purge_retention"] for r in await fetch_all(conn, "SELECT purge_retention()")]
     await fetch_all(conn, "SELECT purge_contact_requests()")
+    if await lots.ready(conn):
+        await fetch_all(conn, "SELECT purge_2030()")   # questions à l'assistant : 30 jours
     if await staffing.ready(conn):
         await fetch_all(conn, "SELECT purge_hr()")   # absences et heures : 5 ans
     if keys:

@@ -53,14 +53,14 @@ async def activity(auth: Auth = Depends(current_auth)) -> dict:
         for r in await _rows(conn, BOOKING + mine, **({"u": auth.user_id} if employee else {})):
             items.append(_item(r, r["action"], TITLES[r["action"]], f"{r['who'] or 'Un client'}, {r['what']}", f"/app/agenda?rdv={r['booking_id']}"))
         if not employee:
-            for r in await _rows(conn, "SELECT 'call-' || id AS id, created_at AS at, from_number AS who, decision, booked_at, handled_at"
+            for r in await _rows(conn, "SELECT 'call-' || id AS id, created_at AS at, id AS ref, from_number AS who, decision, booked_at, handled_at"
                                        " FROM missed_call_recovery WHERE created_at > now() - interval '30 days'"):
                 text = "a réservé ensuite" if r["booked_at"] else "SMS envoyé" if r["decision"] == "sent" else "sans SMS"
-                items.append(_item(r, "call", "Appel manqué", f"{r['who'] or 'Numéro masqué'}, {text}", "/app/appels",
+                items.append(_item(r, "call", "Appel manqué", f"{r['who'] or 'Numéro masqué'}, {text}", f"/app/messages?id=a-{r['ref']}" if r["who"] else "/app/appels",
                                    todo=not r["booked_at"] and not r["handled_at"] and r["decision"] == "not_sent"))
-            for r in await _rows(conn, "SELECT 'message-' || id AS id, created_at AS at, name AS who, message, status FROM contact_request"
+            for r in await _rows(conn, "SELECT 'message-' || id AS id, created_at AS at, id AS ref, name AS who, message, status FROM contact_request"
                                        " WHERE created_at > now() - interval '30 days'"):
-                items.append(_item(r, "message", f"Message de {r['who']}", r["message"][:140], "/app/messages", todo=r["status"] == "new"))
+                items.append(_item(r, "message", f"Message de {r['who']}", r["message"][:140], f"/app/messages?id=m-{r['ref']}", todo=r["status"] == "new"))
             for r in await _rows(conn, "SELECT 'review-' || id AS id, submitted_at AS at, author_name AS who, rating, comment, reply FROM review"
                                        " WHERE status = 'published' AND submitted_at > now() - interval '30 days'"):
                 items.append(_item(r, "review", f"Avis {r['rating']} sur 5", f"{r['who'] or 'Un client'}{' : ' + r['comment'][:120] if r['comment'] else ''}",

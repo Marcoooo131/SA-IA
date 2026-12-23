@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     inbound_secret: str = ""
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
+    # Campagnes vers les clients des entreprises : réservées à l'équipe Veanio tant que les règles n'ont pas été relues.
+    campaigns_open: bool = False
+    # Assistant : sans clé, seules les questions toutes prêtes répondent (aucun appel extérieur, aucun coût).
+    ai_api_key: str = ""
+    ai_model: str = "claude-haiku-5-5"
+    ai_monthly_questions: int = 300   # plafond par entreprise et par mois
     # Bouton « Publier sur ma fiche Google » : client OAuth du projet Google Cloud autorisé par Google pour les API
     # Business Profile. Sans ces valeurs, seul le bouton guidé est proposé. Tant que google_business_open vaut False,
     # le bouton automatique n'apparaît que pour l'équipe Veanio (essais, vidéo demandée par Google).

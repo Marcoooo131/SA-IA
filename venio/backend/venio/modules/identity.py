@@ -39,6 +39,7 @@ class SignupIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=200)
+    code: str | None = Field(default=None, max_length=20)   # double vérification, si elle est active
 
 
 class SwitchIn(BaseModel):
@@ -185,6 +186,12 @@ async def login(body: LoginIn, response: Response) -> dict:
     ok = verify_password(user["password_hash"] if user else hash_password("x" * 12), body.password)
     if not user or not ok:
         raise api_error(401, "invalid_credentials", "Email ou mot de passe incorrect.")
+    from . import second_factor
+    if await second_factor.enabled(user["id"]):
+        if not body.code:
+            raise api_error(401, "second_factor_required", "Entrez le code à 6 chiffres de votre application de vérification.")
+        if not await second_factor.verify(user["id"], body.code):
+            raise api_error(401, "second_factor_invalid", "Code incorrect ou déjà utilisé.")
     async with tx(user_id=user["id"]) as conn:
         first = await fetch_one(
             conn, "SELECT tenant_id FROM membership WHERE user_id = :u ORDER BY created_at LIMIT 1", u=user["id"]

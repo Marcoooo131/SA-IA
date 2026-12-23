@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, alerts, audience, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
+from .modules import activity, alerts, assistant, audience, calendars, campaigns, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -117,7 +117,10 @@ def create_app() -> FastAPI:
     app.include_router(support.crm_router)
     app.include_router(alerts.router)
     app.include_router(audience.public_router)
-    for module in (audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
+    app.include_router(campaigns.public_router)
+    app.include_router(calendars.public_router)
+    app.include_router(organisation.team_router)
+    for module in (second_factor, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
         app.include_router(module.router)
     return app
 

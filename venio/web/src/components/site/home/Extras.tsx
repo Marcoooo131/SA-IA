@@ -9,7 +9,7 @@ export function Marquee({ children, className }: { children: ReactNode; classNam
     <div className={cx("marquee group relative overflow-hidden", className)}>
       <div className="marquee-track flex w-max gap-3 group-hover:[animation-play-state:paused]">
         {children}
-        <div aria-hidden className="contents">{children}</div>
+        <div aria-hidden inert className="contents">{children}</div>
       </div>
     </div>
   );

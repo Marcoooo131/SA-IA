@@ -1,6 +1,6 @@
 "use client";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { useEffect, type HTMLAttributes, type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes } from "react";
 import { Count, useGlide } from "@/components/motion";
 import { cx } from "./cx";
 
@@ -15,7 +15,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
         <h2 className="font-semibold text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -39,7 +39,7 @@ export function Kpi({ label, value, delta, hint }: { label: string; value: React
 
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div tabIndex={0} className={cx("overflow-x-auto rounded-card bg-surface shadow-card", className)}>
+    <div tabIndex={0} className={cx("relative overflow-x-auto rounded-card bg-surface shadow-card", className)}>
       <table className="tabular w-full text-left text-sm">{children}</table>
     </div>
   );
@@ -54,6 +54,7 @@ export function Td({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) 
 export function Tabs<T extends string>({ value, onChange, items, label }:
   { value: T; onChange: (v: T) => void; items: { value: T; label: string; count?: number }[]; label: string }) {
   const { box, rect } = useGlide<HTMLDivElement>(value);
+  useEffect(() => { const p = box.current, on = p?.querySelector<HTMLElement>("[data-on]"); if (p && on) p.scrollTo({ left: on.offsetLeft - p.clientWidth / 2 + on.offsetWidth / 2 }); }, [value, box]);
   return (
     <div ref={box} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
       <span aria-hidden className="glide absolute bottom-0 left-0 h-0.5 rounded-full bg-ink" style={rect ? { transform: `translateX(${rect.x + 12}px)`, width: rect.w - 24 } : { opacity: 0 }} />

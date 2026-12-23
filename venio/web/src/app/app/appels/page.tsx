@@ -1,5 +1,5 @@
 "use client";
-import { Check, CheckCheck, Circle, Phone, PhoneMissed, RefreshCw, Settings, ShieldOff } from "lucide-react";
+import { Check, CheckCheck, Circle, MessageSquare, Phone, PhoneMissed, RefreshCw, Settings, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
@@ -17,6 +17,7 @@ export default function MissedCallsPage() {
   const [calls, setCalls] = useState<McCall[] | null>(null);
   const [stats, setStats] = useState<McStats | null>(null);
   const [lines, setLines] = useState<McLine[]>([]);
+  const [sending, setSending] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [simOpen, setSimOpen] = useState(false);
   const [detail, setDetail] = useState<McCall | null>(null);
@@ -31,7 +32,7 @@ export default function MissedCallsPage() {
   }, []);
 
   useEffect(() => {
-    if (!DEMO) load();
+    if (!DEMO) { load(); api<{ paid_sending_enabled: boolean }>("/missed-calls/settings").then((s) => setSending(s.paid_sending_enabled)).catch(() => {}); }
     return () => { if (poll.current) clearInterval(poll.current); };
   }, [load]);
 
@@ -63,15 +64,13 @@ export default function MissedCallsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={load} icon={<RefreshCw aria-hidden className="h-4 w-4" />}>Actualiser</Button>
+          <Link href="/app/messages" className={buttonClass("secondary")}><MessageSquare aria-hidden className="h-4 w-4" />Répondre</Link>
           <Link href="/app/parametres?onglet=appels" className={buttonClass("secondary")}><Settings aria-hidden className="h-4 w-4" />Réglages</Link>
           <Button onClick={() => setSimOpen(true)} disabled={!hasTestLine} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>Simuler un appel manqué</Button>
         </div>
       </div>
 
-      <Alert kind="info" title="Mode test">
-        Aucun SMS n&apos;est envoyé pour l&apos;instant : les appels de la ligne de test sont simulés, et les envois payants sont
-        désactivés tant que vous ne les avez pas autorisés. Le traitement est réel : règles, décisions, liens suivis et statistiques.
-      </Alert>
+      {sending === false && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
       {error && <Alert>{error}</Alert>}
       {calls !== null && !hasTestLine && (
         <Alert kind="warning">Aucune ligne n&apos;est configurée. <Link href="/app/parametres?onglet=appels">Ajoutez une ligne de test</Link> pour essayer le module.</Alert>
@@ -109,7 +108,7 @@ export default function MissedCallsPage() {
               {calls.map((c) => {
                 const s = smsState(c);
                 return (
-                  <tr key={c.call_id} className={c.handled_at ? "opacity-60" : undefined}>
+                  <tr key={c.call_id} className={c.handled_at ? "text-ink-muted" : undefined}>
                     <Td><span className="whitespace-nowrap first-letter:uppercase">{fmtDateTime(c.started_at, tz)}</span>{c.is_test && <span className="block text-xs text-ink-subtle">Ligne de test</span>}</Td>
                     <Td className="whitespace-nowrap font-medium">{c.number_masked}</Td>
                     <Td><Badge tone={c.outcome === "answered" || c.outcome === "transferred" ? "good" : c.outcome === "pending" ? "info" : "warning"}>{OUTCOME_LABELS[c.outcome]}</Badge></Td>

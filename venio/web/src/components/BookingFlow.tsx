@@ -9,14 +9,14 @@ import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { OldPrice, PromoTag } from "@/components/Price";
 import { type Promo, promoText } from "@/lib/promotions";
-import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
+import { MEETING_LABELS, byCategory, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
 import { DrawnCheck } from "@/components/motion";
 import { buzz } from "@/lib/motion";
 
 type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
-type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
+type Service = Priced & { category?: string | null; key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
@@ -417,8 +417,10 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
           </div>
         )}
         {step.type === "service" && (
+          <div className="space-y-6">{byCategory(step.options.map((o) => ({ ...o, category: services.find((x) => x.key === o.value)?.category }))).map((g) => <section key={g.title ?? ""} aria-label={g.title ?? undefined}>
+          {g.title && <h3 className="mb-2 text-sm font-semibold text-ink-muted">{g.title}</h3>}
           <ul className="stagger space-y-2">
-            {step.options.map((o) => {
+            {g.items.map((o) => {
               const [duration, price] = (o.description ?? "").split(" · "), s = services.find((x) => x.key === o.value);
               return (
                 <li key={o.value}>
@@ -435,7 +437,7 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
               );
             })}
             {step.options.length === 0 && <li className="text-ink-muted">Aucune prestation n&apos;est réservable en ligne pour le moment.</li>}
-          </ul>
+          </ul></section>)}</div>
         )}
         {step.type === "multi_choice" && (
           <>

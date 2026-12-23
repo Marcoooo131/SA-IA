@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AccountSettings } from "@/components/AccountSettings";
 import { useMe } from "@/components/AppShell";
+import { SecondFactor } from "@/components/org/SecondFactor";
 import { PushToggle } from "@/components/PushToggle";
 import { Alert, Button, Card, CardHeader, Field, Input, Switch, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { setCalm } from "@/lib/motion";
 
-const ROLE = { owner: "Propriétaire", admin: "Administrateur", member: "Collaborateur", employee: "Salarié" };
+const ROLE = { owner: "Propriétaire", admin: "Responsable", member: "Accueil", employee: "Salarié" };
 
 export function ProfileView() {
   const me = useMe(), toast = useToast();
@@ -49,6 +50,7 @@ export function ProfileView() {
         </Card>
       </div>
       <PushToggle />
+      <SecondFactor />
       <AccountSettings />
     </div>
   );

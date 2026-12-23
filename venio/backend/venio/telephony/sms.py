@@ -26,6 +26,15 @@ def encoding(text: str) -> str:
     return "GSM-7" if all(c in GSM7_BASIC or c in GSM7_EXTENDED for c in text) else "UCS-2"
 
 
+SIMPLE = str.maketrans({"ç": "c", "ê": "e", "ë": "e", "â": "a", "î": "i", "ï": "i", "ô": "o", "û": "u", "Ê": "E", "È": "E", "À": "A", "Â": "A", "Î": "I", "Ô": "O", "Û": "U", "Ù": "U",
+                        "œ": "oe", "Œ": "OE", "’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "-", "—": "-", "…": "...", "\u00a0": " ", "\u202f": " "})
+
+
+def economical(text: str) -> str:
+    """Remplace les quelques caractères qui doublent le prix d'un SMS par leur équivalent simple. Emoji et autres alphabets restent tels quels."""
+    return text.replace("« ", '"').replace(" »", '"').replace("«\u00a0", '"').replace("\u00a0»", '"').translate(SIMPLE)
+
+
 def segments(text: str) -> dict:
     """Longueur, encodage, nombre de segments facturés et caractères coûteux."""
     enc = encoding(text)
