@@ -1,68 +1,78 @@
-import { ChevronLeft, ChevronRight, LayoutGrid, Plus } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+// Agenda du téléphone : la semaine en haut, la journée dessous. On glisse la journée du doigt pour changer de jour.
+import { LayoutGrid, Plus } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, { FadeInLeft, FadeInRight, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { api, errorMessage, type Booking, type Me } from "../api";
 import { BookingItem } from "../components/BookingItem";
-import { Card, Divider, Empty, ErrorText, LinkText, Loading } from "../components/ui";
-import { C, addDays, isoDay } from "../theme";
+import { BookingSheet } from "../components/BookingSheet";
+import { Button, Card, Divider, Empty, ErrorText, LinkText, Loading } from "../components/ui";
+import { addDays, buzz, C, isoDay, SETTLE, SNAP } from "../theme";
 
-// Jour consulté, retrouvé en revenant de la fiche d'un rendez-vous.
-let last: { day: string; start: string; at: number } | null = null;
+const monday = (iso: string) => addDays(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
 
-export function Agenda({ me, open }: { me: Me; open: (path: string) => void }) {
+export function Agenda({ me, open, focus }: { me: Me; open: (path: string, title?: string) => void; focus: number }) {
   const today = isoDay(new Date());
-  const [day, setDay] = useState(() => (last && Date.now() - last.at < 600000 ? last.day : today));
-  const [start, setStart] = useState(() => (last && Date.now() - last.at < 600000 ? last.start : today));
-  useEffect(() => { last = { day, start, at: Date.now() }; }, [day, start]);
-  const [rows, setRows] = useState<Booking[] | null>(null);
+  const [day, setDay] = useState(today);
+  const [way, setWay] = useState(1);
+  const [cache, setCache] = useState<Record<string, Booking[]>>({});
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [pick, setPick] = useState<Booking | null>(null);
+  const current = useRef(day); current.current = day;
+  const start = monday(day), days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
-  useEffect(() => {
-    setRows(null); setError("");
-    api<Booking[]>(`/bookings?from=${day}&to=${day}`).then(setRows).catch((e) => setError(errorMessage(e)));
-  }, [day]);
+  // Toute la semaine d'un coup : changer de jour est immédiat.
+  const load = useCallback(async (from: string) => {
+    try {
+      const rows = await api<Booking[]>(`/bookings?from=${from}&to=${addDays(from, 6)}`), by: Record<string, Booking[]> = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(from, i), [] as Booking[]]));
+      for (const b of rows) { const d = new Date(b.starts_at).toLocaleDateString("en-CA", { timeZone: me.tenant.timezone }); (by[d] ??= []).push(b); }
+      setCache((c) => ({ ...c, ...by })); setError("");
+    } catch (e) { setError(errorMessage(e)); }
+  }, [me.tenant.timezone]);
+  useEffect(() => { load(start); }, [load, start, focus]);
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const go = useCallback((iso: string) => { if (iso === current.current) return; buzz.tap(); setWay(iso > current.current ? 1 : -1); setDay(iso); }, []);
+  const step = useCallback((n: number) => go(addDays(current.current, n)), [go]);
+  const x = useSharedValue(0);
+  const pan = usePanGesture({
+    activeOffsetX: [-18, 18], failOffsetY: [-14, 14],
+    onUpdate: (e) => { x.value = e.translationX * 0.45; },
+    onDeactivate: (e) => { const n = Math.abs(e.translationX) > 70 || Math.abs(e.velocityX) > 600 ? (e.translationX < 0 ? 1 : -1) : 0; x.value = withSpring(0, SETTLE); if (n) scheduleOnRN(step, n); },
+  });
+  const drag = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  // Pastille du jour choisi.
+  const [W, setW] = useState(0), i = days.indexOf(day), at = useSharedValue(i);
+  useEffect(() => { at.value = withSpring(i, SNAP); }, [i, at]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: (at.value * W) / 7 }] }));
+
+  const rows = cache[day], employee = me.role === "employee";
   const long = new Date(`${day}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-
-  const employee = me.role === "employee";
-  const action = (title: string, Icon: typeof Plus, path: string, main: boolean) => (
-    <Pressable onPress={() => open(path)} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: 12,
-      borderWidth: 1, borderColor: main ? C.ink : C.line, backgroundColor: main ? C.ink : pressed ? C.sunken : C.surface, opacity: pressed && main ? 0.85 : 1 })}>
-      <Icon size={18} color={main ? "#fff" : C.ink} /><Text style={{ fontWeight: "600", color: main ? "#fff" : C.ink }}>{title}</Text>
-    </Pressable>
-  );
-
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Pressable onPress={() => setStart(addDays(start, -7))} hitSlop={10} style={{ padding: 6 }}><ChevronLeft size={22} color={C.muted} /></Pressable>
-        <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
-          {days.map((iso) => {
-            const d = new Date(`${iso}T12:00:00`);
-            const on = iso === day;
-            return (
-              <Pressable key={iso} onPress={() => setDay(iso)} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 10, backgroundColor: on ? C.ink : "transparent" }}>
-                <Text style={{ fontSize: 11, color: on ? "#fff" : C.muted }}>{d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</Text>
-                <Text style={{ fontSize: 17, fontWeight: "700", color: on ? "#fff" : iso === today ? C.signal : C.ink }}>{d.getDate()}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Pressable onPress={() => setStart(addDays(start, 7))} hitSlop={10} style={{ padding: 6 }}><ChevronRight size={22} color={C.muted} /></Pressable>
-      </View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: C.ink }}>{long.charAt(0).toUpperCase() + long.slice(1)}</Text>
-        {day !== today && <LinkText title="Aujourd'hui" onPress={() => { setDay(today); setStart(today); }} />}
-      </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {!employee && action("Rendez-vous", Plus, `/app/agenda?nouveau=1&jour=${day}`, true)}
-        {action("Vue agenda", LayoutGrid, `/app/agenda?jour=${day}`, false)}
-      </View>
-      {!!error && <ErrorText>{error}</ErrorText>}
-      {!rows ? <Loading /> : rows.length === 0 ? <Empty>Aucun rendez-vous ce jour-là.</Empty> : (
-        <Card>{rows.map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} onPress={b.case_file_id ? () => open(`/app/agenda?rdv=${b.id}`) : undefined} /></View>)}</Card>
-      )}
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}><View style={{ flexDirection: "row" }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 3, width: W / 7 - 6, borderRadius: 16, backgroundColor: C.ink }, pill]} />}
+        {days.map((iso) => { const on = iso === day, d = new Date(`${iso}T12:00:00`), n = (cache[iso] ?? []).filter((b) => b.status !== "cancelled").length; return (
+          <Pressable key={iso} onPress={() => go(iso)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}, ${n} rendez-vous`} style={{ flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 7 }}>
+            <Text style={{ fontSize: 12, color: on ? "rgba(255,255,255,0.8)" : C.muted }}>{d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</Text>
+            <Text style={{ fontSize: 19, fontWeight: "700", color: on ? "#fff" : iso === today ? C.signalStrong : C.ink }}>{d.getDate()}</Text>
+            <View style={{ flexDirection: "row", gap: 2, height: 5, marginTop: 3 }}>{Array.from({ length: Math.min(4, n) }, (_, k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.signal }} />)}</View></Pressable>); })}
+      </View></View>
+      <GestureDetector gesture={pan}><Animated.View style={[{ flex: 1 }, drag]}>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 28, flexGrow: 1 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(start); setRefreshing(false); }} />}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{long.charAt(0).toUpperCase() + long.slice(1)}</Text>{day !== today && <LinkText title="Aujourd'hui" onPress={() => go(today)} />}</View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {!employee && <View style={{ flex: 1 }}><Button title="Rendez-vous" Icon={Plus} onPress={() => open(`/app/agenda?nouveau=1&jour=${day}`, "Nouveau rendez-vous")} /></View>}
+            <View style={{ flex: 1 }}><Button title="Vue agenda" Icon={LayoutGrid} variant="secondary" onPress={() => open(`/app/agenda?jour=${day}`, "Agenda")} /></View></View>
+          {!!error && <ErrorText>{error}</ErrorText>}
+          <Animated.View key={day} entering={(way > 0 ? FadeInRight : FadeInLeft).springify().stiffness(SETTLE.stiffness).damping(SETTLE.damping)}>
+            {!rows ? !error && <Loading rows={3} /> : rows.length === 0 ? <Empty>Aucun rendez-vous ce jour-là.</Empty> : <Card>{rows.map((b, k) => <View key={b.id}>{k > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} onPress={() => setPick(b)} /></View>)}</Card>}
+          </Animated.View>
+        </ScrollView>
+      </Animated.View></GestureDetector>
+      {pick && <BookingSheet b={pick} me={me} open={open} onClose={() => setPick(null)} onChanged={() => load(start)} />}
+    </View>
   );
 }

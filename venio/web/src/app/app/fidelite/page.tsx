@@ -5,8 +5,9 @@ import { CardFlat, LoyaltyCard3D } from "@/components/loyalty/LoyaltyCard";
 import { palette, type Business, type Finish, type Pattern, type ProgramFace } from "@/components/loyalty/model";
 import { QrScanner } from "@/components/loyalty/QrScanner";
 import { useQuality } from "@/components/loyalty/quality";
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, ConfirmDialog, Field, Input, Modal, Select, Spinner, Switch, Tabs, Textarea, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, ConfirmDialog, Field, Input, Modal, Select, Switch, Tabs, Textarea, cx, useToast } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { PageSkeleton } from "@/components/motion";
 
 type Program = ProgramFace & { enabled: boolean; winback_enabled: boolean; winback_days: number; join_url?: string; slug?: string; business?: Business;
   stats?: { cards: number; balance: number; sms: number }; wallet?: { google: boolean; apple: boolean } };
@@ -31,7 +32,7 @@ export default function LoyaltyPage() {
   }, [toast]);
   const openCard = (id: string) => api<CardD>(`/loyalty/cards/${id}`).then(setCard).catch((e) => toast(errorMessage(e), "error"));
 
-  if (!program) return <Spinner />;
+  if (!program) return <PageSkeleton />;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -103,8 +104,8 @@ function Cards({ onOpen, onCreated }: { onOpen: (id: string) => void; onCreated:
         </Card>
       ) : <Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ first_name: "", last_name: "", phone: "", email: "", sms_consent: false })}>Nouvelle carte</Button>}
       <Input aria-label="Rechercher une carte" placeholder="Nom, téléphone, email ou numéro de carte" value={q} onChange={(e) => setQ(e.target.value)} />
-      {!cards ? <Spinner /> : cards.length === 0 ? <p className="text-sm text-ink-muted">Aucune carte pour l&apos;instant.</p> : (
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      {!cards ? <PageSkeleton rows={3} /> : cards.length === 0 ? <p className="text-sm text-ink-muted">Aucune carte pour l&apos;instant.</p> : (
+        <ul className="divide-y divide-line rounded-card bg-surface shadow-card">
           {cards.map((c) => (
             <li key={c.id}><button type="button" onClick={() => onOpen(c.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-sunken">
               <span><span className="block font-medium text-ink">{c.first_name} {c.last_name ?? ""}</span>

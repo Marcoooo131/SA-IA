@@ -1,4 +1,5 @@
 "use client";
+import { PageTransition, ThreadLoader } from "@/components/motion";
 import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Target, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -54,7 +55,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
       <Link href="/app" className="mt-6 inline-block font-medium text-signal-strong underline underline-offset-2">Retour à mon espace</Link>
     </main>
   );
-  if (!me) return <div className="flex min-h-dvh items-center justify-center text-ink-muted"><Spinner label="Chargement du back-office…" /></div>;
+  if (!me) return <ThreadLoader className="min-h-dvh" label="Ouverture du back-office…" />;
 
   const logout = async () => {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* on redirige quand même */ }
@@ -111,7 +112,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 px-4 py-6 md:px-10 md:py-8">
             <div className="mx-auto max-w-6xl">
               {DEMO && <div className="mb-5"><Alert kind="info">Démonstration : comptes et chiffres fictifs, générés dans ce navigateur. Les actions ne sont pas enregistrées.</Alert></div>}
-              {children}
+              <PageTransition>{children}</PageTransition>
             </div>
           </main>
         </div>

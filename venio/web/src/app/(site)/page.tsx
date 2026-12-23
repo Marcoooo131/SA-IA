@@ -4,6 +4,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AdPlayer } from "@/components/site/AdPlayer";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
 import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
+import { DayPreview } from "@/components/site/home/DayPreview";
 import { HeroVideo } from "@/components/site/home/HeroVideo";
 import { Clip } from "@/components/site/home/Stage";
 import { MetierExplorer } from "@/components/site/home/MetierExplorer";
@@ -68,8 +69,8 @@ export default function Home() {
       </Link>
 
       <div data-tilt-zone className="night overflow-hidden text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-14 pt-12 md:py-20 lg:grid-cols-[1.25fr_1fr]">
-          <div>
+        <div className="dive mx-auto grid max-w-6xl items-center gap-12 px-5 pb-14 pt-12 md:py-20 lg:grid-cols-[1.25fr_1fr]">
+          <div className="stagger">
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm text-white/80">
               <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
               <RotatingWord words={["artisans", "coiffeurs", "prothésistes ongulaires", "garages", "déménageurs", "indépendants"]} className="font-semibold text-white" />
@@ -83,7 +84,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-              <Link href="/demo" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Voir la démo</Link>
+              <Link href="/demo" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Voir la démo</Link>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
               {["Sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
@@ -109,6 +110,11 @@ export default function Home() {
         <Scenes />
       </Section>
 
+      <Section tone="surface" eyebrow="De votre côté" title="Toute la journée tient sur un fil."
+        intro="C'est l'accueil de votre espace. Chaque anneau est un rendez-vous, le point orange avance avec l'heure, et ce qui se passe s'annonce tout seul.">
+        <DayPreview />
+      </Section>
+
       <Section tone="night" title={<>Combien de clients <span className="text-[#ff4d68]">vous passent sous le nez&nbsp;?</span></>}
         intro="Déplacez les curseurs avec vos propres chiffres : les dominos tombent.">
         <MissedCallsSimulator />
@@ -125,7 +131,7 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <div className="overflow-hidden rounded-frame bg-[#140d08]"><Clip name="agenda" ratio="900 / 1030" label="Un agenda en relief se remplit de rendez-vous, un par un" /></div>
+          <div className="overflow-hidden rounded-frame bg-[#140d08] drift"><Clip name="agenda" ratio="900 / 1030" label="Un agenda en relief se remplit de rendez-vous, un par un" /></div>
         </div>
       </Section>
 
@@ -210,8 +216,8 @@ export default function Home() {
             <p className="mt-5 max-w-xl text-lg text-white/80">La démonstration rejoue un appel manqué, le SMS, la réservation et son arrivée dans l&apos;espace entreprise. Données fictives, rien n&apos;est envoyé.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-              <Link href="/demo" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Lancer la démonstration</Link>
-              <Link href="/contact" className="inline-flex h-12 items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
+              <Link href="/demo" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Lancer la démonstration</Link>
+              <Link href="/contact" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
             </div>
           </div>
         </div>

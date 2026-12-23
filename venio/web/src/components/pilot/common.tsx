@@ -34,7 +34,7 @@ export function GoalBars({ goals }: { goals: Goal[] }) {
     <li key={g.key}>
       <div className="flex items-baseline justify-between gap-3 text-sm"><span>{g.label}</span><span className="tabular"><strong>{amount(g.value, g.unit)}</strong> <span className="text-ink-muted">sur {amount(g.target, g.unit)}</span></span></div>
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-sunken" role="meter" aria-label={g.label} aria-valuenow={g.value} aria-valuemin={0} aria-valuemax={g.target}>
-        <div className={cx("h-full rounded-full", g.ratio >= 1 ? "bg-success" : "bg-[#3a6fb5]")} style={{ width: `${Math.min(100, g.ratio * 100)}%` }} /></div>
+        <div className={cx("grow-x h-full rounded-full", g.ratio >= 1 ? "bg-success" : "bg-[#3a6fb5]")} style={{ width: `${Math.min(100, g.ratio * 100)}%` }} /></div>
       {(g.ratio >= 1 || g.late) && <p className={cx("mt-1 text-xs font-medium", g.ratio >= 1 ? "text-success" : "text-warning")}>{g.ratio >= 1 ? "Atteint" : "En retard sur le rythme du mois"}</p>}
     </li>))}</ul>;
 }

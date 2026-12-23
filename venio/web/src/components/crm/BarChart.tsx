@@ -88,7 +88,7 @@ export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLo
                   {series.map((s, k) => {
                     const v = value(r, s.key);
                     const h = Math.max(v > 0 ? 2 : 0, (v / nice) * plotH);
-                    return <path key={s.key} d={roundedTop(x0 + k * (barW + gap), padT + plotH - h, barW, h)} fill={SERIES[k]} />;
+                    return <path key={s.key} d={roundedTop(x0 + k * (barW + gap), padT + plotH - h, barW, h)} fill={SERIES[k]} className="grow-y" style={{ animationDelay: `${i * 30}ms` }} />;
                   })}
                   {i % every === 0 && (
                     <text x={padL + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize={11} fill="var(--color-ink-subtle)">{label(r)}</text>

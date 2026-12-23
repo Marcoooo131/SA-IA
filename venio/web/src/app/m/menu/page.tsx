@@ -19,7 +19,7 @@ export default function MobileMenu() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-card border border-line bg-surface px-4 py-3">
+      <div className="rounded-card bg-surface shadow-card px-4 py-3">
         <p className="truncate text-sm font-semibold text-ink">{me.tenant.name}</p>
         <p className="truncate text-xs text-ink-muted">{me.user.email}</p>
       </div>
@@ -57,7 +57,7 @@ export default function MobileMenu() {
       )}
 
       <button type="button" onClick={logout}
-        className="flex w-full items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 py-3 text-sm font-medium text-danger active:bg-sunken">
+        className="flex w-full items-center justify-center gap-2 rounded-card bg-surface shadow-card px-4 py-3 text-sm font-medium text-danger active:bg-sunken">
         <LogOut aria-hidden className="h-4 w-4" />Se déconnecter
       </button>
     </div>

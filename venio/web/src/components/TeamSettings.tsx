@@ -2,8 +2,9 @@
 // Paramètres › Équipe : collaborateurs, couleur dans l'agenda, prestations de chacun et accès salarié.
 import { Mail, Plus, UserMinus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Spinner, Switch, useToast, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Switch, useToast, type BadgeTone } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { PageSkeleton } from "@/components/motion";
 
 type Member = { id: string; name: string; job_title: string | null; color: string; is_active: boolean; email: string | null;
   access: "responsable" | "actif" | "invité" | null; upcoming: number; service_ids: string[] };
@@ -38,7 +39,7 @@ export function TeamSettings() {
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  if (!team) return error ? <Alert>{error}</Alert> : <Spinner />;
+  if (!team) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
 
   return (
     <div className="space-y-5">

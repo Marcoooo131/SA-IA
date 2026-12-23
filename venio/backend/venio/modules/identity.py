@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from ..billing.service import access_state
 from ..config import get_settings
@@ -56,6 +56,18 @@ class ResetIn(BaseModel):
 
 class TokenIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
+
+
+class NameIn(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+
+    @field_validator("full_name")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if len(v) < 2:
+            raise ValueError("Indiquez votre nom.")
+        return v
 
 
 class PasswordChangeIn(BaseModel):
@@ -249,6 +261,13 @@ async def email_resend(background: BackgroundTasks, auth: Auth = Depends(current
         token = await _new_account_token(conn, auth.user_id, "email_verify", VERIFY_TTL)
     background.add_task(account_mail.send, user["email"], *account_mail.verify_message(user["full_name"], _verify_link(token)))
     return {"ok": True, "already_verified": False}
+
+
+@router.put("/me", dependencies=[Depends(limit("me_update", 30, 600))])
+async def update_me(body: NameIn, auth: Auth = Depends(current_auth)) -> dict:
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await execute(conn, "UPDATE app_user SET full_name = :n WHERE id = :u", n=body.full_name, u=auth.user_id)
+    return {"full_name": body.full_name}
 
 
 @router.post("/password/change", dependencies=[Depends(limit("pwd_change", 10, 600))])

@@ -1,15 +1,17 @@
 "use client";
-import { Check, Copy } from "lucide-react";
+import { ArrowRight, CalendarPlus, Link2, Palmtree, Phone, Tag } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useMe } from "@/components/AppShell";
-import { Alert, Button, Card, Kpi, Spinner } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
-import { pct } from "@/lib/format";
-import { caseFilePath, publicPagePath, withBase } from "@/lib/routes";
-
+import { useCallback, useContext, useEffect, useState } from "react";
+import { ShellContext, useMe } from "@/components/AppShell";
 import { BookingRow, type Row } from "@/components/BookingRow";
+import { DayThread } from "@/components/dashboard/DayThread";
+import { Count, PageSkeleton } from "@/components/motion";
 import { OnboardingCard } from "@/components/OnboardingCard";
+import { ActivityRow } from "@/components/shell/ActivityList";
+import { Alert, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { fmtTime, pct } from "@/lib/format";
+import { bookingPath, caseFilePath, publicPagePath, withBase } from "@/lib/routes";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -17,98 +19,157 @@ type Dashboard = {
   counts: Record<string, number>;
   rates_30d: { conversion: number | null; abandon: number | null; no_show: number | null; sample_size: number; reliable: boolean };
 };
+type Status = { services: { key: string; label: string; state: "on" | "off" | "warn"; text: string; href: string }[]; week: { day: string; count: number }[] };
+
+const person = (b: Row) => [b.first_name, b.last_name].filter(Boolean).join(" ") || "Client";
+/** « 25 min », « 1 h 10 » */
+const span = (min: number) => (min < 60 ? `${min}\u00a0min` : `${Math.floor(min / 60)}\u00a0h${min % 60 ? `\u00a0${String(min % 60).padStart(2, "0")}` : ""}`);
 
 export default function DashboardPage() {
-  const me = useMe();
+  const me = useMe(), toast = useToast(), { activity, seen, openActivity } = useContext(ShellContext);
   const [d, setD] = useState<Dashboard | null>(null);
+  const [st, setSt] = useState<Status | null>(null);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { api<Dashboard>("/dashboard").then(setD).catch((e) => setError(errorMessage(e))); }, []);
+  const [now, setNow] = useState(() => Date.now());
+  const load = useCallback(() => {
+    api<Dashboard>("/dashboard").then((r) => { setD(r); setError(""); }).catch((e) => setError(errorMessage(e)));
+    api<Status>("/activity/status").then(setSt).catch(() => {});
+  }, []);
+  useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, [load]);
+  // Une nouveauté dans le fil d'activité rafraîchit les chiffres sans recharger la page.
+  const latest = activity?.[0]?.id;
+  useEffect(() => { if (latest) load(); }, [latest, load]);
 
   const welcome = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("bienvenue");
-  const tz = me.tenant.timezone;
+  const tz = me.tenant.timezone, planity = !!me.tenant.complement?.enabled;
+  const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
+  const share = async () => {
+    try {
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) await navigator.share({ title: me.tenant.name, text: "Réservez votre rendez-vous en ligne :", url: me.public_url });
+      else { await navigator.clipboard.writeText(me.public_url); toast("Lien de réservation copié"); }
+    } catch { /* partage annulé */ }
+  };
+  const live = (d?.today ?? []).filter((b) => b.status !== "cancelled");
+  const next = live.find((b) => b.status === "confirmed" && Date.parse(b.starts_at) > now), wait = next ? Math.max(1, Math.round((Date.parse(next.starts_at) - now) / 60_000)) : 0;
+  const left = live.filter((b) => Date.parse(b.starts_at) > now).length;
+  const line = !d ? "" : live.length === 0 ? "Rien de prévu aujourd'hui. Partagez votre lien pour remplir la journée."
+    : next ? `${left === live.length ? `${live.length} rendez-vous aujourd'hui` : `Encore ${left} rendez-vous`}, le prochain dans ${span(wait)}.` : `Journée terminée : ${live.length} rendez-vous.`;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Bonjour {me.user.full_name.split(" ")[0]}</h1>
-        <div className="flex items-center gap-2">
-          <code className="hidden rounded bg-surface px-2 py-1 text-xs text-ink-muted sm:block">{me.public_url}</code>
-          <Button variant="secondary" onClick={async () => { await navigator.clipboard.writeText(me.public_url); setCopied(true); }}>
-            {copied ? <><Check aria-hidden className="h-4 w-4" />Lien copié</> : <><Copy aria-hidden className="h-4 w-4" />Copier mon lien de réservation</>}
-          </Button>
-        </div>
-      </div>
-
       {welcome && (
-        <Alert kind="success">
-          Votre page est en ligne. Prochaines étapes : <Link className="underline" href="/app/parametres">vérifiez vos horaires et vos coordonnées</Link>,
-          faites une réservation test sur <a className="underline" href={withBase(publicPagePath(me.tenant.slug))} target="_blank">votre page</a>, puis partagez le lien
-          (site web, fiche Google, signature d&apos;email).
+        <Alert kind="success" title="Votre page est en ligne">
+          <Link href="/app/parametres?onglet=horaires">Vérifiez vos horaires</Link>, faites une réservation test sur <a href={withBase(publicPagePath(me.tenant.slug))} target="_blank" rel="noreferrer">votre page</a>, puis partagez le lien : site web, fiche Google, signature d&apos;e-mail.
         </Alert>
       )}
-      <OnboardingCard />
       {error && <Alert>{error}</Alert>}
-      {!d ? <Spinner /> : (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Nouvelles demandes" value={d.counts.new_requests} href="/app/dossiers?status=new" />
-            <Stat label="Demandes en attente" value={d.counts.pending} href="/app/dossiers" />
-            <Stat label="Rendez-vous (30 j)" value={d.counts.bookings} />
-            <Stat label="Annulations (30 j)" value={d.counts.cancelled} />
-          </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-semibold">Aujourd&apos;hui</h2><span className="flex gap-4 text-sm"><Link className="underline" href="/app/agenda?nouveau=1">Ajouter un rendez-vous</Link><Link className="underline" href="/app/agenda">Agenda</Link></span></div>
-              {d.today.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous aujourd&apos;hui.</p> : (
-                <ul className="divide-y divide-line">{d.today.map((b) => <BookingRow key={b.id} b={b} tz={tz} timeOnly />)}</ul>
-              )}
-            </Card>
-            <Card>
-              <h2 className="mb-3 font-semibold">Nouvelles demandes</h2>
-              {d.new_cases.length === 0 ? <p className="text-sm text-ink-muted">Rien de nouveau. Partagez votre lien pour recevoir des demandes.</p> : (
-                <ul className="divide-y divide-line">
-                  {d.new_cases.map((c) => (
-                    <li key={c.id} className="py-2.5">
-                      <Link href={caseFilePath(c.id)} className="block hover:underline">
-                        <span className="font-medium">{c.first_name} {c.last_name}</span> <span className="text-sm text-ink-muted">· {c.service_name}</span>
-                        <span className="line-clamp-1 text-sm text-ink-muted">{c.summary}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-
-          <Card>
-            <h2 className="mb-3 font-semibold">Prochains rendez-vous</h2>
-            {d.upcoming.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous à venir.</p> : (
-              <ul className="divide-y divide-line">{d.upcoming.map((b) => <BookingRow key={b.id} b={b} tz={tz} />)}</ul>
-            )}
-          </Card>
-
-          <Card>
-            <h2 className="font-semibold">Conversion sur 30 jours</h2>
-            <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-              <div><p className="tabular text-2xl font-semibold">{pct(d.rates_30d.conversion)}</p><p className="text-xs text-ink-muted">démarrages → rendez-vous</p></div>
-              <div><p className="tabular text-2xl font-semibold">{pct(d.rates_30d.abandon)}</p><p className="text-xs text-ink-muted">abandons</p></div>
-              <div><p className="tabular text-2xl font-semibold">{pct(d.rates_30d.no_show)}</p><p className="text-xs text-ink-muted">absences</p></div>
+      <section className="night-panel relative overflow-hidden rounded-frame shadow-float" aria-label="Aujourd'hui">
+        <div className="px-5 pb-3 pt-6 md:px-8 md:pt-8">
+          <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[2.6rem]">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0]}</h1>
+          <p className="mt-2 min-h-6 text-white/75 md:text-lg" aria-live="polite">{line}</p>
+        </div>
+        <div className="px-1 md:px-4">{d ? <DayThread tz={tz} now={now} stops={live.map((b) => ({ id: b.id, at: b.starts_at, name: b.first_name ?? "Client", what: b.service_name, done: b.status === "completed", missed: b.status === "no_show", href: b.source ? "/app/agenda" : bookingPath(b.id) }))} /> : <div className="h-[132px]" />}</div>
+        <div className="mt-2 flex flex-col gap-3 border-t border-white/10 bg-white/[0.04] px-5 py-4 md:flex-row md:items-center md:px-8">
+          {next ? (
+            <div className="flex min-w-0 flex-1 items-center gap-4">
+              <p className="tabular text-2xl font-semibold">{fmtTime(next.starts_at, tz)}</p>
+              <p className="min-w-0 flex-1 leading-tight"><Link href={next.source ? "/app/agenda" : bookingPath(next.id)} className="block truncate font-medium hover:underline">{person(next)}</Link><span className="block truncate text-sm text-white/65">{next.service_name}</span></p>
+              {next.phone && <a href={`tel:${next.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(next)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>
-            <p className="mt-3 text-xs text-ink-muted">
-              {d.rates_30d.reliable ? `Calculé sur ${d.rates_30d.sample_size} parcours démarrés.` :
-                `Seulement ${d.rates_30d.sample_size} parcours démarrés : ces taux sont indicatifs, pas encore significatifs.`}
-              {" "}<Link href="/app/parcours" className="underline">Détail par question</Link>
-            </p>
-          </Card>
+          ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}
+          <div className="flex gap-2">
+            <Link href="/app/agenda?nouveau=1" className="press sheen inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-signal px-4 text-sm font-semibold text-ink md:flex-none"><CalendarPlus aria-hidden className="h-4 w-4" />Rendez-vous</Link>
+            <button type="button" onClick={share} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
+          </div>
+        </div>
+      </section>
+
+      {st && (
+        <ul className="stagger -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" aria-label="État des services">
+          {st.services.map((s) => (
+            <li key={s.key} className="shrink-0"><Link href={s.href} className="press flex min-h-11 items-center gap-2.5 rounded-full bg-surface px-4 text-sm shadow-card">
+              <span aria-hidden className={cx("h-2 w-2 rounded-full", s.state === "on" ? "bg-success" : s.state === "warn" ? "bg-danger" : "bg-line-strong")} /><span className="font-medium">{s.label}</span><span className={s.state === "warn" ? "text-danger" : "text-ink-muted"}>{s.text}</span></Link></li>))}
+          <li className="shrink-0"><Link href="/app/parametres?onglet=absences" className="press flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-ink-muted hover:text-ink"><Palmtree aria-hidden className="h-4 w-4" />Bloquer une période</Link></li>
+          <li className="shrink-0"><Link href="/app/promotions" className="press flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-ink-muted hover:text-ink"><Tag aria-hidden className="h-4 w-4" />Promotion</Link></li>
+        </ul>
+      )}
+
+      <OnboardingCard />
+
+      {!d ? !error && <PageSkeleton cards={4} rows={3} /> : (
+        <>
+          <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {!planity && <Stat label="Nouvelles demandes" value={d.counts.new_requests} href="/app/dossiers?status=new" hot={d.counts.new_requests > 0} />}
+            {!planity && <Stat label="Demandes en attente" value={d.counts.pending} href="/app/dossiers" />}
+            <Stat label="Rendez-vous, 30 jours" value={d.counts.bookings} href="/app/agenda" />
+            <Stat label="Annulations, 30 jours" value={d.counts.cancelled} />
+          </div>
+
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-6">
+              {st && <WeekBars week={st.week} tz={tz} now={now} />}
+              <Card>
+                <CardHeader title="Prochains rendez-vous" action={<More href="/app/agenda">Agenda</More>} />
+                {d.upcoming.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous après aujourd&apos;hui.</p> : <ul className="-my-1 divide-y divide-line">{d.upcoming.slice(0, 6).map((b) => <BookingRow key={b.id} b={b} tz={tz} />)}</ul>}
+              </Card>
+              {!planity && d.new_cases.length > 0 && (
+                <Card>
+                  <CardHeader title="Nouvelles demandes" action={<More href="/app/dossiers?status=new">Toutes</More>} />
+                  <ul className="-my-2 divide-y divide-line">{d.new_cases.slice(0, 5).map((c) => (
+                    <li key={c.id}><Link href={caseFilePath(c.id)} className="press-soft group -mx-2 flex items-center gap-3 rounded-control px-2 py-3 hover:bg-sunken/60"><span className="min-w-0 flex-1"><span className="block truncate font-medium">{c.first_name} {c.last_name}</span><span className="block truncate text-sm text-ink-muted">{c.service_name}{c.summary && c.summary !== c.service_name && `, ${c.summary}`}</span></span><ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-1" /></Link></li>))}</ul>
+                </Card>
+              )}
+            </div>
+            <div className="min-w-0 space-y-6">
+              <Card>
+                <CardHeader title="Activité" action={activity && activity.length > 0 && <button type="button" onClick={openActivity} className="press -my-2 inline-flex min-h-10 items-center text-sm text-ink-muted underline underline-offset-2 hover:text-ink">Tout voir</button>} />
+                {!activity ? <Skeleton className="h-40" /> : activity.length === 0 ? <p className="text-sm text-ink-muted">Les réservations, appels manqués, messages et avis s&apos;afficheront ici dès le premier.</p>
+                  : <ul className="stagger -my-2">{activity.slice(0, 5).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} />)}</ul>}
+              </Card>
+              {!planity && <Funnel r={d.rates_30d} />}
+            </div>
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, href }: { label: string; value: number; href?: string }) {
-  const body = <Kpi label={label} value={value} />;
-  return href ? <Link href={href} className="block rounded-card"><Card className="h-full transition-colors hover:border-ink/40">{body}</Card></Link> : <Card className="h-full">{body}</Card>;
+const More = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="press -my-2 inline-flex min-h-10 items-center text-sm text-ink-muted underline underline-offset-2 hover:text-ink">{children}</Link>;
+
+function Stat({ label, value, href, hot }: { label: string; value: number; href?: string; hot?: boolean }) {
+  const body = <><p className="tabular flex items-center gap-2 text-3xl font-semibold tracking-tight"><Count value={value} />{hot && <span aria-hidden className="pulse-ring h-2 w-2 rounded-full bg-signal" />}</p><p className="mt-1 text-sm text-ink-muted">{label}</p></>;
+  const cls = "block h-full rounded-card bg-surface p-5 shadow-card";
+  return href ? <Link href={href} className={cx(cls, "lift")}>{body}</Link> : <div className={cls}>{body}</div>;
+}
+
+/** Les sept prochains jours, une barre par jour ; toucher un jour ouvre l'agenda dessus. */
+function WeekBars({ week, tz, now }: { week: Status["week"]; tz: string; now: number }) {
+  const days = Array.from({ length: 7 }, (_, i) => { const t = now + i * 86_400_000, day = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(t); return { day, count: week.find((w) => w.day === day)?.count ?? 0, name: i === 0 ? "auj." : new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: tz }).format(t) }; });
+  const max = Math.max(4, ...days.map((x) => x.count));
+  return (
+    <Card>
+      <CardHeader title="Les sept prochains jours" action={<span className="tabular text-sm text-ink-muted">{days.reduce((s, x) => s + x.count, 0)} rendez-vous</span>} />
+      <div className="grid grid-cols-7 gap-1.5 md:gap-3">{days.map((x, i) => (
+        <Link key={x.day} href={`/app/agenda?jour=${x.day}`} aria-label={`${x.name} ${Number(x.day.slice(8))} : ${x.count} rendez-vous`} className="press group flex flex-col items-center gap-1.5 rounded-control py-1">
+          <span className={cx("tabular text-sm font-semibold", x.count ? "text-ink" : "text-ink-subtle")}>{x.count}</span>
+          <span className="flex h-20 w-full max-w-10 items-end overflow-hidden rounded-lg bg-sunken"><span className={cx("grow-y block w-full rounded-lg transition-colors", i === 0 ? "bg-signal" : "bg-ink group-hover:bg-[#2b3f6d]")} style={{ height: `${(x.count / max) * 100}%`, animationDelay: `${i * 50}ms` }} /></span>
+          <span className="text-xs text-ink-muted">{x.name}</span>
+        </Link>))}</div>
+    </Card>
+  );
+}
+
+function Funnel({ r }: { r: Dashboard["rates_30d"] }) {
+  const rows = [["Vont jusqu'au rendez-vous", r.conversion], ["S'arrêtent en route", r.abandon], ["Ne viennent pas", r.no_show]] as const;
+  return (
+    <Card>
+      <CardHeader title="Votre formulaire, 30 jours" action={<More href="/app/parcours">Détail</More>} />
+      <ul className="space-y-4">{rows.map(([l, v], i) => (
+        <li key={l}><div className="flex items-baseline justify-between gap-3 text-sm"><span className="text-ink-muted">{l}</span><span className="tabular font-semibold">{pct(v)}</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken"><span className={cx("grow-x block h-full rounded-full", i === 0 ? "bg-success" : "bg-line-strong")} style={{ width: `${(v ?? 0) * 100}%` }} /></div></li>))}</ul>
+      <p className="mt-4 text-xs text-ink-muted">{r.reliable ? `Calculé sur ${r.sample_size} parcours démarrés.` : `Seulement ${r.sample_size} parcours démarrés : ces taux sont indicatifs.`}</p>
+    </Card>
+  );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/components/ui";
 import { useTilt } from "./tilt";
+import { calm } from "@/lib/motion";
 
 /** Extrait 3D de la vidéo : joué une fois quand il devient visible, puis figé sur sa dernière image.
  *  `replay` : à chaque changement de valeur, l'extrait est rejoué. */
@@ -10,7 +11,7 @@ export function Clip({ name, ratio, label, replay, className }: { name: string; 
   const ref = useRef<HTMLVideoElement>(null);
   const first = useRef(true);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => calm();
   useEffect(() => {
     const v = ref.current;
     if (!v || reduced()) return;

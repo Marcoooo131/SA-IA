@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Alert, Button, Field, Input, Logo } from "@/components/ui";
+import { Alert, Button, Field, Input } from "@/components/ui";
+import { AuthShell } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 
 export default function ForgotPassword() {
@@ -19,9 +20,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
-      <Link href="/"><Logo className="text-lg" /></Link>
-      <h1 className="mt-10 font-display text-4xl font-semibold">Mot de passe oublié</h1>
+    <AuthShell title="Mot de passe oublié" progress={sent ? 1 : email ? 0.6 : 0.3}>
       {sent ? (
         <div className="mt-6 space-y-4">
           <Alert kind="success" title="Vérifiez votre boîte mail">
@@ -38,6 +37,6 @@ export default function ForgotPassword() {
           <p className="text-center text-sm text-ink-muted"><Link className="font-medium text-signal-strong underline underline-offset-2" href="/connexion">Retour à la connexion</Link></p>
         </form>
       )}
-    </main>
+    </AuthShell>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui";
 import { Clip } from "./Stage";
+import { calm } from "@/lib/motion";
 
 const euros = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n);
 
@@ -22,7 +23,7 @@ function useGlide(target: number) {
   const [v, setV] = useState(target);
   const cur = useRef(target);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { cur.current = target; setV(target); return; }
+    if (calm()) { cur.current = target; setV(target); return; }
     let raf = 0;
     const tick = () => {
       const d = target - cur.current;

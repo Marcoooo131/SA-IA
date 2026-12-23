@@ -1,29 +1,27 @@
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { type Booking } from "../api";
 import { C, fmtDate, fmtTime } from "../theme";
-import { ContactButtons, s } from "./ui";
+import { ContactButtons, Touch, s } from "./ui";
 
-const STATUS: Record<string, string> = { cancelled: "Annulé", completed: "Terminé", no_show: "Absent", pending: "En attente" };
+export const STATUS: Record<string, string> = { cancelled: "Annulé", completed: "Terminé", no_show: "Absent", pending: "En attente" };
+export const nameOf = (b: Booking) => [b.first_name, b.last_name].filter(Boolean).join(" ") || "Client";
 
-/** Un rendez-vous ; toucher la ligne ouvre sa fiche (client, notes, terminé, déplacer). */
+/** Un rendez-vous ; toucher la ligne ouvre sa fiche rapide. */
 export function BookingItem({ b, tz, withDate, onPress }: { b: Booking; tz: string; withDate?: boolean; onPress?: () => void }) {
-  const name = [b.first_name, b.last_name].filter(Boolean).join(" ") || "Client";
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sunken }]}>
-      <View style={{ width: 58 }}>
-        {withDate && <Text style={{ fontSize: 11, color: C.muted, fontWeight: "600" }}>{fmtDate(b.starts_at, tz)}</Text>}
-        <Text style={{ fontSize: 16, fontWeight: "700", color: C.ink }}>{fmtTime(b.starts_at, tz)}</Text>
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[s.title, b.status === "cancelled" && { textDecorationLine: "line-through", color: C.subtle }]} numberOfLines={1}>{name}</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
-          {!!b.resource_color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: b.resource_color }} />}
-          <Text style={[s.sub, { marginTop: 0, flex: 1 }]} numberOfLines={1}>
-            {b.service_name}{b.resource_name ? ` · ${b.resource_name}` : ""}{STATUS[b.status] ? ` · ${STATUS[b.status]}` : ""}
-          </Text>
+    <View style={[s.row, { minHeight: 68 }]}>
+      <View style={{ flex: 1 }}><Touch onPress={onPress} disabled={!onPress} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 60 }}>
+          {withDate && <Text style={{ fontSize: 12, color: C.muted, fontWeight: "600" }}>{fmtDate(b.starts_at, tz)}</Text>}
+          <Text style={{ fontSize: 17, fontWeight: "700", color: C.ink, fontVariant: ["tabular-nums"] }}>{fmtTime(b.starts_at, tz)}</Text>
         </View>
-      </View>
+        <View style={{ width: 3, height: 34, borderRadius: 2, backgroundColor: b.status === "confirmed" ? b.resource_color ?? C.signal : C.line }} />
+        <View style={{ flex: 1 }}>
+          <Text style={[s.title, b.status === "cancelled" && { textDecorationLine: "line-through", color: C.subtle }]} numberOfLines={1}>{nameOf(b)}</Text>
+          <Text style={s.sub} numberOfLines={1}>{b.service_name}{b.resource_name ? `, ${b.resource_name}` : ""}{STATUS[b.status] ? `, ${STATUS[b.status].toLowerCase()}` : ""}</Text>
+        </View>
+      </Touch></View>
       <ContactButtons phone={b.phone} />
-    </Pressable>
+    </View>
   );
 }

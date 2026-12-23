@@ -2,13 +2,14 @@
 import { FlowIcon, ICONS, iconKey } from "@/lib/icons";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { pct } from "@/lib/format";
 import type { FlowDefinition } from "@/lib/flow";
 import { withBase } from "@/lib/routes";
 import { StaffChoiceCard } from "@/components/hr/StaffChoiceCard";
 import type { StaffChoice } from "@/lib/hr";
+import { PageSkeleton } from "@/components/motion";
 
 type FlowInfo = {
   name: string;
@@ -74,7 +75,7 @@ export default function FlowPage() {
     }
   }
 
-  if (!info || !def) return msg ? <Alert>{msg.text}</Alert> : <Spinner />;
+  if (!info || !def) return msg ? <Alert>{msg.text}</Alert> : <PageSkeleton />;
   const stats = Object.fromEntries((funnel?.steps ?? []).map((s) => [s.step, s]));
 
   return (
@@ -123,11 +124,11 @@ export default function FlowPage() {
                 {step.options.map((o, j) => (
                   <div key={o.value} className="flex items-center gap-2">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control border border-line text-ink-muted"><FlowIcon name={o.icon} className="h-5 w-5" /></span>
-                    <Select disabled={!canEdit} className="w-40 shrink-0" value={iconKey(o.icon) ?? ""} onChange={(e) => edit((d) => { d.steps[i].options[j].icon = e.target.value || undefined; })} aria-label={`Icône du choix « ${o.label} »`}>
+                    <span className="w-[34%] shrink-0 sm:w-36"><Select disabled={!canEdit} className="!pl-2 !pr-7" value={iconKey(o.icon) ?? ""} onChange={(e) => edit((d) => { d.steps[i].options[j].icon = e.target.value || undefined; })} aria-label={`Icône du choix « ${o.label} »`}>
                       <option value="">Sans icône</option>
                       {ICON_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </Select>
-                    <Input disabled={!canEdit} maxLength={80} value={o.label} onChange={(e) => edit((d) => { d.steps[i].options[j].label = e.target.value; })} aria-label="Libellé du choix" />
+                    </Select></span>
+                    <Input disabled={!canEdit} maxLength={80} value={o.label} className="min-w-0" onChange={(e) => edit((d) => { d.steps[i].options[j].label = e.target.value; })} aria-label="Libellé du choix" />
                   </div>
                 ))}
               </div>

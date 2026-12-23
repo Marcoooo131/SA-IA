@@ -5,10 +5,11 @@ import { useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { AssigneeField, NotReady, Segmented, useLoad } from "@/components/pilot/common";
-import { Alert, Badge, Button, Card, CardHeader, Field, IconButton, Input, Select, Spinner, Table, Td, Textarea, Th, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Field, IconButton, Input, Select, Table, Td, Textarea, Th, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { eurExact, monthLabel } from "@/lib/crm";
 import { type Acquisition, CHANNELS, CONTENT_STATUS, type Content, IDEAS, type Member, addDays, dayShort, weekday } from "@/lib/pilot";
+import { PageSkeleton } from "@/components/motion";
 
 type Data = { ready: boolean; today: string; items: Content[]; team: Member[]; acquisition: Acquisition[] };
 type Draft = Omit<Content, "id" | "assignee" | "published_at"> & { id?: string };
@@ -21,7 +22,7 @@ export default function MarketingPage() {
   const [ideas, setIdeas] = useState<number | null>(null);
   const [month, setMonth] = useState("");
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageSkeleton />;
   if (!d.ready) return <><PageTitle title="Marketing" /><NotReady /></>;
   const m = month || `${d.today.slice(0, 7)}-01`, edit = staff.can.edit;
   const done = (msg: string) => { setDraft(null); toast(msg); load(); };

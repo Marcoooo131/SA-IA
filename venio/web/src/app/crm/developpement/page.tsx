@@ -5,9 +5,10 @@ import { useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { TaskSheet, type TaskDraft, newTask, taskBody } from "@/components/pilot/TaskSheet";
 import { NotReady, useLoad } from "@/components/pilot/common";
-import { Alert, Badge, Button, Spinner, Tabs, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Tabs, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type Member, TASK_KIND, TASK_STATUS, type Task, type TaskStatus, dayShort } from "@/lib/pilot";
+import { PageSkeleton } from "@/components/motion";
 
 type Data = { ready: boolean; today: string; tasks: Task[]; team: Member[] };
 const ORDER: TaskStatus[] = ["idea", "todo", "doing", "done"];
@@ -20,7 +21,7 @@ export default function DevPage() {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [tab, setTab] = useState<TaskStatus>("todo");
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageSkeleton />;
   if (!d.ready) return <><PageTitle title="Développement" /><NotReady /></>;
   const move = async (t: Task, status: TaskStatus) => { try { await api(`/crm/pilotage/taches/${t.id}`, { method: "PUT", body: { ...taskBody(t), status } }); toast(TASK_STATUS[status]); await load(); } catch (e) { toast(errorMessage(e), "error"); } };
   const col = (s: TaskStatus) => { const l = d.tasks.filter((t) => t.status === s); return s === "done" ? l.sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")).slice(0, 15) : l; };

@@ -4,6 +4,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
+import "./motion.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { DEMO } from "@/lib/routes";
 import { SITE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
@@ -29,8 +30,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <body className="min-h-dvh">
+        {/* Avant le premier affichage : mouvement réduit choisi dans Mon profil, page ouverte dans l'application. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var d=document.documentElement;if(localStorage.getItem('veanio-mouvement')==='reduit')d.dataset.motion='reduced';if(/VeanioApp/.test(navigator.userAgent))d.dataset.app='1'}catch(e){}" }} />
         {DEMO && (
           <div role="note" className="border-b border-signal/40 bg-signal-soft px-4 py-2 text-center text-sm font-medium text-ink">
             Démonstration : données fictives conservées dans ce navigateur, aucun email ni SMS envoyé,

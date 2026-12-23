@@ -1,0 +1,148 @@
+/*
+ * Mouvement Veanio. Le motif commun est « le fil » du logo : un point orange qui avance vers un anneau.
+ * Règles : seulement transform et opacity (carte graphique), rien ne bloque un clic, tout s'arrête avec
+ * « réduire les animations » du système ou de Mon profil (html[data-motion="reduced"]).
+ * Durées : 120 ms (toucher), 220 ms (changer d'état), 420 ms (arriver), 700 ms (raconter).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Tout ce qui se touche s'enfonce, puis revient avec un léger ressort. */
+  .press { transition: transform 420ms var(--ease-spring), background-color 160ms, border-color 160ms, color 160ms, box-shadow 220ms, opacity 160ms; }
+  .press:active:not(:disabled) { transform: scale(0.965); transition-duration: 90ms, 90ms, 90ms, 90ms, 90ms, 90ms; transition-timing-function: ease-out; }
+  .press-soft { transition: transform 420ms var(--ease-spring), background-color 160ms, border-color 160ms, box-shadow 220ms; }
+  .press-soft:active:not(:disabled) { transform: scale(0.985); transition-duration: 90ms; }
+
+  /* Reflet qui traverse les boutons pleins au survol. */
+  .sheen { position: relative; overflow: hidden; isolation: isolate; }
+  .sheen::after { content: ""; position: absolute; inset: 0; z-index: -1; transform: translateX(-110%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); }
+  @media (hover: hover) { .sheen:hover::after { transform: translateX(110%) skewX(-18deg); transition: transform 700ms var(--ease-out-soft); } }
+
+  /* Icônes : un petit geste au survol du bouton ou du lien qui les porte. */
+  @media (hover: hover) {
+    .press svg, .icon-live svg { transition: transform 420ms var(--ease-spring); }
+    .press:hover > svg, .icon-live:hover svg { transform: scale(1.1) rotate(-4deg); }
+  }
+
+  /* Arrivée des pages : la direction dit où l'on va (rubrique voisine, plus loin, retour). */
+  .page-in { animation: page-rise 420ms var(--ease-out-soft) backwards; }
+  .page-in[data-way="deeper"] { animation-name: page-deeper; }
+  .page-in[data-way="back"] { animation-name: page-back; }
+  @keyframes page-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes page-deeper { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+  @keyframes page-back { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+
+  /* Les enfants arrivent l'un après l'autre (huit au plus, ensuite tout ensemble). */
+  .stagger > * { animation: rise 520ms var(--ease-out-soft) backwards; animation-delay: calc(min(var(--i, 7), 7) * 45ms); }
+  .stagger > :nth-child(1) { --i: 0; } .stagger > :nth-child(2) { --i: 1; } .stagger > :nth-child(3) { --i: 2; } .stagger > :nth-child(4) { --i: 3; }
+  .stagger > :nth-child(5) { --i: 4; } .stagger > :nth-child(6) { --i: 5; } .stagger > :nth-child(7) { --i: 6; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+  /* Étapes d'un parcours : on avance vers la droite, on revient par la gauche. */
+  .step-next { animation: step-next 460ms var(--ease-out-soft) backwards; }
+  .step-back { animation: step-back 460ms var(--ease-out-soft) backwards; }
+  @keyframes step-next { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: none; } }
+  @keyframes step-back { from { opacity: 0; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
+
+  /* Validation : la coche se dessine, l'anneau s'ouvre. */
+  .check-ring { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 480ms var(--ease-out-soft) forwards; }
+  .check-mark { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 320ms var(--ease-out-soft) 260ms forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .burst { animation: burst 900ms var(--ease-out-soft) 240ms backwards; }
+  @keyframes burst { from { opacity: 0.5; transform: scale(0.55); } to { opacity: 0; transform: scale(1.75); } }
+  .pop { animation: pop 560ms var(--ease-spring) backwards; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+  /* Erreur : le message secoue une fois, sans insister. */
+  .nudge { animation: nudge 360ms ease-in-out; }
+  @keyframes nudge { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+
+  /* Notifications éphémères. */
+  .toast-in { animation: toast-in 520ms var(--ease-spring) backwards; }
+  .toast-out { animation: toast-out 220ms var(--ease-in-soft) forwards; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(28px) scale(0.9); } to { opacity: 1; transform: none; } }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(14px) scale(0.94); } }
+
+  /* Chargements : une lumière passe sur la forme de ce qui arrive ; le fil se dessine et se rembobine. */
+  .shimmer { position: relative; overflow: hidden; }
+  .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent); animation: shimmer 1500ms ease-in-out infinite; }
+  @keyframes shimmer { 60%, 100% { transform: translateX(100%); } }
+  .thread-loop { stroke-dasharray: 1; animation: thread-loop 1500ms ease-in-out infinite; }
+  @keyframes thread-loop { 0% { stroke-dashoffset: 1; } 45%, 60% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+  .thread-ring { animation: thread-ring 1500ms ease-in-out infinite; transform-origin: 24.1px 10px; }
+  @keyframes thread-ring { 0%, 35%, 100% { transform: scale(0.82); opacity: 0.45; } 55% { transform: scale(1.12); opacity: 1; } }
+
+  /* Repère qui glisse d'un onglet à l'autre. */
+  .glide { transition: transform 460ms var(--ease-spring), width 320ms var(--ease-out-soft), height 320ms var(--ease-out-soft), opacity 200ms; }
+  /* Icône de l'onglet choisi, sur téléphone. */
+  .tab-pop { animation: tab-pop 420ms var(--ease-spring); }
+  @keyframes tab-pop { from { transform: translateY(5px) scale(0.84); } to { transform: none; } }
+
+  /* Graphiques : les barres montent, les courbes se tracent. */
+  .grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 700ms var(--ease-out-soft) backwards; }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  .grow-x { transform-origin: left; animation: grow-x 900ms var(--ease-out-soft) backwards; }
+  @keyframes grow-x { from { transform: scaleX(0); } }
+  .trace { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1100ms var(--ease-out-soft) forwards; }
+
+  /* Pastille « maintenant ». */
+  .now-dot { animation: now-dot 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes now-dot { 0% { transform: scale(1); opacity: 0.5; } 70%, 100% { transform: scale(3.1); opacity: 0; } }
+  .bell-ring { animation: bell 900ms ease-in-out; transform-origin: 50% 10%; }
+  @keyframes bell { 15% { transform: rotate(16deg); } 35% { transform: rotate(-13deg); } 55% { transform: rotate(8deg); } 75% { transform: rotate(-5deg); } }
+
+  /* Champs : le contour s'éclaire en douceur. */
+  .control { transition: border-color 180ms, box-shadow 260ms var(--ease-out-soft), background-color 180ms; }
+  .tick { transition: transform 420ms var(--ease-spring), opacity 120ms; transform: scale(0.3) rotate(-20deg); }
+  .peer:checked ~ .tick { transform: none; }
+  .knob { transition: transform 420ms var(--ease-spring); }
+
+  /* Fenêtres : elles s'ouvrent depuis leur place et se referment vers elle. */
+  dialog.veil::backdrop { animation: veil 260ms ease-out backwards; backdrop-filter: blur(3px); }
+  dialog.veil.leaving::backdrop { animation: veil-out 200ms ease-in both; }
+  @keyframes veil { from { opacity: 0; } }
+  @keyframes veil-out { to { opacity: 0; } }
+  .modal-in { animation: modal-in 420ms var(--ease-out-soft) backwards; }
+  .modal-in.leaving { animation: modal-out 180ms var(--ease-in-soft) both; }
+  @keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(0.95); } to { opacity: 1; transform: none; } }
+  @keyframes modal-out { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+  .menu-in { animation: menu-in 300ms var(--ease-out-soft) backwards; transform-origin: var(--from, top right); }
+  @keyframes menu-in { from { opacity: 0; transform: scale(0.92) translateY(-6px); } to { opacity: 1; transform: none; } }
+}
+
+/* Mouvement réduit, choisi dans Mon profil : mêmes écrans, sans déplacement. */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after, html[data-motion="reduced"] ::backdrop {
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+
+/* Survol des cartes qui mènent quelque part. */
+.lift { transition: box-shadow 260ms var(--ease-out-soft), transform 420ms var(--ease-spring); }
+@media (hover: hover) { .lift:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); } }
+.lift:active { transform: scale(0.985); }
+
+/* Verre : seulement pour ce qui flotte au-dessus du contenu (barres, menu). */
+.glass { background: rgb(250 249 246 / 0.78); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); }
+@supports not (backdrop-filter: blur(1px)) { .glass { background: var(--color-paper); } }
+
+/* Panneau de nuit, comme la vidéo : le tableau de bord et l'accueil du site partagent la même lumière. */
+.night-panel { background: radial-gradient(90% 120% at 88% -10%, rgb(38 88 178 / 0.55), transparent 62%), radial-gradient(70% 90% at 0% 110%, rgb(176 86 18 / 0.36), transparent 66%), #070d1e; color: #fff; }
+.night-panel :focus-visible { outline-color: #fff; }
+
+/* Pages ouvertes dans l'application : elle a déjà son en-tête et sa barre d'onglets. */
+html[data-app] [data-chrome] { display: none !important; }
+@media (max-width: 767px) { :root:has([data-tabs]) { --tabbar: calc(4.25rem + env(safe-area-inset-bottom)); } }
+html[data-app] { --tabbar: 0px !important; }
+/* Bouton rond d'action, toujours au-dessus de la barre d'onglets. */
+.fab { position: fixed; right: 1rem; bottom: calc(var(--tabbar, 0px) + 1rem); z-index: 30; }
+
+/* Site : ce qui dépend du défilement est calculé par le navigateur, sans JavaScript. */
+.read-thread { transform: scaleX(0); }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .read-thread { animation: grow-x linear forwards; animation-timeline: scroll(root); transform: none; }
+    .drift { animation: drift linear both; animation-timeline: view(); }
+    @keyframes drift { from { transform: translateY(26px); } to { transform: translateY(-26px); } }
+    .dive { animation: dive linear forwards; animation-timeline: scroll(root); animation-range: 0 90vh; transform-origin: 50% 100%; }
+    @keyframes dive { to { transform: scale(0.95) translateY(24px); opacity: 0.8; } }
+  }
+}
+/* Titres d'écran de l'espace pro et du back-office : la même voix que l'accueil. */
+.page-in h1.text-2xl { font-family: var(--font-display); font-size: 1.875rem; line-height: 1.15; letter-spacing: -0.02em; }

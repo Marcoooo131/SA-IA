@@ -3,11 +3,12 @@ import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Button, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Spinner, Switch, Textarea, cx, useToast,
+  Alert, Badge, Button, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Switch, Textarea, cx, useToast,
 } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McSettings, type SmsPreview } from "@/lib/missedCalls";
 import { DEMO } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 const hhmm = (t: string) => t.slice(0, 5);
 
@@ -42,7 +43,7 @@ export function MissedCallSettings() {
 
   if (DEMO) return <Alert kind="info">La démonstration hors ligne ne couvre pas encore les appels manqués (prévu à l&apos;étape 6 de la feuille de route).</Alert>;
   if (error) return <Alert>{error}</Alert>;
-  if (!s || !cfg) return <Spinner label="Chargement…" />;
+  if (!s || !cfg) return <PageSkeleton />;
 
   const set = (patch: Partial<McConfig>) => setCfg({ ...cfg, ...patch });
   const save = async () => {

@@ -7,7 +7,7 @@ import { BOOKING_STATUS, priceLabel } from "@/lib/format";
 /** Mois : combien de rendez-vous, et à quel point chaque journée est remplie. */
 export function MonthView({ data, days, month, today, tz, who, onDay }: { data: Agenda; days: string[]; month: string; today: string; tz: string; who: string | null; onDay: (d: string) => void }) {
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-surface">
+    <div className="overflow-hidden rounded-card bg-surface shadow-card">
       <div className="grid grid-cols-7 border-b border-line text-center text-xs font-medium text-ink-muted">{["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((d) => <span key={d} className="py-2">{d}</span>)}</div>
       <div className="grid grid-cols-7">
         {days.map((day, i) => {
@@ -46,7 +46,7 @@ export function ListView({ data, days, today, tz, who, cancelled, onOpen }: { da
           <section key={day}>
             <h2 className="mb-1.5 text-sm font-semibold first-letter:uppercase">{longDay(day)}{day === today && <span className="font-normal text-ink-muted"> (aujourd&apos;hui)</span>}</h2>
             {!items.length ? <p className="text-sm text-ink-muted">Rien de prévu.</p> : (
-              <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+              <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">
                 {items.map((b) => (
                   <li key={b.id}><button type="button" onClick={() => onOpen(b)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-paper">
                     <span className="tabular w-12 shrink-0 text-sm"><span className="block font-semibold">{hm(minutesOf(b.starts_at, tz))}</span><span className="block text-ink-muted">{hm(minutesOf(b.ends_at, tz))}</span></span>

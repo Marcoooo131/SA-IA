@@ -1,12 +1,13 @@
-import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
-import { Button, Card, Divider, Section, s } from "../components/ui";
-import { C } from "../theme";
+import { Button, Card, Divider, Rise, Section, Touch, s } from "../components/ui";
+import { C, TITLE } from "../theme";
 
 type Item = { Icon: LucideIcon; title: string; text?: string; path: string };
 
-export function Menu({ me, open, logout }: { me: Me; open: (path: string) => void; logout: () => void }) {
+export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?: string) => void; logout: () => void }) {
   const activity: Item[] = [
     { Icon: Globe, title: "Ma page de réservation", text: me.public_url.replace("https://", ""), path: `/r/${me.tenant.slug}` },
     { Icon: PhoneMissed, title: "Appels manqués", path: "/app/appels" },
@@ -28,33 +29,26 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
   const list = (items: Item[]) => (
     <Card>{items.map((it, i) => (
       <View key={it.path}>{i > 0 && <Divider />}
-        <Pressable onPress={() => open(it.path)} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sunken }]}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.sunken, alignItems: "center", justifyContent: "center" }}><it.Icon size={20} color={C.ink} strokeWidth={1.75} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.title}>{it.title}</Text>
-            {it.text && <Text style={s.sub} numberOfLines={1}>{it.text}</Text>}
-          </View>
-          <ChevronRight size={18} color={C.subtle} />
-        </Pressable>
-      </View>
-    ))}</Card>
+        <Touch haptic="tap" depth={0.98} onPress={() => open(it.path, it.title)} style={[s.row, { minHeight: 64 }]}>
+          <View style={[s.round, { width: 40, height: 40, backgroundColor: C.sunken }]}><it.Icon size={20} color={C.ink} strokeWidth={1.75} /></View>
+          <View style={{ flex: 1 }}><Text style={s.title}>{it.title}</Text>{it.text && <Text style={s.sub} numberOfLines={1}>{it.text}</Text>}</View>
+          <ChevronRight size={18} color={C.subtle} /></Touch>
+      </View>))}</Card>
   );
+  const name = me.user.full_name, initials = name.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 22 }}>
-      <Card style={{ padding: 14 }}>
-        <Text style={s.title}>{me.tenant.name}</Text>
-        <Text style={s.sub}>{me.user.email}</Text>
-      </Card>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 24 }}>
+      <Rise><Touch haptic="tap" depth={0.98} onPress={() => open("/app/profil", "Mon profil")} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 18, borderRadius: 22, backgroundColor: C.night, overflow: "hidden" }}>
+        <LinearGradient colors={["rgba(38,88,178,0.6)", "rgba(7,13,30,0)"]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "700", fontSize: 17 }}>{initials}</Text></View>
+        <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ fontFamily: TITLE, fontSize: 22, color: "#fff" }}>{name}</Text><Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", marginTop: 2 }}>{me.tenant.name}, mon profil</Text></View>
+        <ChevronRight size={20} color="rgba(255,255,255,0.7)" /></Touch></Rise>
       {me.role === "employee" ? (
-        <Section title="Mon accès">{list([{ Icon: Palmtree, title: "Congés et heures", text: "Demander un congé, déclarer des heures", path: "/app/mon-espace" },
-          { Icon: Monitor, title: "Mon agenda sur le site", text: "Version complète", path: "/app/agenda" }])}</Section>
-      ) : (
-        <>
-          <Section title="Mon activité">{list(activity)}</Section>
-          <Section title="Réglages">{list(settings)}</Section>
-        </>
-      )}
-      <Button title="Se déconnecter" variant="danger" onPress={logout} />
+        <Rise i={1}><Section title="Mon accès">{list([{ Icon: Palmtree, title: "Congés et heures", text: "Demander un congé, déclarer des heures", path: "/app/mon-espace" }, { Icon: Monitor, title: "Mon agenda sur le site", text: "Version complète", path: "/app/agenda" }])}</Section></Rise>
+      ) : <>
+        <Rise i={1}><Section title="Mon activité">{list(activity)}</Section></Rise>
+        <Rise i={2}><Section title="Réglages">{list(settings)}</Section></Rise></>}
+      <Button title="Se déconnecter" variant="danger" Icon={LogOut} onPress={() => Alert.alert("Se déconnecter ?", "Vous ne recevrez plus les notifications sur ce téléphone.", [{ text: "Rester", style: "cancel" }, { text: "Se déconnecter", style: "destructive", onPress: logout }])} />
     </ScrollView>
   );
 }

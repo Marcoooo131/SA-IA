@@ -13,7 +13,7 @@ COOKIE = "venio_session"
 ROLE_LEVEL = {"employee": 0, "member": 1, "admin": 2, "owner": 3}
 
 # Salariés (accès réduit) : uniquement leur compte, leur agenda et les notifications.
-EMPLOYEE_PATHS = ("/api/auth/", "/api/dashboard", "/api/bookings", "/api/agenda", "/api/push/", "/api/hr/me")
+EMPLOYEE_PATHS = ("/api/activity", "/api/auth/", "/api/dashboard", "/api/bookings", "/api/agenda", "/api/push/", "/api/hr/me")
 
 
 @dataclass(frozen=True)

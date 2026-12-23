@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { cx } from "@/components/ui";
 import { SCENES } from "@/content/scenes";
 import { PhoneChat } from "./PhoneChat";
+import { calm } from "@/lib/motion";
 
 const AUTO_MS = 11000;
 
@@ -15,7 +16,7 @@ export function Scenes() {
   const [auto, setAuto] = useState(true);
 
   useEffect(() => {
-    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!auto || calm()) return;
     const t = setTimeout(() => setActive((a) => (a + 1) % SCENES.length), AUTO_MS);
     return () => clearTimeout(t);
   }, [active, auto]);
@@ -27,7 +28,7 @@ export function Scenes() {
         {SCENES.map((sc, i) => (
           <button key={sc.key} role="tab" type="button" aria-selected={i === active} aria-controls="scene-panel"
             onClick={() => { setActive(i); setAuto(false); }}
-            className={cx("relative overflow-hidden rounded-card border px-4 py-3 text-left transition-colors",
+            className={cx("press relative overflow-hidden rounded-card border px-4 py-3 text-left",
               i === active ? "border-ink bg-surface" : "border-line bg-transparent hover:border-ink/40")}>
             <span className="tabular block text-xs text-ink-subtle">{sc.time}</span>
             <span className="block font-semibold text-ink">{sc.label}</span>

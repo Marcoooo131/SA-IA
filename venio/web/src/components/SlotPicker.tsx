@@ -57,7 +57,7 @@ export function SlotPicker({ load, onPick, busyStart, selected }: {
       </div>
       {error && <Alert>{error}</Alert>}
       {loading ? (
-        <div className="flex justify-center py-10 text-ink-muted"><Spinner /></div>
+        <div aria-busy="true" aria-label="Chargement des créneaux" className="space-y-4"><div className="flex gap-2 overflow-hidden">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="shimmer h-[76px] w-16 shrink-0 rounded-card bg-sunken" />)}</div><div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 9 }, (_, i) => <span key={i} className="shimmer h-12 rounded-control bg-sunken" />)}</div></div>
       ) : data && data.days.length === 0 ? (
         <div className="rounded-card border border-dashed border-line p-6 text-center text-ink-muted">
           Aucun créneau disponible sur cette période.
@@ -70,7 +70,7 @@ export function SlotPicker({ load, onPick, busyStart, selected }: {
               const l = fmtDayLabel(d.date);
               return (
                 <button key={d.date} role="tab" aria-selected={day === d.date} onClick={() => setDay(d.date)}
-                  className={cx("min-w-16 rounded-card border px-3 py-2 text-center transition",
+                  className={cx("min-w-16 rounded-card border px-3 py-2 text-center press",
                     day === d.date ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-fg)]" : "border-line bg-surface hover:border-ink/40")}>
                   <span className="block text-xs capitalize opacity-80">{l.weekday}</span>
                   <span className="block text-lg font-semibold leading-tight">{l.day}</span>
@@ -79,10 +79,10 @@ export function SlotPicker({ load, onPick, busyStart, selected }: {
               );
             })}
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div key={day} className="stagger grid grid-cols-3 gap-2 sm:grid-cols-4">
             {current?.slots.map((s) => (
               <button key={s.start} onClick={() => onPick(s.start)} disabled={!!busyStart}
-                className={cx("rounded-control border py-3 text-[15px] font-medium transition disabled:opacity-60",
+                className={cx("rounded-control border py-3 text-[15px] font-medium press disabled:opacity-60",
                   selected === s.start ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-fg)]" : "border-line bg-surface hover:border-[var(--brand)]")}>
                 {busyStart === s.start ? <Spinner /> : s.time}
               </button>

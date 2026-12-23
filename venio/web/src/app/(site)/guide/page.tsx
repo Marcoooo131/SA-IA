@@ -9,12 +9,12 @@ export const metadata: Metadata = {
 
 const CHAPTERS: GuideChapter[] = [
   { id: "compte", title: "Créer votre compte", intro: "Deux minutes, sans carte bancaire. L'essai gratuit dure 14 jours.", steps: [
-    { title: "Choisissez votre métier", img: "c01-metier", text: <><p>Allez sur <strong>veanio.fr</strong> puis touchez <Key>Essai gratuit</Key> en haut à droite.</p><p>Touchez la carte qui correspond à votre activité (coiffure, ongles, artisan, ménage…). Veanio prépare alors vos prestations, vos horaires et les questions posées aux clients pour ce métier.</p></>,
+    { title: "Choisissez votre métier", img: "c01-metier", text: <><p>Allez sur <strong>veanio.fr</strong> puis touchez <Key>Essai gratuit</Key> en haut à droite.</p><p>Touchez la carte qui correspond à votre activité (coiffure, ongles, artisan, ménage…) : l&apos;étape suivante s&apos;ouvre toute seule. Veanio prépare alors vos prestations, vos horaires et les questions posées aux clients pour ce métier.</p></>,
       tip: "Votre métier n'est pas dans la liste ? Choisissez « Autre activité » : tout est modifiable ensuite." },
-    { title: "Remplissez le formulaire", img: "c01-inscription", text: <><p>Saisissez le <strong>nom de votre entreprise</strong> (celui que verront vos clients), votre nom, votre email professionnel et un mot de passe de <strong>10 caractères minimum</strong>.</p><p>Cochez l&apos;acceptation des conditions puis touchez <Key>Créer mon espace</Key>. Vous arrivez directement sur votre tableau de bord.</p></> },
+    { title: "Remplissez les deux étapes suivantes", img: "c01-inscription", text: <><p>Saisissez le <strong>nom de votre entreprise</strong> (celui que verront vos clients), votre nom, votre email professionnel et un mot de passe de <strong>10 caractères minimum</strong>.</p><p>Cochez l&apos;acceptation des conditions puis touchez <Key>Créer mon espace</Key>. Vous arrivez directement sur votre tableau de bord.</p></> },
   ] },
-  { id: "tableau", title: "Le tableau de bord", steps: [
-    { title: "Repérez le menu et votre lien", img: "c02-tableau", text: <><p>À gauche (ou derrière le bouton ☰ sur téléphone), le menu donne accès à tout : <strong>Demandes, Ma page, Appels manqués, Messages, Agenda, Clients, Parcours, Avis, Envois, Paramètres</strong>.</p><p>En haut à droite, <Key>Copier mon lien de réservation</Key> copie l&apos;adresse de votre page : c&apos;est ce lien que vous partagez à vos clients.</p></>,
+  { id: "tableau", title: "L'accueil", steps: [
+    { title: "Repérez le menu et votre lien", img: "c02-tableau", text: <><p>Sur ordinateur, le menu est à gauche. Sur téléphone, vos rubriques principales sont en bas de l&apos;écran et <Key>Menu</Key> ouvre toutes les autres.</p><p>Le fil montre votre journée : chaque anneau est un rendez-vous, le point orange avance avec l&apos;heure. <Key>Mon lien</Key> copie l&apos;adresse de votre page : c&apos;est ce lien que vous partagez à vos clients.</p></>,
       tip: "Sur téléphone, installez l'application Veanio (chapitre 12) : le tableau de bord s'ouvre en un geste." },
   ] },
   { id: "ma-page", title: "Votre vitrine « Ma page » en 4 étapes", intro: "Ma page est un assistant : suivez les 4 étapes dans l'ordre, l'aperçu à droite se met à jour en direct.", steps: [
@@ -26,7 +26,7 @@ const CHAPTERS: GuideChapter[] = [
     { title: "Étape 4 : partager", img: "c03-ma-page-partager", text: <><p>Votre lien, un <strong>QR code</strong> à imprimer, des messages tout prêts à copier (Instagram, Facebook, WhatsApp, Google) et l&apos;<strong>affiche A4</strong> à poser en boutique.</p><p>Touchez <Key>Copier</Key> à côté de chaque message puis collez-le dans l&apos;application voulue.</p></>,
       tip: "Pour Google, touchez « Ajouter à ma fiche Google » : le lien est copié et les étapes s'affichent." },
   ] },
-  { id: "reglages", title: "Les réglages : horaires, prestations, absences", intro: <p>Tout se trouve dans <Key>Paramètres</Key>, en bas du menu. Les onglets en haut de la page changent de rubrique.</p>, steps: [
+  { id: "reglages", title: "Les réglages : horaires, prestations, absences", intro: <p>Tout se trouve dans <Key>Paramètres</Key>, dans le menu. Les onglets en haut de la page changent de rubrique.</p>, steps: [
     { title: "Onglet Page publique : apparence", img: "c04-page-publique", text: <p>Logo, présentation, points forts. Cochez <strong>Afficher les prix</strong> si vous voulez que vos tarifs soient visibles. La couverture, les couleurs, la police et les photos se règlent dans le <Key>studio</Key>.</p> },
     { title: "Onglet Page publique : rappels et annulation", img: "c04-page-publique-bas", text: <><p>Plus bas : l&apos;email qui reçoit les nouvelles demandes, le <strong>délai minimum pour annuler en ligne</strong> (ex. 24 h), les jours fériés et le <strong>rappel par SMS la veille</strong> du rendez-vous.</p><p>Touchez <Key>Enregistrer</Key> en bas de la page.</p></>,
       tip: "Le SMS de rappel la veille réduit fortement les rendez-vous oubliés." },
@@ -37,7 +37,7 @@ const CHAPTERS: GuideChapter[] = [
   { id: "parcours", title: "Le parcours de réservation", steps: [
     { title: "Relisez les questions posées au client", img: "c08-parcours", text: <><p>Menu <Key>Parcours</Key> : le message d&apos;accueil puis chaque question que le client voit avant de choisir son créneau (longueur de cheveux, première visite, photo…).</p><p>Modifiez un texte, rendez une réponse obligatoire ou non, puis touchez <Key>Publier</Key>. <Key>Enregistrer le brouillon</Key> garde vos modifications sans les mettre en ligne.</p></> },
   ] },
-  { id: "client", title: "Ce que vit votre client", intro: "Voici, écran par écran, ce que voit la personne qui ouvre votre lien sur son téléphone. Faites le test vous-même avec « Ma page de réservation » en bas du menu.", steps: [
+  { id: "client", title: "Ce que vit votre client", intro: "Voici, écran par écran, ce que voit la personne qui ouvre votre lien sur son téléphone. Faites le test vous-même avec « Voir ma page » en bas du menu.", steps: [
     { title: "Votre page s'ouvre", img: "c09-page-client", mobile: true, text: <p>Votre nom, votre <strong>note moyenne</strong> (avis vérifiés) et la liste de vos prestations avec durée et prix. Le client touche la prestation voulue.</p> },
     { title: "Il répond à vos questions", img: "c10-questions", mobile: true, text: <p>Une question par écran, en un geste. Les réponses arrivent dans la fiche de la demande : vous savez tout avant le rendez-vous.</p> },
     { title: "Il choisit le jour et l'heure", img: "c10-creneau", mobile: true, text: <><p>Seuls vos créneaux réellement libres sont proposés (horaires, absences, rendez-vous existants et temps de préparation déduits).</p><p>Aucun créneau ne lui va ? Il peut s&apos;inscrire sur la <strong>liste d&apos;attente</strong> : il sera prévenu si une place se libère.</p></> },
@@ -87,13 +87,13 @@ const CHAPTERS: GuideChapter[] = [
       <p>Annulation dans les délais : remboursement automatique. Annulation tardive ou absence : l&apos;acompte vous reste. <Key>Mes versements Stripe</Key> ouvre vos paiements.</p></> },
   ] },
   { id: "notifications", title: "Notifications et application", steps: [
-    { title: "Notifications sur votre téléphone", img: "c20-compte", text: <p><Key>Paramètres</Key> → <Key>Mon compte</Key> → <strong>Notifications sur ce téléphone</strong> : activez-les pour être prévenu à chaque nouveau rendez-vous. Vous gérez aussi ici votre mot de passe et vos appareils connectés.</p> },
+    { title: "Notifications sur votre téléphone", img: "c20-compte", text: <p><Key>Mon profil</Key> → <strong>Notifications sur ce téléphone</strong> : activez-les pour être prévenu à chaque nouveau rendez-vous. Vous gérez aussi ici votre nom, votre mot de passe, vos appareils connectés et les animations.</p> },
     { title: "Installez l'application Android", img: "c25-application", mobile: true, text: <><p>Sur votre téléphone, ouvrez <strong>veanio.fr/application</strong> et touchez <Key>Télécharger l&apos;application</Key>.</p><p>Ouvrez le fichier <strong>veanio.apk</strong> téléchargé. Si Android le demande, autorisez « installer des applications inconnues » pour votre navigateur, puis <Key>Installer</Key>. Connectez-vous avec votre email et votre mot de passe.</p></> },
   ] },
   { id: "suivi", title: "Envois, abonnement et aide", steps: [
     { title: "Historique des envois", img: "c22-envois", text: <p>Menu <Key>Envois</Key> : chaque email et SMS envoyé à vos clients (confirmations, rappels, appels manqués, demandes d&apos;avis) avec son statut. Le 1<sup>er</sup> de chaque mois, vous recevez aussi un bilan par email.</p> },
-    { title: "Votre abonnement", img: "c23-abonnement", text: <p>Menu <Key>Abonnement</Key> (en bas) : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € par mois (TVA non applicable), 100 SMS inclus, sans engagement.</p> },
-    { title: "Besoin d'aide ?", img: "c24-aide", text: <p>Le lien <Key>Aide</Key> en bas du menu ouvre ce guide à tout moment. Une question ? Écrivez-nous depuis la page <strong>Contact</strong> ou à veniopro.contact@gmail.com.</p> },
+    { title: "Votre abonnement", img: "c23-abonnement", text: <p>Touchez le nom de votre entreprise en bas du menu, puis <Key>Abonnement</Key> : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € par mois (TVA non applicable), 100 SMS inclus, sans engagement.</p> },
+    { title: "Besoin d'aide ?", img: "c24-aide", text: <p>Le lien <Key>Guide et aide</Key> du menu du compte ouvre ce guide à tout moment. Une question ? Écrivez-nous depuis la page <strong>Contact</strong> ou à veniopro.contact@gmail.com.</p> },
     { title: "Écrivez à Veanio", img: "c28-contact", mobile: true, text: <p>Menu <Key>Contacter Veanio</Key> : une question, un problème, une idée. Vous suivez l&apos;échange au même endroit et vous recevez un e-mail à chaque réponse.</p> },
   ] },
 ];

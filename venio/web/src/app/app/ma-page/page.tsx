@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { GoogleProfileCard } from "@/components/GoogleProfileCard";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { durationLabel, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type Profile = {
   name: string; slug: string; vertical: string; notification_email: string; timezone: string; holidays_country: string | null;
@@ -59,7 +60,7 @@ export default function MyPage() {
     if (STEPS.some((x) => x.key === t)) setStep(t as StepKey);
   }, []);
 
-  if (!p || !services) return error ? <Alert>{error}</Alert> : <Spinner label="Chargement de votre page…" />;
+  if (!p || !services) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const pp = p.public_profile;
   const setPP = (k: keyof Profile["public_profile"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
@@ -103,7 +104,7 @@ export default function MyPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Ma page de réservation</h1>
           <p className="mt-1 text-ink-muted">Vos clients réservent directement en ligne, 24 h/24. Quatre étapes, quelques minutes.</p>
         </div>
-        <a className="inline-flex items-center gap-1.5 text-sm font-medium underline" href={withBase(publicPagePath(p.slug))} target="_blank" rel="noreferrer">
+        <a className="press inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline" href={withBase(publicPagePath(p.slug))} target="_blank" rel="noreferrer">
           Voir ma page<ExternalLink aria-hidden className="h-3.5 w-3.5" />
         </a>
       </div>

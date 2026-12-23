@@ -6,8 +6,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MeContext, type Me } from "@/components/AppShell";
+import { PageTransition, ThreadLoader, useGlide } from "@/components/motion";
 import { LogoMark, ToastProvider, cx } from "@/components/ui";
+import { buzz } from "@/lib/motion";
 import { ApiError, api } from "@/lib/api";
+import { calm } from "@/lib/motion";
 
 const TABS = [
   { href: "/m", label: "Accueil", Icon: Home },
@@ -46,7 +49,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let seen = true;
     try { seen = sessionStorage.getItem(SPLASH_KEY) === "1"; } catch { /* stockage indisponible */ }
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduced = calm();
     setIntro(!seen && !reduced);
     api<Me>("/auth/me").then(setMe).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.replace("/connexion?suite=/m");
@@ -66,37 +69,30 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const tabs = me?.role === "employee" ? TABS.filter((t) => ["/m", "/m/agenda", "/m/menu"].includes(t.href))
     : me?.tenant.complement?.enabled
     ? TABS.map((t) => (t.href === "/m/demandes" ? { href: "/app/fidelite", label: "Fidélité", Icon: Gift } : t)) : TABS;
+  const { box, rect } = useGlide<HTMLDivElement>(`${path}${tabs.length}`);
   const title = tabs.find((t) => t.href === path)?.label ?? "Veanio";
 
   return (
     <MeContext.Provider value={me}>
       <ToastProvider>
         {intro && <Splash onDone={endIntro} />}
-        <div className="min-h-dvh bg-paper pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-line/70 bg-paper/95 px-4 backdrop-blur">
+        <div className="min-h-dvh bg-paper pb-[calc(var(--tabbar,0px)+1rem)]">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 glass px-4">
             <LogoMark className="h-6 w-6" />
             <h1 className="text-base font-semibold text-ink">{title}</h1>
           </header>
           <main className="mx-auto max-w-xl px-4 py-5">
-            {me && !locked ? children : <div className="py-20 text-center text-sm text-ink-muted">Chargement…</div>}
+            {me && !locked ? <PageTransition order={TABS.map((t) => t.href)}>{children}</PageTransition> : <ThreadLoader className="py-24" />}
           </main>
-          <nav aria-label="Onglets" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
-            <ul className="mx-auto grid max-w-xl grid-cols-5">
+          <nav data-tabs aria-label="Onglets" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-line/70 pb-[env(safe-area-inset-bottom)]">
+            <div ref={box} className="relative mx-auto flex h-[4.25rem] max-w-xl px-1">
+              <span aria-hidden className="glide absolute left-0 top-0 h-[3px] w-6 rounded-b-full bg-signal" style={rect ? { transform: `translateX(${rect.x + rect.w / 2 - 12}px)` } : { opacity: 0 }} />
               {tabs.map(({ href, label, Icon }) => {
                 const active = href === "/m" ? path === "/m" : path.startsWith(href);
-                return (
-                  <li key={href}>
-                    <Link href={href} aria-current={active ? "page" : undefined}
-                      className={cx("flex flex-col items-center gap-0.5 pt-2 pb-2.5 text-[11px] font-medium",
-                        active ? "text-ink" : "text-ink-subtle")}>
-                      <span className={cx("h-0.5 w-8 rounded-full", active ? "bg-ink" : "bg-transparent")} />
-                      <Icon aria-hidden className="mt-1 h-5 w-5" strokeWidth={active ? 2.2 : 1.75} />
-                      {label}
-                    </Link>
-                  </li>
-                );
+                return <Link key={href} href={href} onClick={() => buzz()} aria-current={active ? "page" : undefined} data-on={active || undefined}
+                  className={cx("press flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium", active ? "text-ink" : "text-ink-subtle")}><Icon key={String(active)} aria-hidden className={cx("h-[22px] w-[22px]", active && "tab-pop")} strokeWidth={active ? 2.2 : 1.75} />{label}</Link>;
               })}
-            </ul>
+            </div>
           </nav>
         </div>
       </ToastProvider>

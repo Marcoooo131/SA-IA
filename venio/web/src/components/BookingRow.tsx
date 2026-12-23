@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui";
 import { bookingPath, caseFilePath } from "@/lib/routes";
 import { BOOKING_STATUS, fmtDateTime, fmtTime } from "@/lib/format";
 
-export type Row = { id: string; starts_at: string; status: string; case_file_id: string | null; service_name: string; first_name: string | null;
+export type Row = { id: string; starts_at: string; ends_at?: string; status: string; case_file_id: string | null; service_name: string; first_name: string | null;
   last_name: string | null; phone: string | null; summary?: string | null; resource_name: string; resource_id?: string; resource_color?: string | null; source?: string };
 export type TeamMember = { id: string; name: string; color: string | null; is_active: boolean };
 

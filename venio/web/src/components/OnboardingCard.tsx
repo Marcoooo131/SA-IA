@@ -18,15 +18,12 @@ export function OnboardingCard() {
   const pct = Math.round((100 * o.done) / o.total);
   return (
     <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">Configurer votre espace</h2>
-          <p className="mt-0.5 text-sm text-ink-muted">{o.done} étape(s) sur {o.total} · quelques minutes pour recevoir vos premières réservations.</p>
-        </div>
-        <IconButton label="Masquer l'assistant" onClick={() => update({ dismiss: true })}><X className="h-4 w-4" /></IconButton>
-      </div>
-      <div className="mt-4 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Configuration de l'espace" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-signal transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      <div className="flex items-center gap-4">
+        <span className="relative grid h-16 w-16 shrink-0 place-items-center" role="progressbar" aria-label="Configuration de l'espace" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <svg viewBox="0 0 64 64" aria-hidden className="absolute inset-0 -rotate-90" fill="none" strokeWidth="5" strokeLinecap="round"><circle cx="32" cy="32" r="28" stroke="var(--color-sunken)" /><circle cx="32" cy="32" r="28" stroke="var(--color-signal)" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - pct / 100} style={{ transition: "stroke-dashoffset 900ms var(--ease-out-soft)" }} /></svg>
+          <span className="tabular text-sm font-semibold">{o.done}/{o.total}</span></span>
+        <div className="min-w-0 flex-1"><h2 className="font-semibold">Terminez votre installation</h2><p className="mt-0.5 text-sm text-ink-muted">Quelques minutes pour recevoir vos premières réservations.</p></div>
+        <IconButton label="Masquer l'assistant" className="self-start" onClick={() => update({ dismiss: true })}><X className="h-4 w-4" /></IconButton>
       </div>
       <ol className="mt-4 divide-y divide-line">
         {o.steps.map((s) => (
@@ -35,8 +32,8 @@ export function OnboardingCard() {
             <span className={s.done ? "flex-1 text-ink-muted line-through decoration-ink-subtle/50" : "flex-1 font-medium"}>
               {s.label}<span className="sr-only">{s.done ? " : fait" : " : à faire"}</span>
             </span>
-            {!s.done && s.optional && <button type="button" className="text-sm text-ink-muted underline" onClick={() => update({ skip: s.key })}>Plus tard</button>}
-            {!s.done && <Link href={s.href} className="inline-flex items-center gap-0.5 text-sm font-medium text-signal-strong">Faire<ChevronRight aria-hidden className="h-4 w-4" /></Link>}
+            {!s.done && s.optional && <button type="button" className="press min-h-11 px-1 text-sm text-ink-muted underline" onClick={() => update({ skip: s.key })}>Plus tard</button>}
+            {!s.done && <Link href={s.href} className="press inline-flex min-h-11 items-center gap-0.5 pl-2 text-sm font-medium text-signal-strong">Faire<ChevronRight aria-hidden className="h-4 w-4" /></Link>}
           </li>
         ))}
       </ol>

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import { C } from "../theme";
+import { C, TITLE } from "../theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const PATH_LENGTH = 22;
@@ -62,5 +62,5 @@ const styles = StyleSheet.create({
   wrap: { backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", zIndex: 10 },
   small: { position: "absolute", fontSize: 14, fontWeight: "600", color: C.ink, letterSpacing: 0.5 },
   lockup: { flexDirection: "row", alignItems: "center", gap: 12 },
-  word: { fontSize: 46, fontWeight: "700", color: C.ink, letterSpacing: -1 },
+  word: { fontSize: 46, color: C.ink, fontFamily: TITLE },
 });

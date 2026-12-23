@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, CalendarCheck, CalendarPlus, Camera, Check, Paperclip } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Camera, Check, Paperclip } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlowIcon } from "@/lib/icons";
 import { Alert, Button, Checkbox, buttonClass, Field, Input, Spinner, Textarea, ThreadProgress, cx } from "@/components/ui";
@@ -12,6 +12,8 @@ import { type Promo, promoText } from "@/lib/promotions";
 import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
+import { DrawnCheck } from "@/components/motion";
+import { buzz } from "@/lib/motion";
 
 /** Les rappels par SMS ne sont pas encore envoyés : on ne recueille pas un consentement sans finalité réelle. */
 const SMS_REMINDERS_AVAILABLE = false;
@@ -145,7 +147,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   }, [phase, shownStepId, session, slug, headers]);
 
   async function answer(step: Step, value: unknown) {
-    setBusy(true);
+    setBusy(true); setWay("next"); buzz();
     setError("");
     try {
       const d = await api<{ answers: Answers; state: FlowState; hold: Hold }>(`${base}/answers`, { method: "PUT", body: { step: step.id, value }, headers });
@@ -175,8 +177,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     return () => window.removeEventListener("veanio:prestation", on);
   }, []);
 
+  // Sens du mouvement : vers la droite quand on avance, vers la gauche quand on revient.
+  const [way, setWay] = useState<"next" | "back">("next");
   function back() {
-    setError("");
+    setError(""); setWay("back");
     if (phase === "recap") return setPhase("details");
     if (phase === "details") return setPhase("slots");
     if (phase === "slots") {
@@ -205,7 +209,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const chosen = choice?.members.find((m) => m.id === staff)?.name ?? hold?.staff_name ?? null;
 
   async function pick(startIso: string) {
-    setPickingStart(startIso);
+    setPickingStart(startIso); setWay("next"); buzz();
     setError("");
     try {
       const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff }, headers });
@@ -229,7 +233,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       });
       if ("payment" in d) { window.location.assign(d.payment.checkout_url); return; }
       setDone(d);
-      setPhase("done");
+      setPhase("done"); buzz(30);
       localStorage.removeItem(storageKey);
     } catch (e) {
       if (e instanceof ApiError && (e.code === "hold_expired" || e.code === "slot_taken")) {
@@ -244,7 +248,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     }
   }
 
-  if (booting) return <div className="flex min-h-[36rem] justify-center pt-16 text-ink-muted" aria-busy="true"><Spinner /></div>;
+  if (booting) return <div className="min-h-[36rem] space-y-4 pt-2" aria-busy="true"><span className="shimmer block h-3 rounded-full bg-sunken" /><span className="shimmer mt-8 block h-8 w-3/4 rounded-control bg-sunken" /><span className="grid grid-cols-2 gap-3 pt-3">{[0, 1, 2, 3].map((i) => <span key={i} className="shimmer block h-24 rounded-card bg-sunken" />)}</span></div>;
   if (!definition || !state) return <Alert>{error || "Le parcours de réservation est indisponible."}</Alert>;
 
   const progress = phase === "questions" ? Math.min(state.progress, 95) * 0.7
@@ -272,7 +276,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
       {phase === "questions" && shownStep && (
-        <div key={shownStep.id} className="fade-in">
+        <div key={shownStep.id} className={`step-${way}`}>
           {state.visited.length === 0 && !viewStep && intro && <p className="mb-3 text-ink-muted">{intro}</p>}
           <StepView step={shownStep} value={answers[shownStep.id]} busy={busy} onAnswer={(v) => answer(shownStep, v)}
             uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} services={services} />
@@ -280,7 +284,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       )}
 
       {phase === "slots" && (
-        <div className="fade-in space-y-4">
+        <div className={`step-${way} space-y-4`}>
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <PromoLine promo={service?.promo} />
@@ -294,12 +298,12 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       )}
 
       {phase === "details" && hold && (
-        <ContactForm contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
-          hold={hold} timezone={timezone} onNext={() => { setError(""); setPhase("recap"); }} />
+        <div className={`step-${way}`}><ContactForm contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
+          hold={hold} timezone={timezone} onNext={() => { setError(""); setWay("next"); setPhase("recap"); }} /></div>
       )}
 
       {phase === "recap" && hold && (
-        <div className="fade-in space-y-5">
+        <div className={`step-${way} space-y-5`}>
           <h2 className="text-2xl font-semibold tracking-tight">Vérifiez votre demande</h2>
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
             <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}{chosen && `, avec ${chosen}`}</p>
@@ -343,7 +347,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
 }
 
 function StaffPicker({ slug, choice, value, onChange }: { slug: string; choice: NonNullable<SlotsResponse["staff"]>; value: string | null; onChange: (id: string | null) => void }) {
-  const cls = (on: boolean) => cx("flex min-h-14 items-center gap-3 rounded-card border bg-surface px-3 py-2 text-left transition", on ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-[var(--brand)]");
+  const cls = (on: boolean) => cx("flex min-h-14 items-center gap-3 rounded-card border bg-surface px-3 py-2 text-left press-soft", on ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-[var(--brand)]");
   return (
     <div role="radiogroup" aria-label="Avec qui ?" className="space-y-2">
       <h3 className="font-semibold">Avec qui ?</h3>
@@ -403,10 +407,10 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
       {step.help && <p className="mt-1 text-ink-muted">{step.help}</p>}
       <div className="mt-5">
         {step.type === "single_choice" && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 stagger">
             {step.options.map((o) => (
               <button key={o.value} disabled={busy} onClick={() => onAnswer(o.value)}
-                className={cx("flex min-h-24 flex-col items-start justify-between rounded-card border bg-surface p-3 text-left transition hover:border-[var(--brand)]",
+                className={cx("flex min-h-24 flex-col items-start justify-between rounded-card border bg-surface p-3 text-left press icon-live hover:border-[var(--brand)]",
                   value === o.value ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
                 <FlowIcon name={o.icon} className="h-6 w-6 text-ink-muted" />
                 <span className="font-medium leading-snug">{o.label}</span>
@@ -416,13 +420,13 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
           </div>
         )}
         {step.type === "service" && (
-          <ul className="space-y-2">
+          <ul className="stagger space-y-2">
             {step.options.map((o) => {
               const [duration, price] = (o.description ?? "").split(" · "), s = services.find((x) => x.key === o.value);
               return (
                 <li key={o.value}>
                   <button disabled={busy} onClick={() => onAnswer(o.value)}
-                    className={cx("flex w-full items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 text-left transition hover:border-[var(--brand)]",
+                    className={cx("flex w-full items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 text-left press-soft hover:border-[var(--brand)]",
                       value === o.value ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
                     <span>
                       <span className="block font-medium leading-snug">{o.label}<PromoTag promo={s?.promo} /></span>
@@ -443,7 +447,7 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
                 const sel = (draft as string[]).includes(o.value);
                 return (
                   <button key={o.value} aria-pressed={sel} onClick={() => setDraft(sel ? (draft as string[]).filter((v) => v !== o.value) : [...(draft as string[]), o.value])}
-                    className={cx("flex min-h-20 items-start gap-2 rounded-card border bg-surface p-3 text-left transition",
+                    className={cx("flex min-h-20 items-start gap-2 rounded-card border bg-surface p-3 text-left press",
                       sel ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-ink/40")}>
                     <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded border", sel ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-fg)]" : "border-line-strong")}>{sel && <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />}</span>
                     <span className="flex items-start gap-2"><FlowIcon name={o.icon} className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" /><span className="font-medium">{o.label}</span></span>
@@ -458,7 +462,7 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
           <div className="grid grid-cols-2 gap-3">
             {[true, false].map((v) => (
               <button key={String(v)} disabled={busy} onClick={() => onAnswer(v)}
-                className={cx("rounded-card border bg-surface py-5 text-lg font-medium transition hover:border-[var(--brand)]", value === v ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
+                className={cx("rounded-card border bg-surface py-5 text-lg font-medium press hover:border-[var(--brand)]", value === v ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
                 {v ? "Oui" : "Non"}
               </button>
             ))}
@@ -557,7 +561,7 @@ function ContactForm({ contact, setContact, meetingType, tenantName, hold, timez
   const minutesLeft = Math.max(0, Math.round((new Date(hold.hold_expires_at).getTime() - Date.now()) / 60000));
 
   return (
-    <form className="fade-in space-y-4" onSubmit={(e) => { e.preventDefault(); onNext(); }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onNext(); }}>
       <h2 className="text-2xl font-semibold tracking-tight">Vos coordonnées</h2>
       <p className="text-sm text-ink-muted">
         Créneau réservé pour vous : <strong className="text-ink">{fmtDateTime(hold.starts_at, timezone)}</strong>
@@ -607,8 +611,8 @@ function icsFile(done: Done, tenantName: string): string {
 
 function Success({ done, tenantName, timezone }: { done: Done; tenantName: string; timezone: string }) {
   return (
-    <div className="fade-in space-y-5 text-center">
-      <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success-soft text-success"><CalendarCheck aria-hidden className="h-7 w-7" /></div>
+    <div className="stagger space-y-5 text-center">
+      <DrawnCheck burst className="mx-auto h-20 w-20 text-success" />
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
       <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
       <p className="text-ink-muted">{done.booking.service_name} · {MEETING_LABELS[done.booking.meeting_type]}</p>

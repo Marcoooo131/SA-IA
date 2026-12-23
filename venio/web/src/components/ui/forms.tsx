@@ -11,16 +11,16 @@ export function Field({ label, hint, error, optional, children, className }:
       </span>
       {children}
       {hint && !error && <span className="block text-xs text-ink-muted">{hint}</span>}
-      {error && <span role="alert" className="block text-xs font-medium text-danger">{error}</span>}
+      {error && <span role="alert" className="nudge block text-xs font-medium text-danger">{error}</span>}
     </label>
   );
 }
 
 export const controlClass = (invalid?: boolean) => cx(
-  "w-full rounded-control border bg-surface px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-subtle",
-  "outline-none transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-subtle",
-  invalid ? "border-danger focus:ring-2 focus:ring-danger/20"
-    : "border-line-strong hover:border-ink/40 focus:border-ink focus:ring-2 focus:ring-ink/10",
+  "w-full rounded-control border bg-surface px-3 py-2.5 text-base text-ink md:text-[15px] placeholder:text-ink-subtle",
+  "control outline-none disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-subtle",
+  invalid ? "border-danger focus:ring-4 focus:ring-danger/15"
+    : "border-line-strong hover:border-ink/40 focus:border-ink focus:ring-4 focus:ring-ink/8",
 );
 
 type Invalid = { invalid?: boolean };
@@ -49,8 +49,8 @@ export function Checkbox({ label, description, className, ...p }:
   return (
     <label className={cx("flex cursor-pointer items-start gap-3 text-sm", p.disabled && "cursor-not-allowed opacity-60", className)}>
       <span className="relative mt-0.5 grid h-5 w-5 shrink-0 place-items-center">
-        <input type="checkbox" {...p} className="peer absolute inset-0 cursor-[inherit] appearance-none rounded-[4px] border border-line-strong bg-surface transition-colors checked:border-[var(--check,var(--color-ink))] checked:bg-[var(--check,var(--color-ink))] focus-visible:outline-2" />
-        <Check aria-hidden className="pointer-events-none relative h-3.5 w-3.5 text-[var(--brand-fg)] opacity-0 peer-checked:opacity-100" strokeWidth={3} />
+        <input type="checkbox" {...p} className="peer absolute inset-0 cursor-[inherit] appearance-none rounded-md border border-line-strong bg-surface transition-colors checked:border-[var(--check,var(--color-ink))] checked:bg-[var(--check,var(--color-ink))] focus-visible:outline-2" />
+        <Check aria-hidden className="pointer-events-none relative h-3.5 w-3.5 text-[var(--brand-fg)] opacity-0 peer-checked:opacity-100 tick" strokeWidth={3} />
       </span>
       <span>
         <span className="text-ink">{label}</span>
@@ -71,8 +71,8 @@ export function Switch({ checked, onChange, label, description, disabled }:
       </span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cx("relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150", checked ? "bg-ink" : "bg-line-strong")}>
-        <span className={cx("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150", checked && "translate-x-5")} />
+        className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-ink" : "bg-line-strong")}>
+        <span className={cx("knob absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgb(20_33_61/0.35)]", checked && "translate-x-5")} />
       </button>
     </label>
   );
@@ -83,7 +83,7 @@ export function ChoiceTile({ selected, title, description, icon, className, ...p
   React.ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean; title: ReactNode; description?: ReactNode; icon?: ReactNode }) {
   return (
     <button type="button" aria-pressed={selected} {...p}
-      className={cx("flex min-h-20 w-full flex-col items-start justify-between gap-2 rounded-card border bg-surface p-3.5 text-left transition-[border-color,box-shadow] duration-150",
+      className={cx("flex min-h-20 w-full flex-col items-start justify-between gap-2 rounded-card border bg-surface p-3.5 text-left press",
         selected ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-[var(--brand)]", className)}>
       {icon && <span aria-hidden className="leading-none">{icon}</span>}
       <span>

@@ -2,8 +2,9 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ContactButtons, Empty, List } from "@/components/mobile/parts";
-import { Alert, Input, Spinner } from "@/components/ui";
+import { Alert, Input } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { PageSkeleton } from "@/components/motion";
 
 type Client = { key: string; first_name: string; last_name: string | null; phone: string | null; email: string | null; visits: number };
 
@@ -28,7 +29,7 @@ export default function MobileClients() {
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone ou email" className="pl-9" />
       </label>
       {error && <Alert>{error}</Alert>}
-      {!rows ? <Spinner /> : rows.length === 0 ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (
+      {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (
         <List>
           {rows.slice(0, 100).map((c) => (
             <li key={c.key} className="flex items-center gap-3 px-4 py-3">

@@ -19,7 +19,7 @@ const FEATURES: Feature[] = [
     what: "Les appels sans réponse sont renvoyés vers votre numéro Veanio (ou captés gratuitement par votre téléphone Android). Après un court délai de validation, un SMS d'un seul segment invite l'appelant à décrire son besoin et à réserver. Des règles évitent les envois inutiles : numéro masqué, fixe ou étranger, appels rapprochés, horaires de nuit, numéro exclu ou en opposition, prospect déjà rappelé.",
     benefit: "Un appel manqué n'est plus un prospect perdu : il devient une demande, que vous retrouvez rattachée à l'appel.",
     example: "Un artisan sur un chantier ne décroche pas à 10 h 42. À 10 h 44, l'appelant reçoit le SMS ; à 10 h 50, il a réservé une visite technique pour jeudi.",
-    capture: { src: "app-appels.jpg", alt: "Historique des appels manqués avec SMS, liens ouverts et rendez-vous récupérés (données de démonstration)" },
+    capture: { src: "app-appels.jpg", alt: "Suivi des appels manqués : SMS, lien ouvert, parcours et rendez-vous (données de démonstration)" },
   },
   {
     id: "parcours", title: "Parcours de réservation par métier",
@@ -75,7 +75,7 @@ const FEATURES: Feature[] = [
     what: "Application Android à installer en un geste, notification à chaque nouveau rendez-vous, rappel SMS la veille, kit de partage (QR code, affiche A4, messages prêts à copier) et bilan de votre activité chaque mois par email.",
     benefit: "Vous suivez tout depuis votre téléphone, entre deux clients.",
     example: "Pendant une prestation, le téléphone vibre : « Nouveau rendez-vous — Coupe femme, samedi 10 h ».",
-    capture: { src: "mobile-application.jpg", alt: "Page de téléchargement de l'application Android Veanio", mobile: true },
+    capture: { src: "mobile-application.jpg", alt: "Accueil de l'application Android : la journée sur un fil (données d'exemple)", mobile: true },
   },
 ];
 

@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Card, Input, Spinner, cx } from "@/components/ui";
+import { Alert, Badge, Card, Input, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CASE_STATUS, fmtDate, fmtDateTime } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
+import { PageSkeleton, Pills } from "@/components/motion";
 
 type CaseRow = { id: string; created_at: string; status: string; summary: string; completeness: number; first_name: string; last_name: string | null; email: string; phone: string | null; service_name: string; next_booking: string | null };
 
@@ -35,19 +36,17 @@ export default function CasesPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Demandes</h1>
-      <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map(([v, l]) => (
-          <button key={v} onClick={() => setStatus(v)} className={cx("rounded-full px-3 py-1.5 text-sm", status === v ? "bg-ink text-white" : "bg-surface hover:bg-ink/5")}>{l}</button>
-        ))}
-        <Input placeholder="Rechercher (nom, email, téléphone, projet)" value={q} onChange={(e) => setQ(e.target.value)} className="ml-auto max-w-xs" />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Pills label="Filtrer les demandes" value={status} items={FILTERS} onChange={setStatus} />
+        <Input placeholder="Rechercher (nom, email, téléphone, projet)" value={q} onChange={(e) => setQ(e.target.value)} className="lg:max-w-xs" />
       </div>
       {error && <Alert>{error}</Alert>}
-      {!rows ? <Spinner /> : rows.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune demande pour ce filtre.</p></Card> : (
-        <Card className="p-0">
+      {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune demande pour ce filtre.</p></Card> : (
+        <Card padded={false} className="overflow-hidden">
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id}>
-                <Link href={caseFilePath(r.id)} className="grid gap-1 px-5 py-3 hover:bg-ink/[0.02] md:grid-cols-[1fr_auto] md:items-center">
+                <Link href={caseFilePath(r.id)} className="press-soft grid gap-1 px-5 py-3.5 hover:bg-sunken/50 md:grid-cols-[1fr_auto] md:items-center">
                   <div className="min-w-0">
                     <p className="font-medium">{r.first_name} {r.last_name} <span className="text-sm font-normal text-ink-muted">· {r.service_name}</span></p>
                     <p className="line-clamp-1 text-sm text-ink-muted">{r.summary}</p>

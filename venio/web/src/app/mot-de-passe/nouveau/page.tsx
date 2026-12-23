@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Alert, Button, Field, Input, Logo } from "@/components/ui";
+import { Alert, Button, Field } from "@/components/ui";
+import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 
 export default function NewPassword() {
@@ -25,9 +26,7 @@ export default function NewPassword() {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
-      <Link href="/"><Logo className="text-lg" /></Link>
-      <h1 className="mt-10 font-display text-4xl font-semibold">Nouveau mot de passe</h1>
+    <AuthShell title="Nouveau mot de passe" progress={done ? 1 : confirm ? 0.8 : password ? 0.5 : 0.25}>
       {done ? (
         <div className="mt-6 space-y-4">
           <Alert kind="success" title="Mot de passe modifié">Par sécurité, toutes vos sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe.</Alert>
@@ -40,14 +39,14 @@ export default function NewPassword() {
         </div>
       ) : (
         <form onSubmit={submit} className="mt-6 space-y-4">
-          <Field label="Nouveau mot de passe" hint="10 caractères minimum."><Input required minLength={10} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
-          <Field label="Confirmez le mot de passe"><Input required type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="Nouveau mot de passe"><PasswordInput aria-label="Nouveau mot de passe" required min={10} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="Confirmez le mot de passe"><PasswordInput aria-label="Confirmez le mot de passe" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
           {error && (
             <Alert>{error}{/plus valable/.test(error) && <> <Link href="/mot-de-passe-oublie" className="font-semibold underline underline-offset-2">Demander un nouveau lien</Link></>}</Alert>
           )}
           <Button type="submit" loading={loading} disabled={token === null} size="lg" className="w-full">Enregistrer</Button>
         </form>
       )}
-    </main>
+    </AuthShell>
   );
 }

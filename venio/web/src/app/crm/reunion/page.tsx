@@ -8,10 +8,11 @@ import { MeetingMode } from "@/components/pilot/MeetingMode";
 import { TaskSheet, type TaskDraft, newTask } from "@/components/pilot/TaskSheet";
 import { Actions, Highlights, Notes, Numbers } from "@/components/pilot/meeting";
 import { GoalBars, NotReady } from "@/components/pilot/common";
-import { Alert, Badge, Button, Card, CardHeader, IconButton, Spinner, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, IconButton, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { accountPath, eurExact } from "@/lib/crm";
 import { CHANNELS, type Week, addDays, dayShort, signed } from "@/lib/pilot";
+import { PageSkeleton } from "@/components/motion";
 
 export default function MeetingPage() {
   const staff = useStaff(), toast = useToast();
@@ -25,7 +26,7 @@ export default function MeetingPage() {
   }, []);
   useEffect(() => { load(new URLSearchParams(window.location.search).get("du")); }, [load]);
   if (error && !d) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner label="Calcul de la semaine…" />;
+  if (!d) return <PageSkeleton />;
   if (!d.ready) return <><PageTitle title="Synthèse de la semaine" /><NotReady /></>;
   const go = (du: string) => { window.history.replaceState(null, "", `?du=${du}`); load(du); };
   const refresh = () => load(d.week);

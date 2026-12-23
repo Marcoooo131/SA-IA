@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { ContactButtons, Empty, List } from "@/components/mobile/parts";
-import { Alert, Badge, Spinner, cx } from "@/components/ui";
+import { Alert, Badge, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CASE_STATUS, fmtDate } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type CaseRow = { id: string; created_at: string; status: string; first_name: string; last_name: string | null; phone: string | null; service_name: string };
 
@@ -32,7 +33,7 @@ export default function MobileCases() {
         ))}
       </div>
       {error && <Alert>{error}</Alert>}
-      {!rows ? <Spinner /> : rows.length === 0 ? <Empty>Aucune demande ici.</Empty> : (
+      {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Empty>Aucune demande ici.</Empty> : (
         <List>
           {rows.map((c) => (
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Button, Card, ConfirmDialog, Select, Spinner, Textarea } from "@/components/ui";
+import { Alert, Badge, Button, Card, ConfirmDialog, Select, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fileUrl } from "@/lib/routes";
 import { BOOKING_STATUS, CASE_STATUS, MEETING_LABELS, NOTIF_STATUS, TEMPLATE_LABELS, fmtDateTime } from "@/lib/format";
+import { PageSkeleton } from "@/components/motion";
 
 type Detail = {
   case: { id: string; status: string; summary: string; completeness: number; created_at: string; service_name: string; meeting_type: string; source: Record<string, string>;
@@ -41,7 +42,7 @@ export function CaseDetail({ id }: { id: string }) {
     try { await fn(); await load(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(""); }
   }
 
-  if (!d) return error ? <Alert>{error}</Alert> : <Spinner />;
+  if (!d) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const c = d.contact;
   const next = d.bookings.find((b) => b.status === "confirmed");
 
@@ -51,13 +52,13 @@ export function CaseDetail({ id }: { id: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{c.first_name} {c.last_name}</h1>
-          <p className="text-ink-muted">{d.case.service_name} · {MEETING_LABELS[d.case.meeting_type]} · dossier complet à {d.case.completeness} %</p>
+          <p className="text-ink-muted">{d.case.service_name} · {MEETING_LABELS[d.case.meeting_type]}{d.case.completeness != null && <> · dossier complet à {d.case.completeness} %</>}</p>
         </div>
-        <Select value={d.case.status} disabled={!!busy} aria-label="Statut du dossier"
+        <div className="w-full sm:w-56"><Select value={d.case.status} disabled={!!busy} aria-label="Statut du dossier"
           onChange={(e) => act("status", () => api(`/case-files/${id}`, { method: "PATCH", body: { status: e.target.value } }))}
-          className="w-auto py-2 text-sm">
+          className="py-2 text-sm">
           {Object.entries(CASE_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </Select>
+        </Select></div>
       </div>
       {error && <Alert>{error}</Alert>}
 
@@ -66,7 +67,7 @@ export function CaseDetail({ id }: { id: string }) {
           <Card>
             <h2 className="mb-1 font-semibold">Résumé</h2>
             <p className="text-sm">{d.case.summary || "—"}</p>
-            <h3 className="mt-4 text-sm font-semibold">Réponses détaillées</h3>
+            {d.case.answers.length > 0 && <h3 className="mt-4 text-sm font-semibold">Réponses détaillées</h3>}
             <dl className="mt-1 divide-y divide-line">
               {d.case.answers.map((a) => (
                 <div key={a.step} className="grid gap-1 py-2 sm:grid-cols-[1fr_1fr]">

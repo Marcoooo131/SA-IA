@@ -6,11 +6,12 @@ import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { LineChart } from "@/components/pilot/LineChart";
 import { Delta, Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Spinner, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { percent } from "@/lib/crm";
 import { CHANNELS, type Network, dayShort } from "@/lib/pilot";
+import { PageSkeleton } from "@/components/motion";
 
 type Data = { ready: boolean; today: string; networks: Network[] };
 const n = (v: number | null) => (v === null ? "—" : v.toLocaleString("fr-FR"));
@@ -25,7 +26,7 @@ export default function SocialPage() {
     if (q.get("retour")) { setBack({ net: q.get("reseau") ?? "", result: q.get("retour")! }); window.history.replaceState(null, "", window.location.pathname); }
   }, []);
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageSkeleton />;
   if (!d.ready) return <><PageTitle title="Réseaux sociaux" /><NotReady /></>;
   return (
     <div className="space-y-6">

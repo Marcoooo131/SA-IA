@@ -21,7 +21,7 @@ export function Section({ title, action, children }: { title: string; action?: R
 }
 
 export function List({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{children}</ul>;
+  return <ul className="divide-y divide-line stagger overflow-hidden rounded-card bg-surface shadow-card">{children}</ul>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -32,7 +32,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ContactButtons({ phone }: { phone: string | null }) {
   if (!phone) return null;
   const tel = phone.replace(/\s/g, "");
-  const cls = "flex h-10 w-10 items-center justify-center rounded-full";
+  const cls = "press flex h-11 w-11 items-center justify-center rounded-full";
   return (
     <span className="flex shrink-0 gap-2">
       <a href={`sms:${tel}`} aria-label={`Envoyer un SMS au ${phone}`} className={cx(cls, "bg-sunken text-ink")}><MessageSquare aria-hidden className="h-4 w-4" /></a>
@@ -78,6 +78,6 @@ export function LinkItem({ href, icon, title, text, external }: { href: string; 
       <ChevronRight aria-hidden className="h-4 w-4 text-ink-subtle" />
     </>
   );
-  const cls = "flex items-center gap-3 px-4 py-3 active:bg-sunken";
+  const cls = "press-soft icon-live flex min-h-14 items-center gap-3 px-4 py-3 active:bg-sunken";
   return <li>{external ? <a href={href} target="_blank" rel="noreferrer" className={cls}>{inner}</a> : <Link href={href} className={cls}>{inner}</Link>}</li>;
 }

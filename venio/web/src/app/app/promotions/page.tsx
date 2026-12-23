@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { useMe } from "@/components/AppShell";
 import { PriceInput } from "@/components/SettingsFields";
-import { Alert, Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, Field, Input, Spinner, Switch, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, Field, Input, Switch, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type Priced, euros, priceLabel } from "@/lib/format";
 import { type PromoKind, type Promotion, type PromotionRow, dayLabel, discounted, promoLabel } from "@/lib/promotions";
+import { PageSkeleton } from "@/components/motion";
 
 type Service = Priced & { id: string; name: string; is_active: boolean };
 type Draft = Omit<Promotion, "id" | "value"> & { id?: string; value: number | null };
@@ -56,7 +57,7 @@ export default function PromotionsPage() {
       {me.tenant.complement?.enabled && <Alert kind="info">Vos clients réservent sur {me.tenant.complement.provider} : pensez à y appliquer la même offre.</Alert>}
       {error && <Alert>{error}</Alert>}
       {!ready && <Alert kind="info">Les promotions seront disponibles dans quelques minutes : une mise à jour est en cours.</Alert>}
-      {!rows ? !error && <Spinner /> : rows.length === 0 ? ready && (
+      {!rows ? !error && <PageSkeleton rows={3} /> : rows.length === 0 ? ready && (
         <EmptyState icon={<Tag className="h-6 w-6" />} title="Aucune promotion pour le moment" action={canEdit && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setDraft(EMPTY)}>Créer ma première promotion</Button>}>
           Remise de saison, offre de lancement, prestation à faire découvrir : choisissez la remise, les prestations et les dates.
         </EmptyState>

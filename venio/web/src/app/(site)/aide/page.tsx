@@ -39,7 +39,7 @@ export default function HelpPage() {
       </Section>
 
       <Section tone="surface" eyebrow="2" title="Partager votre lien de réservation">
-        <p className="max-w-2xl text-ink-muted">Le lien est affiché sur votre tableau de bord (bouton « Copier mon lien de réservation »). Plus il est visible, plus vos clients réservent seuls.</p>
+        <p className="max-w-2xl text-ink-muted">Le lien est affiché sur votre tableau de bord (bouton « Mon lien »). Plus il est visible, plus vos clients réservent seuls.</p>
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
           {[
             ["Fiche Google de votre entreprise", "Ma page › Partager › « Ajouter à ma fiche Google » : le lien est copié, vous suivez les étapes."],

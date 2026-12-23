@@ -1,13 +1,14 @@
 "use client";
 // Niveau d'animation : choisi selon l'appareil, modifiable par le client. Le fonctionnement est identique dans tous les cas.
 import { useCallback, useEffect, useState } from "react";
+import { calm } from "@/lib/motion";
 
 export type Quality = "premium" | "standard" | "eco";
 export type QualityChoice = Quality | "auto";
 const KEY = "veanio.cartes.animations";
 
 function detect(): Quality {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "eco";
+  if (calm()) return "eco";
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   if (nav.connection?.saveData) return "eco";
   return (nav.deviceMemory ?? 8) <= 3 || (nav.hardwareConcurrency ?? 8) < 4 ? "standard" : "premium";

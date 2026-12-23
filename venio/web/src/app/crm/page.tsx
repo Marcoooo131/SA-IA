@@ -5,9 +5,10 @@ import { BarChart } from "@/components/crm/BarChart";
 import { PageTitle } from "@/components/crm/CrmShell";
 import { TodayPanel, WeekButton } from "@/components/pilot/TodayPanel";
 import { InboundSetup } from "@/components/crm/InboundSetup";
-import { Alert, Badge, Card, CardHeader, Kpi, Spinner } from "@/components/ui";
+import { Alert, Badge, Card, CardHeader, Kpi } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { HEALTH, LIFECYCLE, type Overview, accountPath, eur, monthLabel, months, num, percent, shortDate } from "@/lib/crm";
+import { PageSkeleton } from "@/components/motion";
 
 export default function CrmDashboard() {
   const [d, setD] = useState<Overview | null>(null);
@@ -15,7 +16,7 @@ export default function CrmDashboard() {
   useEffect(() => { api<Overview>("/crm/overview").then(setD).catch((e) => setError(errorMessage(e))); }, []);
 
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner label="Calcul des indicateurs…" />;
+  if (!d) return <PageSkeleton />;
   const k = d.kpis;
   const prev = d.series.at(-2), cur = d.series.at(-1);
   const delta = (a?: number, b?: number) => (a != null && b ? Math.round(((a - b) / b) * 100) : null);
