@@ -184,7 +184,7 @@ def photo_prefix(slug: str) -> str:
 def _versions(data: bytes) -> tuple[bytes, bytes, int, int]:
     """Deux tailles en WebP, sans métadonnées (la position GPS d'une photo de téléphone disparaît)."""
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=storage.FORMATS)
         if img.format not in ("JPEG", "PNG", "WEBP"):
             raise storage.StorageError("Format accepté : JPEG, PNG ou WebP.")
         if img.width * img.height > MAX_PIXELS:

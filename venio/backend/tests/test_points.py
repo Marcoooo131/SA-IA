@@ -249,3 +249,15 @@ def test_absence_length_is_understood():
     assert find_away(plain("Clients absents depuis plus de six semaines")) == (42, "6 semaines")
     assert find_away(plain("pas venus depuis un an")) == (365, "1 an")
     assert find_away(plain("pas revenus depuis longtemps")) is None
+
+
+def test_booby_trapped_images_are_refused():
+    """Quelques kilo-octets qui deviendraient des centaines de mégaoctets une fois ouverts, et un format non prévu."""
+    from venio import storage
+    big, tiff = io.BytesIO(), io.BytesIO()
+    Image.new("1", (9000, 9000)).save(big, "PNG")
+    Image.new("RGB", (10, 10)).save(tiff, "TIFF")
+    assert len(big.getvalue()) < 100_000
+    for data in (big.getvalue(), tiff.getvalue()):
+        with pytest.raises(storage.StorageError):
+            storage.sanitize(data, "image/png")

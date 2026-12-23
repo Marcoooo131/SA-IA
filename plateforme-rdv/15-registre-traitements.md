@@ -1,4 +1,4 @@
-# 15 — Registre des traitements (article 30 du RGPD) — version du 07/12/2026
+# 15 — Registre des traitements (article 30 du RGPD) — version du 23/12/2026
 
 > Tenu par Venio dans ses deux rôles. À compléter avec l'identité de l'entreprise à sa création (étape 1.5) et à
 > mettre à jour à chaque nouveau traitement ou sous-traitant. Modèle inspiré du registre simplifié de la CNIL.
@@ -24,12 +24,12 @@
 | Rubrique | Contenu |
 |---|---|
 | Responsables de traitement | Les entreprises clientes (liste tenue dans la base : table `tenant`) |
-| Traitements réalisés | Prise de rendez-vous (questionnaire, créneaux, confirmation, rappels, report, annulation, renvoi du lien de gestion par email) ; dossier de demande ; questions, réclamations et demandes de SAV reçues depuis la page ; récupération des appels manqués (réception de l'appel renvoyé, SMS, lien de réservation, demande de rappel) ; statistiques agrégées |
+| Traitements réalisés | Prise de rendez-vous (questionnaire, créneaux, confirmation, rappels, report, annulation, renvoi du lien de gestion par email) ; dossier de demande ; questions, réclamations et demandes de SAV reçues depuis la page ; récupération des appels manqués (réception de l'appel renvoyé, SMS, lien de réservation, demande de rappel) ; statistiques agrégées ; réponses et notes internes, campagnes d'offres (envoi fermé tant que les conditions ne sont pas relues par un avocat) ; assistant de gestion, traité sur les serveurs de Veanio ; relation avec un agenda extérieur (horaires occupés seulement) |
 | Personnes | Prospects et clients des entreprises ; personnes ayant appelé l'entreprise ou lui ayant écrit depuis sa page |
-| Données | Prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau ; numéro appelant, date et suite donnée à l'appel ; type de demande et message (SAV, réclamation, question) |
-| Sous-traitants ultérieurs | Supabase (base et fichiers, Paris), Render (application, Francfort), Netlify (site), Brevo (emails, SMS), Twilio (réception des appels renvoyés vers les numéros Venio, sans enregistrement) |
+| Données | Prénom, nom, téléphone, email, adresse du rendez-vous, réponses au questionnaire, photos facultatives, créneau ; numéro appelant, date et suite donnée à l'appel ; type de demande et message (SAV, réclamation, question) ; photos et documents ajoutés par l'équipe à une fiche client ; choix de recevoir ou non des offres ; questions posées à l'assistant et réponses |
+| Sous-traitants ultérieurs | Supabase (base et fichiers, Paris), Render (application, Francfort), Netlify (site), Brevo (emails, SMS), Twilio (réception des appels renvoyés vers les numéros Venio, sans enregistrement) ; Anthropic (États-Unis) **uniquement** si une clé est installée et si le propriétaire de l'espace active l'IA — non utilisé à ce jour |
 | Transferts hors UE | Sociétés américaines (Supabase, Render, Netlify, Twilio) : Supabase/Render/Netlify hébergent dans l'UE ; Twilio traite les appels aux États-Unis — garanties à vérifier (Data Privacy Framework / clauses types) |
-| Durées | Selon les instructions de l'entreprise ; au plus 3 ans après le dernier contact ; appels 12 mois ; parcours abandonnés 12 mois ; demandes SAV/réclamations 3 ans (fonction `purge_contact_requests`) — **appliquées automatiquement chaque jour** |
+| Durées | Selon les instructions de l'entreprise ; au plus 3 ans après le dernier contact ; appels 12 mois ; parcours abandonnés 12 mois ; demandes SAV/réclamations 3 ans (fonction `purge_contact_requests`) ; questions et réponses de l'assistant 30 jours, horaires exceptionnels 60 jours après la date (fonction `purge_2030`) — **appliquées automatiquement chaque jour** |
 | Droits des personnes | L'entreprise peut effacer un client et toutes ses données depuis son espace, et exporter ses données |
 
 ## Partie C — Mesures de sécurité (article 32)

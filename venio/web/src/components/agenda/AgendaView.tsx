@@ -170,7 +170,7 @@ export function AgendaView() {
             const s = a ? stats(a, [d], tz, who) : null;
             return (
               <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={d === day} aria-label={`${longDay(d)}${s ? `, ${s.count} rendez-vous` : ""}`}
-                className={cx("flex flex-col items-center rounded-control pb-1.5 pt-1 text-xs", d === day ? "bg-ink text-white" : "text-ink-muted active:bg-sunken", s && s.open === 0 && s.count === 0 && d !== day && "opacity-50")}>
+                className={cx("flex flex-col items-center rounded-control pb-1.5 pt-1 text-xs", d === day ? "bg-ink text-white" : "text-ink-muted active:bg-sunken", s && s.open === 0 && s.count === 0 && d !== day && "opacity-75")}>
                 <span>{shortDay(d)}</span><span className={cx("tabular text-lg font-semibold", d !== day && (d === today ? "text-signal-strong" : "text-ink"))}>{Number(d.slice(8))}</span>
                 <span aria-hidden className={cx("mt-0.5 h-1 w-7 overflow-hidden rounded-full", d === day ? "bg-white/25" : "bg-sunken")}><span className="block h-full rounded-full bg-signal" style={{ width: `${s?.fill ?? 0}%` }} /></span>
               </button>

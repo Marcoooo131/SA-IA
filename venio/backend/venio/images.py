@@ -9,7 +9,9 @@ import base64
 import io
 import re
 
-from PIL import Image, ImageOps
+from PIL import ImageOps
+
+from .storage import open_image
 
 DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$")
 MAX_INPUT_CHARS = 4_000_000  # ~3 Mo d'image avant réduction
@@ -24,7 +26,7 @@ def normalize_data_url(value: str, max_w: int, max_h: int) -> str:
     if not m or len(value) > MAX_INPUT_CHARS:
         raise ImageError("image attendue (PNG, JPEG ou WebP)")
     try:
-        img = Image.open(io.BytesIO(base64.b64decode(m.group(2), validate=True)))
+        img = open_image(base64.b64decode(m.group(2), validate=True))
         img = ImageOps.exif_transpose(img)
         img.thumbnail((max_w, max_h))
         if img.mode not in ("RGB", "RGBA"):

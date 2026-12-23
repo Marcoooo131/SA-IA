@@ -1,4 +1,4 @@
-import { ArrowRight, Baby, CalendarCheck, Car, Compass, CreditCard, Dog, Dumbbell, Gem, Gift, Hammer, KeyRound, Leaf, Link2, School, Scissors, Search, Smartphone, Sparkles, SprayCan, Star, Truck, Users } from "lucide-react";
+import { ArrowRight, Baby, CalendarCheck, Car, Compass, CreditCard, Dog, Inbox, MessageCircleQuestion, Building2, Dumbbell, Gem, Gift, Hammer, KeyRound, Leaf, Link2, School, Scissors, Search, Smartphone, Sparkles, SprayCan, Star, Truck, Users } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
@@ -21,11 +21,14 @@ const STEPS = [
 
 const BENTO: { Icon: typeof Star; title: string; text: string; href: string; wide?: boolean }[] = [
   { Icon: Gift, title: "Fidélité dans Google Wallet", text: "Tampons ou cagnotte, scan à la caisse, relance SMS des clients qui ne reviennent pas.", href: "/fonctionnalites", wide: true },
+  { Icon: Inbox, title: "Une seule boîte", text: "Appels manqués et messages de votre page au même endroit, avec ce qu'il reste à traiter.", href: "/fonctionnalites#messages" },
+  { Icon: MessageCircleQuestion, title: "L'assistant", text: "Demandez vos créneaux libres ou dictez un rendez-vous. Il prépare, vous confirmez.", href: "/fonctionnalites#assistant", wide: true },
   { Icon: CreditCard, title: "Acomptes en ligne", text: "Un acompte par carte à la réservation. Fini les absences gratuites.", href: "/fonctionnalites#acomptes" },
   { Icon: Star, title: "Avis vérifiés", text: "Seuls les clients venus peuvent noter. Votre note s'affiche sur votre page.", href: "/fonctionnalites#avis" },
-  { Icon: Users, title: "Fiches clients", text: "Historique, notes privées, liste d'attente qui remplit les créneaux annulés.", href: "/fonctionnalites#clients" },
+  { Icon: Users, title: "Fiches clients", text: "Historique, photos, notes privées, liste d'attente qui remplit les créneaux annulés.", href: "/fonctionnalites#clients" },
   { Icon: Smartphone, title: "Appli Android", text: "Agenda, demandes, appel ou SMS en un geste, scanner de cartes.", href: "/application" },
   { Icon: Link2, title: "Déjà sur Planity ?", text: "Gardez Planity pour vos réservations : Veanio ajoute la fidélité, les SMS et les avis.", href: "/faq", wide: true },
+  { Icon: Building2, title: "Plusieurs lieux", text: "Une seule connexion, chaque lieu garde sa page, son équipe et ses clients.", href: "/fonctionnalites#etablissements" },
   { Icon: Search, title: "Annuaire Veanio", text: "Les particuliers vous trouvent par métier et par ville, et réservent.", href: "/trouver" },
 ];
 
@@ -59,9 +62,9 @@ export default function Home() {
   return (
     <>
       <JsonLd data={LD} />
-      <Link href="/fonctionnalites" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
+      <Link href="/fonctionnalites#assistant" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
         <span className="mr-2 rounded-full bg-signal px-2 py-0.5 text-xs font-semibold text-ink">Nouveau</span>
-        Carte de fidélité dans Google Wallet et relances SMS automatiques
+        Un assistant qui prépare vos rendez-vous, compris dans l'abonnement
         <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
       </Link>
 

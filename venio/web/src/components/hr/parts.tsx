@@ -51,15 +51,15 @@ export function WeekEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: R
         const wd = i + 1, mine = rules.filter((x) => x.weekday === wd), prev = rules.filter((x) => x.weekday === wd - 1);
         const set = (rule: Rule, patch: Partial<Rule>) => onChange(rules.map((x) => (x === rule ? { ...x, ...patch } : x)));
         return (
-          <div key={wd} className="grid items-start gap-2 border-t border-line pt-3 sm:grid-cols-[120px_1fr]">
+          <div key={wd} className="grid grid-cols-1 items-start gap-2 border-t border-line pt-3 sm:grid-cols-[120px_1fr]">
             <span className="pt-2 text-sm font-medium">{label}</span>
             <div className="space-y-2">
               {mine.length === 0 && <p className="pt-2 text-sm text-ink-muted">Repos</p>}
               {mine.map((rule, j) => (
                 <div key={j} className="flex items-center gap-2">
-                  <Input type="time" aria-label={`${label}, début`} className="max-w-32" value={rule.start_time.slice(0, 5)} onChange={(e) => set(rule, { start_time: e.target.value })} />
+                  <Input type="time" aria-label={`${label}, début`} className="min-w-0 max-w-32 max-sm:!px-2" value={rule.start_time.slice(0, 5)} onChange={(e) => set(rule, { start_time: e.target.value })} />
                   <span aria-hidden>–</span>
-                  <Input type="time" aria-label={`${label}, fin`} className="max-w-32" value={rule.end_time.slice(0, 5)} onChange={(e) => set(rule, { end_time: e.target.value })} />
+                  <Input type="time" aria-label={`${label}, fin`} className="min-w-0 max-w-32 max-sm:!px-2" value={rule.end_time.slice(0, 5)} onChange={(e) => set(rule, { end_time: e.target.value })} />
                   <Button type="button" variant="ghost" size="sm" onClick={() => onChange(rules.filter((x) => x !== rule))} aria-label={`${label} : supprimer la plage`}><X aria-hidden className="h-4 w-4" /></Button>
                 </div>
               ))}
