@@ -15,7 +15,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
-from . import promotions, staffing
+from . import lots, promotions, staffing
 from .booking_core import price_columns
 from .business import _sid
 
@@ -155,6 +155,7 @@ class ServiceIn(BaseModel):
     price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     price_from: bool = False
     is_active: bool = True
+    category: str | None = Field(default=None, max_length=60)   # absent : inchangée (anciens écrans)
     resource_ids: list[UUID] = Field(min_length=1)
 
 
@@ -184,6 +185,11 @@ SERVICE_FIELDS = ["name", "description", "meeting_type", "duration_min", "buffer
                   "is_active"]
 
 
+async def _set_category(conn, service_id: UUID, body: ServiceIn) -> None:
+    if "category" in body.model_fields_set and await lots.ready(conn):
+        await execute(conn, "UPDATE service SET category = :c WHERE id = :i", c=" ".join((body.category or "").split()) or None, i=service_id)
+
+
 @router.get("/services")
 async def list_services(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
@@ -210,6 +216,7 @@ async def create_service(body: ServiceCreate, auth: Auth = Depends(admin)) -> di
             t=auth.tenant_id, key=body.key, **body.model_dump(include=set(fields)),
         )
         await _set_service_resources(conn, auth.tenant_id, row["id"], body.resource_ids)
+        await _set_category(conn, row["id"], body)
     return {"id": str(row["id"])}
 
 
@@ -225,6 +232,7 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
         if not row:
             raise api_error(404, "not_found", "Prestation introuvable.")
         await _set_service_resources(conn, auth.tenant_id, service_id, body.resource_ids)
+        await _set_category(conn, service_id, body)
     return {"ok": True}
 
 
@@ -333,7 +341,8 @@ async def list_time_off(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
             conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
-            " FROM time_off WHERE upper(time_range) > now() ORDER BY lower(time_range)",
+            # Les créneaux repris d'un agenda extérieur se gèrent avec cet agenda, pas un par un.
+            " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + " ORDER BY lower(time_range)",
         )
     return _sid(rows)
 

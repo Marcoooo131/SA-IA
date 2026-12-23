@@ -152,6 +152,19 @@ async def on_booking_rescheduled(conn: AsyncConnection, tenant: dict, booking: d
 # ----------------------------------------------------------------------------- rendu
 
 def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
+    """Texte réécrit par le professionnel s'il existe, sinon le texte de Veanio. Le sujet ne change pas."""
+    subject, body = _standard(template_key, ctx)
+    if not ctx.get("custom"):
+        return subject, body
+    from .message_templates import fill, with_link
+    t, b, c = ctx["tenant"], ctx["booking"], ctx.get("contact") or {}
+    link = {"client_review_request": ctx.get("review_url"), "client_cancellation": f"{get_settings().public_base_url}/r/{t['slug']}"}.get(template_key, ctx.get("manage_url", ""))
+    text = fill(with_link(ctx["custom"]), {"prenom": c.get("first_name"), "nom": c.get("last_name"), "date": fr_datetime(b["starts_at"], t["timezone"]),
+                                            "prestation": ctx["service"]["name"], "entreprise": t["name"], "lien": link})
+    return subject, text if template_key.endswith("_sms") else f"{text}\n\n— {t['name']}\n(Message envoyé via Veanio)"
+
+
+def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     """Renvoie (sujet, texte). Le texte est volontairement simple et lisible sur mobile."""
     t, b = ctx["tenant"], ctx["booking"]
     when = fr_datetime(b["starts_at"], t["timezone"])
@@ -221,7 +234,8 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
             conn, "SELECT first_name, last_name, email, phone FROM contact WHERE id = :c", c=case["contact_id"]
         )
     asked = await staffing.requested_staff(conn, booking["id"])
-    return {"promo": await promotions.of_booking(conn, booking["id"]),
+    from .message_templates import custom
+    return {"promo": await promotions.of_booking(conn, booking["id"]), "custom": await custom(conn, notif["template_key"]),
             # L'entreprise voit toujours le montant ; le client, seulement si les prix sont affichés sur la page.
             "show_prices": notif["template_key"].startswith("business") or (tenant["branding"] or {}).get("show_prices", True) is not False,
             "tenant": tenant, "booking": booking, "service": service, "contact": contact, "staff": asked["name"] if asked else None,
@@ -335,7 +349,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
         await _mark(conn, notification_id, "logged", "demonstration")
         return "logged"
     if notif.get("body"):
-        subject, body = None, notif["body"]  # message pré-rendu (SMS de récupération d'appel manqué)
+        subject, body = notif.get("subject"), notif["body"]  # message déjà rédigé (appel manqué, réponse, campagne)
     else:
         ctx = await _context(conn, notif)
         if notif["template_key"].startswith("client_reminder") and ctx["booking"]["status"] != "confirmed":
@@ -353,7 +367,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
                 return "skipped"
         subject, body = render(notif["template_key"], ctx)
     settings = get_settings()
-    if notif["channel"] != "email" and notif["template_key"] in ("client_reminder_sms", "loyalty_winback") \
+    if notif["channel"] != "email" and notif["template_key"] in ("client_reminder_sms", "loyalty_winback", "reply", "campaign") \
             and await sms_stopped(conn, notif["to_address"]):   # refus exprimé après la planification
         from ..telephony.service import refund_credits
         await refund_credits(conn, notif)
@@ -378,11 +392,14 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
                                           " WHERE id = :n RETURNING *", b=body, s=seg, x=extra, n=notification_id)
         return await _deliver_sms(conn, notif, body)
     provider = settings.email_provider
+    reply_to = None
+    if notif["template_key"] in ("reply", "campaign"):   # le client répond directement au professionnel
+        reply_to = (await fetch_one(conn, "SELECT notification_email FROM tenant WHERE id = :t", t=notif["tenant_id"]))["notification_email"]
     if provider == "smtp":
-        msg_id = await asyncio.to_thread(_send_smtp, notif["to_address"], subject, body)
+        msg_id = await asyncio.to_thread(_send_smtp, notif["to_address"], subject, body, reply_to)
         status = "sent"
     elif provider == "brevo":
-        msg_id = await asyncio.to_thread(_send_brevo, notif["to_address"], subject, body)
+        msg_id = await asyncio.to_thread(_send_brevo, notif["to_address"], subject, body, reply_to)
         status = "sent"
     else:
         log.info("[email non envoyé — fournisseur log] à %s : %s", notif["to_address"], subject)
@@ -466,6 +483,9 @@ async def worker_loop(interval_s: float = 10.0) -> None:
             if turns % 360 == 7:  # environ toutes les heures : relances fidélité (en journée, hors dimanche)
                 from .loyalty import run_winback
                 await run_winback()
+            if turns % 6 == 3:  # chaque minute : agendas extérieurs à relire (chacun tous les quarts d'heure)
+                from .calendars import run_due as read_calendars
+                await read_calendars()
             if turns % 90 == 11:  # environ tous les quarts d'heure : comptes sociaux à relever (chacun toutes les 6 heures)
                 from .social import run_due
                 await run_due()

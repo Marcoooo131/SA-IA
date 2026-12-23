@@ -59,6 +59,10 @@ async def marks(conn, keys: list[str] | None = None) -> dict[str, dict]:
     return {r["key"]: r for r in rows}
 
 
+def fullname(c: dict) -> str:
+    return " ".join(x for x in (c["first_name"], c["last_name"]) if x)
+
+
 def _iso(v: Any) -> Any:
     return v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, UUID) else v
 
@@ -323,7 +327,8 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
         "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" for b in bookings),
         "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
-        "spent_cents": sum(b["price_cents"] or 0 for b in done), "has_note": bool(head["note"]),
+        "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
+        "has_note": bool(head["note"]),
         "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped),
         "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs,
     }
@@ -518,6 +523,9 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         done, keys = await erase_contacts(conn, [c["id"] for c in contacts], phones)
         await execute(conn, "DELETE FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)", p=phones, e=emails)
         await execute(conn, "DELETE FROM notification WHERE to_address = ANY(:a) OR lower(to_address) = ANY(:a)", a=[*phones, *emails])
+        from . import lots
+        if await lots.ready(conn):   # le refus de publicité est gardé : l'effacer reviendrait à pouvoir réécrire à la personne
+            await execute(conn, "DELETE FROM marketing_choice WHERE granted AND address = ANY(:a)", a=[*phones, *emails])
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})

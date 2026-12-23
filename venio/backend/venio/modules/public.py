@@ -26,7 +26,7 @@ from ..flows.schema import FlowDefinition
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import deposits, notifications, page_design, promotions, reviews, staffing
+from . import deposits, lots, notifications, page_design, promotions, reviews, staffing
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
@@ -107,7 +107,7 @@ async def _track(conn, tenant_id, session_id, flow_version_id, type_: str, step:
 
 def _public_service(s: dict[str, Any]) -> dict[str, Any]:
     out = {k: s.get(k) for k in ("key", "name", "description", "meeting_type", "duration_min", "price_display",
-                                  "price_cents", "price_from")}
+                                  "price_cents", "price_from", "category")}
     out["price_label"] = price_label(s)
     out["promo"] = s.get("promo")
     return out
@@ -131,7 +131,7 @@ async def public_page(slug: str) -> dict:
         services = [_public_service(promotions.apply(r, promos)) for r in await fetch_all(
             conn,
             "SELECT id, key, name, description, meeting_type, duration_min, price_display,"
-            f" {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
+            f" {'category' if await lots.ready(conn) else 'NULL AS category'}, {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
         )]
         dep_cfg = await deposits.load_config(conn)
         for svc in services:
