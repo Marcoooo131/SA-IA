@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ..config import get_settings
 from ..db import execute, fetch_one
+from . import promotions
 
 log = logging.getLogger("venio.reports")
 MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -36,16 +37,17 @@ async def build(conn, tenant: dict[str, Any], month_start: date) -> dict[str, An
     tz = ZoneInfo(tenant["timezone"])
     start = datetime.combine(month_start, time(0), tz)
     end = datetime.combine(_first_of_next_month(month_start), time(0), tz)
+    due = await promotions.revenue_sql(conn)   # prix réellement promis, promotions comprises
     bk = await fetch_one(
         conn, "SELECT count(*) FILTER (WHERE b.status IN ('confirmed', 'completed')) AS honored,"
               " count(*) FILTER (WHERE b.status = 'no_show') AS no_shows,"
               " count(*) FILTER (WHERE b.status = 'cancelled') AS cancelled,"
-              " coalesce(sum(s.price_cents) FILTER (WHERE b.status IN ('confirmed', 'completed')), 0) AS revenue"
+              f" coalesce(sum({due}) FILTER (WHERE b.status IN ('confirmed', 'completed')), 0) AS revenue"
               " FROM booking b JOIN service s ON s.id = b.service_id"
               " WHERE b.starts_at >= :a AND b.starts_at < :z AND b.status <> 'held'", a=start, z=end)
     rec = await fetch_one(
         conn, "SELECT count(*) FILTER (WHERE decision = 'sent') AS sms, count(*) FILTER (WHERE booking_id IS NOT NULL) AS booked,"
-              " coalesce(sum(s.price_cents) FILTER (WHERE r.booking_id IS NOT NULL), 0) AS recovered_revenue"
+              f" coalesce(sum({due}) FILTER (WHERE r.booking_id IS NOT NULL), 0) AS recovered_revenue"
               " FROM missed_call_recovery r LEFT JOIN booking b ON b.id = r.booking_id LEFT JOIN service s ON s.id = b.service_id"
               " WHERE r.created_at >= :a AND r.created_at < :z", a=start, z=end)
     new = await fetch_one(conn, "SELECT count(*) AS n FROM booking WHERE created_at >= :a AND created_at < :z"

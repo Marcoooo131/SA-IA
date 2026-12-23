@@ -13,7 +13,7 @@ from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
-from . import account_mail, referrals, resellers
+from . import account_mail, referrals, resellers, support
 from .complement import complement_of
 from .provisioning import create_tenant
 
@@ -309,7 +309,9 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
             " WHERE m.user_id = :u ORDER BY t.name",
             u=auth.user_id,
         )
+        unread = await fetch_one(conn, "SELECT count(*)::int AS n FROM support_ticket WHERE unread_by_client") if await support.ready(conn) else None
     return {
+        "support_unread": unread["n"] if unread else 0,   # réponses de Veanio pas encore lues
         "user": {"id": str(auth.user_id), "email": auth.email, "full_name": auth.full_name,
                  "email_verified": bool(verified and verified["email_verified_at"])},
         "role": auth.role,

@@ -194,9 +194,22 @@ function detail(rows: Raw[], id: string): AccountDetail {
 export const DEMO_STAFF: StaffMe = { user_id: "demo-staff", email: "alex@venio.demo", full_name: "Alex (démo)", role: "owner",
   can: { edit: true, manage_access: true, manage_staff: true, grant_owner: true } };
 
+const DEMO_TICKETS = (a: Raw, b: Raw) => {
+  const h = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+  const row = (id: string, x: Raw, topic: string, subject: string, status: string, thread: { author: string; body: string; at: number }[]) => ({ id, tenant_id: x.id, tenant_name: x.name, topic, subject, status, created_at: h(thread[0].at), updated_at: h(thread[thread.length - 1].at),
+    author_name: x.owner_name, author_email: x.owner_email, messages: thread.length, last_body: thread[thread.length - 1].body, last_author: thread[thread.length - 1].author,
+    thread: thread.map((m, i) => ({ id: `${id}-${i}`, author: m.author, body: m.body, created_at: h(m.at), name: m.author === "client" ? x.owner_name : "Alex (démo)" })) });
+  return [
+    row("demande-1", a, "question", "Ajouter une prestation à domicile", "open", [{ author: "client", body: "Bonjour, comment proposer une prestation chez le client et limiter la zone à 20 km ?", at: 3 }]),
+    row("demande-2", b, "billing", "Facture de novembre", "answered", [{ author: "client", body: "Bonjour, où retrouver ma facture de novembre ?", at: 50 }, { author: "veanio", body: "Bonjour, elle est dans Abonnement, bouton « Factures et paiement ».", at: 47 }]),
+  ];
+};
+
 /** Réponses simulées de /api/crm/* ; les écritures répondent « ok » sans rien modifier. */
 export function demoCrm(method: string, path: string): unknown {
   cache ??= build();
+  const gone = method === "POST" && path.match(/^\/crm\/accounts\/([^/]+)\/delete$/);
+  if (gone) cache = cache.filter((a) => a.id !== gone[1]);   // jusqu'au rechargement de la page
   if (method !== "GET") return { ok: true, stripe_managed: true, revoked: 1 };
   if (path === "/crm/me") return DEMO_STAFF;
   if (path === "/crm/overview") return overview(cache);
@@ -221,6 +234,12 @@ export function demoCrm(method: string, path: string): unknown {
     { e164: "+33757000102", label: "Lot décembre", tenant_id: null, line_id: null, assigned_at: null, tenant_name: null, created_at: iso },
     { e164: "+33757000099", label: "Lot novembre", tenant_id: cache[0].id, line_id: "l1", assigned_at: iso, tenant_name: cache[0].name, created_at: iso },
   ] };
+  const target = path.match(/^\/crm\/accounts\/([^/]+)\/deletion$/), a = target && cache.find((x) => x.id === target[1]);
+  if (a) return { ready: true, name: a.name, bookings: a.bookings_total, upcoming: Math.round(a.bookings_30d / 3), contacts: a.bookings_total, members: a.members, files: 4, live_subscription: a.paying, revenue_cents: a.revenue_cents };
+  const support = DEMO_TICKETS(cache[1], cache[3]);
+  if (path === "/crm/support") return { open: 1, tickets: support.map(({ thread: _t, ...t }) => t) };
+  const ticket = path.match(/^\/crm\/support\/([^/]+)$/) && support.find((t) => path.endsWith(t.id));
+  if (ticket) return { ...ticket, messages: ticket.thread };
   if (/^\/crm\/accounts\/[^/]+\/lines$/.test(path)) return { lines: [] };
   if (/^\/crm\/accounts\/[^/]+\/reviews$/.test(path)) return { reviews: [] };
   return null;

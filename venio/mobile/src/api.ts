@@ -34,6 +34,7 @@ export type Me = {
   tenant: { name: string; slug: string; timezone: string; complement?: { enabled: boolean; booking_url: string | null } };
   access?: { public_blocked: boolean };
   public_url: string;
+  support_unread?: number;
 };
 
 export type Booking = {

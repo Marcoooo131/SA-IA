@@ -4,10 +4,11 @@ import { Alert, Button, Spinner, buttonClass } from "@/components/ui";
 import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { api, errorMessage } from "@/lib/api";
 import { publicPagePath, withBase } from "@/lib/routes";
+import { type Promo, promoText } from "@/lib/promotions";
 import { BOOKING_STATUS, MEETING_LABELS, fmtDateTime } from "@/lib/format";
 
 type View = {
-  booking: { id: string; starts_at: string; status: string; service_name: string; meeting_type: string; duration_min: number; first_name: string | null; staff_name?: string | null };
+  booking: { id: string; starts_at: string; status: string; service_name: string; meeting_type: string; duration_min: number; first_name: string | null; staff_name?: string | null; promo?: Promo | null };
   tenant: { name: string; slug: string; timezone: string; phone: string | null };
   can_modify: boolean;
 };
@@ -49,6 +50,7 @@ export function ManageBooking({ slug, token }: { slug: string; token: string }) 
       <section className="rounded-card border border-line bg-surface p-5">
         <p className="text-lg font-medium first-letter:uppercase">{fmtDateTime(b.starts_at, view.tenant.timezone)}</p>
         <p className="text-ink-muted">{b.service_name} · {b.duration_min} min · {MEETING_LABELS[b.meeting_type]}{b.staff_name && `, avec ${b.staff_name}`}</p>
+        {b.promo && <p className="mt-1 text-sm">{b.promo.name} : {promoText(b.promo)}{b.promo.price_cents != null && ` (${b.promo.label})`}</p>}
         <p className="mt-2 text-sm">Statut : <strong>{BOOKING_STATUS[b.status] ?? b.status}</strong></p>
       </section>
       {mode === "view" && view.can_modify && (

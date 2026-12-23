@@ -23,7 +23,7 @@ from ..db import execute, fetch_all, fetch_one, is_sqlstate, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
-from . import notifications, staffing
+from . import notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, price_columns, service_by_id, service_slots, spec_of
 from .clients import KEY
 from .complement import external_rows
@@ -71,7 +71,7 @@ BOOKING_SQL = (
 async def _price_sql(conn) -> str:
     """Colonnes de prix de la prestation « s » (valeurs vides si la migration 0013 manque)."""
     cols = await price_columns(conn)
-    return "s.price_cents, s.price_from" if cols == "price_cents, price_from" else cols
+    return ("s.price_cents, s.price_from" if cols == "price_cents, price_from" else cols) + ", " + await promotions.booking_columns(conn)
 
 
 async def _booking_sql(conn) -> str:
@@ -118,12 +118,12 @@ async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     stats = await _client_stats(conn, sorted({r["client_key"] for r in rows if r["client_key"]}))
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
     out = []
-    for r in rows:
+    for r in map(promotions.fold, rows):
         key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
                 "deposit": deposits.get(r["id"]), "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
-            item.update(price_cents=None, price_from=False, origin=None)
+            item.update(price_cents=None, price_from=False, origin=None, promo=None)
             if item["client"]:
                 item["client"]["key"] = None   # la fiche client complète reste réservée au responsable
         out.append(item)
@@ -208,6 +208,7 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
                 conn, f"SELECT b.id, b.starts_at, b.status, s.name AS service_name, {await _price_sql(conn)}"
                       " FROM booking b JOIN case_file cf ON cf.id = b.case_file_id JOIN contact c ON c.id = cf.contact_id JOIN service s ON s.id = b.service_id"
                       f" WHERE c.deleted_at IS NULL AND {KEY} = :k AND b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC LIMIT 100", k=key)
+            history = [promotions.fold(h) for h in history]
             now = datetime.now(timezone.utc)
             spent = sum(h["price_cents"] or 0 for h in history if h["status"] in ("confirmed", "completed") and h["starts_at"] < now)
             contact = await fetch_one(conn, "SELECT c.email::text AS email FROM contact c JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=case_id)
@@ -325,6 +326,7 @@ class BookingIn(BaseModel):
     address: str = Field(default="", max_length=300)
     note: str = Field(default="", max_length=2000)
     notify: bool = True
+    promo: bool = True   # appliquer la promotion en cours
     force: bool = False
     repeat_weeks: int = Field(default=0, ge=0, le=12)   # 0 = pas de répétition
     repeat_count: int = Field(default=1, ge=1, le=26)
@@ -399,6 +401,8 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
                     raise why.http() from None
                 skipped.append({"start": start, "reason": why.message})
                 continue
+            if body.promo:
+                await promotions.freeze(conn, row["id"], service)
             case = await fetch_one(
                 conn, "INSERT INTO case_file (tenant_id, contact_id, service_id, status, summary, answers, source)"
                       " VALUES (:t, :c, :s, 'confirmed', 'Rendez-vous ajouté depuis l''agenda', '[]', CAST(:src AS jsonb)) RETURNING id",

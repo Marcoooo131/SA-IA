@@ -7,6 +7,8 @@ import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
+import { OldPrice, PromoTag } from "@/components/Price";
+import { type Promo, promoText } from "@/lib/promotions";
 import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
@@ -15,7 +17,7 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 const SMS_REMINDERS_AVAILABLE = false;
 
 type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
-type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null };
+type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
@@ -23,7 +25,7 @@ type Contact = {
   address: { line: string; postal_code: string; city: string };
   consent_sms_reminders: boolean; accept_privacy: boolean;
 };
-type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null }; manage_url: string };
+type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
@@ -273,7 +275,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
         <div key={shownStep.id} className="fade-in">
           {state.visited.length === 0 && !viewStep && intro && <p className="mb-3 text-ink-muted">{intro}</p>}
           <StepView step={shownStep} value={answers[shownStep.id]} busy={busy} onAnswer={(v) => answer(shownStep, v)}
-            uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} />
+            uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} services={services} />
         </div>
       )}
 
@@ -281,6 +283,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
         <div className="fade-in space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
+          <PromoLine promo={service?.promo} />
           {choice && choice.mode !== "off" && <StaffPicker slug={slug} choice={choice} value={staff} onChange={setStaff} />}
           <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
             <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
@@ -301,6 +304,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
             <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}{chosen && `, avec ${chosen}`}</p>
             {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
+            <PromoLine promo={service?.promo} />
           </RecapBlock>
           <RecapBlock title="Votre projet">
             <dl className="divide-y divide-line">
@@ -360,6 +364,11 @@ function StaffPicker({ slug, choice, value, onChange }: { slug: string; choice: 
   );
 }
 
+/** Rappel de la promotion appliquée à la demande. */
+function PromoLine({ promo }: { promo?: Promo | null }) {
+  return promo ? <p className="text-sm font-medium">{promo.name} : {promoText(promo)}{promo.price_cents != null && ` (${promo.label})`}</p> : null;
+}
+
 function RecapBlock({ title, onEdit, children }: { title: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
     <section className="rounded-card border border-line bg-surface p-4">
@@ -372,10 +381,10 @@ function RecapBlock({ title, onEdit, children }: { title: string; onEdit?: () =>
   );
 }
 
-function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFilesChange }: {
+function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFilesChange, services }: {
   step: Step; value: unknown; busy: boolean; onAnswer: (v: unknown) => void;
   uploadUrl: string; headers?: Record<string, string>;
-  files: { id: string; original_name: string }[]; onFilesChange: (f: { id: string; original_name: string }[]) => void;
+  files: { id: string; original_name: string }[]; onFilesChange: (f: { id: string; original_name: string }[]) => void; services: Service[];
 }) {
   const [draft, setDraft] = useState<unknown>(value ?? (step.type === "multi_choice" || step.type === "photos" ? [] : step.type === "slider" ? Math.round(((step.min ?? 0) + (step.max ?? 100)) / 2) : ""));
   const [uploading, setUploading] = useState(false);
@@ -409,17 +418,17 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
         {step.type === "service" && (
           <ul className="space-y-2">
             {step.options.map((o) => {
-              const [duration, price] = (o.description ?? "").split(" · ");
+              const [duration, price] = (o.description ?? "").split(" · "), s = services.find((x) => x.key === o.value);
               return (
                 <li key={o.value}>
                   <button disabled={busy} onClick={() => onAnswer(o.value)}
                     className={cx("flex w-full items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 text-left transition hover:border-[var(--brand)]",
                       value === o.value ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line")}>
                     <span>
-                      <span className="block font-medium leading-snug">{o.label}</span>
+                      <span className="block font-medium leading-snug">{o.label}<PromoTag promo={s?.promo} /></span>
                       {duration && <span className="text-sm text-ink-muted">{duration}</span>}
                     </span>
-                    {price && <span className="shrink-0 font-semibold tabular-nums">{price}</span>}
+                    {price && <span className="flex shrink-0 flex-col items-end font-semibold leading-tight tabular-nums">{price}{s && <OldPrice s={s} />}</span>}
                   </button>
                 </li>
               );
@@ -603,6 +612,7 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
       <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
       <p className="text-ink-muted">{done.booking.service_name} · {MEETING_LABELS[done.booking.meeting_type]}</p>
+      <PromoLine promo={done.booking.promo} />
       <p className="text-sm text-ink-muted">{DEMO ? "Démonstration : aucun email n'est envoyé." : "Un email de confirmation vous est envoyé."} {tenantName} a bien reçu votre demande.</p>
       <div className="flex flex-col gap-2">
         <a href={icsFile(done, tenantName)} download="rendez-vous.ics" className={buttonClass("secondary", "lg", "w-full")}><CalendarPlus aria-hidden className="h-4 w-4" />Ajouter à mon agenda</a>

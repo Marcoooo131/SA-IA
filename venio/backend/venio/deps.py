@@ -27,7 +27,7 @@ class Auth:
 
 
 # Toujours accessibles sans abonnement payé : connexion et compte, paiement, export des données (RGPD).
-OPEN_WITHOUT_SUBSCRIPTION = ("/api/auth/", "/api/billing", "/api/onboarding", "/api/export")
+OPEN_WITHOUT_SUBSCRIPTION = ("/api/auth/", "/api/billing", "/api/onboarding", "/api/export", "/api/support")
 
 
 def _always_open(path: str) -> bool:

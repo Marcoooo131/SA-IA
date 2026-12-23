@@ -7,6 +7,7 @@ import { Alert, Button, Checkbox, Field, Input, Select, Tabs, Textarea } from "@
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { type Resource, type Service, clientName, fromHm, hm, spanLabel, toInstant } from "@/lib/agenda";
 import { serviceLine } from "@/lib/format";
+import { promoText } from "@/lib/promotions";
 import type { Prefill } from "./BookingSheet";
 import { Sheet } from "./Sheet";
 import { When } from "./When";
@@ -44,6 +45,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const [repeat, setRepeat] = useState(0);
   const [count, setCount] = useState(6);
   const [notify, setNotify] = useState(true);
+  const [promo, setPromo] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; force: boolean } | null>(null);
 
@@ -74,7 +76,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
       onCreated(await api<Created>("/agenda/bookings", { method: "POST", body: {
         service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration,
         ...(client ? { client_key: client.key } : { first_name: first ?? "", last_name: rest.join(" "), phone, email }),
-        address, note, notify, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } }));
+        address, note, notify, promo, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } }));
     } catch (e) {
       setError({ text: errorMessage(e), force: e instanceof ApiError && !!e.extra.forceable });
       setBusy(false);
@@ -121,6 +123,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
             <Field label="Prestation" hint={service ? serviceLine(service) : undefined}>
               <Select required value={serviceId} onChange={(e) => { setServiceId(e.target.value); setDuration(null); }}>{services.filter((s) => s.is_active || s.id === serviceId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
             </Field>
+            {service?.promo && <Checkbox checked={promo} onChange={(e) => setPromo(e.target.checked)} label={`Appliquer « ${service.promo.name} » (${service.promo.label})`} description={service.promo.price_cents != null ? promoText(service.promo) : undefined} />}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Durée"><Select value={duration ?? service?.duration_min ?? 60} onChange={(e) => setDuration(Number(e.target.value))}>{durations.map((m) => <option key={m} value={m}>{spanLabel(m)}</option>)}</Select></Field>
               {people.length > 1 && <Field label="Avec"><Select value={resourceId} onChange={(e) => setResourceId(e.target.value)}>{people.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>}

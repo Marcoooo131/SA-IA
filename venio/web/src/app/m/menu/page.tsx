@@ -1,5 +1,5 @@
 "use client";
-import { HeartHandshake, CreditCard, ExternalLink, Gift, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store } from "lucide-react";
+import { HeartHandshake, CreditCard, ExternalLink, Gift, Headset, Tag, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMe } from "@/components/AppShell";
 import { LinkItem, List, Section } from "@/components/mobile/parts";
@@ -30,6 +30,7 @@ export default function MobileMenu() {
           <LinkItem href={withBase(publicPagePath(me.tenant.slug))} external icon={<ExternalLink className={ic} />} title="Ma page de réservation" text={me.public_url} />
           <LinkItem href="/app/appels" icon={<PhoneMissed className={ic} />} title="Appels manqués" />
           <LinkItem href="/app/messages" icon={<MessageSquare className={ic} />} title="Messages" />
+          <LinkItem href="/app/promotions" icon={<Tag className={ic} />} title="Promotions" text="Remises sur vos prestations" />
           <LinkItem href="/app/fidelite" icon={<Gift className={ic} />} title="Fidélité" text="Scanner une carte, ajouter des points" />
           <LinkItem href="/app/avis" icon={<Star className={ic} />} title="Avis clients" />
         </List>
@@ -42,6 +43,7 @@ export default function MobileMenu() {
           <LinkItem href="/app/parametres" icon={<Settings className={ic} />} title="Paramètres" text="Horaires, coordonnées, alertes" />
           <LinkItem href="/app/abonnement" icon={<CreditCard className={ic} />} title="Abonnement" />
           <LinkItem href="/app/parrainage" icon={<HeartHandshake className={ic} />} title="Parrainage" text="Mon code et mes mois gagnés" />
+          <LinkItem href="/app/contact" icon={<Headset className={ic} />} title="Contacter Veanio" text={me.support_unread ? "Une réponse vous attend" : "Question, problème, idée"} />
           <LinkItem href={withBase("/guide")} external icon={<LifeBuoy className={ic} />} title="Aide" text="Le guide illustré" />
           <LinkItem href="/app" icon={<Monitor className={ic} />} title="Version complète" text="Toutes les fonctions de Veanio" />
         </List>

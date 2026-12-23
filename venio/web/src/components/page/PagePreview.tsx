@@ -2,7 +2,8 @@
 // Aperçu en direct : le studio envoie la page modifiée, elle s'affiche telle que le client la verra.
 import { useEffect, useRef, useState } from "react";
 import { PublicPage } from "@/components/PublicPage";
-import { durationLabel, priceLabel } from "@/lib/format";
+import { Price, PromoTag } from "@/components/Price";
+import { durationLabel } from "@/lib/format";
 import type { PublicPageData } from "@/lib/public";
 
 export type PreviewMessage = { type: "veanio:page"; page: PublicPageData; replay?: number; show?: string; at?: number };
@@ -35,7 +36,7 @@ function FakeBooking({ page }: { page: PublicPageData }) {
     <div>
       <h2>Quelle prestation souhaitez-vous ?</h2>
       <ul className="mt-5 space-y-2">{page.services.slice(0, 4).map((s, i) => (
-        <li key={s.key} className={`flex items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 ${i === 0 ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line"}`}><span><span className="block font-medium">{s.name}</span><span className="text-sm text-ink-muted">{durationLabel(s.duration_min)}</span></span><span className="font-semibold">{priceLabel(s)}</span></li>))}</ul>
+        <li key={s.key} className={`flex items-center justify-between gap-3 rounded-card border bg-surface px-4 py-3 ${i === 0 ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line"}`}><span><span className="block font-medium">{s.name}<PromoTag promo={s.promo} /></span><span className="text-sm text-ink-muted">{durationLabel(s.duration_min)}</span></span><span className="font-semibold"><Price s={s} /></span></li>))}</ul>
       <p className="mt-4 text-xs text-ink-muted">Aperçu : vos clients réservent ici, étape par étape.</p>
     </div>
   );

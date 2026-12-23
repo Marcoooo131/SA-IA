@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from .. import storage
-from . import staffing
+from . import staffing, support
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
@@ -107,6 +107,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
     out: dict[str, Any] = {"exported_at": datetime.now().isoformat(), "format": "venio-export-1"}
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         extra = ["employee_profile", "absence", "work_entry"] if await staffing.ready(conn) else []
+        extra += ["promotion", "support_ticket", "support_message"] if await support.ready(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)
