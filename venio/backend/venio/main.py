@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine
-from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support
+from .modules import billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -94,7 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(referrals.crm_router)
     app.include_router(google_business.crm_router)
     app.include_router(support.crm_router)
-    for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, crm, resellers):
+    for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, crm, resellers):
         app.include_router(module.router)
     return app
 

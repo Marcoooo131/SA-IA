@@ -1,10 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui";
 
 // Histogramme mensuel du back-office. Couleurs validées (contraste ≥ 3:1, séparation daltonisme) :
 // bleu = série principale, orange = série de comparaison. Une seule échelle (jamais deux axes).
 export const SERIES = ["#3a6fb5", "#e07a12"] as const;
+
+/** Largeur réelle du graphique : les textes gardent leur taille sur téléphone. */
+export function useWidth<T extends Element>(initial = 640) {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(initial);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => { const w = Math.round(el.getBoundingClientRect().width); if (w > 0) setWidth(w); };
+    read();
+    const o = new ResizeObserver(read);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 type Series = { key: string; label: string };
 type Props<R> = {
@@ -20,18 +36,19 @@ type Props<R> = {
 export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLocaleString("fr-FR"), title, height = 160 }: Props<R>) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
+  const [box, W] = useWidth<HTMLElement>();
   const max = Math.max(1, ...rows.flatMap((r) => series.map((s) => value(r, s.key))));
   const nice = niceMax(max);
-  const W = 640, H = height, padL = 58, padB = 22, padT = 8;
+  const H = height, padL = 58, padB = 22, padT = 8;
   const plotW = W - padL - 4, plotH = H - padB - padT;
   const slot = plotW / Math.max(rows.length, 1);
-  const gap = 2;
+  const gap = 2, every = Math.ceil(34 / slot);   // un mois sur deux ou trois quand la place manque
   const barW = Math.max(3, Math.min(28, (slot * 0.7 - gap * (series.length - 1)) / series.length));
   const y = (v: number) => padT + plotH - (v / nice) * plotH;
   const ticks = [0, nice / 2, nice];
 
   return (
-    <figure className="m-0">
+    <figure ref={box} className="m-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <figcaption className="text-sm font-medium text-ink">{title}</figcaption>
         <div className="flex items-center gap-3 text-xs text-ink-muted">
@@ -56,11 +73,11 @@ export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLo
         </div>
       ) : (
         <div className="relative">
-          <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} height={H} className="w-full" role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={W - 4} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeWidth={1} />
-                <text x={padL - 6} y={y(t) + 3} textAnchor="end" fontSize={10} fill="var(--color-ink-subtle)">{format(t)}</text>
+                <text x={padL - 6} y={y(t) + 3} textAnchor="end" fontSize={11} fill="var(--color-ink-subtle)">{format(t)}</text>
               </g>
             ))}
             {rows.map((r, i) => {
@@ -73,8 +90,8 @@ export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLo
                     const h = Math.max(v > 0 ? 2 : 0, (v / nice) * plotH);
                     return <path key={s.key} d={roundedTop(x0 + k * (barW + gap), padT + plotH - h, barW, h)} fill={SERIES[k]} />;
                   })}
-                  {(rows.length <= 12 || i % 2 === 0) && (
-                    <text x={padL + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize={10} fill="var(--color-ink-subtle)">{label(r)}</text>
+                  {i % every === 0 && (
+                    <text x={padL + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize={11} fill="var(--color-ink-subtle)">{label(r)}</text>
                   )}
                 </g>
               );

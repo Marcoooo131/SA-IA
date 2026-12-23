@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_business_open: bool = False
+    # Statistiques des comptes Instagram et TikTok de Veanio (back-office) : identifiants des applications créées sur
+    # Meta for Developers et TikTok for Developers. Sans eux, les chiffres se saisissent à la main.
+    instagram_app_id: str = ""
+    instagram_app_secret: str = ""
+    tiktok_client_key: str = ""
+    tiktok_client_secret: str = ""
     # Cartes de fidélité Wallet (facultatives) : Google Wallet (émetteur + compte de service) et Apple Wallet (Pass Type ID).
     google_wallet_issuer_id: str = ""
     google_wallet_service_account: str = ""

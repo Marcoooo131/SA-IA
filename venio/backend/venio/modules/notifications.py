@@ -448,6 +448,9 @@ async def worker_loop(interval_s: float = 10.0) -> None:
             if turns % 360 == 7:  # environ toutes les heures : relances fidélité (en journée, hors dimanche)
                 from .loyalty import run_winback
                 await run_winback()
+            if turns % 90 == 11:  # environ tous les quarts d'heure : comptes sociaux à relever (chacun toutes les 6 heures)
+                from .social import run_due
+                await run_due()
             if turns % 8640 == 1:  # environ une fois par jour : durées de conservation (politique de confidentialité)
                 from .privacy import purge as purge_retention
                 async with tx() as conn:

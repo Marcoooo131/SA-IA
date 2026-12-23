@@ -1,6 +1,6 @@
 "use client";
 // Demandes envoyées par les clients depuis leur espace : boîte de réception et réponses.
-import { ArrowLeft, Check, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, Code2, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
@@ -64,6 +64,14 @@ function One({ id, back }: { id: string; back: () => void }) {
     try { await api(`/crm/support/${id}/status`, { method: "POST", body: { status: s } }); toast(s === "closed" ? "Demande terminée" : "Demande rouverte"); await load(); } catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
+  const toDev = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ already: boolean }>("/crm/pilotage/taches", { method: "POST", body: { area: "dev", title: d!.subject, details: d!.messages[0].body, kind: d!.topic === "bug" ? "bug" : "nouveaute", status: d!.topic === "bug" ? "todo" : "idea", ticket_id: d!.id } });
+      toast(r.already ? "Déjà dans le tableau de développement" : "Ajoutée au tableau de développement");
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
   return (
     <div className="max-w-2xl space-y-5">
       <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Demandes clients</button>
@@ -72,8 +80,8 @@ function One({ id, back }: { id: string; back: () => void }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight">{d.subject}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted"><TicketBadge t={d} team /><Link className="underline underline-offset-2" href={accountPath(d.tenant_id)}>{d.tenant_name}</Link>{d.author_email && <a className="underline underline-offset-2" href={`mailto:${d.author_email}`}>{d.author_name}</a>}</p></div>
-          {staff.can.edit && (d.status === "closed" ? <Button size="sm" variant="secondary" loading={busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => status("open")}>Rouvrir</Button>
-            : <Button size="sm" variant="secondary" loading={busy} icon={<Check className="h-4 w-4" />} onClick={() => status("closed")}>Marquer terminée</Button>)}
+          {staff.can.edit && <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={busy} icon={<Code2 className="h-4 w-4" />} onClick={toDev}>Vers le développement</Button>{d.status === "closed" ? <Button size="sm" variant="secondary" loading={busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => status("open")}>Rouvrir</Button>
+            : <Button size="sm" variant="secondary" loading={busy} icon={<Check className="h-4 w-4" />} onClick={() => status("closed")}>Marquer terminée</Button>}</div>}
         </div>
         <Thread data={d} path={`/crm/support/${id}`} team onSent={load} />
       </>}

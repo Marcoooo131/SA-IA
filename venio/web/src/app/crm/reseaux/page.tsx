@@ -1,0 +1,135 @@
+"use client";
+// Réseaux sociaux : statistiques d'Instagram et de TikTok, connexion officielle ou saisie à la main.
+import { Copy, ExternalLink, PencilLine, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Sheet } from "@/components/agenda/Sheet";
+import { PageTitle, useStaff } from "@/components/crm/CrmShell";
+import { LineChart } from "@/components/pilot/LineChart";
+import { Delta, Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Spinner, cx, useToast } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { fmtDateTime } from "@/lib/format";
+import { percent } from "@/lib/crm";
+import { CHANNELS, type Network, dayShort } from "@/lib/pilot";
+
+type Data = { ready: boolean; today: string; networks: Network[] };
+const n = (v: number | null) => (v === null ? "—" : v.toLocaleString("fr-FR"));
+const BACK: Record<string, string> = { refuse: "Connexion annulée.", expire: "Le délai est dépassé. Relancez la connexion.", erreur: "Le réseau n'a pas donné l'accès. Vérifiez les identifiants sur Render et l'adresse de retour." };
+
+export default function SocialPage() {
+  const [days, setDays] = useState(28);
+  const { data: d, error, load } = useLoad<Data>(`/crm/social?jours=${days}`);
+  const [back, setBack] = useState<{ net: string; result: string } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("retour")) { setBack({ net: q.get("reseau") ?? "", result: q.get("retour")! }); window.history.replaceState(null, "", window.location.pathname); }
+  }, []);
+  if (error) return <Alert>{error}</Alert>;
+  if (!d) return <Spinner />;
+  if (!d.ready) return <><PageTitle title="Réseaux sociaux" /><NotReady /></>;
+  return (
+    <div className="space-y-6">
+      <PageTitle title="Réseaux sociaux" sub="Ce qui marche sur Instagram et TikTok." action={<div className="w-full sm:w-72"><Segmented label="Période" value={days} onChange={setDays} options={[[7, "7 jours"], [28, "28 jours"], [90, "90 jours"]]} /></div>} />
+      {back && (back.result === "ok" ? <Alert kind="success">{CHANNELS[back.net]} est relié. Les chiffres se mettent à jour tout seuls, toutes les 6 heures.</Alert> : <Alert>{BACK[back.result] ?? BACK.erreur}</Alert>)}
+      {d.networks.map((x) => <NetworkBlock key={x.network} x={x} days={days} today={d.today} reload={load} />)}
+    </div>
+  );
+}
+
+function NetworkBlock({ x, days, today, reload }: { x: Network; days: number; today: string; reload: () => Promise<void> }) {
+  const staff = useStaff(), toast = useToast(), name = CHANNELS[x.network];
+  const [busy, setBusy] = useState("");
+  const [sheet, setSheet] = useState<"manual" | "setup" | null>(null);
+  const [ask, setAsk] = useState(false);
+  const act = async (key: string, f: () => Promise<unknown>, msg?: string) => { setBusy(key); try { await f(); if (msg) toast(msg); await reload(); } catch (e) { toast(errorMessage(e), "error"); } setBusy(""); };
+  const connect = async () => {
+    if (!x.configured) { setSheet("setup"); return; }
+    setBusy("connect");
+    try { window.location.assign((await api<{ url: string }>(`/crm/social/${x.network}/connect`, { method: "POST" })).url); } catch (e) { toast(errorMessage(e), "error"); setBusy(""); }
+  };
+  const c = x.current, p = x.previous, before = `${days} j d'avant`;
+  const followers = x.days.filter((r) => r.followers !== null).map((r) => ({ day: r.day, value: r.followers! }));
+  const any = x.days.length > 0 || x.posts.length > 0;
+  const reactions = (s: Network["current"]) => (s.likes ?? 0) + (s.comments ?? 0) + (s.shares ?? 0);
+  return (
+    <section aria-label={name} className="space-y-4 border-t border-line pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-semibold">{name}</h2><a href={x.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-ink-muted underline underline-offset-2">@{x.handle}<ExternalLink aria-hidden className="h-3.5 w-3.5" /></a>
+          <Badge tone={x.error ? "bad" : x.connected ? "good" : "neutral"}>{x.error ? "À reconnecter" : x.connected ? "Relié" : "Saisie à la main"}</Badge></div>
+        <div className="flex flex-wrap gap-2">
+          {staff.can.edit && <Button size="sm" variant="secondary" icon={<PencilLine className="h-4 w-4" />} onClick={() => setSheet("manual")}>Saisir les chiffres</Button>}
+          {x.connected && staff.can.edit && <Button size="sm" variant="secondary" loading={busy === "sync"} icon={<RefreshCw className="h-4 w-4" />} onClick={() => act("sync", () => api(`/crm/social/${x.network}/sync`, { method: "POST" }), "Chiffres à jour")}>Actualiser</Button>}
+          {staff.can.manage_access && (!x.connected || x.error) && <Button size="sm" loading={busy === "connect"} onClick={connect}>{x.connected ? "Reconnecter" : `Relier ${name}`}</Button>}
+        </div>
+      </div>
+      {x.error && <Alert>{x.error}</Alert>}
+      {!any ? <Card><p className="text-sm text-ink-muted">Pas encore de chiffres. {x.configured ? `Reliez le compte pour les recevoir tout seuls` : `Reliez le compte`}, ou saisissez-les une fois par semaine : abonnés et vues suffisent pour suivre la progression.</p></Card> : <>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Figure label="Abonnés" value={n(c.followers)}>{c.gained !== null && <span className={cx("font-medium", c.gained > 0 ? "text-success" : c.gained < 0 && "text-danger")}>{c.gained > 0 ? "+" : c.gained < 0 ? "−" : ""}{Math.abs(c.gained)} sur la période</span>}</Figure>
+          <Figure label="Vues" value={n(c.views)}>{c.views !== null && p.views !== null && <Delta value={c.views} previous={p.views} suffix={before} />}</Figure>
+          <Figure label="Réactions" value={n(c.likes === null && c.comments === null ? null : reactions(c))}>J&apos;aime, commentaires, partages</Figure>
+          <Figure label="Publications" value={c.posts}><Delta value={c.posts} previous={p.posts} suffix={before} /></Figure>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card><LineChart title="Abonnés" points={followers} />{x.best && <p className="mt-3 rounded-control bg-signal-soft px-3 py-2 text-sm">Vos publications font le plus de vues <strong>le {x.best.day}</strong> et <strong>{x.best.slot}</strong> (sur {x.best.posts} publications).</p>}</Card>
+          <Card><CardHeader title="Meilleures publications" description="Classées par vues" />
+            {x.posts.length === 0 ? <p className="text-sm text-ink-muted">{x.connected ? "Aucune publication sur la période." : "Le détail de chaque publication s'affiche une fois le compte relié."}</p>
+              : <ol className="-my-1 divide-y divide-line">{x.posts.slice(0, 6).map((q) => <li key={q.external_id} className="py-2.5"><div className="flex items-start justify-between gap-3">{q.url ? <a href={q.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-sm font-medium hover:underline">{q.caption ?? "Sans légende"}</a> : <span className="line-clamp-2 text-sm font-medium">{q.caption ?? "Sans légende"}</span>}<span className="tabular shrink-0 text-sm font-semibold">{n(q.views)} vues</span></div>
+                <p className="mt-0.5 text-xs text-ink-muted">{dayShort(q.posted_at)}{q.kind && `, ${q.kind}`}{q.likes !== null && `, ${n(q.likes)} j'aime`}{q.comments !== null && `, ${n(q.comments)} commentaire${q.comments > 1 ? "s" : ""}`}{q.engagement !== null && `, ${percent(q.engagement)} de réactions`}</p></li>)}</ol>}</Card>
+        </div>
+      </>}
+      {x.connected && <p className="text-xs text-ink-muted">{x.synced_at ? `Dernier relevé : ${fmtDateTime(x.synced_at)}. ` : ""}{staff.can.manage_access && <button type="button" className="underline underline-offset-2" onClick={() => setAsk(true)}>Déconnecter</button>}</p>}
+      {sheet === "manual" && <ManualSheet x={x} today={today} onClose={() => setSheet(null)} onDone={() => { setSheet(null); toast("Chiffres enregistrés"); reload(); }} />}
+      {sheet === "setup" && <SetupSheet x={x} onClose={() => setSheet(null)} />}
+      <ConfirmDialog open={ask} busy={busy === "off"} title={`Déconnecter ${name} ?`} confirmLabel="Déconnecter" onCancel={() => setAsk(false)} onConfirm={() => act("off", () => api(`/crm/social/${x.network}`, { method: "DELETE" }), "Compte déconnecté").then(() => setAsk(false))}>Les chiffres déjà relevés restent. Le relevé automatique s&apos;arrête.</ConfirmDialog>
+    </section>
+  );
+}
+
+function ManualSheet({ x, today, onClose, onDone }: { x: Network; today: string; onClose: () => void; onDone: () => void }) {
+  const [v, setV] = useState<Record<string, string>>({ day: today });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async () => {
+    setBusy(true); setError("");
+    const body = Object.fromEntries(["followers", "views", "likes", "comments", "shares"].map((k) => [k, v[k] ? Number(v[k]) : null]));
+    try { await api(`/crm/social/${x.network}/releve`, { method: "PUT", body: { day: v.day, ...body } }); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(false); }
+  };
+  return (
+    <Sheet title={`Chiffres ${CHANNELS[x.network]}`} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="man" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
+      <form id="man" className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <p className="text-sm text-ink-muted">{x.network === "tiktok" ? "Dans TikTok : Profil, menu, TikTok Studio, Données analytiques." : "Dans Instagram : Profil, Tableau de bord professionnel."} Choisissez « 7 derniers jours » et recopiez une fois par semaine.</p>
+        <Field label="Jour du relevé"><Input type="date" required max={today} value={v.day} onChange={(e) => setV({ ...v, day: e.target.value })} /></Field>
+        {([["followers", "Abonnés", "Nombre total ce jour-là"], ["views", "Vues", "Depuis votre dernier relevé"], ["likes", "J'aime", ""], ["comments", "Commentaires", ""], ["shares", "Partages", ""]] as const).map(([k, label, hint]) => <Field key={k} label={label} hint={hint || undefined} optional={k !== "followers"}><Input type="number" inputMode="numeric" min={0} value={v[k] ?? ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></Field>)}
+      </form>
+    </Sheet>
+  );
+}
+
+const SETUP = {
+  instagram: { site: "https://developers.facebook.com/apps", name: "Meta for Developers", keys: ["VENIO_INSTAGRAM_APP_ID", "VENIO_INSTAGRAM_APP_SECRET"], steps: [
+    "Dans l'app Instagram, passez le compte en professionnel : Paramètres, Type de compte et outils.",
+    "Sur Meta for Developers, créez une application de type Business et ajoutez le produit Instagram.",
+    "Ouvrez « API setup with Instagram login », ajoutez votre compte, puis « Set up Instagram business login ».",
+    "Collez l'adresse de retour ci-dessous dans « OAuth redirect URIs »."] },
+  tiktok: { site: "https://developers.tiktok.com/apps", name: "TikTok for Developers", keys: ["VENIO_TIKTOK_CLIENT_KEY", "VENIO_TIKTOK_CLIENT_SECRET"], steps: [
+    "Sur TikTok for Developers, ouvrez Manage apps et créez une application.",
+    "Passez l'interrupteur sur Sandbox, créez un bac à sable et ajoutez votre compte dans Target users.",
+    "Ajoutez le produit Login Kit et les autorisations user.info.profile, user.info.stats et video.list.",
+    "Collez l'adresse de retour ci-dessous dans Login Kit, Redirect URI, version Web."] },
+};
+function SetupSheet({ x, onClose }: { x: Network; onClose: () => void }) {
+  const s = SETUP[x.network], toast = useToast();
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("Copié")).catch(() => toast("Copie impossible", "error"));
+  const Line = ({ t }: { t: string }) => <div className="flex items-center gap-2 rounded-control bg-sunken px-3 py-2"><code className="min-w-0 flex-1 break-all text-xs">{t}</code><button type="button" aria-label="Copier" onClick={() => copy(t)} className="rounded p-1.5 hover:bg-surface"><Copy className="h-4 w-4" /></button></div>;
+  return (
+    <Sheet title={`Relier ${CHANNELS[x.network]}`} subtitle="À faire une seule fois, plutôt sur ordinateur" onClose={onClose}>
+      <ol className="list-decimal space-y-3 pl-5 text-sm">{s.steps.map((t) => <li key={t}>{t}</li>)}</ol>
+      <div className="mt-3"><Line t={x.redirect_uri} /></div>
+      <p className="mt-6 text-sm">Copiez ensuite l&apos;identifiant et le secret de l&apos;application sur <strong>Render</strong>, service API, onglet Environment, sous ces deux noms :</p>
+      <div className="mt-3 space-y-2">{s.keys.map((k) => <Line key={k} t={k} />)}</div>
+      <p className="mt-4 text-sm text-ink-muted">Ne les envoyez à personne, ni par message. Une fois Render redémarré, revenez ici et touchez « Relier {CHANNELS[x.network]} ».</p>
+      <a href={s.site} target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2">Ouvrir {s.name}<ExternalLink aria-hidden className="h-4 w-4" /></a>
+    </Sheet>
+  );
+}

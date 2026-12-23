@@ -1196,7 +1196,7 @@ export async function demoApi(method: string, pathWithQuery: string, body: unkno
   const [path, qs] = pathWithQuery.split("?");
   if (path.startsWith("/crm/")) {
     const { demoCrm } = await import("./crm");
-    try { return demoCrm(method, path); } catch { throw err(404, "not_found", "Compte introuvable."); }
+    try { return demoCrm(method, path, qs, body); } catch { throw err(404, "not_found", "Compte introuvable."); }
   }
   for (const [m, re, handler] of routes) {
     const match = m === method ? re.exec(path) : null;
