@@ -17,7 +17,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
 from ..telephony import phone
-from ..telephony.sms import segments
+from ..telephony.sms import economical, segments
 from . import clients, lots, message_templates
 
 router = APIRouter(prefix="/api/inbox", tags=["boîte de réception"])
@@ -203,6 +203,7 @@ async def send_message(conn, tenant_id, *, channel: str, to: str, body: str, sub
             raise api_error(409, "sms_disabled", "L'envoi de SMS n'est pas encore activé.")
         if await public_blocked(conn):
             raise api_error(402, "subscription_required", "Un abonnement actif est nécessaire pour envoyer des SMS.")
+        body = economical(body)
         seg = segments(body)["segments"]
         extra = await consume_credits(conn, tenant_id, seg)
         if extra is None:

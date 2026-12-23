@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
-from ..telephony.sms import segments
+from ..telephony.sms import economical, segments
 from . import lots
 
 router = APIRouter(prefix="/api/templates", tags=["modèles de messages"])
@@ -82,6 +82,8 @@ async def _sample(conn, auth: Auth) -> dict[str, str]:
 
 def _preview(text: str, channel: str, sample: dict[str, str]) -> dict[str, Any]:
     shown = fill(with_link(text), sample)
+    if channel == "sms":
+        shown = economical(shown)
     return {"text": shown, "sms": segments(shown) if channel == "sms" else None}
 
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { ComplementSettings } from "@/components/ComplementSettings";
 import { WeekEditor, type Rule } from "@/components/hr/parts";
+import { Calendars } from "@/components/org/Calendars";
 import { DepositSettings } from "@/components/DepositSettings";
 import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
@@ -14,7 +15,7 @@ import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/fo
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 import { PageSkeleton, Pills } from "@/components/motion";
 
-const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
+const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["agendas", "Autres agendas"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function SettingsPage() {
@@ -29,12 +30,13 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
-      <Pills label="Réglages" value={tab} items={TABS} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
+      <Pills label="Réglages" value={tab} items={DEMO ? TABS.filter(([k]) => k !== "agendas") : TABS} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
       <div key={tab} className="page-in">
       {tab === "page" && <ProfileTab />}
       {tab === "horaires" && <HoursTab />}
       {tab === "prestations" && <ServicesTab />}
       {tab === "absences" && <TimeOffTab />}
+      {tab === "agendas" && <Calendars />}
       {tab === "appels" && <MissedCallSettings />}
       {tab === "acomptes" && <DepositSettings />}
       {tab === "planity" && <ComplementSettings />}
@@ -166,7 +168,7 @@ function HoursTab() {
 
 type Service = { id: string; key: string; name: string; description: string | null; meeting_type: string; duration_min: number; buffer_before_min: number;
   buffer_after_min: number; slot_interval_min: number; min_notice_min: number; max_horizon_days: number; price_display: string | null;
-  price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[] };
+  price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[]; category?: string | null };
 
 const serviceKey = (name: string, taken: string[]) => {
   const base = ("p_" + name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")).slice(0, 36);
@@ -211,6 +213,7 @@ function ServicesTab() {
           <Button type="submit" loading={busy}><Plus aria-hidden className="h-4 w-4" />Ajouter</Button>
         </form>
       </Card>
+      <datalist id="rubriques">{[...new Set(services.map((s) => s.category).filter(Boolean))].map((c) => <option key={c} value={c!} />)}</datalist>
       {services.map((s) => (
         <Card key={s.id} className="space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -225,7 +228,8 @@ function ServicesTab() {
               <Checkbox checked={s.price_from} onChange={(e) => set(s.id, { price_from: e.target.checked })} label="Prix « à partir de » (varie selon la longueur, les options…)" />
             </div>
           </div>
-          <Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
+          <div className="grid gap-3 md:grid-cols-[1fr_16rem]"><Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
+            <Field label="Rubrique" hint="Ex. Coupes, Couleurs. Regroupe vos prestations." optional><Input list="rubriques" maxLength={60} value={s.category ?? ""} onChange={(e) => set(s.id, { category: e.target.value || null })} /></Field></div>
           <details className="rounded-control border border-line p-3">
             <summary className="cursor-pointer text-sm font-medium">Réglages avancés</summary>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">

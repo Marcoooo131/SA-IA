@@ -206,6 +206,14 @@ def _when(iso: str | None) -> str:
     return datetime.fromisoformat(iso).strftime("%d/%m/%Y") if iso else ""
 
 
+DAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+
+def _day(d: date) -> str:
+    return f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]}"
+
+
 async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
     tz = ZoneInfo(t["timezone"])
     today = datetime.now(tz).date()
@@ -231,7 +239,7 @@ async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
             return {"text": "Ajoutez une prestation pour voir vos créneaux libres.", "rows": []}
         d = (await free_slots(auth, t, known[0]["id"], today.isoformat(), 7))["creneaux"]
         return {"text": f"Créneaux libres pour « {known[0]['nom']} » sur 7 jours." if d else "Aucun créneau libre sur les 7 prochains jours.",
-                "rows": [{"title": date.fromisoformat(x["jour"]).strftime("%d/%m"), "sub": f"{x['nombre']} créneaux, dont {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
+                "rows": [{"title": _day(date.fromisoformat(x["jour"])), "sub": f"{x['nombre']} créneaux, dont {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
     d = await numbers(auth, t, 30)
     if "refus" in d:
         return {"text": d["refus"], "rows": []}

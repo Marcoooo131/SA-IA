@@ -48,8 +48,15 @@ export const TEMPLATE_LABELS: Record<string, string> = {
   client_review_request: "Demande d'avis (client)",
   client_confirmation: "Confirmation au client", client_reminder: "Rappel J-1 au client", client_cancellation: "Annulation au client",
   client_rescheduled: "Report au client", business_new_booking: "Alerte nouvelle demande", business_cancellation: "Alerte annulation", business_rescheduled: "Alerte report",
-  missed_call_sms: "SMS après appel manqué",
+  missed_call_sms: "SMS après appel manqué", client_reminder_sms: "Rappel par SMS au client", loyalty_winback: "Relance fidélité", loyalty_card: "Carte de fidélité", reply: "Votre réponse", campaign: "Campagne",
 };
+
+/** Prestations rangées par rubrique, dans l'ordre de la liste. Sans rubrique (ou une seule) : un seul groupe, sans titre. */
+export function byCategory<T extends { category?: string | null }>(list: T[]): { title: string | null; items: T[] }[] {
+  const names = [...new Set(list.map((s) => s.category?.trim() || null))];
+  if (names.filter(Boolean).length === 0 || names.length < 2) return [{ title: null, items: list }];
+  return [...names.filter(Boolean), ...(names.includes(null) ? [null] : [])].map((n) => ({ title: n ?? "Autres prestations", items: list.filter((s) => (s.category?.trim() || null) === n) }));
+}
 
 // Prix et durée des prestations : même règle que backend/venio/pricing.py.
 export type Priced = { duration_min: number; price_cents?: number | null; price_from?: boolean; price_display?: string | null };

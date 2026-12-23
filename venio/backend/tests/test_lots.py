@@ -448,3 +448,10 @@ async def test_service_category(client_factory):
     assert (await pro.put(f"/api/settings/services/{s['id']}", json={**keep, "category": " Coupes  femme "})).status_code == 200
     assert (await pro.put(f"/api/settings/services/{s['id']}", json=keep)).status_code == 200   # ancien écran : catégorie conservée
     assert next(x for x in (await pro.get(f"/api/public/{slug}")).json()["services"] if x["key"] == s["key"])["category"] == "Coupes femme"
+
+
+def test_sms_avoids_costly_accents():
+    from venio.telephony.sms import economical, segments
+    text = economical("Bonjour François, j'ai bien reçu votre message pour « Coupe » : à bientôt…")
+    assert text == "Bonjour Francois, j'ai bien recu votre message pour \"Coupe\" : à bientot..." and segments(text)["encoding"] == "GSM-7"
+    assert economical("Merci 🙂") == "Merci 🙂"

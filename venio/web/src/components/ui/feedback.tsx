@@ -138,11 +138,11 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }:
 }
 
 /** Confirmation d'une action destructive : le bouton dit exactement ce qui va se passer. */
-export function ConfirmDialog({ open, onCancel, onConfirm, title, children, confirmLabel, busy }:
-  { open: boolean; onCancel: () => void; onConfirm: () => void; title: string; children: ReactNode; confirmLabel: string; busy?: boolean }) {
+export function ConfirmDialog({ open, onCancel, onConfirm, title, children, confirmLabel, busy, safe }:
+  { safe?: boolean; open: boolean; onCancel: () => void; onConfirm: () => void; title: string; children: ReactNode; confirmLabel: string; busy?: boolean }) {
   return (
     <Modal open={open} onClose={onCancel} title={title} size="sm"
-      footer={<><Button variant="secondary" onClick={onCancel}>Annuler</Button><Button variant="danger" loading={busy} onClick={onConfirm}>{confirmLabel}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onCancel}>Annuler</Button><Button variant={safe ? "primary" : "danger"} loading={busy} onClick={onConfirm}>{confirmLabel}</Button></>}>
       {children}
     </Modal>
   );

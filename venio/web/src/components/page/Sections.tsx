@@ -1,7 +1,7 @@
 // Rubriques de la page publique. Leur contenu est commun, leur mise en forme dépend du modèle.
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
 import type { ReactNode } from "react";
-import { MEETING_LABELS, durationLabel, priceLabel } from "@/lib/format";
+import { MEETING_LABELS, byCategory, durationLabel, priceLabel } from "@/lib/format";
 import { type PageDesign, type SectionKey, SECTION_LABELS, type Template } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
 import { OldPrice, Price, PromoTag } from "@/components/Price";
@@ -13,6 +13,12 @@ export type SecProps = { page: PublicPageData; d: PageDesign };
 /** Prestations : cinq présentations. Chaque ligne lance la réservation de cette prestation. */
 const LIST: Record<Template, "menu" | "grand" | "fiche" | "cartes" | "pastilles"> = { classique: "cartes", mosaique: "cartes", cinema: "menu", magazine: "menu", duo: "menu", affiche: "grand", atelier: "fiche", devanture: "menu", galet: "pastilles", carte: "pastilles" };
 export function Services({ page, d }: SecProps) {
+  const groups = byCategory(page.services);
+  if (groups.length < 2) return <ServiceList page={page} d={d} />;
+  return <div className="space-y-10">{groups.map((g) => <section key={g.title} aria-label={g.title ?? undefined}><h3 className="pp-display mb-4 text-[calc(1.35rem*var(--pp-size))]">{g.title}</h3><ServiceList page={{ ...page, services: g.items }} d={d} /></section>)}</div>;
+}
+
+function ServiceList({ page, d }: SecProps) {
   const look = LIST[d.template], book = page.accepting_bookings, meet = new Set(page.services.map((s) => s.meeting_type)).size > 1;
   const wrap = (key: string, cls: string, inner: ReactNode) => book ? <PickService serviceKey={key} className={`${cls} w-full text-left`}>{inner}</PickService> : page.external_booking ? <a href={page.external_booking.url} target="_blank" rel="noopener" className={cls}>{inner}</a> : <div className={cls}>{inner}</div>;
   const info = (s: PublicPageData["services"][number]) => `${durationLabel(s.duration_min)}${meet ? `, ${MEETING_LABELS[s.meeting_type].toLowerCase()}` : ""}`;

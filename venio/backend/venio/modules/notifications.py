@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..security import signed_token
-from ..telephony.sms import segments as sms_segments
+from ..telephony.sms import economical, segments as sms_segments
 from . import alerts, promotions, staffing
 
 log = logging.getLogger("venio.notifications")
@@ -382,6 +382,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
                 await execute(conn, "UPDATE notification SET status = 'skipped', last_error = 'abonnement inactif' WHERE id = :n",
                               n=notification_id)
                 return "skipped"
+            body = economical(body)
             seg = sms_segments(body)["segments"]
             extra = await consume_credits(conn, notif["tenant_id"], seg)
             if extra is None:

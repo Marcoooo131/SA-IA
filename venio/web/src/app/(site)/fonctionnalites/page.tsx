@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
-import { Capture, PageHero } from "@/components/site/SiteChrome";
+import { Capture, PageHero, Section } from "@/components/site/SiteChrome";
+import { Scenes } from "@/components/site/home/Scenes";
 import { Badge, BrowserFrame, PhoneFrame, buttonClass, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -88,6 +90,10 @@ export default function FeaturesPage() {
           {FEATURES.map((f) => <a key={f.id} href={`#${f.id}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-ink-muted hover:text-ink">{f.title}</a>)}
         </nav>
       </PageHero>
+      <Section eyebrow="Une journée avec Veanio" title="Ce qui se passe pendant que vous travaillez.">
+        <Scenes />
+      </Section>
+
       {FEATURES.map((f, i) => (
         <section key={f.id} id={f.id} className={cx("scroll-mt-20", i % 2 === 0 && "border-y border-line bg-surface")}>
           <div className={cx("mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 lg:grid-cols-2", i % 2 === 1 && "lg:[&>*:first-child]:order-2")}>
@@ -104,6 +110,36 @@ export default function FeaturesPage() {
           </div>
         </section>
       ))}
+      <Section tone="surface" eyebrow="Pour être clair" title="Ce qu'une secrétaire ferait pour vos rendez-vous, Veanio le fait seul.">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="rounded-card border border-line bg-paper p-6">
+            <p className="font-semibold text-ink">Ce que Veanio fait à votre place</p>
+            <ul className="mt-4 space-y-3 text-ink-muted">
+              {[
+                "Recontacter par SMS l'appelant que vous n'avez pas pu prendre",
+                "Poser les questions du métier et récupérer photos et adresse",
+                "Proposer uniquement des créneaux libres dans votre agenda",
+                "Confirmer le rendez-vous et le rappeler la veille",
+                "Gérer les reports et les annulations sans vous déranger",
+              ].map((t) => <li key={t} className="flex gap-3"><CalendarCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-signal-strong" strokeWidth={1.75} />{t}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-card border border-line p-6">
+            <p className="font-semibold text-ink">Ce qu&apos;il ne fait pas</p>
+            <ul className="mt-4 space-y-3 text-ink-muted">
+              {[
+                "Il ne répond pas au téléphone de vive voix : il recontacte par SMS",
+                "Il ne rédige ni vos devis ni vos factures",
+                "Il ne remplace pas votre relation avec le client : vous décidez de tout",
+              ].map((t) => <li key={t} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-subtle" />{t}</li>)}
+            </ul>
+            <p className="mt-6 text-sm text-ink-subtle">
+              À titre de repère, une secrétaire à mi-temps payée au SMIC coûte près de 1 000 € par mois à l&apos;employeur.
+            </p>
+          </div>
+        </div>
+      </Section>
+
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="font-display text-4xl font-semibold text-ink">Le plus simple, c&apos;est d&apos;essayer.</h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">

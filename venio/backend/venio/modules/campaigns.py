@@ -28,7 +28,7 @@ from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
 from ..security import signed_token
 from ..telephony import phone
-from ..telephony.sms import segments
+from ..telephony.sms import economical, segments
 from . import clients, inbox, lots, message_templates
 
 router = APIRouter(prefix="/api/campaigns", tags=["campagnes"])
@@ -45,7 +45,7 @@ GROUPS = {
 }
 WHERE = {
     "inactifs": clients.SEGMENTS["inactifs"], "une_visite": "visits = 1 AND next_visit IS NULL AND last_visit < now() - interval '21 days'",
-    "fideles": clients.SEGMENTS["fideles"], "favoris": "favorite", "nouveaux": "visits > 0 AND created_at > now() - interval '30 days'", "tous": "visits > 0",
+    "fideles": clients.SEGMENTS["fideles"], "favoris": "favorite", "nouveaux": "first_visit > now() - interval '30 days'", "tous": "visits > 0",
 }
 IDEAS = {
     "inactifs": "Bonjour {prenom}, cela fait un moment ! Un créneau vous attend chez {entreprise} : {lien}",
@@ -141,7 +141,7 @@ def _compose(body: str, r: dict, t: dict, channel: str) -> str:
     link = f"{get_settings().public_base_url}/r/{t['slug']}"
     text = message_templates.fill(message_templates.with_link(body), {"prenom": r["first_name"], "nom": r["last_name"], "entreprise": t["name"], "lien": link})
     stop = stop_url(t["slug"], channel, r["address"])
-    return f"{text} STOP : {stop}" if channel == "sms" else f"{text}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu chez {t['name']}. Ne plus en recevoir : {stop}"
+    return economical(f"{text} STOP : {stop}") if channel == "sms" else f"{text}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu chez {t['name']}. Ne plus en recevoir : {stop}"
 
 
 class CampaignIn(BaseModel):
