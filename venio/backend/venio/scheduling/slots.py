@@ -2,7 +2,7 @@
 
 Un créneau est proposé pour un collaborateur si :
 - le rendez-vous [début, fin] tient dans une plage d'ouverture du jour (heure locale de l'entreprise),
-- le jour n'est pas férié (si l'entreprise l'a activé),
+- le jour n'est pas férié (si l'entreprise l'a activé), sauf horaires exceptionnels ce jour-là,
 - le bloc complet [début - tampon avant, fin + tampon après] ne chevauche aucune occupation
   (congés, rendez-vous confirmés ou en cours de réservation, agendas externes),
 - il respecte le délai minimum de prévenance et l'horizon maximum.
@@ -37,6 +37,7 @@ class ResourceSchedule:
     resource_id: str
     rules: list[tuple[int, time, time]]  # (jour ISO 1-7, début, fin) en heure locale
     busy: list[Interval] = field(default_factory=list)  # UTC
+    special: dict[date, list[tuple[time, time]]] = field(default_factory=dict)  # jours dont les horaires sont remplacés
 
 
 @dataclass(frozen=True)
@@ -68,13 +69,12 @@ def compute_slots(
 
     day = day_from
     while day <= day_to:
-        if not is_holiday(holidays_country, day):
-            weekday = day.isoweekday()
-            for res in resources:
+        weekday, off = day.isoweekday(), is_holiday(holidays_country, day)
+        for res in resources:
+            windows = res.special.get(day) or ([] if off else [(a, b) for wd, a, b in res.rules if wd == weekday])
+            if windows:
                 busy = sorted(res.busy)
-                for wd, start_t, end_t in res.rules:
-                    if wd != weekday:
-                        continue
+                for start_t, end_t in windows:
                     # fold=0 : en cas d'heure ambiguë (changement d'heure), on prend la première occurrence.
                     win_start = datetime.combine(day, start_t, tz).astimezone(timezone.utc)
                     win_end = datetime.combine(day, end_t, tz).astimezone(timezone.utc)

@@ -1,4 +1,4 @@
-"""La migration 0039 (lots 2 à 7) est-elle passée ? Le code peut être déployé avant elle."""
+"""Les migrations 0039 (lots 2 à 7) et 0040 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -6,16 +6,38 @@ import time
 from ..db import fetch_one
 from ..errors import api_error
 
-_state: dict[str, float | bool] = {"ok": False, "checked": float("-inf")}
+CHECKS = {
+    "0039": "to_regclass('user_totp') IS NOT NULL AND to_regclass('client_merge') IS NOT NULL",
+    "0040": "to_regclass('special_hours') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'membership'::regclass AND attname = 'home' AND NOT attisdropped)",
+}
+_state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
+
+
+async def _passed(conn, name: str) -> bool:
+    s = _state[name]
+    if not s["ok"] and time.monotonic() - s["checked"] > 60:
+        row = await fetch_one(conn, f"SELECT {CHECKS[name]} AS ok")
+        s.update(ok=bool(row["ok"]), checked=time.monotonic())
+    return s["ok"]
 
 
 async def ready(conn) -> bool:
-    if not _state["ok"] and time.monotonic() - float(_state["checked"]) > 60:
-        row = await fetch_one(conn, "SELECT to_regclass('user_totp') IS NOT NULL AND to_regclass('client_merge') IS NOT NULL AS ok")
-        _state.update(ok=bool(row["ok"]), checked=time.monotonic())
-    return bool(_state["ok"])
+    return await _passed(conn, "0039")
+
+
+async def ready40(conn) -> bool:
+    return await _passed(conn, "0040")
+
+
+def _late():
+    return api_error(503, "migration_missing", "Cette fonction sera disponible dans quelques minutes (mise à jour en cours).")
 
 
 async def need(conn) -> None:
     if not await ready(conn):
-        raise api_error(503, "migration_missing", "Cette fonction sera disponible dans quelques minutes (mise à jour en cours).")
+        raise _late()
+
+
+async def need40(conn) -> None:
+    if not await ready40(conn):
+        raise _late()

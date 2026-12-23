@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
@@ -10,13 +11,13 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .. import storage
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
-from . import deposits, notifications
+from . import deposits, lots, notifications
 from .complement import external_rows
 from .booking_core import SlotUnavailable, log_booking_event, reschedule
 from .privacy import audit
@@ -80,6 +81,13 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
             " (SELECT count(*) FROM case_file WHERE status IN ('to_process','waiting','to_recontact')) AS pending",
             s=since,
         )
+        home = await fetch_one(conn, "SELECT home FROM membership WHERE tenant_id = :t AND user_id = :u", t=auth.tenant_id, u=auth.user_id) if await lots.ready40(conn) else None
+        more = await fetch_one(conn, "SELECT (SELECT count(*) FROM booking WHERE status = 'confirmed' AND starts_at >= now()) AS coming,"
+                                     " (SELECT count(*) FROM client WHERE created_at >= :s) AS new_clients,"
+                                     " (SELECT count(DISTINCT from_number) FROM missed_call_recovery WHERE stage IN ('nouveau', 'a_rappeler') AND from_number IS NOT NULL AND decision <> 'pending'"
+                                     "   AND created_at > now() - interval '120 days') + (SELECT count(*) FROM contact_request WHERE stage IN ('nouveau', 'a_rappeler')"
+                                     "   AND created_at > now() - interval '365 days') AS to_answer", s=since) if home is not None and not employee else {}
+    counts = {**counts, **more}
     starts = counts["starts"]
     if employee:  # pas de statistiques de l'entreprise pour un salarié
         counts = {k: 0 for k in counts}
@@ -89,6 +97,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         "upcoming": _sid(upcoming),
         "new_cases": _sid(new_cases),
         "counts": counts,
+        "home": home["home"] if home else None,
         "rates_30d": {
             "conversion": round(counts["bookings"] / starts, 3) if starts else None,
             "abandon": round(1 - counts["bookings"] / starts, 3) if starts else None,
@@ -97,6 +106,42 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
             "reliable": starts >= MIN_FUNNEL_SESSIONS,
         },
     }
+
+
+STATS = {"new_requests", "pending", "bookings", "cancelled", "no_show", "new_clients", "to_answer", "coming"}
+SECTIONS = {"services", "semaine", "prochains", "demandes", "activite", "formulaire"}
+
+
+class HomeIn(BaseModel):
+    stats: list[str] = Field(max_length=4)
+    hidden: list[str] = Field(max_length=6)
+    shortcuts: list[str] = Field(max_length=6)
+
+    @field_validator("stats")
+    @classmethod
+    def _stats(cls, v: list[str]) -> list[str]:
+        return [x for x in dict.fromkeys(v) if x in STATS]
+
+    @field_validator("hidden")
+    @classmethod
+    def _hidden(cls, v: list[str]) -> list[str]:
+        return [x for x in dict.fromkeys(v) if x in SECTIONS]
+
+    @field_validator("shortcuts")
+    @classmethod
+    def _shortcuts(cls, v: list[str]) -> list[str]:
+        if any(not re.fullmatch(r"/app(/[a-z-]+)*(\?[a-z]+=[a-z0-9]+)?", x) for x in v):   # une rubrique de l'espace, jamais une autre adresse
+            raise ValueError("raccourci inconnu")
+        return list(dict.fromkeys(v))
+
+
+@router.put("/dashboard/home")
+async def save_home(body: HomeIn, auth: Auth = Depends(current_auth)) -> dict:
+    """Accueil de cette personne, dans cet établissement."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need40(conn)
+        await execute(conn, "UPDATE membership SET home = CAST(:h AS jsonb) WHERE tenant_id = :t AND user_id = :u", h=body.model_dump_json(), t=auth.tenant_id, u=auth.user_id)
+    return {"ok": True}
 
 
 @router.get("/funnel")

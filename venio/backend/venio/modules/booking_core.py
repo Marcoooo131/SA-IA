@@ -159,12 +159,15 @@ async def service_slots(
         " WHERE (resource_id IS NULL OR resource_id = ANY(:ids)) AND time_range && tstzrange(:a, :b)",
         ids=ids, a=range_start, b=range_end, ignore=ignore_booking_id,
     )
+    from .hours import special
+    extra = await special(conn, ids, day_from, day_to)
     schedules = []
     for rid in ids:
         schedules.append(ResourceSchedule(
             resource_id=str(rid),
             rules=[(r["weekday"], r["start_time"], r["end_time"]) for r in rules if r["resource_id"] == rid],
             busy=[(b["s"], b["e"]) for b in busy if b["resource_id"] in (rid, None)],
+            special=extra.get(rid, {}),
         ))
     return compute_slots(spec_of(service), schedules, day_from, day_to, tenant["timezone"], now,
                          tenant["holidays_country"])
