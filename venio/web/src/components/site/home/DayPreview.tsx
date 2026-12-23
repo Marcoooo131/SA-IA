@@ -19,7 +19,7 @@ const START = 495, END = 1150;
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m) % 60).padStart(2, "0")}`;
 
 export function DayPreview() {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), touched = useRef(false);
   const [id, setId] = useState("coiffure");
   const day = DAYS.find((d) => d.id === id)!, sector = SECTORS.find((s) => s.id === id)!;
   const [now, setNow] = useState(630);
@@ -27,7 +27,7 @@ export function DayPreview() {
   useEffect(() => {
     const el = box.current;
     if (!el || calm()) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNow(START); setAuto(true); io.disconnect(); } }, { threshold: 0.4 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!touched.current) { setNow(START); setAuto(true); } io.disconnect(); } }, { threshold: 0.2 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -39,19 +39,19 @@ export function DayPreview() {
   const booked = day.stops.filter((s) => s[3] <= now), next = booked.find((s) => s[0] > now), left = booked.filter((s) => s[0] > now).length;
   const stops: Stop[] = booked.map(([m, name, what]) => ({ id: `${m}`, at: at(m), name, what, done: m + 30 < now }));
   const news = day.events.filter((e) => e.at <= now).reverse().slice(0, 4);
-  const pick = (x: string) => { setId(x); if (calm()) setNow(END); else { setNow(START); setAuto(true); } };
+  const pick = (x: string) => { touched.current = true; setId(x); if (calm()) setNow(END); else { setNow(START); setAuto(true); } };
   return (
     <div ref={box} className="space-y-5">
     <div role="group" aria-label="Choisissez un métier" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">{DAYS.map((d) => <button key={d.id} type="button" aria-pressed={d.id === id} onClick={() => pick(d.id)}
       className={cx("press min-h-11 shrink-0 rounded-full border px-4 font-medium transition-colors", d.id === id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink hover:border-ink/40")}>{d.label}</button>)}
-      <Link href="/secteurs" className="link-grow flex min-h-11 shrink-0 items-center px-2 font-medium text-ink">Tous les métiers</Link></div>
+      <Link href="/secteurs" className="link-grow flex min-h-11 shrink-0 items-center gap-1 px-2 font-medium text-ink">Tous les métiers</Link></div>
     <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
       <div className="night-panel overflow-hidden rounded-frame shadow-float">
         <div className="px-5 pt-6 md:px-8 md:pt-8"><p className="font-display text-3xl font-semibold md:text-4xl">{day.hello}</p>
           <p className="mt-2 min-h-12 text-white/75 md:min-h-7">{next ? `Encore ${left} rendez-vous, le prochain à ${hm(next[0])} avec ${next[1]}.` : `Journée terminée : ${booked.length} rendez-vous. ${day.gained}`}</p></div>
         <div className="px-1 md:px-4"><DayThread key={id} stops={stops} tz="UTC" now={Date.parse(at(now))} label="Journée d'exemple" /></div>
         <label className="mt-3 flex items-center gap-4 border-t border-white/10 bg-white/[0.04] px-5 py-3 md:px-8"><span className="tabular w-16 text-2xl font-semibold">{hm(now)}</span><span className="sr-only">Heure de la journée</span>
-          <input type="range" min={START} max={END} step={5} value={now} onPointerDown={() => setAuto(false)} onKeyDown={() => setAuto(false)} onChange={(e) => { setAuto(false); setNow(Number(e.target.value)); }} className="range flex-1" style={{ "--v": `${((now - START) / (END - START)) * 100}%`, "--color-line": "rgb(255 255 255 / 0.18)" } as React.CSSProperties} /></label>
+          <input type="range" min={START} max={END} step={5} value={now} onPointerDown={() => setAuto(false)} onKeyDown={() => setAuto(false)} onChange={(e) => { touched.current = true; setAuto(false); setNow(Number(e.target.value)); }} className="range flex-1" style={{ "--v": `${((now - START) / (END - START)) * 100}%`, "--color-line": "rgb(255 255 255 / 0.18)" } as React.CSSProperties} /></label>
       </div>
       <div className="min-h-[356px] rounded-frame bg-surface p-5 shadow-card md:p-6">
         <p className="font-semibold">Activité</p>
