@@ -1,4 +1,4 @@
-import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck, type LucideIcon } from "lucide-react";
+import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, type LucideIcon, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/site/SiteChrome";
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Des parcours de réservation prêts à l'emploi pour les artisans, garages, salons de coiffure, prothésistes ongulaires, agences immobilières, déménageurs et indépendants.",
 };
 
-const ICONS: Record<string, LucideIcon> = { artisans: Hammer, garages: Car, coiffure: Scissors, ongles: Gem, menage: SprayCan, "garde-enfants": Baby, creche: School, "pet-sitting": Dog, immobilier: KeyRound, demenagement: Truck, independants: Sparkles };
+const ICONS: Record<string, LucideIcon> = { artisans: Hammer, garages: Car, coiffure: Scissors, ongles: Gem, menage: SprayCan, "garde-enfants": Baby, creche: School, "pet-sitting": Dog, "bien-etre": Leaf, sport: Dumbbell, coaching: Compass, immobilier: KeyRound, demenagement: Truck, independants: Sparkles };
 
 export default function SectorsPage() {
   return (

@@ -62,7 +62,7 @@ export function DayPreview() {
     </div>
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-frame bg-surface p-5 shadow-card md:p-6">
       <div className="min-w-0 max-w-2xl"><p className="font-semibold text-ink">Avant chaque rendez-vous, Veanio demande</p><p className="mt-1 text-ink-muted">{sector.questions.filter((q) => q.includes("?")).slice(0, 3).map((q) => q.replace(/ \((?:avec|en cas).*?\)/, "").replace(" ?", "\u00a0?")).join(" ")}</p></div>
-      <Link href={`/inscription?metier=${sector.metier}`} className={buttonClass("primary", "lg", "max-sm:w-full")}>Partir de ce modèle</Link></div>
+      <div className="flex flex-wrap gap-3 max-sm:w-full"><Link href={`/demo?metier=${id}`} className={buttonClass("primary", "lg", "max-sm:w-full")}>Jouer cette journée</Link><Link href={`/inscription?metier=${sector.metier}`} className={buttonClass("secondary", "lg", "max-sm:w-full")}>Partir de ce modèle</Link></div></div>
     <p className="text-xs text-ink-subtle">Journée simulée, avec des noms fictifs. Faites glisser l&apos;heure.</p>
     </div>
   );

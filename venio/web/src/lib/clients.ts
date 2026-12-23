@@ -10,7 +10,9 @@ export type PairCard = { id: string; first_name: string; last_name: string | nul
 export type Pair = { reason: string; clients: [PairCard, PairCard] };
 export type ClientEvent = { kind: "booking" | "call" | "sms" | "email" | "message" | "loyalty" | "review" | "note"; at: string; title: string; text: string; href: string | null; state: "good" | "bad" | "warn" | "neutral" };
 export type Identity = { first_name: string; last_name: string | null; email: string | null; phone: string | null; contact_ids: string[] };
+export type ClientFile = { id: string; name: string; mime: string; size: number; created_at: string; case_file_id: string | null; added: boolean };
 export type ClientDetail = ClientRow & {
+  files?: ClientFile[];
   note: string; bookings: { id: string; starts_at: string; status: string; service: string; case_file_id: string | null }[];
   // Absents tant que la base n'a pas reçu la mise à jour « fiche client unique ».
   created_at?: string; cancelled?: number; spent_cents?: number; events?: ClientEvent[]; loyalty?: { balance_cents: number; stamps: number; number: string }[];

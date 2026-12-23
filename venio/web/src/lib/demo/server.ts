@@ -1043,7 +1043,7 @@ on("POST", "/public/:slug/manage/:token/cancel", (db, _r, [slug, token]) => {
 const TRADES: Record<string, string> = { renovation: "Rénovation de l'habitat", demenagement: "Déménagement", garage: "Garage et atelier automobile",
   immobilier: "Agence immobilière", coiffure: "Salon de coiffure", ongles: "Prothésiste ongulaire",
   menage: "Ménage à domicile", garde_enfants: "Baby-sitting et garde d'enfants",
-  creche: "Crèche et micro-crèche", pet_sitting: "Pet sitting et garde d'animaux" };
+  creche: "Crèche et micro-crèche", pet_sitting: "Pet sitting et garde d'animaux", bien_etre: "Bien-être et massage", coaching: "Coaching et accompagnement", sport: "Coach sportif et cours particuliers" };
 const norm = (v: string) => v.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[-']/g, " ").toLowerCase().trim();
 function nextSlot(t: Tenant) {
   const s = [...t.services].filter((x) => x.is_active).sort((a, b) => a.duration_min - b.duration_min)[0];

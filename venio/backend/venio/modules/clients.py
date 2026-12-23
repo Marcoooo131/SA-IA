@@ -139,7 +139,8 @@ def _search(q: str | None) -> tuple[str, dict[str, Any]]:
 @router.get("")
 async def list_clients(q: str | None = Query(default=None, max_length=80), segment: Segment = "tous",
                        limit: int = Query(default=300, ge=1, le=300), offset: int = Query(default=0, ge=0, le=100_000), totaux: bool = False,
-                       auth: Auth = Depends(member), prestation: UUID | None = None, campagne: UUID | None = None) -> dict:
+                       auth: Auth = Depends(member), prestation: UUID | None = None, campagne: UUID | None = None,
+                       sans_visite: int | None = Query(default=None, ge=7, le=1100)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
         if not await ready(conn):
             return await _legacy_list(conn, q)
@@ -153,6 +154,9 @@ async def list_clients(q: str | None = Query(default=None, max_length=80), segme
         if campagne:
             where += " AND EXISTS (SELECT 1 FROM campaign_recipient cr WHERE cr.client_id = fiche.id AND cr.campaign_id = :campagne)"
             params["campagne"] = campagne
+        if isinstance(sans_visite, int):   # durée demandée à l'assistant ; appelé en Python, le défaut est un objet Query
+            where += " AND visits > 0 AND next_visit IS NULL AND last_visit < now() - make_interval(days => :absence)"
+            params["absence"] = sans_visite
         rows = await fetch_all(
             conn, f"{STATS} SELECT *, count(*) OVER ()::int AS total FROM fiche WHERE true{where}"
                   " ORDER BY favorite DESC, last_seen DESC, id LIMIT :n OFFSET :o", n=limit, o=offset, **params)
@@ -604,7 +608,8 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         if await lots.ready(conn):   # le refus de publicité est gardé : l'effacer reviendrait à pouvoir réécrire à la personne
             await execute(conn, "DELETE FROM marketing_choice WHERE granted AND address = ANY(:a)", a=[*phones, *emails])
         if await lots.ready40(conn):   # réponses de l'assistant qui citent cette personne
-            await execute(conn, "UPDATE assistant_log SET question = NULL, answer = NULL WHERE answer::text LIKE :k", k=f"%{client_id}%")
+            await execute(conn, "UPDATE assistant_log SET question = NULL, answer = NULL WHERE answer::text LIKE :k OR answer::text ILIKE :n OR question ILIKE :n",
+                          k=f"%{client_id}%", n=_like(head["first_name"]))
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})

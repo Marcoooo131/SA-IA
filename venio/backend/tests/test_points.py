@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """Huit points : horaires exceptionnels, fichiers et filtres des fiches, campagnes programmées, accueil au choix, assistant gratuit."""
 import io
 from datetime import date, datetime, time, timedelta, timezone
@@ -240,3 +241,11 @@ async def test_home_is_personal(client_factory, db):
     assert d["home"] == {"stats": ["to_answer", "coming"], "hidden": ["formulaire"], "shortcuts": ["/app/clients", "/app/parametres?onglet=horaires"]} and "to_answer" in d["counts"]
     for bad in ("https://exemple.fr", "//exemple.fr", "javascript:alert(1)", "/crm"):
         assert (await pro.put("/api/dashboard/home", json={"stats": [], "hidden": [], "shortcuts": [bad]})).status_code == 422
+
+
+def test_absence_length_is_understood():
+    from venio.modules.understand import find_away, plain
+    assert find_away(plain("Qui n'est pas revenu depuis 2 mois ?")) == (60, "2 mois")
+    assert find_away(plain("Clients absents depuis plus de six semaines")) == (42, "6 semaines")
+    assert find_away(plain("pas venus depuis un an")) == (365, "1 an")
+    assert find_away(plain("pas revenus depuis longtemps")) is None

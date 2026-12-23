@@ -29,6 +29,20 @@ class Wish:
     names: list[str] = field(default_factory=list)   # mots qui peuvent désigner un client
     text: str = ""                              # message dicté après « : »
     channel: str | None = None
+    away: tuple[int, str] | None = None         # sans visite depuis : jours, et la durée en clair
+
+
+NUMBERS = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "douze": 12}
+
+
+def find_away(t: str) -> tuple[int, str] | None:
+    """« depuis 2 mois », « depuis plus de six semaines » : la durée en jours, et en clair."""
+    m = re.search(r"\bdepuis (?:plus de |au moins |environ )?(\d{1,3}|" + "|".join(NUMBERS) + r") (jour|semaine|mois|an)(?:nee)?s?\b", t)
+    if not m:
+        return None
+    n = int(m[1]) if m[1].isdigit() else NUMBERS[m[1]]
+    days = n * {"jour": 1, "semaine": 7, "mois": 30, "an": 365}[m[2]]
+    return (days, f"{n} {m[2]}{'s' if n > 1 and m[2] != 'mois' else ''}") if 7 <= days <= 1100 else None
 
 
 def find_period(t: str, today: date) -> tuple[date | None, date | None, str]:
@@ -154,7 +168,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     elif w.names and re.search(r"\brelanc", t):
         w.kind = "ecrire"
     elif lost or re.search(r"\brelanc", t):
-        w.kind = "relances"
+        w.kind, w.away = "relances", find_away(t)
     elif re.search(r"\b(rappeler|repondre|appels? manques?|en attente|attend(ent)?|a traiter|non lus?|messages?)\b", t) and not w.names:
         w.kind = "repondre"
     elif re.search(r"\b(libres?|dispo\w*|creneaux?|place|trous?)\b", t):

@@ -619,8 +619,117 @@ PET_SITTING: dict[str, Any] = {
     },
 }
 
+# Aucune question de santé dans ces trois modèles : ce sont des données sensibles, à échanger de vive voix.
+BIEN_ETRE: dict[str, Any] = {
+    "code": "bien_etre",
+    "label": "Bien-être et massage",
+    "hours": [(d, "09:30", "19:30") for d in range(1, 7)],  # lundi au samedi
+    "services": [
+        _salon("massage_30", "Massage dos et nuque (30 min)", 30, "Une pause courte, dos et nuque."),
+        _salon("massage_60", "Massage relaxant (1 heure)", 60, "Corps entier, à l'huile ou au sec."),
+        _salon("massage_90", "Massage relaxant (1 h 30)", 90, "Le temps long, corps entier."),
+        _salon("reflexologie", "Réflexologie plantaire (1 heure)", 60, "Séance de détente par les pieds."),
+        _salon("soin_visage", "Soin du visage (1 heure)", 60, "Nettoyage, massage et masque."),
+        _salon("duo", "Massage en duo (1 heure)", 60, "À deux, dans la même pièce."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez votre moment, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle séance souhaitez-vous ?", "pour_qui"),
+            {"id": "pour_qui", "type": "single_choice", "title": "C'est pour…",
+             "options": [
+                 {"value": "moi", "label": "Moi", "icon": "smile"},
+                 {"value": "cadeau", "label": "Un cadeau", "icon": "heart"},
+                 {"value": "deux", "label": "Nous deux", "icon": "users"}],
+             "next": "ambiance"},
+            {"id": "ambiance", "type": "single_choice", "required": False, "title": "Quelle pression préférez-vous ?",
+             "options": [
+                 {"value": "douce", "label": "Douce", "icon": "leaf"},
+                 {"value": "moyenne", "label": "Moyenne", "icon": "hand"},
+                 {"value": "appuyee", "label": "Appuyée", "icon": "zap"}],
+             "next": "premiere_visite"},
+            {"id": "premiere_visite", "type": "yes_no", "title": "Est-ce votre première séance ici ?", "next": "precisions"},
+            {"id": "precisions", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "help": "N'écrivez pas d'information de santé ici : nous en parlerons ensemble sur place.",
+             "placeholder": "Musique, parfum d'huile, arrivée un peu en avance…"},
+        ],
+        "service_rules": [{"service": "massage_60"}],
+    },
+}
+
+COACHING: dict[str, Any] = {
+    "code": "coaching",
+    "label": "Coaching et accompagnement",
+    "hours": [(d, "09:00", "19:00") for d in range(1, 6)],  # lundi au vendredi
+    "services": [
+        {"key": "decouverte", "name": "Appel découverte (30 min)", "meeting_type": "phone", "duration_min": 30,
+         "slot_interval_min": 30, "min_notice_min": 240, "max_horizon_days": 45, "description": "Faire connaissance et voir si l'accompagnement vous convient."},
+        {"key": "seance_visio", "name": "Séance en visio (1 heure)", "meeting_type": "video", "duration_min": 60, "buffer_after_min": 15,
+         "slot_interval_min": 30, "min_notice_min": 720, "max_horizon_days": 90, "description": "Séance individuelle à distance."},
+        {**_salon("seance_cabinet", "Séance au cabinet (1 heure)", 60, "Séance individuelle, en face à face."), "buffer_after_min": 15, "min_notice_min": 720},
+        {**_salon("bilan", "Séance de bilan (1 h 30)", 90, "Faire le point et fixer la suite."), "buffer_after_min": 15, "min_notice_min": 720},
+    ],
+    "flow": {
+        "intro": "Bonjour ! Quelques questions pour préparer notre échange, puis vous choisissez votre créneau.",
+        "steps": [
+            _choix_prestation("Quel rendez-vous souhaitez-vous ?", "sujet"),
+            {"id": "sujet", "type": "single_choice", "title": "Sur quoi souhaitez-vous avancer ?",
+             "options": [
+                 {"value": "carriere", "label": "Carrière, reconversion", "icon": "route"},
+                 {"value": "equipe", "label": "Équipe, management", "icon": "users"},
+                 {"value": "entreprise", "label": "Mon entreprise", "icon": "store"},
+                 {"value": "organisation", "label": "Organisation, équilibre", "icon": "calendar-days"},
+                 {"value": "autre", "label": "Autre sujet", "icon": "message-circle"}],
+             "next": "deja"},
+            {"id": "deja", "type": "yes_no", "title": "Avez-vous déjà été accompagné par un coach ?", "next": "objectif"},
+            {"id": "objectif", "type": "long_text", "required": False, "title": "Qu'aimeriez-vous avoir changé dans trois mois ?",
+             "help": "Quelques mots suffisent. Gardez ce qui est intime pour notre échange.",
+             "placeholder": "Avoir choisi ma voie, déléguer davantage…"},
+        ],
+        "service_rules": [{"service": "decouverte"}],
+    },
+}
+
+SPORT: dict[str, Any] = {
+    "code": "sport",
+    "label": "Coach sportif et cours particuliers",
+    "hours": [*[(d, "07:00", "20:30") for d in range(1, 6)], (6, "08:00", "13:00")],
+    "services": [
+        _salon("essai", "Séance d'essai (45 min)", 45, "Faire connaissance et fixer un objectif."),
+        _salon("seance_salle", "Séance individuelle en salle (1 heure)", 60, "Échauffement, travail ciblé, retour au calme."),
+        _domicile("seance_domicile", "Séance à domicile (1 heure)", 60, "Le matériel est apporté.", notice=720),
+        _salon("duo", "Séance en duo (1 heure)", 60, "À deux, même créneau, même objectif."),
+        _salon("yoga_pilates", "Yoga ou Pilates, cours particulier (1 heure)", 60, "Cours adapté à votre niveau."),
+    ],
+    "flow": {
+        "intro": "Bonjour ! Choisissez votre séance, puis le créneau qui vous convient.",
+        "steps": [
+            _choix_prestation("Quelle séance souhaitez-vous ?", "objectif"),
+            {"id": "objectif", "type": "single_choice", "title": "Quel est votre objectif ?",
+             "options": [
+                 {"value": "reprise", "label": "Reprendre en douceur", "icon": "leaf"},
+                 {"value": "forme", "label": "Garder la forme", "icon": "heart"},
+                 {"value": "force", "label": "Prendre en force", "icon": "dumbbell"},
+                 {"value": "course", "label": "Préparer une course", "icon": "route"}],
+             "next": "niveau"},
+            {"id": "niveau", "type": "single_choice", "title": "Aujourd'hui, vous bougez…",
+             "options": [
+                 {"value": "peu", "label": "Rarement", "icon": "sofa"},
+                 {"value": "un_peu", "label": "Une fois par semaine", "icon": "calendar"},
+                 {"value": "souvent", "label": "Deux fois ou plus", "icon": "zap"}],
+             "next": "precisions"},
+            {"id": "precisions", "type": "long_text", "required": False,
+             "title": "Souhaitez-vous ajouter une précision ?",
+             "help": "N'écrivez pas d'information de santé ici : nous en parlerons ensemble avant la séance.",
+             "placeholder": "Matériel sur place, date d'une course, horaires préférés…"},
+        ],
+        "service_rules": [{"service": "essai"}],
+    },
+}
+
 TEMPLATES: dict[str, dict[str, Any]] = {
-    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, MENAGE, GARDE_ENFANTS, CRECHE, PET_SITTING, GENERIQUE)
+    t["code"]: t for t in (RENOVATION, DEMENAGEMENT, GARAGE, IMMOBILIER, COIFFURE, ONGLES, MENAGE, GARDE_ENFANTS, CRECHE, PET_SITTING, BIEN_ETRE, COACHING, SPORT, GENERIQUE)
 }
 
 

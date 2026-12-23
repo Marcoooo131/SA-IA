@@ -1,5 +1,5 @@
 "use client";
-import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
+import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,6 +23,9 @@ const VERTICALS = [
   { code: "garde_enfants", label: "Baby-sitting", Icon: Baby, hint: "Garde d'enfants, sortie d'école, soirées : les parents réservent en ligne" },
   { code: "creche", label: "Crèche / micro-crèche", Icon: School, hint: "Visites, inscriptions, adaptation, accueil occasionnel : les parents réservent en ligne" },
   { code: "pet_sitting", label: "Pet sitting", Icon: Dog, hint: "Visites à domicile, promenades, garde d'animaux pendant les vacances" },
+  { code: "bien_etre", label: "Bien-être et massage", Icon: Leaf, hint: "Massages, réflexologie, soins du visage, séances en duo" },
+  { code: "sport", label: "Coach sportif", Icon: Dumbbell, hint: "Séances d'essai, en salle, à domicile ou en duo, yoga et Pilates en particulier" },
+  { code: "coaching", label: "Coaching", Icon: Compass, hint: "Appel découverte, séances en visio ou au cabinet, bilan" },
   { code: "generique", label: "Autre activité", Icon: Sparkles, hint: "Un parcours simple, adaptable à tout métier" },
 ];
 

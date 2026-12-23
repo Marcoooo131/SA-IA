@@ -128,7 +128,7 @@ export function AgendaView() {
         : [{ id: day, day, resource: shown[0] && !ext ? shown[0] : null, title: longDay(day) }];
       return ext && shown.length > 1 ? [...cols, { id: "ext", day, resource: null, external: true, title: me.tenant.complement?.provider ?? "Import" }] : cols;
     }
-    return days.map((d) => ({ id: d, day: d, resource: who ? people.find((r) => r.id === who) ?? null : null, title: `${shortDay(d)} ${Number(d.slice(8))}`, sub: a.holidays.includes(d) ? "férié" : undefined }));
+    return days.map((d) => ({ id: d, day: d, resource: who ? people.find((r) => r.id === who) ?? null : null, title: `${shortDay(d)} ${Number(d.slice(8))}`, sub: people.some((r) => (!who || r.id === who) && r.special?.some((s) => s.day === d)) ? "horaires exceptionnels" : a.holidays.includes(d) ? "férié" : undefined }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a, view, day, days, who, tz]);
   const gridColumns = columns.map((c) => (view === "semaine" && c.resource ? { ...c, resource: { ...c.resource, color: null } } : c));

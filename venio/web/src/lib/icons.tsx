@@ -1,7 +1,7 @@
 // Catalogue d'icônes au trait (Lucide) utilisables dans les parcours. Les modèles et l'éditeur ne
 // stockent que le nom (ex. "bath") ; les emojis des anciennes versions sont convertis à l'affichage.
 import {
-  Accessibility, AppWindow, Armchair, Baby, Bath, Bird, BedDouble, Blinds, Box, BrickWall, Brush, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Cat, Check, CircleHelp, Clock, CookingPot, Dog, DoorOpen, Droplet, Euro, Fence, Flame, Gem, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, PawPrint, Palette, Phone, Piano, Pin, Plug, Rabbit, RectangleHorizontal, Repeat, Route, Ruler, Scissors, ShieldCheck, ShowerHead, Smile, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
+  Accessibility, AppWindow, Armchair, Baby, Bath, Bird, BedDouble, Blinds, Box, BrickWall, Brush, Building, Building2, Calendar, CalendarDays, CalendarRange, Car, Cat, Check, CircleHelp, Clock, CookingPot, Dog, DoorOpen, Droplet, Dumbbell, Euro, Fence, Flame, Gem, Globe, Grid3x3, Hammer, Hand, Heart, Hourglass, House, KeyRound, Layers, Leaf, Lightbulb, MapPin, MessageCircle, MessageSquareText, MoveHorizontal, NotebookPen, Nut, Package, PaintRoller, PawPrint, Palette, Phone, Piano, Pin, Plug, Rabbit, RectangleHorizontal, Repeat, Route, Ruler, Scissors, ShieldCheck, ShowerHead, Smile, Snowflake, Sofa, Sparkles, SprayCan, Star, Store, Sun, Thermometer, Trees, Truck, Users, Video, Warehouse, Wrench, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -33,6 +33,7 @@ export const ICONS: Record<string, { Icon: LucideIcon; label: string }> = {
   "cooking-pot": { Icon: CookingPot, label: "Cuisine" },
   "door-open": { Icon: DoorOpen, label: "Porte" },
   "droplet": { Icon: Droplet, label: "Eau" },
+  "dumbbell": { Icon: Dumbbell, label: "Sport" },
   "euro": { Icon: Euro, label: "Budget" },
   "fence": { Icon: Fence, label: "Extérieur" },
   "flame": { Icon: Flame, label: "Chauffage" },

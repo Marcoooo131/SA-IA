@@ -5,6 +5,7 @@ import { useMe } from "@/components/AppShell";
 import { ComplementSettings } from "@/components/ComplementSettings";
 import { WeekEditor, type Rule } from "@/components/hr/parts";
 import { Calendars } from "@/components/org/Calendars";
+import { SpecialDays } from "@/components/org/SpecialDays";
 import { DepositSettings } from "@/components/DepositSettings";
 import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
@@ -154,6 +155,7 @@ function HoursTab() {
 
   return (
     <div className="space-y-5">
+      <SpecialDays people={resources.filter((r) => r.is_active)} />
       {resources.map((r) => (
         <Card key={r.id} className="space-y-3">
           <h2 className="font-semibold">{r.name}</h2>

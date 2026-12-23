@@ -215,7 +215,7 @@ def _day(d: date) -> str:
     return f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]}"
 
 
-async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
+async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | None = None) -> dict:
     tz = ZoneInfo(t["timezone"])
     today = datetime.now(tz).date()
     if key in ("aujourdhui", "demain"):
@@ -230,9 +230,10 @@ async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
         return {"text": f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Tout est traité, rien n'attend.",
                 "rows": [{"title": i["name"], "sub": f"{i['title']} : {i['preview'][:90]}", "href": f"/app/messages?id={i['id']}"} for i in d["items"][:8]]}
     if key == "relances":
-        d = await clients.list_clients(None, "inactifs", 8, 0, False, auth)
+        days, since = away or (0, "3 mois")
+        d = await clients.list_clients(None, "tous" if days else "inactifs", 8, 0, False, auth, sans_visite=days or None)
         n = d["total"]
-        return {"text": f"{n} client{'s' if n > 1 else ''} déjà venu{'s' if n > 1 else ''}, sans visite depuis 3 mois et sans rendez-vous prévu." if n else "Aucun client perdu de vue : tous sont venus depuis moins de 3 mois ou ont un rendez-vous.",
+        return {"text": f"{n} client{'s' if n > 1 else ''} déjà venu{'s' if n > 1 else ''}, sans visite depuis {since} et sans rendez-vous prévu." if n else f"Aucun client perdu de vue : tous sont venus depuis moins de {since} ou ont un rendez-vous.",
                 "rows": [{"title": clients.fullname(c), "sub": f"Dernière visite le {_when(c['last_visit'])}", "href": f"/app/clients?fiche={c['key']}"} for c in d["clients"]]}
     if key == "creneaux":
         known = (await services(auth, t))["prestations"]

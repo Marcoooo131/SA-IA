@@ -5,10 +5,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { ClientSheet } from "@/components/clients/ClientSheet";
 import { DuplicatesSheet } from "@/components/clients/Duplicates";
-import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, IconButton, Input, Tabs, useToast } from "@/components/ui";
+import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, IconButton, Input, Select, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type ClientList, type ClientRow, type Counts, SEGMENTS, SEGMENT_HELP, type Segment, fullName, showDay, showPhone } from "@/lib/clients";
 import { PageSkeleton, Pills } from "@/components/motion";
+import { DEMO } from "@/lib/routes";
 
 type Entry = { id: string; first_name: string; email: string; phone: string | null; note: string | null; service: string | null;
   created_at: string; notified_count: number };
@@ -34,15 +35,19 @@ function Clients() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [choices, setChoices] = useState<{ services: { id: string; name: string }[]; campaigns: { id: string; name: string }[] } | null>(null);
+  const [by, setBy] = useState("");   // « prestation:… » ou « campagne:… »
   const [panel, setPanel] = useState<"new" | "doublons" | null>(null);
   const [more, setMore] = useState(false);
   const turn = useRef(0);   // seule la dernière recherche s'affiche
   const url = useSearchParams();   // lien direct vers une fiche ou une recherche, y compris depuis cette page
-  useEffect(() => { if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); }, [url]);
+  useEffect(() => { if (!DEMO) api<NonNullable<typeof choices>>("/clients/filters").then(setChoices).catch(() => {}); }, []);
+  useEffect(() => { if (url.get("campagne")) setBy(`campagne:${url.get("campagne")}`); if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); }, [url]);
   const load = useCallback(async (offset = 0, size = PAGE) => {
     const mine = ++turn.current, p = new URLSearchParams({ limit: String(size), offset: String(offset), ...(!offset && { totaux: "1" }) });
     if (q.trim()) p.set("q", q.trim());
     if (segment !== "tous") p.set("segment", segment);
+    if (by) { const [k, v] = by.split(":"); p.set(k, v); }
     try {
       const r = await api<ClientList>(`/clients?${p}`);
       if (mine !== turn.current) return;
@@ -50,10 +55,10 @@ function Clients() {
       setTotal(r.total ?? r.clients.length); setError("");
       if (r.counts) setCounts(r.counts);
     } catch (e) { if (mine === turn.current) setError(errorMessage(e)); }
-  }, [q, segment]);
+  }, [q, segment, by]);
   useEffect(() => { const t = setTimeout(() => load(), 220); return () => clearTimeout(t); }, [load]);
   const refresh = () => load(0, Math.min(300, Math.max(PAGE, list?.length ?? 0)));
-  const filtered = !!q.trim() || segment !== "tous";
+  const filtered = !!q.trim() || segment !== "tous" || !!by;
 
   return (
     <div className="space-y-4">
@@ -63,6 +68,12 @@ function Clients() {
         {counts && <Button aria-label="Ajouter un client" icon={<UserPlus className="h-4 w-4" />} onClick={() => setPanel("new")}><span className="max-sm:hidden">Ajouter un client</span></Button>}
       </div>
       {counts && <Pills label="Filtrer les clients" value={segment} onChange={setSegment} items={SEGMENTS.filter(([k]) => k === "tous" || k === segment || counts[k] > 0).map(([k, l]) => [k, l, counts[k]] as const)} />}
+      {choices && (choices.services.length > 1 || choices.campaigns.length > 0) && (
+        <Select aria-label="Filtrer par prestation ou par campagne" value={by} onChange={(e) => setBy(e.target.value)} className="sm:!w-auto">
+          <option value="">Toutes les prestations</option>
+          <optgroup label="Ont pris ou prévu">{choices.services.map((s) => <option key={s.id} value={`prestation:${s.id}`}>{s.name}</option>)}</optgroup>
+          {choices.campaigns.length > 0 && <optgroup label="Ont reçu la campagne">{choices.campaigns.map((c) => <option key={c.id} value={`campagne:${c.id}`}>{c.name}</option>)}</optgroup>}
+        </Select>)}
       {SEGMENT_HELP[segment] && <p className="text-sm text-ink-muted">{SEGMENT_HELP[segment]}</p>}
       {!!counts?.doublons && segment === "tous" && !q && (
         <button type="button" onClick={() => setPanel("doublons")} className="press-soft flex w-full items-center gap-3 rounded-card border border-warning/30 bg-warning-soft/60 px-4 py-3 text-left text-sm">
@@ -70,7 +81,7 @@ function Clients() {
         </button>)}
       {error && <Alert>{error}</Alert>}
       {!list ? !error && <PageSkeleton rows={5} /> : list.length === 0 ? (
-        filtered ? <EmptyState title="Aucun client trouvé" action={<Button variant="secondary" onClick={() => { setQ(""); setSegment("tous"); }}>Voir tous les clients</Button>}>Essayez avec le nom, ou seulement la fin du numéro.</EmptyState>
+        filtered ? <EmptyState title="Aucun client trouvé" action={<Button variant="secondary" onClick={() => { setQ(""); setSegment("tous"); setBy(""); }}>Voir tous les clients</Button>}>Essayez avec le nom, ou seulement la fin du numéro.</EmptyState>
           : <EmptyState title="Pas encore de client" icon={<Users className="h-7 w-7" />} action={counts && <Button onClick={() => setPanel("new")}>Ajouter un client</Button>}>Chaque personne qui réserve a sa fiche ici, créée toute seule.</EmptyState>
       ) : (
         <>

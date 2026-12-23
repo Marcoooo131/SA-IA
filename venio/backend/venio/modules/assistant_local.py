@@ -210,7 +210,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
     if w.kind == "repondre":
         return {**_reply(""), **await tools.quick_answer(auth, t, "a_traiter")}
     if w.kind == "relances":
-        return {**_reply("", ask=["Prépare un message pour ces clients"]), **await tools.quick_answer(auth, t, "relances")}
+        return {**_reply("", ask=["Prépare un message pour ces clients"]), **await tools.quick_answer(auth, t, "relances", w.away)}
     if w.kind == "groupe":
         n = (await tools.to_win_back(auth, t))["nombre"]
         if auth.role == "member":

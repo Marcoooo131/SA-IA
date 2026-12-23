@@ -1,14 +1,17 @@
 "use client";
-import { ArrowRight, CalendarPlus, Link2, Palmtree, Phone, Tag } from "lucide-react";
+import { ArrowRight, CalendarPlus, Link2, Palmtree, Phone, SlidersHorizontal, Tag } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
 import { BookingRow, type Row } from "@/components/BookingRow";
+import { Customize } from "@/components/dashboard/Customize";
 import { DayThread } from "@/components/dashboard/DayThread";
+import { DEFAULT_STATS, STATS, type Home, type StatKey } from "@/components/dashboard/home";
 import { Count, PageSkeleton } from "@/components/motion";
 import { OnboardingCard } from "@/components/OnboardingCard";
 import { ActivityRow } from "@/components/shell/ActivityList";
-import { Alert, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
+import { DEEP, navFor } from "@/components/shell/nav";
+import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtTime, pct } from "@/lib/format";
 import { bookingPath, caseFilePath, publicPagePath, withBase } from "@/lib/routes";
@@ -16,7 +19,7 @@ import { bookingPath, caseFilePath, publicPagePath, withBase } from "@/lib/route
 type Dashboard = {
   today: Row[]; upcoming: Row[];
   new_cases: { id: string; created_at: string; summary: string; completeness: number; first_name: string; last_name: string | null; service_name: string }[];
-  counts: Record<string, number>;
+  counts: Record<string, number>; home?: Partial<Home> | null;
   rates_30d: { conversion: number | null; abandon: number | null; no_show: number | null; sample_size: number; reliable: boolean };
 };
 type Status = { services: { key: string; label: string; state: "on" | "off" | "warn"; text: string; href: string }[]; week: { day: string; count: number }[] };
@@ -30,6 +33,7 @@ export default function DashboardPage() {
   const [d, setD] = useState<Dashboard | null>(null);
   const [st, setSt] = useState<Status | null>(null);
   const [error, setError] = useState("");
+  const [custom, setCustom] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const load = useCallback(() => {
     api<Dashboard>("/dashboard").then((r) => { setD(r); setError(""); }).catch((e) => setError(errorMessage(e)));
@@ -40,6 +44,8 @@ export default function DashboardPage() {
   const latest = activity?.[0]?.id;
   useEffect(() => { if (latest) load(); }, [latest, load]);
 
+  const home: Home = { stats: d?.home?.stats ?? [], hidden: d?.home?.hidden ?? [], shortcuts: d?.home?.shortcuts ?? [] }, shows = (k: string) => !home.hidden.includes(k);
+  const links = [...navFor(me).flatMap((g) => g.items), ...DEEP], shortcuts = home.shortcuts.map((h) => links.find((n) => n.href === h)).filter((n) => !!n);
   const welcome = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("bienvenue");
   const tz = me.tenant.timezone, planity = !!me.tenant.complement?.enabled;
   const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
@@ -85,7 +91,11 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {st && (
+      {shortcuts.length > 0 && (
+        <nav aria-label="Mes raccourcis"><ul className="stagger grid grid-cols-3 gap-2.5 lg:grid-cols-6">{shortcuts.map(({ href, label, Icon }) => (
+          <li key={href}><Link href={href} className="press-soft icon-live flex h-full min-h-20 flex-col items-center justify-center gap-2 rounded-card bg-surface px-2 py-3 text-center text-sm font-medium leading-tight shadow-card"><Icon aria-hidden className="h-5 w-5 text-signal-strong" strokeWidth={1.9} />{label}</Link></li>))}</ul></nav>)}
+
+      {st && shows("services") && (
         <ul className="stagger -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" aria-label="État des services">
           {st.services.map((s) => (
             <li key={s.key} className="shrink-0"><Link href={s.href} className="press flex min-h-11 items-center gap-2.5 rounded-full bg-surface px-4 text-sm shadow-card">
@@ -100,20 +110,17 @@ export default function DashboardPage() {
       {!d ? !error && <PageSkeleton cards={4} rows={3} /> : (
         <>
           <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {!planity && <Stat label="Nouvelles demandes" value={d.counts.new_requests} href="/app/dossiers?status=new" hot={d.counts.new_requests > 0} />}
-            {!planity && <Stat label="Demandes en attente" value={d.counts.pending} href="/app/dossiers" />}
-            <Stat label="Rendez-vous, 30 jours" value={d.counts.bookings} href="/app/agenda" />
-            <Stat label="Annulations, 30 jours" value={d.counts.cancelled} />
+            {((home.stats.length ? home.stats : DEFAULT_STATS) as StatKey[]).filter((k) => STATS[k] && !(planity && STATS[k].form) && d.counts[k] !== undefined).map((k) => <Stat key={k} label={STATS[k].label} value={d.counts[k]} href={STATS[k].href} hot={STATS[k].hot && d.counts[k] > 0} />)}
           </div>
 
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-6">
-              {st && <WeekBars week={st.week} tz={tz} now={now} />}
-              <Card>
+              {st && shows("semaine") && <WeekBars week={st.week} tz={tz} now={now} />}
+              {shows("prochains") && <Card>
                 <CardHeader title="Prochains rendez-vous" action={<More href="/app/agenda">Agenda</More>} />
                 {d.upcoming.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous après aujourd&apos;hui.</p> : <ul className="-my-1 divide-y divide-line">{d.upcoming.slice(0, 6).map((b) => <BookingRow key={b.id} b={b} tz={tz} />)}</ul>}
-              </Card>
-              {!planity && d.new_cases.length > 0 && (
+              </Card>}
+              {!planity && shows("demandes") && d.new_cases.length > 0 && (
                 <Card>
                   <CardHeader title="Nouvelles demandes" action={<More href="/app/dossiers?status=new">Toutes</More>} />
                   <ul className="-my-2 divide-y divide-line">{d.new_cases.slice(0, 5).map((c) => (
@@ -122,16 +129,18 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="min-w-0 space-y-6">
-              <Card>
+              {shows("activite") && <Card>
                 <CardHeader title="Activité" action={activity && activity.length > 0 && <button type="button" onClick={openActivity} className="press -my-2 inline-flex min-h-10 items-center text-sm text-ink-muted underline underline-offset-2 hover:text-ink">Tout voir</button>} />
                 {!activity ? <Skeleton className="h-40" /> : activity.length === 0 ? <p className="text-sm text-ink-muted">Les réservations, appels manqués, messages et avis s&apos;afficheront ici dès le premier.</p>
                   : <ul className="stagger -my-2">{activity.slice(0, 5).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} />)}</ul>}
-              </Card>
-              {!planity && <Funnel r={d.rates_30d} />}
+              </Card>}
+              {!planity && shows("formulaire") && <Funnel r={d.rates_30d} />}
             </div>
           </div>
+          {d.home && <div className="text-center"><Button variant="ghost" icon={<SlidersHorizontal className="h-4 w-4" />} onClick={() => setCustom(true)}>Personnaliser mon accueil</Button></div>}
         </>
       )}
+      {custom && <Customize home={home} planity={planity} onClose={() => setCustom(false)} onSaved={(h) => { setCustom(false); setD((x) => x && { ...x, home: h }); window.scrollTo({ top: 0 }); }} />}
     </div>
   );
 }
