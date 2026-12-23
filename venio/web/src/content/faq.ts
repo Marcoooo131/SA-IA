@@ -6,6 +6,7 @@ export const FAQ: { group: string; items: [string, string][] }[] = [
     ["Comment sont calculés les créneaux ?", "À partir des horaires de chaque collaborateur, de vos pauses, absences et jours fériés, du délai minimum et du temps de trajet entre deux rendez-vous. Un créneau réservé n'est plus proposé à personne d'autre."],
     ["Ma page va-t-elle ressembler à celle des autres ?", "Non. Chaque page commence avec sa propre composition, puis vous choisissez parmi dix modèles, vos couleurs, vos photos, la police et les animations. Vous voyez le résultat en direct avant de l'enregistrer."],
     ["Mes clients peuvent-ils choisir l'employé ?", "Oui, si vous l'activez. Le client choisit la personne juste avant l'horaire, parmi celles qui font la prestation demandée. Le choix peut être facultatif ou obligatoire."],
+    ["Puis-je faire des promotions ?", "Oui : un pourcentage, un montant en moins ou un prix spécial, sur les prestations et les dates de votre choix. Le nouveau prix s'affiche tout seul sur votre page, dans le formulaire et dans les emails, avec l'ancien prix barré."],
     ["Puis-je gérer les congés et les heures de mon équipe ?", "Oui, dans la rubrique Employés : congés, absences, heures supplémentaires et récapitulatif du mois pour votre comptable. Vos salariés font leurs demandes depuis leur accès, vous validez, et l'agenda se bloque tout seul. Veanio ne fait pas la paie."],
   ] },
   { group: "Appels manqués et SMS", items: [

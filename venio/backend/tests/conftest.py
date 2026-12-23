@@ -64,7 +64,9 @@ async def database():
 @pytest.fixture(autouse=True)
 def _reset_rate_limits():
     from venio import ratelimit
+    from venio.modules import account_mail
     ratelimit.reset()
+    account_mail.outbox.clear()   # taille bornée : sans cela, compter les emails dépend de l'ordre des tests
 
 
 @pytest.fixture

@@ -15,7 +15,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
-from . import staffing
+from . import promotions, staffing
 from .booking_core import price_columns
 from .business import _sid
 
@@ -192,7 +192,9 @@ async def list_services(auth: Auth = Depends(current_auth)) -> list[dict]:
             "SELECT s.*, coalesce(array_agg(sr.resource_id) FILTER (WHERE sr.resource_id IS NOT NULL), '{}') AS resource_ids"
             " FROM service s LEFT JOIN service_resource sr ON sr.service_id = s.id GROUP BY s.id ORDER BY s.created_at",
         )
-    return [{**r, "id": str(r["id"]), "tenant_id": None, "resource_ids": [str(x) for x in r["resource_ids"]]} for r in rows]
+        promos = await promotions.active(conn)
+    # price_cents reste le tarif habituel (celui qu'on modifie) ; « promo » donne le prix remisé du moment.
+    return [{**r, "promo": promotions.apply(r, promos)["promo"], "id": str(r["id"]), "tenant_id": None, "resource_ids": [str(x) for x in r["resource_ids"]]} for r in rows]
 
 
 @router.post("/services", status_code=201)

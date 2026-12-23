@@ -1,9 +1,12 @@
 "use client";
 import { ArrowLeft, ExternalLink, LogOut, Mail, ShieldOff, ShieldCheck, Trash2, UserX } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BarChart, Meter } from "@/components/crm/BarChart";
 import { useStaff } from "@/components/crm/CrmShell";
+import { DeleteAccount } from "@/components/crm/DeleteAccount";
+import { type Ticket, TicketBadge } from "@/components/support/Thread";
 import { GestureButtons } from "@/components/crm/GestureButtons";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Modal, Select, Spinner, Tabs, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -23,6 +26,8 @@ export default function AccountPage() {
   const [d, setD] = useState<AccountDetail | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
+  const [removing, setRemoving] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(async (tid: string) => {
     try { setD(await api<AccountDetail>(`/crm/accounts/${tid}`)); } catch (e) { setError(errorMessage(e)); }
@@ -74,6 +79,13 @@ export default function AccountPage() {
           <GestureButtons id={id} act={act} />
         </Card>
       )}
+
+      {staff.can.manage_access && (
+        <div className="-mt-2 flex justify-end">
+          <Button size="sm" variant="ghost" className="!text-danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setRemoving(true)}>Supprimer ce client</Button>
+        </div>
+      )}
+      {removing && <DeleteAccount id={id} onClose={() => setRemoving(false)} onDeleted={(n) => { toast(`${n} a été supprimé`); router.push("/crm/comptes"); }} />}
 
       <Tabs label="Sections de la fiche" value={tab} onChange={setTab} items={[
         { value: "overview", label: "Vue d'ensemble" }, { value: "usage", label: "Utilisation & consommation" },
@@ -375,9 +387,18 @@ function Follow({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
     if (await act(() => api(`/crm/accounts/${id}/notes`, { method: "POST", body: { kind, body } }), "Note ajoutée")) setBody("");
     setBusy(false);
   };
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  useEffect(() => { api<{ tickets: Ticket[] }>(`/crm/support?tenant_id=${id}`).then((r) => setTickets(r.tickets)).catch(() => {}); }, [id]);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-4">
+        {tickets.length > 0 && (
+          <Card>
+            <CardHeader title="Demandes envoyées depuis son espace" />
+            <ul className="divide-y divide-line text-sm">{tickets.map((t) => (
+              <li key={t.id}><Link href={`/crm/demandes?id=${t.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:underline"><span className="min-w-0 truncate font-medium">{t.subject}</span><TicketBadge t={t} team /></Link></li>))}</ul>
+          </Card>
+        )}
         {staff.can.edit && (
           <Card>
             <form onSubmit={add} className="space-y-3">

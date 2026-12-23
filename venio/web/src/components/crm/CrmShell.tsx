@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, Building2, History, LayoutDashboard, LogOut, MapPin, Phone, ShieldCheck, Target, Wallet } from "lucide-react";
+import { ArrowLeftRight, Building2, History, LayoutDashboard, LogOut, MessagesSquare, MapPin, Phone, ShieldCheck, Target, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -14,6 +14,7 @@ export const useStaff = () => useContext(StaffContext)!;
 const NAV = [
   { href: "/crm", label: "Tableau de bord", Icon: LayoutDashboard, min: 0 },
   { href: "/crm/comptes", label: "Comptes clients", Icon: Building2, min: 0 },
+  { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare, min: 0 },
   { href: "/crm/prospection", label: "Prospection", Icon: Target, min: 0 },
   { href: "/crm/vendeurs", label: "Vendeurs", Icon: Wallet, min: 0 },
   { href: "/crm/google", label: "Fiches Google", Icon: MapPin, min: 0 },
@@ -25,6 +26,7 @@ const NAV = [
 export function CrmShell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<StaffMe | null>(null);
   const [denied, setDenied] = useState(false);
+  const [waiting, setWaiting] = useState(0);   // demandes de clients sans réponse
   const router = useRouter();
   const path = usePathname().replace(/\/$/, "") || "/crm";
 
@@ -34,6 +36,14 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
       else setDenied(true);
     });
   }, [router]);
+
+  useEffect(() => {
+    if (!me) return;
+    const count = () => api<{ open: number }>("/crm/support").then((r) => setWaiting(r.open)).catch(() => {});
+    count();
+    window.addEventListener("veanio:demandes", count);   // réponse envoyée ou demande terminée
+    return () => window.removeEventListener("veanio:demandes", count);
+  }, [me, path]);
 
   if (denied) return (
     <main className="mx-auto max-w-md px-5 py-20">
@@ -68,6 +78,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
                     className={cx("flex items-center gap-2.5 whitespace-nowrap rounded-control px-2.5 py-2 text-sm font-medium transition-colors",
                       active ? "bg-white text-ink" : "text-white/75 hover:bg-white/10 hover:text-white")}>
                     <Icon aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />{label}
+                    {href === "/crm/demandes" && waiting > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-xs font-semibold text-white" aria-label={`${waiting} sans réponse`}>{waiting}</span>}
                   </Link>
                 );
               })}

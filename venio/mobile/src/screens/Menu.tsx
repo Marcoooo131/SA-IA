@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Gift, Globe, HeartHandshake, IdCard, LifeBuoy, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { Button, Card, Divider, Section, s } from "../components/ui";
@@ -11,6 +11,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
     { Icon: Globe, title: "Ma page de réservation", text: me.public_url.replace("https://", ""), path: `/r/${me.tenant.slug}` },
     { Icon: PhoneMissed, title: "Appels manqués", path: "/app/appels" },
     { Icon: MessageSquare, title: "Messages", path: "/app/messages" },
+    { Icon: Tag, title: "Promotions", text: "Remises sur vos prestations", path: "/app/promotions" },
     { Icon: Gift, title: "Fidélité", text: "Programme, cartes, relances", path: "/app/fidelite" },
     { Icon: Star, title: "Avis clients", path: "/app/avis" },
     { Icon: HeartHandshake, title: "Parrainage", text: "Mon code et mes mois gagnés", path: "/app/parrainage" },
@@ -20,6 +21,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string) => voi
     { Icon: IdCard, title: "Employés", text: "Équipe, congés, heures", path: "/app/employes" },
     { Icon: Settings, title: "Paramètres", text: "Horaires, coordonnées, Planity", path: "/app/parametres" },
     { Icon: CreditCard, title: "Abonnement", path: "/app/abonnement" },
+    { Icon: Headset, title: "Contacter Veanio", text: me.support_unread ? "Une réponse vous attend" : "Question, problème, idée", path: "/app/contact" },
     { Icon: LifeBuoy, title: "Aide", text: "Le guide illustré", path: "/guide" },
     { Icon: Monitor, title: "Version complète", text: "Toutes les fonctions de Veanio", path: "/app" },
   ];

@@ -5,6 +5,7 @@ import { PublicReviews } from "@/components/PublicReviews";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type Photo, type SectionKey, resolveDesign, textureImage, theme } from "@/lib/page-design";
+import { announcements } from "@/lib/promotions";
 import type { PublicPageData } from "@/lib/public";
 import { HEROES, type HeroProps } from "./page/Heroes";
 import { StickyBook } from "./page/Interactive";
@@ -35,6 +36,7 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
   const Hero = HEROES[t];
   const sec = { page, d }, p = page.profile;
   const notice = d.notice && (!d.notice_until || new Date().toISOString().slice(0, 10) <= d.notice_until) ? d.notice : "";
+  const promos = page.accepting_bookings || page.external_booking ? announcements(page.services) : [];
   const shown = d.sections.filter((s) => s.on || s.key === "reservation").map((s) => s.key).filter((k) => hasContent(k, sec));
 
   const reserve = page.external_booking
@@ -77,6 +79,7 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
       {d.intro === "rideau" && <><i aria-hidden className="pp-curtain" /><i aria-hidden className="pp-curtain" /></>}
       {d.intro === "store" && Array.from({ length: 8 }, (_, i) => <i key={i} aria-hidden className="pp-slat" style={{ ["--i" as string]: i, top: `${i * 12.5}vh` }} />)}
       {notice && <p className="bg-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-medium text-[var(--accent-fg)]">{notice}</p>}
+      {promos.map((a) => <a key={a.id} href="#reserver" className="block border-t border-[var(--accent-fg)]/20 bg-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-medium text-[var(--accent-fg)] underline-offset-4 first:border-t-0 hover:underline">{a.text}</a>)}
       {t === "duo" ? <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"><Hero {...hero} /><div className="relative rounded-t-frame bg-paper max-md:-mt-8" style={back}>{content}</div></div>
         : <><Hero {...hero} />{content}</>}
       {!d.legacy && page.accepting_bookings && <StickyBook key={t} label={cta} />}

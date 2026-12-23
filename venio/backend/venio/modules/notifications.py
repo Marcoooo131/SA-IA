@@ -32,7 +32,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..security import signed_token
 from ..telephony.sms import segments as sms_segments
-from . import staffing
+from . import promotions, staffing
 
 log = logging.getLogger("venio.notifications")
 
@@ -156,17 +156,18 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
         contact_line += f" · {c.get('email') or ''} · {c.get('phone') or ''}"
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
+    promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True))   # prix promis au client
     signature = f"\n\n— {t['name']}\n(Message envoyé via Veanio)"
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}\n\n"
                 f"Pour le reporter ou l'annuler : {manage}{signature}")
     if template_key == "client_reminder_sms":
         short = fr_datetime(b["starts_at"], t["timezone"])
         return (None, f"Rappel {t['name']} : RDV « {service} » le {short}. Empêchement ? {manage}")
     if template_key == "client_reminder":
         return (f"Rappel : votre rendez-vous {when}",
-                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.\n\n"
+                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.{promo}\n\n"
                 f"Un empêchement ? Reportez ou annulez ici : {manage}{signature}")
     if template_key == "client_review_request":
         return (f"Votre avis sur {t['name']} ?",
@@ -184,7 +185,7 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Pour le modifier : {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nouveau rendez-vous : {contact_line.split(' · ')[0]} — {when}",
-                f"Nouveau rendez-vous « {service} » le {when}.\n\nClient : {contact_line}{asked}\n\n"
+                f"Nouveau rendez-vous « {service} » le {when}.\n\nClient : {contact_line}{asked}{promo}\n\n"
                 f"{ctx.get('summary') or ''}\n\nDossier complet : {dash}")
     if template_key == "business_cancellation":
         return (f"Rendez-vous annulé par le client — {when}",
@@ -199,7 +200,7 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
     booking = await fetch_one(
         conn, "SELECT id, service_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b", b=notif["booking_id"]
     )
-    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone FROM tenant WHERE id = :t", t=notif["tenant_id"])
+    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding FROM tenant WHERE id = :t", t=notif["tenant_id"])
     service = await fetch_one(conn, "SELECT name, meeting_type FROM service WHERE id = :s", s=booking["service_id"])
     contact = None
     case = None
@@ -209,7 +210,10 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
             conn, "SELECT first_name, last_name, email, phone FROM contact WHERE id = :c", c=case["contact_id"]
         )
     asked = await staffing.requested_staff(conn, booking["id"])
-    return {"tenant": tenant, "booking": booking, "service": service, "contact": contact, "staff": asked["name"] if asked else None,
+    return {"promo": await promotions.of_booking(conn, booking["id"]),
+            # L'entreprise voit toujours le montant ; le client, seulement si les prix sont affichés sur la page.
+            "show_prices": notif["template_key"].startswith("business") or (tenant["branding"] or {}).get("show_prices", True) is not False,
+            "tenant": tenant, "booking": booking, "service": service, "contact": contact, "staff": asked["name"] if asked else None,
             "summary": case["summary"] if case else None, "manage_url": manage_url(tenant["slug"], booking["id"])}
 
 

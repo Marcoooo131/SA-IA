@@ -124,7 +124,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   cancellation_record: "Résiliation enregistrée", reactivate: "Compte réactivé", status_suspended: "Espace suspendu",
   status_active: "Espace réactivé", member_role: "Rôle d'un membre modifié", member_remove: "Membre retiré",
   member_revoke_sessions: "Sessions fermées", staff_add: "Accès back-office donné", staff_update: "Accès back-office modifié",
-  export_csv: "Export CSV", view: "Fiche consultée",
+  account_delete: "Client supprimé", support_answer: "Réponse à une demande", support_closed: "Demande terminée", support_open: "Demande rouverte", export_csv: "Export CSV", view: "Fiche consultée",
 };
 
 /** Montant en euros sans centimes superflus (« 1 290 € »). */

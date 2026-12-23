@@ -69,6 +69,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
         <div className="text-sm">
           <p className="text-base font-medium">{b.service_name}</p>
           <p className="text-ink-muted">{[spanLabel(length), price, team || employee ? null : b.resource_name].filter(Boolean).join(", ")}{team && `, avec ${b.resource_name}`}</p>
+          {b.promo && <p className="mt-1 text-ink-muted">Promotion {b.promo.name} ({b.promo.label}){b.promo.old_price_cents != null && `, au lieu de ${euros(b.promo.old_price_cents)}`}</p>}
           {b.deposit && <p className="mt-1 text-ink-muted">Acompte de {euros(b.deposit.amount_cents)} {b.deposit.status === "refunded" ? "remboursé" : "payé"}</p>}
           {b.origin && <p className="mt-1 text-ink-muted">{ORIGIN[b.origin]}</p>}
           {b.external && <p className="mt-1 text-ink-muted">Importé depuis {b.resource_name} : modifiez-le là-bas.</p>}

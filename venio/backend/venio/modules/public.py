@@ -26,7 +26,7 @@ from ..flows.schema import FlowDefinition
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import deposits, notifications, page_design, reviews, staffing
+from . import deposits, notifications, page_design, promotions, reviews, staffing
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
@@ -108,7 +108,14 @@ def _public_service(s: dict[str, Any]) -> dict[str, Any]:
     out = {k: s.get(k) for k in ("key", "name", "description", "meeting_type", "duration_min", "price_display",
                                   "price_cents", "price_from")}
     out["price_label"] = price_label(s)
+    out["promo"] = s.get("promo")
     return out
+
+
+def _without_price(s: dict[str, Any]) -> dict[str, Any]:
+    """Prix masqués par l'entreprise : la promotion reste annoncée, sans montant."""
+    promo = s["promo"] and {**s["promo"], "price_cents": None, "old_price_cents": None, "old_price_label": None}
+    return {**s, "price_label": None, "price_cents": None, "price_display": None, "promo": promo}
 
 
 # ----------------------------------------------------------------------------- page publique
@@ -119,9 +126,10 @@ async def public_page(slug: str) -> dict:
         tenant = await _tenant_or_404(conn, slug)
     async with tx(tenant_id=tenant["id"]) as conn:
         flow = await load_default_flow(conn)
-        services = [_public_service(r) for r in await fetch_all(
+        promos = await promotions.active(conn)
+        services = [_public_service(promotions.apply(r, promos)) for r in await fetch_all(
             conn,
-            "SELECT key, name, description, meeting_type, duration_min, price_display,"
+            "SELECT id, key, name, description, meeting_type, duration_min, price_display,"
             f" {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
         )]
         dep_cfg = await deposits.load_config(conn)
@@ -150,7 +158,7 @@ async def public_page(slug: str) -> dict:
         if external["enabled"] and external["booking_url"] and not billing_blocked else None,
         # Prix masqués si l'entreprise l'a choisi (Paramètres › Page publique).
         "services": services if (tenant["branding"] or {}).get("show_prices", True) is not False
-        else [{**x, "price_label": None, "price_cents": None, "price_display": None} for x in services],
+        else [_without_price(x) for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
         "cancel_notice_min": cancel_notice,
         "rating": rating, "team": team,
@@ -362,6 +370,7 @@ async def hold(slug: str, session_id: UUID, body: HoldIn, x_resume_token: str | 
             booking = await create_hold(conn, tenant, service, body.start, session_id, only=only)
         except SlotUnavailable:
             raise api_error(409, "slot_taken", "Ce créneau vient d'être pris. Choisissez-en un autre.") from None
+        await promotions.freeze(conn, booking["id"], service)
         if only:
             await staffing.mark_requested(conn, booking["id"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "hold")
@@ -472,6 +481,7 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
                 t=tenant["id"], c=contact["id"], g=body.consent_sms_reminders,
                 p=j({"text": "Recevoir les rappels de rendez-vous par SMS", "at": utcnow().isoformat()}),
             )
+        service = await promotions.with_promised_price(conn, held["id"], service)
         amount = deposits.amount_for(await deposits.load_config(conn), service)
         if amount:
             # Acompte demandé : le rendez-vous sera confirmé au retour du paiement (créneau gardé 35 minutes).
@@ -589,6 +599,10 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
     }
     asked = await staffing.requested_staff(conn, b["id"])
     view["booking"]["staff_name"] = asked["name"] if asked else None
+    promo = await promotions.of_booking(conn, b["id"])
+    if promo and (tenant["branding"] or {}).get("show_prices", True) is False:
+        promo = {**promo, "price_cents": None, "old_price_cents": None}
+    view["booking"]["promo"] = promo
     if include_link:
         view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"])
         view["manage_token"] = view["manage_url"].rsplit("/", 1)[-1]

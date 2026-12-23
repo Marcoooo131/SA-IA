@@ -82,6 +82,8 @@ def request(method: str, path: str, params: dict[str, Any] | None = None, idempo
         headers["Stripe-Account"] = account
     if method == "GET":
         r = httpx.get(f"{API}{path}", params=data, headers=headers, timeout=20)
+    elif method == "DELETE":
+        r = httpx.delete(f"{API}{path}", headers=headers, timeout=20)
     else:
         # Corps encodé à la main : httpx n'accepte pas une liste de paires (clés répétées a[0], a[1]…) dans data.
         headers["Content-Type"] = "application/x-www-form-urlencoded"

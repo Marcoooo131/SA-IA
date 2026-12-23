@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift, IdCard, Palmtree } from "lucide-react";
+import { ChevronDown, HeartHandshake, CalendarDays, CreditCard, ExternalLink, Inbox, LifeBuoy, LayoutDashboard, LogOut, MessageSquare, PhoneMissed, Store, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Star, Users, Workflow, Gift, IdCard, Palmtree, Headset, Tag } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ export type Me = {
   subscription: { status: string; trial_ends_at: string | null; plan_name: string } | null;
   access?: { state: string; public_blocked: boolean; days_left: number | null; grace_ends_at: string | null };
   public_url: string;
+  support_unread?: number;   // réponses de Veanio pas encore lues
 };
 
 export const MeContext = createContext<Me | null>(null);
@@ -26,6 +27,7 @@ const NAV = [
   { href: "/app", label: "Tableau de bord", Icon: LayoutDashboard },
   { href: "/app/dossiers", label: "Demandes", Icon: Inbox },
   { href: "/app/ma-page", label: "Ma page", Icon: Store },
+  { href: "/app/promotions", label: "Promotions", Icon: Tag },
   { href: "/app/appels", label: "Appels manqués", Icon: PhoneMissed },
   { href: "/app/messages", label: "Messages", Icon: MessageSquare },
   { href: "/app/agenda", label: "Agenda", Icon: CalendarDays },
@@ -37,6 +39,7 @@ const NAV = [
   { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake },
   { href: "/app/envois", label: "Envois", Icon: Send },
   { href: "/app/parametres", label: "Paramètres", Icon: Settings },
+  { href: "/app/contact", label: "Contacter Veanio", Icon: Headset },
 ];
 
 // Salarié : son agenda, ses congés et ses heures.
@@ -65,11 +68,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     api<Me>("/auth/me").then(setMe).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.replace("/connexion");
     });
+    const read = () => setMe((m) => m && { ...m, support_unread: Math.max(0, (m.support_unread ?? 0) - 1) });
+    window.addEventListener("veanio:reponse-lue", read);
+    return () => window.removeEventListener("veanio:reponse-lue", read);
   }, [router]);
 
-  // Sans abonnement payé, seul l'onglet Abonnement est ouvert (la démo n'est jamais bloquée).
+  // Sans abonnement payé, seuls l'abonnement et le contact avec Veanio sont ouverts (la démo n'est jamais bloquée).
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
-  const onBilling = path.startsWith("/app/abonnement");
+  const onBilling = path.startsWith("/app/abonnement") || path.startsWith("/app/contact");
   // Salarié : accès réduit à son agenda et à son espace.
   const employee = me?.role === "employee";
   const onAgenda = EMPLOYEE_NAV.some((n) => path.startsWith(n.href));
@@ -85,6 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* on redirige quand même */ }
     if (DEMO) router.replace("/connexion"); else window.location.assign("/connexion");
   };
+  const unread = me.support_unread ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-xs font-semibold text-white" aria-label={`${me.support_unread} réponse(s) non lue(s)`}>{me.support_unread}</span> : null;
   const linkClass = "flex items-center gap-2 rounded-control px-2.5 py-1.5 text-sm text-ink-muted hover:bg-sunken hover:text-ink";
 
   return (
@@ -107,9 +114,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 const active = href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href);
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}
-                    className={cx("flex items-center gap-2.5 whitespace-nowrap rounded-control px-2.5 py-2 text-sm font-medium transition-colors",
+                    className={cx("flex items-center gap-2.5 whitespace-nowrap rounded-control px-2.5 py-2 text-sm font-medium transition-colors", href === "/app/contact" && "md:hidden",   // ordinateur : en bas, toujours visible
                       active ? "bg-ink text-white" : "text-ink-muted hover:bg-sunken hover:text-ink")}>
                     <Icon aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />{label}
+                    {href === "/app/contact" && !active && unread}
                   </Link>
                 );
               })}
@@ -118,6 +126,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {!employee && (
                 <Link href="/app/abonnement" className={cx(linkClass, path.startsWith("/app/abonnement") && "bg-sunken text-ink")}>
                   <CreditCard aria-hidden className="h-4 w-4" strokeWidth={1.75} />Abonnement
+                </Link>
+              )}
+              {!employee && (
+                <Link href="/app/contact" className={cx(linkClass, path.startsWith("/app/contact") && "bg-sunken text-ink")}>
+                  <Headset aria-hidden className="h-4 w-4" strokeWidth={1.75} />Contacter Veanio{unread}
                 </Link>
               )}
               <Link href="/m" className={linkClass}>

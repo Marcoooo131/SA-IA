@@ -1,9 +1,10 @@
 "use client";
-import { Download, Search } from "lucide-react";
+import { Download, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageTitle } from "@/components/crm/CrmShell";
-import { Alert, Badge, Card, Input, Select, Spinner, Tabs } from "@/components/ui";
+import { PageTitle, useStaff } from "@/components/crm/CrmShell";
+import { DeleteAccount } from "@/components/crm/DeleteAccount";
+import { Alert, Badge, Card, Input, Select, Spinner, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type Account, type Benchmarks, HEALTH, LIFECYCLE, STAGES, STAGE_TONE, VERTICALS, accountPath, eur, months, num, sinceLabel } from "@/lib/crm";
 import { DEMO } from "@/lib/routes";
@@ -19,6 +20,8 @@ const FILTERS: Record<Filter, (a: Account) => boolean> = {
 type Sort = "recent" | "mrr" | "health" | "tenure" | "activity" | "sms" | "name";
 
 export default function AccountsPage() {
+  const staff = useStaff(), toast = useToast();
+  const [removing, setRemoving] = useState<string | null>(null);
   const [rows, setRows] = useState<Account[] | null>(null);
   const [bench, setBench] = useState<Benchmarks | null>(null);
   const [error, setError] = useState("");
@@ -75,6 +78,7 @@ export default function AccountsPage() {
         { value: "lost", label: "Perdus", count: count("lost") },
       ]} />
 
+      {removing && <DeleteAccount id={removing} onClose={() => setRemoving(null)} onDeleted={(n) => { toast(`${n} a été supprimé`); setRows(rows.filter((r) => r.id !== removing)); setRemoving(null); }} />}
       {list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucun compte ne correspond.</p></Card> : (
         <Card padded={false} className="overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-sm">
@@ -83,7 +87,7 @@ export default function AccountsPage() {
                 <th className="px-4 py-2 font-medium">Entreprise</th><th className="px-3 py-2 font-medium">État</th>
                 <th className="px-3 py-2 text-right font-medium">MRR</th><th className="px-3 py-2 text-right font-medium">Ancienneté</th>
                 <th className="px-3 py-2 text-right font-medium">RDV 30 j</th><th className="px-3 py-2 text-right font-medium">SMS / emails du mois</th>
-                <th className="px-3 py-2 font-medium">Santé</th><th className="px-3 py-2 font-medium">Connexion</th>
+                <th className="px-3 py-2 font-medium">Santé</th><th className="px-3 py-2 font-medium">Connexion</th>{staff.can.manage_access && <th className="px-3 py-2"><span className="sr-only">Supprimer</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -106,6 +110,7 @@ export default function AccountsPage() {
                   <td className="tabular px-3 py-2.5 text-right">{a.sms_month} / {a.emails_month}</td>
                   <td className="px-3 py-2.5">{a.health.score != null ? <Badge tone={HEALTH[a.health.level].tone} dot>{a.health.score}</Badge> : <span className="text-ink-subtle">—</span>}</td>
                   <td className="px-3 py-2.5 text-ink-muted">{sinceLabel(a.last_login_at)}</td>
+                  {staff.can.manage_access && <td className="px-3 py-2.5 text-right"><button type="button" aria-label={`Supprimer ${a.name}`} title="Supprimer ce client" className="rounded-control p-2 text-ink-subtle hover:bg-danger-soft hover:text-danger" onClick={() => setRemoving(a.id)}><Trash2 aria-hidden className="h-4 w-4" /></button></td>}
                 </tr>
               ))}
             </tbody>

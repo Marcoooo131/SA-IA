@@ -12,17 +12,20 @@ les vues transverses passent par les fonctions crm_accounts() et crm_monthly() (
 """
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
+import logging
 import statistics
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from pydantic import BaseModel, EmailStr, Field
 
 from ..billing.service import EXTRA_PERIOD
+from ..billing.stripe_api import BillingNotConfigured, StripeError, request as stripe
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import STAFF_LEVEL, Staff, current_staff, require_staff
 from ..errors import api_error
@@ -593,6 +596,93 @@ async def set_status(tenant_id: UUID, body: StatusIn, staff: Staff = Depends(adm
                       b=("Espace suspendu" if body.status == "suspended" else "Espace réactivé") + f" — {body.reason.strip()}")
     await _audit(staff, "status_" + body.status, tenant_id, {"reason": body.reason.strip()})
     return {"ok": True}
+
+
+# ----------------------------------------------------------------------------- suppression définitive
+
+LIVE_STRIPE = ("trialing", "active", "past_due", "unpaid", "incomplete")
+
+
+async def _delete_ready(conn) -> bool:
+    row = await fetch_one(conn, "SELECT to_regprocedure('crm_delete_tenant(uuid)') IS NOT NULL AS ok")
+    return bool(row["ok"])
+
+
+async def _file_keys(conn, tenant_id: UUID) -> list[str]:
+    """Fichiers de l'entreprise dans le stockage : pièces jointes des clients et photos de la page."""
+    from .page_design import _key
+    keys = [f["storage_key"] for f in await fetch_all(conn, "SELECT storage_key FROM file_object")]
+    t = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant_id)
+    for photo in ((t or {}).get("settings") or {}).get("page_uploads") or []:
+        keys += [_key(tenant_id, photo["id"]), _key(tenant_id, photo["id"], True)]
+    return keys
+
+
+@router.get("/accounts/{tenant_id}/deletion")
+async def deletion_preview(tenant_id: UUID, staff: Staff = Depends(admin)) -> dict:
+    """Ce que la suppression va effacer, montré avant de confirmer."""
+    a = await _account_or_404(staff, tenant_id)
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        n = await fetch_one(
+            conn, "SELECT (SELECT count(*) FROM booking WHERE status IN ('confirmed', 'completed', 'no_show', 'cancelled'))::int AS bookings,"
+                  " (SELECT count(*) FROM booking WHERE status = 'confirmed' AND starts_at > now())::int AS upcoming,"
+                  " (SELECT count(*) FROM contact)::int AS contacts, (SELECT count(*) FROM membership WHERE tenant_id = :t)::int AS members,"
+                  " (SELECT count(*) FROM subscription WHERE stripe_subscription_id IS NOT NULL AND status = ANY(:live))::int AS live",
+            live=list(LIVE_STRIPE), t=tenant_id)
+        files = len(await _file_keys(conn, tenant_id))
+        ready = await _delete_ready(conn)
+    return {"ready": ready, "name": a["name"], "bookings": n["bookings"], "upcoming": n["upcoming"], "contacts": n["contacts"],
+            "members": n["members"], "files": files, "live_subscription": bool(n["live"]), "revenue_cents": int(a["revenue_cents"])}
+
+
+class DeleteIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)   # nom de l'entreprise, retapé pour confirmer
+
+
+def _same(a: str, b: str) -> bool:
+    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+
+
+@router.post("/accounts/{tenant_id}/delete")
+async def delete_account(tenant_id: UUID, body: DeleteIn, background: BackgroundTasks, staff: Staff = Depends(admin)) -> dict:
+    """Suppression définitive : abonnement Stripe arrêté d'abord, puis toutes les données et tous les fichiers.
+    Si Stripe refuse l'arrêt, rien n'est supprimé (sinon l'entreprise continuerait d'être prélevée)."""
+    a = await _account_or_404(staff, tenant_id)
+    if not _same(body.name, a["name"]):
+        raise api_error(422, "name_mismatch", "Le nom saisi ne correspond pas à celui de l'entreprise.")
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        if not await _delete_ready(conn):
+            raise api_error(503, "migration_missing", "La suppression demande d'abord le script SQL 0036 dans Supabase.")
+        sub = await fetch_one(conn, "SELECT status, stripe_subscription_id FROM subscription")
+        keys = await _file_keys(conn, tenant_id)
+    stopped = False
+    if sub and sub["stripe_subscription_id"] and sub["status"] in LIVE_STRIPE:
+        try:
+            await asyncio.to_thread(stripe, "DELETE", f"/subscriptions/{sub['stripe_subscription_id']}")
+            stopped = True
+        except BillingNotConfigured as exc:
+            raise api_error(503, "billing_not_configured", str(exc)) from None
+        except StripeError as exc:
+            if exc.status != 404:   # 404 : abonnement déjà arrêté chez Stripe
+                raise api_error(502, "stripe_error", f"Stripe n'a pas arrêté l'abonnement, rien n'a été supprimé : {exc}") from None
+    async with tx(tenant_id=tenant_id, user_id=staff.user_id) as conn:
+        row = await fetch_one(conn, "SELECT crm_delete_tenant(:t) AS n", t=tenant_id)
+        if row["n"] < 0:
+            raise api_error(404, "not_found", "Compte introuvable.")
+        # Trace sans donnée personnelle : qui a supprimé quoi, et quand.
+        await execute(conn, "INSERT INTO staff_audit (actor_user_id, action, data) VALUES (:u, 'account_delete', CAST(:d AS jsonb))",
+                      u=staff.user_id, d=j({"name": a["name"], "users_removed": row["n"], "subscription_stopped": stopped}))
+    background.add_task(_erase_files, keys)
+    return {"ok": True, "users_removed": row["n"], "subscription_stopped": stopped}
+
+
+def _erase_files(keys: list[str]) -> None:
+    from .. import storage
+    for key in keys:
+        try:
+            storage.delete(key)
+        except Exception:
+            logging.getLogger("venio.crm").exception("fichier non supprimé du stockage : %s", key)
 
 
 class MemberRoleIn(BaseModel):

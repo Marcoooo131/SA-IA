@@ -27,7 +27,7 @@ const CHAPTERS: GuideChapter[] = [
       tip: "Pour Google, touchez « Ajouter à ma fiche Google » : le lien est copié et les étapes s'affichent." },
   ] },
   { id: "reglages", title: "Les réglages : horaires, prestations, absences", intro: <p>Tout se trouve dans <Key>Paramètres</Key>, en bas du menu. Les onglets en haut de la page changent de rubrique.</p>, steps: [
-    { title: "Onglet Page publique : apparence", img: "c04-page-publique", text: <p>Logo, photo de couverture, couleurs, présentation, points forts. Cochez <strong>Afficher les prix</strong> si vous voulez que vos tarifs soient visibles.</p> },
+    { title: "Onglet Page publique : apparence", img: "c04-page-publique", text: <p>Logo, présentation, points forts. Cochez <strong>Afficher les prix</strong> si vous voulez que vos tarifs soient visibles. La couverture, les couleurs, la police et les photos se règlent dans le <Key>studio</Key>.</p> },
     { title: "Onglet Page publique : rappels et annulation", img: "c04-page-publique-bas", text: <><p>Plus bas : l&apos;email qui reçoit les nouvelles demandes, le <strong>délai minimum pour annuler en ligne</strong> (ex. 24 h), les jours fériés et le <strong>rappel par SMS la veille</strong> du rendez-vous.</p><p>Touchez <Key>Enregistrer</Key> en bas de la page.</p></>,
       tip: "Le SMS de rappel la veille réduit fortement les rendez-vous oubliés." },
     { title: "Onglet Horaires", img: "c05-horaires", text: <><p>Pour chaque jour, indiquez vos plages de rendez-vous. Touchez <Key>Ajouter une plage</Key> pour couper la journée (ex. 9 h – 12 h puis 14 h – 19 h). Un jour sans plage = fermé.</p><p>Finissez par <Key>Enregistrer les horaires</Key>.</p></> },
@@ -72,6 +72,11 @@ const CHAPTERS: GuideChapter[] = [
     { title: "Fiches clients", img: "c16-clients", text: <><p>Menu <Key>Clients</Key> : chaque client avec son nombre de visites, sa dernière et sa prochaine venue, ses absences.</p><p>Touchez un client : cochez <strong>Client fidèle</strong> (il remonte en tête de liste), écrivez vos <strong>notes privées</strong> (couleur, préférences…) puis <Key>Enregistrer</Key>. L&apos;historique de ses rendez-vous est en dessous.</p></> },
     { title: "Liste d'attente", img: "c17-attente", text: <p>Onglet <Key>Liste d&apos;attente</Key> : les clients qui attendent une place, avec leur préférence (« le samedi matin »). Dès qu&apos;un rendez-vous est annulé, ils sont prévenus automatiquement. Touchez la corbeille pour retirer une inscription.</p> },
   ] },
+  { id: "promotions", title: "Faire une promotion", intro: "Vous réglez l'offre une fois, votre page et le formulaire suivent tout seuls.", steps: [
+    { title: "Créez l'offre", img: "c28-promotion", mobile: true, text: <><p>Menu <Key>Promotions</Key>, puis <Key>Nouvelle promotion</Key>. Donnez un nom, choisissez un pourcentage, un montant en moins ou un prix spécial, cochez les prestations et indiquez la date de fin.</p><p>Le prix remisé s&apos;affiche à côté de chaque prestation avant d&apos;enregistrer.</p></> },
+    { title: "Ce que voit votre client", img: "c28-promotion-client", mobile: true, text: <p>L&apos;ancien prix est barré, le nouveau est affiché sur votre page, dans le formulaire et dans ses e-mails. Le prix promis au moment de réserver ne change plus, même si la promotion se termine avant le rendez-vous.</p>,
+      tip: "Une seule promotion s'applique par prestation : la plus avantageuse pour le client. Pour l'arrêter plus tôt, mettez-la en pause." },
+  ] },
   { id: "avis", title: "Les avis vérifiés", steps: [
     { title: "Lisez et répondez", img: "c18-avis", text: <><p>Après chaque rendez-vous marqué <strong>Terminé</strong>, le client reçoit un email pour vous noter. Seuls de vrais clients peuvent laisser un avis.</p><p>Menu <Key>Avis</Key> : touchez <Key>Répondre</Key>, écrivez votre réponse (publique), puis <Key>Publier</Key>. Un avis abusif ? <Key>Signaler</Key> : l&apos;équipe Veanio l&apos;examine.</p></>,
       tip: "Votre note moyenne s'affiche sur votre page et dans l'annuaire : répondre à chaque avis donne confiance." },
@@ -89,6 +94,7 @@ const CHAPTERS: GuideChapter[] = [
     { title: "Historique des envois", img: "c22-envois", text: <p>Menu <Key>Envois</Key> : chaque email et SMS envoyé à vos clients (confirmations, rappels, appels manqués, demandes d&apos;avis) avec son statut. Le 1<sup>er</sup> de chaque mois, vous recevez aussi un bilan par email.</p> },
     { title: "Votre abonnement", img: "c23-abonnement", text: <p>Menu <Key>Abonnement</Key> (en bas) : passez à l&apos;abonnement avant la fin de l&apos;essai, modifiez votre carte, et accédez à l&apos;espace sécurisé Stripe (factures, carte, résiliation). 39 € par mois (TVA non applicable), 100 SMS inclus, sans engagement.</p> },
     { title: "Besoin d'aide ?", img: "c24-aide", text: <p>Le lien <Key>Aide</Key> en bas du menu ouvre ce guide à tout moment. Une question ? Écrivez-nous depuis la page <strong>Contact</strong> ou à veniopro.contact@gmail.com.</p> },
+    { title: "Écrivez à Veanio", img: "c28-contact", mobile: true, text: <p>Menu <Key>Contacter Veanio</Key> : une question, un problème, une idée. Vous suivez l&apos;échange au même endroit et vous recevez un e-mail à chaque réponse.</p> },
   ] },
 ];
 

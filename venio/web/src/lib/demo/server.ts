@@ -8,6 +8,7 @@ import { AnswerError, checkDefinition, isAnswered, resolveService, state, summar
 import { type HrStore, registerHr } from "./hr";
 import type { StaffChoice } from "../hr";
 import type { PageDesign } from "../page-design";
+import { type Promo, type Promotion, bestPromo, promoLabel, statusOf } from "../promotions";
 import { computeSlots, isHoliday, localDate, localTime, plusDays, zonedToUtc, type Rule } from "./slots";
 import data from "./templates.json";
 
@@ -21,7 +22,8 @@ type Service = { id: string; key: string; name: string; description: string | nu
   price_display: string | null; price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[] };
 type Booking = { id: string; session_id: string | null; case_file_id: string | null; service_id: string; resource_id: string;
   starts_at: number; ends_at: number; block: [number, number]; status: string; hold_expires_at: number | null;
-  location: unknown; token: string; events: { at: number; actor: string; action: string }[]; staff_requested?: boolean };
+  location: unknown; token: string; events: { at: number; actor: string; action: string }[]; staff_requested?: boolean; promo?: Promo | null };
+type DemoTicket = { id: string; topic: string; subject: string; status: string; unread_by_client: boolean; created_at: number; updated_at: number; messages: { id: string; author: string; body: string; created_at: number; name: string }[] };
 export type Tenant = {
   id: string; slug: string; name: string; vertical: string; timezone: string; holidays_country: string | null;
   branding: Record<string, unknown>; public_profile: Record<string, unknown>; settings: { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean; staff_choice?: StaffChoice; leave_period_month?: number;
@@ -42,7 +44,7 @@ export type Tenant = {
   analytics: { type: string; session_id: string | null; step: string | null; at: number }[];
   time_off: { id: string; resource_id: string | null; starts_at: number; ends_at: number; reason: string | null }[];
   directory_listed?: boolean; city?: string | null; postal_code?: string | null;
-  hr?: HrStore;
+  hr?: HrStore; promos?: Promotion[]; tickets?: DemoTicket[];
   requests?: { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string;
     status: string; created_at: number; handled_at: number | null }[];
 };
@@ -100,14 +102,17 @@ function createTenant(db: DB, owner: { id: string; full_name: string; email: str
 }
 
 // ------------------------------------------------------------------------------------------- utilitaires métier
-const svcPublic = (s: Service) => ({ key: s.key, name: s.name, description: s.description, meeting_type: s.meeting_type, duration_min: s.duration_min,
+const promoOf = (t: Tenant, s: Service) => bestPromo(s, t.promos ?? [], localDate(now(), t.timezone));
+/** Prestation au prix du jour (promotion comprise), comme promotions.apply côté serveur. */
+const priced = (t: Tenant, s: Service) => { const promo = promoOf(t, s); return { ...s, promo, price_cents: promo ? promo.price_cents ?? null : s.price_cents ?? null }; };
+const svcPublic = (s: Service & { promo?: Promo | null }) => ({ promo: s.promo ?? null, key: s.key, name: s.name, description: s.description, meeting_type: s.meeting_type, duration_min: s.duration_min,
   price_display: s.price_display, price_cents: s.price_cents ?? null, price_from: !!s.price_from, price_label: priceLabel(s) });
 // Comme with_service_choices côté serveur : la question « choix de la prestation » reçoit les prestations actives.
 const defOf = (t: Tenant, versionId: string): FlowDefinition => {
   const d = t.flow.versions.find((v) => v.id === versionId)!.definition;
   if (!d.steps.some((x) => x.type === "service")) return d;
   const withPrice = t.branding.show_prices !== false;
-  const options = t.services.filter((x) => x.is_active).map((x) => ({ value: x.key, label: x.name.slice(0, 80), description: serviceLine(x, withPrice) }));
+  const options = t.services.filter((x) => x.is_active).map((x) => ({ value: x.key, label: x.name.slice(0, 80), description: serviceLine(priced(t, x), withPrice) }));
   return { ...d, steps: d.steps.map((x) => (x.type === "service" ? { ...x, options } : x)) };
 };
 const published = (t: Tenant) => t.flow.versions.find((v) => v.id === t.flow.published_version_id)!;
@@ -135,7 +140,7 @@ function slotsResponse(t: Tenant, s: Service, fromParam: string | null, days: nu
     const d = localDate(x.start, t.timezone);
     grouped.set(d, [...(grouped.get(d) ?? []), { start: isoOf(x.start), time: localTime(x.start, t.timezone) }]);
   }
-  return { service: svcPublic(s), from, to, has_more: to < plusDays(today, s.max_horizon_days),
+  return { service: svcPublic(priced(t, s)), from, to, has_more: to < plusDays(today, s.max_horizon_days),
     days: [...grouped.entries()].map(([date, slots]) => ({ date, slots })) };
 }
 function takeSlot(t: Tenant, s: Service, startIso: string, ignore?: string, only?: string | null) {
@@ -168,7 +173,7 @@ function bookingView(t: Tenant, b: Booking, withLink = false) {
   const c = contactOf(t, b);
   const view = {
     booking: { id: b.id, starts_at: isoOf(b.starts_at), ends_at: isoOf(b.ends_at), status: b.status, location: b.location,
-      service_name: s.name, meeting_type: s.meeting_type, duration_min: s.duration_min, first_name: c?.first_name ?? null, staff_name: b.staff_requested ? staffName(t, b.resource_id) : null },
+      promo: b.promo ?? null, service_name: s.name, meeting_type: s.meeting_type, duration_min: s.duration_min, first_name: c?.first_name ?? null, staff_name: b.staff_requested ? staffName(t, b.resource_id) : null },
     tenant: { name: t.name, slug: t.slug, timezone: t.timezone, phone: (t.public_profile.phone as string) || null },
     can_modify: b.status === "confirmed" && now() < b.starts_at - t.settings.cancel_notice_min * MIN,
   };
@@ -615,7 +620,35 @@ on("PUT", "/settings/page", (db, req) => {
   t.branding = { ...t.branding, page: design, primary_color: b.primary_color, accent_color: b.accent_color, cover_url: design.covers[0]?.id ?? null };
   return { design, cover_url: t.branding.cover_url };
 });
-on("GET", "/settings/services", (db) => auth(db).t.services);
+on("GET", "/settings/services", (db) => { const { t } = auth(db); return t.services.map((s) => ({ ...s, promo: promoOf(t, s) })); });
+
+// Promotions
+const checkPromo = (b: Promotion) => {
+  if (!b.name?.trim()) throw err(422, "validation", "Donnez un nom à la promotion.");
+  if (b.starts_on && b.ends_on && b.ends_on < b.starts_on) throw err(422, "validation", "La date de fin doit suivre la date de début.");
+  if (!b.all_services && !b.service_ids.length) throw err(422, "validation", "Choisissez au moins une prestation.");
+};
+on("GET", "/promotions", (db) => {
+  const { t } = auth(db), today = localDate(now(), t.timezone);
+  return { ready: true, promotions: (t.promos ?? []).map((p) => ({ ...p, status: statusOf(p, today), label: promoLabel(p.kind, p.value), bookings: t.bookings.filter((b) => b.promo?.id === p.id && ["confirmed", "completed"].includes(b.status)).length })) };
+});
+on("POST", "/promotions", (db, req) => { const { t } = auth(db), b = req.body as Promotion; checkPromo(b); const id = uuid(); t.promos = [{ ...b, id }, ...(t.promos ?? [])]; return { id }; });
+on("PUT", "/promotions/:id", (db, req, [id]) => { const { t } = auth(db), b = req.body as Promotion; checkPromo(b); t.promos = (t.promos ?? []).map((p) => (p.id === id ? { ...b, id } : p)); return { ok: true }; });
+on("DELETE", "/promotions/:id", (db, _req, [id]) => { const { t } = auth(db); t.promos = (t.promos ?? []).filter((p) => p.id !== id); return { ok: true }; });
+
+// Contact avec Veanio (démonstration : rien n'est envoyé)
+const ticketOut = ({ messages, ...k }: DemoTicket) => ({ ...k, created_at: isoOf(k.created_at), updated_at: isoOf(k.updated_at) });
+const ticketOf = (t: Tenant, id: string) => { const k = t.tickets?.find((x) => x.id === id); if (!k) throw err(404, "not_found", "Demande introuvable."); return k; };
+on("GET", "/support", (db) => ({ ready: true, tickets: [...(auth(db).t.tickets ?? [])].sort((a, b) => b.updated_at - a.updated_at).map(ticketOut) }));
+on("POST", "/support", (db, req) => {
+  const { t, u } = auth(db), b = req.body as { topic: string; subject: string; body: string }, id = uuid(), at = now();
+  t.tickets = [{ id, topic: b.topic, subject: b.subject.trim(), status: "open", unread_by_client: false, created_at: at, updated_at: at, messages: [
+    { id: uuid(), author: "client", body: b.body.trim(), created_at: at, name: u.full_name },
+    { id: uuid(), author: "veanio", body: "Démonstration : votre message n'est pas envoyé. Dans votre vrai espace, l'équipe Veanio vous répond ici et par e-mail.", created_at: at + 1, name: "Veanio" }] }, ...(t.tickets ?? [])];
+  return { id };
+});
+on("GET", "/support/:id", (db, _req, [id]) => { const k = ticketOf(auth(db).t, id); k.unread_by_client = false; return { ...ticketOut(k), messages: k.messages.map((m) => ({ ...m, created_at: isoOf(m.created_at) })) }; });
+on("POST", "/support/:id/messages", (db, req, [id]) => { const { t, u } = auth(db), k = ticketOf(t, id); k.messages.push({ id: uuid(), author: "client", body: (req.body as { body: string }).body.trim(), created_at: now(), name: u.full_name }); k.status = "open"; k.updated_at = now(); return { ok: true }; });
 on("PUT", "/settings/services/:id", (db, req, [id]) => {
   const { t } = auth(db);
   const s = t.services.find((x) => x.id === id);
@@ -772,8 +805,8 @@ on("GET", "/public/:slug", (db, _req, [slug]) => {
     rating: demoRating(), cancel_notice_min: t.settings.cancel_notice_min,
     accepting_bookings: !t.settings.complement?.enabled,
     external_booking: t.settings.complement?.enabled && t.settings.complement.booking_url ? { provider: "Planity", url: t.settings.complement.booking_url } : null,
-    services: t.services.filter((s) => s.is_active).map(svcPublic)
-      .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
+    services: t.services.filter((s) => s.is_active).map((s) => svcPublic(priced(t, s)))
+      .map((s) => (t.branding.show_prices === false ? { ...s, price_label: null, price_cents: null, price_display: null, promo: s.promo && { ...s.promo, price_cents: null, old_price_cents: null, old_price_label: null } } : s)), flow: { version_id: pub.id, intro: pub.definition.intro } };
 });
 on("POST", "/public/:slug/sessions", (db, req, [slug]) => {
   const t = publicTenant(db, slug);
@@ -847,7 +880,7 @@ on("POST", "/public/:slug/sessions/:id/hold", (db, req, [slug, id]) => {
   if (mode === "required" && !who) throw err(422, "staff_required", "Choisissez d'abord avec qui vous souhaitez prendre rendez-vous.");
   const slot = takeSlot(t, svc, start, undefined, who);
   const b: Booking = { id: uuid(), session_id: s.id, case_file_id: null, service_id: svc.id, resource_id: slot.resource_id, starts_at: slot.start,
-    ends_at: slot.end, block: slot.block, status: "held", hold_expires_at: now() + HOLD_MIN * MIN, location: null, token: uuid(), events: [], staff_requested: !!who };
+    ends_at: slot.end, block: slot.block, status: "held", hold_expires_at: now() + HOLD_MIN * MIN, location: null, token: uuid(), events: [], staff_requested: !!who, promo: promoOf(t, svc) };
   t.bookings.push(b);
   track(t, "hold", s.id);
   return { hold: holdView(b) };
@@ -1036,7 +1069,7 @@ function agendaRow(t: Tenant, b: Booking, clients = demoClients(t)) {
   const c = contactOf(t, b), cf = t.cases.find((x) => x.id === b.case_file_id);
   const k = c ? clients.find((x) => x.key === demoKey(c)) : undefined;
   return { ...row(t, b), ends_at: isoOf(b.ends_at), service_id: b.service_id, resource_id: b.resource_id, resource_name: t.resources[ri]?.name ?? "",
-    resource_color: t.resources[ri]?.color ?? TEAM_COLORS[Math.max(0, ri) % TEAM_COLORS.length], price_cents: s.price_cents ?? null, price_from: !!s.price_from, meeting_type: s.meeting_type, staff_requested: !!b.staff_requested,
+    resource_color: t.resources[ri]?.color ?? TEAM_COLORS[Math.max(0, ri) % TEAM_COLORS.length], price_cents: b.promo?.price_cents ?? s.price_cents ?? null, price_from: !!s.price_from, promo: b.promo ?? null, meeting_type: s.meeting_type, staff_requested: !!b.staff_requested,
     location: b.location, note: cf?.notes.at(-1)?.body ?? null, origin: cf?.source.manual ? "manual" : cf?.source.mc ? "missed_call" : "online", deposit: null,
     client: k ? { key: k.key, visits: k.visits, no_shows: k.no_shows, cancelled: 0, last_visit: k.last_visit, favorite: k.favorite } : null };
 }
@@ -1090,7 +1123,7 @@ on("GET", "/agenda/slots", (db, req) => {
 on("POST", "/agenda/bookings", (db, req) => {
   const { t, u } = auth(db);
   const b = req.body as { service_id: string; resource_id: string; start: string; duration_min: number | null; client_key?: string; first_name?: string; last_name?: string; phone?: string;
-    email?: string; address?: string; note?: string; notify: boolean; force: boolean; repeat_weeks: number; repeat_count: number };
+    email?: string; address?: string; note?: string; notify: boolean; promo?: boolean; force: boolean; repeat_weeks: number; repeat_count: number };
   const s = t.services.find((x) => x.id === b.service_id);
   if (!s) throw err(404, "not_found", "Prestation introuvable.");
   const len = (b.duration_min ?? s.duration_min) * MIN, first = Date.parse(b.start), day0 = localDate(first, t.timezone), time = localTime(first, t.timezone);
@@ -1109,7 +1142,7 @@ on("POST", "/agenda/bookings", (db, req) => {
       created_at: now(), notes: b.note?.trim() ? [{ id: uuid(), body: b.note.trim(), created_at: now(), author: u.full_name }] : [], consents: [] };
     t.cases.push(cf);
     const bk: Booking = { id: uuid(), session_id: null, status: "confirmed", hold_expires_at: null, token: uuid(), service_id: s.id, resource_id: b.resource_id, case_file_id: cf.id, starts_at: start, ends_at: start + len, block: [start, start + len],
-      location: b.address?.trim() ? { line: b.address.trim() } : null, events: [{ at: now(), actor: `user:${u.id}`, action: "created_by_business" }] };
+      location: b.address?.trim() ? { line: b.address.trim() } : null, events: [{ at: now(), actor: `user:${u.id}`, action: "created_by_business" }], promo: b.promo === false ? null : promoOf(t, s) };
     t.bookings.push(bk);
     if (b.notify && contact.email && start > now()) { if (!i) notify(t, bk, "client_confirmation", contact.email); scheduleReminder(t, bk, contact.email); }
     created.push({ id: bk.id });

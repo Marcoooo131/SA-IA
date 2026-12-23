@@ -13,6 +13,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, is_sqlstate, j
 from ..flows.schema import FlowDefinition, Option
 from ..pricing import service_line
+from . import promotions
 from ..scheduling.slots import ResourceSchedule, ServiceSpec, Slot, compute_slots
 
 MAX_DAYS_PER_QUERY = 31
@@ -77,9 +78,11 @@ async def with_service_choices(conn: AsyncConnection, defn: FlowDefinition) -> F
     if step is None:
         return defn
     rows = await fetch_all(
-        conn, f"SELECT key, name, duration_min, {await price_columns(conn)}, price_display FROM service"
+        conn, f"SELECT id, key, name, duration_min, {await price_columns(conn)}, price_display FROM service"
         " WHERE is_active ORDER BY created_at",
     )
+    promos = await promotions.active(conn)
+    rows = [promotions.apply(r, promos) for r in rows]
     tenant = await fetch_one(conn, "SELECT branding FROM tenant")
     show_prices = ((tenant or {}).get("branding") or {}).get("show_prices", True) is not False
     options = [Option.model_construct(value=r["key"], label=r["name"][:80], icon=None,
@@ -94,12 +97,18 @@ SERVICE_COLUMNS = (
 )
 
 
+async def _current(conn: AsyncConnection, row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Prestation au prix du jour, promotion en cours comprise."""
+    return promotions.apply(row, await promotions.active(conn)) if row else None
+
+
 async def service_by_key(conn: AsyncConnection, key: str) -> dict[str, Any] | None:
-    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE key = :k AND is_active", k=key)
+    return await _current(conn, await fetch_one(
+        conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE key = :k AND is_active", k=key))
 
 
 async def service_by_id(conn: AsyncConnection, service_id: UUID) -> dict[str, Any] | None:
-    return await fetch_one(conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE id = :i", i=service_id)
+    return await _current(conn, await fetch_one(conn, f"SELECT {SERVICE_COLUMNS}, {await price_columns(conn)} FROM service WHERE id = :i", i=service_id))
 
 
 def spec_of(service: dict[str, Any]) -> ServiceSpec:
