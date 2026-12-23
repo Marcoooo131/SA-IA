@@ -97,7 +97,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             )}
             {!employee && d.client?.key && (
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">À savoir sur ce client</h3>
+                <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">À savoir sur ce client</h3><Link href={`/app/clients?fiche=${encodeURIComponent(d.client.key)}`} className="text-sm font-medium underline underline-offset-2">Ouvrir sa fiche</Link></div>
                 <Textarea rows={2} maxLength={4000} aria-label="À savoir sur ce client" placeholder="Couleur, préférences, code de l'immeuble… Affiché à chaque visite." value={clientNote ?? d.client_note} onChange={(e) => setClientNote(e.target.value)} />
                 {clientNote !== null && clientNote !== d.client_note && (
                   <Button size="sm" loading={busy === "cnote"} onClick={() => act("cnote", async () => { await api("/clients/note", { method: "PUT", body: { key: d.client!.key, note: clientNote, favorite: d.client!.favorite } }); setClientNote(null); }, "Fiche client enregistrée.")}>Enregistrer</Button>

@@ -11,6 +11,7 @@ type View = {
   booking: { id: string; starts_at: string; status: string; service_name: string; meeting_type: string; duration_min: number; first_name: string | null; staff_name?: string | null; promo?: Promo | null };
   tenant: { name: string; slug: string; timezone: string; phone: string | null };
   can_modify: boolean;
+  sms?: "on" | "off" | null;   // rappel par SMS : prévu, arrêté par le client, ou sans objet
 };
 
 export function ManageBooking({ slug, token }: { slug: string; token: string }) {
@@ -27,7 +28,8 @@ export function ManageBooking({ slug, token }: { slug: string; token: string }) 
   async function move(start: string) {
     setBusy(start); setError("");
     try {
-      setView(await api<View>(`${base}/reschedule`, { method: "POST", body: { start } }));
+      const next = await api<View>(`${base}/reschedule`, { method: "POST", body: { start } });
+      setView((v) => ({ ...next, sms: v?.sms }));
       setMode("view"); setInfo("Votre rendez-vous a été déplacé. Une confirmation vous est envoyée par email.");
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
   }
@@ -36,6 +38,15 @@ export function ManageBooking({ slug, token }: { slug: string; token: string }) 
     try {
       setView(await api<View>(`${base}/cancel`, { method: "POST" }));
       setMode("view"); setInfo("Votre rendez-vous est annulé.");
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
+  }
+
+  async function sms(stop: boolean) {
+    setBusy("sms"); setError(""); setInfo("");
+    try {
+      const r = await api<{ sms: "on" | "off" | null }>(`${base}/sms`, { method: "POST", body: { stop } });
+      setView((v) => v && { ...v, sms: r.sms });
+      setInfo(stop ? "C'est noté : vous ne recevrez plus de SMS de cette entreprise. Les e-mails continuent." : "Les SMS sont réactivés.");
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
   }
 
@@ -64,6 +75,12 @@ export function ManageBooking({ slug, token }: { slug: string; token: string }) 
       )}
       {mode === "view" && b.status === "cancelled" && (
         <a className={buttonClass("primary", "lg", "w-full")} href={withBase(publicPagePath(view.tenant.slug))}>Reprendre rendez-vous</a>
+      )}
+      {mode === "view" && view.sms && b.status === "confirmed" && (
+        <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-4 text-sm text-ink-muted">
+          <span>{view.sms === "on" ? "Un rappel par SMS vous est envoyé la veille." : "Vous ne recevez plus de SMS de cette entreprise."}</span>
+          <Button variant="ghost" size="sm" loading={busy === "sms"} onClick={() => sms(view.sms === "on")}>{view.sms === "on" ? "Ne plus recevoir de SMS" : "Réactiver les SMS"}</Button>
+        </p>
       )}
       {mode === "move" && (
         <section className="space-y-3">

@@ -86,7 +86,7 @@ export function Pills<T extends string>({ value, onChange, items, label }: { val
         {items.map(([k, l, n]) => (
           <button key={k} type="button" role="tab" aria-selected={value === k} data-on={value === k || undefined} onClick={() => onChange(k)}
             className={cx("press relative min-h-10 whitespace-nowrap rounded-full px-4 text-sm font-medium", value === k ? "text-white" : "text-ink-muted hover:text-ink")}>
-            {l}{n ? <span className={cx("tabular ml-1.5 text-xs", value === k ? "text-white/70" : "text-ink-subtle")}>{n}</span> : null}
+            {l}{n ? <span className={cx("tabular ml-1.5 text-xs", value === k ? "text-white/75" : "text-ink-muted")}>{n}</span> : null}
           </button>
         ))}
       </div>

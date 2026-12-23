@@ -39,7 +39,7 @@ export function Kpi({ label, value, delta, hint }: { label: string; value: React
 
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cx("overflow-x-auto rounded-card bg-surface shadow-card", className)}>
+    <div tabIndex={0} className={cx("overflow-x-auto rounded-card bg-surface shadow-card", className)}>
       <table className="tabular w-full text-left text-sm">{children}</table>
     </div>
   );

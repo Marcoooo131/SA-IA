@@ -13,5 +13,6 @@ export type PublicPageData = {
     price_display: string | null; price_cents?: number | null; price_from?: boolean; deposit_cents?: number | null; promo?: Promo | null }[];
   flow: { version_id: string; intro?: string } | null;
   cancel_notice_min?: number;
+  sms_reminders?: boolean;
   rating?: { average: number; count: number } | null;
 };

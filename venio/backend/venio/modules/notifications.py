@@ -32,7 +32,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..security import signed_token
 from ..telephony.sms import segments as sms_segments
-from . import promotions, staffing
+from . import alerts, promotions, staffing
 
 log = logging.getLogger("venio.notifications")
 
@@ -78,6 +78,16 @@ async def on_booking_confirmed(conn: AsyncConnection, tenant: dict, booking: dic
     await queue_push(conn, tenant["id"], booking["id"], tenant["timezone"], contact.get("first_name"))
 
 
+async def sms_stopped(conn: AsyncConnection, number: str | None) -> bool:
+    """La personne a demandé à ne plus recevoir de SMS de cette entreprise."""
+    return bool(number and await fetch_one(conn, "SELECT 1 FROM phone_exclusion WHERE number = :n AND kind = 'opt_out'", n=number))
+
+
+def sms_reminders_on(tenant_settings: dict | None) -> bool:
+    """Le rappel par SMS part vraiment : activé par le professionnel, et envois payants ouverts sur la plateforme."""
+    return bool((tenant_settings or {}).get("sms_reminders")) and get_settings().paid_sending_enabled
+
+
 REVIEW_DELAY = timedelta(hours=2)
 RESCHEDULABLE = ("client_reminder", "client_review_request")
 
@@ -88,13 +98,14 @@ async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict,
         when = booking["starts_at"] - before
         if when > now + timedelta(minutes=30):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], template_key, contact.get("email"), when)
-    # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi).
+    # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi). C'est un message lié
+    # au rendez-vous, sans contenu commercial : le client en est informé avant de réserver et peut l'arrêter à tout moment.
     settings_row = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant["id"])
     if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone"):
         from ..telephony.phone import normalize
         number = normalize(contact["phone"])
         when = booking["starts_at"] - timedelta(hours=24)
-        if number and when > now + timedelta(minutes=30):
+        if number and when > now + timedelta(minutes=30) and not await sms_stopped(conn, number):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_reminder_sms", number, when, channel="sms")
     # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
     await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
@@ -342,6 +353,12 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
                 return "skipped"
         subject, body = render(notif["template_key"], ctx)
     settings = get_settings()
+    if notif["channel"] != "email" and notif["template_key"] in ("client_reminder_sms", "loyalty_winback") \
+            and await sms_stopped(conn, notif["to_address"]):   # refus exprimé après la planification
+        from ..telephony.service import refund_credits
+        await refund_credits(conn, notif)
+        await execute(conn, "UPDATE notification SET status = 'skipped', last_error = 'le client ne veut plus de SMS' WHERE id = :n", n=notification_id)
+        return "skipped"
     if notif["channel"] != "email":
         if notif["template_key"] == "client_reminder_sms":
             # Rappel SMS : abonnement payé requis, puis crédits décomptés (forfait du mois, puis crédits achetés).
@@ -412,6 +429,7 @@ async def run_due_jobs(batch: int = 20) -> int:
         except Exception as exc:  # noqa: BLE001 — toute erreur est journalisée et réessayée
             log.exception("échec de la tâche %s", job["id"])
             final = job["attempts"] >= MAX_ATTEMPTS
+            await alerts.record(exc, f"tâche {job['kind']}")
             async with tx() as conn:
                 await execute(
                     conn,
@@ -455,6 +473,7 @@ async def worker_loop(interval_s: float = 10.0) -> None:
                 from .privacy import purge as purge_retention
                 async with tx() as conn:
                     await purge_retention(conn)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             log.exception("boucle worker")
+            await alerts.record(exc, "tâches de fond")
         await asyncio.sleep(interval_s)

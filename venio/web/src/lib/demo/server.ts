@@ -381,18 +381,70 @@ function demoClients(t: Tenant) {
       favorite: i === 0, has_note: i === 0 };
   });
 }
-on("GET", "/clients", (db) => ({ clients: demoClients(auth(db).t).map(({ _bookings, ...c }) => c) }));
-on("GET", "/clients/detail", (db, req) => {
-  const { t } = auth(db);
-  const key = req.query.get("key");
-  const c = demoClients(t).find((x) => x.key === key) ?? demoClients(t)[0];
-  if (!c) throw err(404, "not_found", "Client introuvable.");
-  const { _bookings, ...rest } = c;
-  return { ...rest, note: c.favorite ? "Préfère les rendez-vous du matin. Couleur : châtain 6.3." : "",
-    bookings: _bookings.sort((a, b) => b.starts_at - a.starts_at).map((b) => ({ id: b.id, starts_at: isoOf(b.starts_at), status: b.status,
-      service: t.services.find((s) => s.id === b.service_id)?.name ?? "", case_file_id: b.case_file_id })) };
+// Fiches clients (mêmes réponses que backend/venio/modules/clients.py) : ce que le visiteur change est gardé dans ce navigateur.
+type DemoCard = { note?: string; favorite?: boolean; tags?: string[]; sms_stop?: boolean };
+const cardsOf = (t: Tenant) => ((t as Tenant & { cards?: Record<string, DemoCard> }).cards ??= {});
+const DEMO_NOTE = "Préfère les rendez-vous du matin. Couleur : châtain 6.3.";
+function demoCards(t: Tenant) {
+  return demoClients(t).map((c) => {
+    const k = cardsOf(t)[c.key] ?? {}, seen = t.contacts.find((x) => demoKey(x) === c.key), created = t.cases.filter((x) => x.contact_id === seen?.id).map((x) => x.created_at);
+    return { ...c, favorite: k.favorite ?? c.favorite, note: k.note ?? (c.favorite ? DEMO_NOTE : ""), has_note: !!(k.note ?? (c.favorite ? DEMO_NOTE : "")), tags: k.tags ?? (c.favorite ? ["Couleur"] : []),
+      sms_stop: !!k.sms_stop, cancelled: c._bookings.filter((b) => b.status === "cancelled").length, created_at: isoOf(created.length ? Math.min(...created) : now()),
+      to_call: (t.requests ?? []).some((r) => r.status === "new" && ((r.email && r.email === c.email) || (r.phone && r.phone === c.phone))) };
+  });
+}
+type DemoClient = ReturnType<typeof demoCards>[number];
+const DEMO_SEGMENTS: Record<string, (c: DemoClient) => boolean> = {
+  tous: () => true, a_rappeler: (c) => c.to_call, nouveaux: (c) => Date.parse(c.created_at) > now() - 30 * 1440 * MIN, fideles: (c) => c.visits >= 3,
+  inactifs: (c) => !!c.last_visit && !c.next_visit && Date.parse(c.last_visit) < now() - 90 * 1440 * MIN, annules: (c) => c.cancelled > 0, absents: (c) => c.no_shows > 0 };
+const plainText = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+on("GET", "/clients", (db, req) => {
+  const { t } = auth(db), all = demoCards(t), q = plainText(req.query.get("q") ?? "").trim(), digits = q.replace(/\D/g, "").replace(/^0/, ""), pick = DEMO_SEGMENTS[req.query.get("segment") ?? "tous"] ?? DEMO_SEGMENTS.tous;
+  const hit = all.filter((c) => pick(c) && (!q || plainText(`${c.first_name} ${c.last_name ?? ""} ${c.first_name} ${c.email}`).includes(q) || (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))));
+  const from = Number(req.query.get("offset") ?? 0), size = Number(req.query.get("limit") ?? 300);
+  hit.sort((a, b) => Number(b.favorite) - Number(a.favorite));
+  return { clients: hit.slice(from, from + size).map(({ _bookings, note, ...c }) => c), total: hit.length,
+    counts: req.query.get("totaux") ? { ...Object.fromEntries(Object.entries(DEMO_SEGMENTS).map(([k, f]) => [k, all.filter(f).length])), doublons: 0 } : null };
 });
-on("PUT", "/clients/note", () => ({ ok: true }));
+on("GET", "/clients/duplicates", () => ({ pairs: [] }));
+on("GET", "/clients/detail", (db, req) => {
+  const { t } = auth(db), key = req.query.get("key"), c = demoCards(t).find((x) => x.key === key);
+  if (!c) throw err(404, "not_found", "Client introuvable.");
+  const { _bookings, ...rest } = c, svc = (b: Booking) => t.services.find((x) => x.id === b.service_id), list = [..._bookings].sort((a, b) => b.starts_at - a.starts_at);
+  const label: Record<string, string> = { completed: "Rendez-vous honoré", cancelled: "Rendez-vous annulé", no_show: "Absence au rendez-vous" };
+  const events = [
+    ...list.map((b) => ({ kind: "booking", at: isoOf(b.starts_at), title: label[b.status] ?? "Rendez-vous", text: svc(b)?.name ?? "", href: b.case_file_id ? `/app/dossiers/${b.case_file_id}` : null, state: b.status === "completed" ? "good" : ["cancelled", "no_show"].includes(b.status) ? "bad" : "neutral" })),
+    ...t.notifications.filter((n) => n.status !== "cancelled" && n.to_address === c.email).map((n) => ({ kind: "email", at: isoOf(n.sent_at ?? n.scheduled_for), title: n.template_key === "client_reminder" ? "Rappel du rendez-vous" : n.template_key === "client_confirmation" ? "Confirmation du rendez-vous" : "Message", text: "E-mail simulé, rien n'est envoyé", href: null, state: "neutral" })),
+    ...(t.requests ?? []).filter((r) => (r.email && r.email === c.email) || (r.phone && r.phone === c.phone)).map((r) => ({ kind: "message", at: isoOf(r.created_at), title: "Message", text: r.message, href: "/app/messages", state: r.status === "new" ? "warn" : "neutral" })),
+    ...demoReviews(t).filter((r) => r.author.startsWith(`${c.first_name} ${(c.last_name ?? "").charAt(0)}`)).map((r) => ({ kind: "review", at: r.submitted_at, title: `Avis ${r.rating} sur 5`, text: r.comment ?? "", href: "/app/avis", state: "good" })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return { ...rest, spent_cents: list.filter((b) => ["confirmed", "completed"].includes(b.status) && b.starts_at < now()).reduce((n, b) => n + (b.promo?.price_cents ?? svc(b)?.price_cents ?? 0), 0),
+    events, loyalty: [], identities: [], merges: [], duplicates: [],
+    bookings: list.map((b) => ({ id: b.id, starts_at: isoOf(b.starts_at), status: b.status, service: svc(b)?.name ?? "", case_file_id: b.case_file_id })) };
+});
+on("POST", "/clients", (db, req) => {
+  const { t } = auth(db), b = req.body as { first_name: string; last_name?: string; email?: string; phone?: string };
+  const known = t.contacts.find((x) => plainText(x.first_name) === plainText(b.first_name.trim()) && ((b.email && x.email.toLowerCase() === b.email.toLowerCase()) || (b.phone && (x.phone ?? "").replace(/\D/g, "") === b.phone.replace(/\D/g, ""))));
+  if (known) return { key: demoKey(known), existing: true };
+  const contact = { id: uuid(), first_name: b.first_name.trim(), last_name: b.last_name?.trim() || null, email: b.email?.trim() ?? "", phone: b.phone?.trim() || null, address: null };
+  t.contacts.push(contact);
+  return { key: demoKey(contact), existing: false };
+});
+on("PATCH", "/clients/:id", (db, req, [id]) => {
+  const { t } = auth(db), key = decodeURIComponent(id), { first_name, last_name, email, phone, ...card } = req.body as DemoCard & { first_name?: string; last_name?: string; email?: string; phone?: string };
+  const mine = t.contacts.filter((x) => demoKey(x) === key);
+  if (!mine.length) throw err(404, "not_found", "Client introuvable.");
+  if (email !== undefined && email.toLowerCase() !== mine[0].email.toLowerCase()) throw err(422, "demo", "Dans la démonstration, l'adresse e-mail ne se modifie pas.");
+  const kept = { ...cardsOf(t)[key], ...card };
+  for (const c of mine) {
+    if (first_name !== undefined) c.first_name = first_name;
+    if (last_name !== undefined) c.last_name = last_name || null;
+    if (phone !== undefined) c.phone = phone || null;
+  }
+  delete cardsOf(t)[key]; cardsOf(t)[demoKey(mine[0])] = kept; cardsOf(t)[key] = kept;
+  return { ok: true };
+});
+on("PUT", "/clients/note", (db, req) => { const b = req.body as { key: string; note: string; favorite: boolean }, c = cardsOf(auth(db).t); c[b.key] = { ...c[b.key], note: b.note, favorite: b.favorite }; return { ok: true }; });
 on("GET", "/waitlist", (db) => {
   const t = auth(db).t as Tenant & { waitlist?: unknown[] };
   const seed = [
@@ -924,7 +976,7 @@ on("POST", "/public/:slug/sessions/:id/confirm", (db, req, [slug, id]) => {
     if (done) return bookingView(t, done, true);
   }
   const body = req.body as { first_name: string; last_name: string; email: string; phone: string; accept_privacy: boolean;
-    consent_sms_reminders: boolean; address: { line: string; postal_code: string; city: string } | null };
+    address: { line: string; postal_code: string; city: string } | null };
   if (!body.accept_privacy) throw err(422, "privacy_required", "Merci d'accepter le traitement de vos données pour ce rendez-vous.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email ?? "")) throw err(422, "validation", "Email invalide.");
   if (body.phone && !/^\+?[0-9 .()-]{6,20}$/.test(body.phone)) throw err(422, "invalid_phone", "Numéro de téléphone invalide.");
@@ -947,8 +999,7 @@ on("POST", "/public/:slug/sessions/:id/confirm", (db, req, [slug, id]) => {
   const cf = { id: uuid(), contact_id: contact.id, service_id: svc.id, status: "new", summary: summaryText(items), answers: items,
     completeness: Math.min(100, Math.round((85 * answered) / Math.max(items.length, 1)) + (contact.phone ? 15 : 0)),
     source: s.source, created_at: now(), notes: [],
-    consents: [{ channel: "email", purpose: "transactional", granted: true },
-      ...(contact.phone ? [{ channel: "sms", purpose: "transactional", granted: !!body.consent_sms_reminders }] : [])] };
+    consents: [{ channel: "email", purpose: "transactional", granted: true }] };
   t.cases.push(cf);
   for (const f of t.files) if (f.session_id === s.id) f.case_file_id = cf.id;
   Object.assign(held, { status: "confirmed", hold_expires_at: null, case_file_id: cf.id, location: contact.address });

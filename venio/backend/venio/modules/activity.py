@@ -68,6 +68,12 @@ async def activity(auth: Auth = Depends(current_auth)) -> dict:
             for r in await _rows(conn, "SELECT 'wait-' || w.id AS id, w.created_at AS at, w.first_name AS who, s.name AS what FROM waitlist_entry w"
                                        " LEFT JOIN service s ON s.id = w.service_id WHERE w.status = 'active' AND w.created_at > now() - interval '30 days'"):
                 items.append(_item(r, "waitlist", "Liste d'attente", f"{r['who']}{', ' + r['what'] if r['what'] else ''}", "/app/clients?onglet=attente"))
+            for r in await _rows(conn, f"SELECT 'send-' || n.id AS id, coalesce(n.sent_at, n.scheduled_for) AS at, {NAME} AS who, n.channel, n.status, n.last_error"
+                                       " FROM notification n LEFT JOIN contact c ON c.id = n.contact_id WHERE n.scheduled_for > now() - interval '30 days'"
+                                       " AND n.scheduled_for <= now() AND (n.status = 'failed' OR (n.status = 'skipped' AND n.last_error = 'crédits SMS épuisés'))"):
+                why = "crédits SMS épuisés" if r["status"] == "skipped" else "adresse ou numéro à vérifier"
+                items.append(_item(r, "failure", "SMS non envoyé" if r["channel"] == "sms" else "E-mail non envoyé", f"{r['who'] or 'Un client'} : {why}",
+                                   "/app/abonnement" if r["status"] == "skipped" else "/app/envois"))
             if auth.role in ("owner", "admin"):
                 for r in await _rows(conn, "SELECT 'absence-' || a.id AS id, a.created_at AS at, r.name AS who, a.start_date, a.end_date FROM absence a"
                                            " JOIN resource r ON r.id = a.resource_id WHERE a.status = 'pending'"):

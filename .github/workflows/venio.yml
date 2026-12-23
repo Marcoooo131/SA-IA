@@ -31,6 +31,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Mêmes versions que le serveur en ligne. Pour les mettre à jour :
+      # uv pip compile pyproject.toml --upgrade --python-version 3.12 --python-platform x86_64-manylinux_2_28 --generate-hashes -o requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
       - run: pip install -e ".[dev]"
       - run: ruff check venio tests --select F,E9
       - run: pytest -q

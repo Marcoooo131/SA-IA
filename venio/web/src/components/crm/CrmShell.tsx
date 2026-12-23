@@ -1,6 +1,6 @@
 "use client";
 import { PageTransition, ThreadLoader } from "@/components/motion";
-import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Target, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -20,7 +20,7 @@ const NAV: { title: string | null; items: Item[] }[] = [
     { href: "/crm/vendeurs", label: "Vendeurs", Icon: Wallet }, { href: "/crm/google", label: "Fiches Google", Icon: MapPin }, { href: "/crm/numeros", label: "Numéros Veanio", Icon: Phone, min: 1 }] },
   { title: "Pilotage", items: [
     { href: "/crm/budget", label: "Budget", Icon: PiggyBank }, { href: "/crm/marketing", label: "Marketing", Icon: CalendarDays }, { href: "/crm/reseaux", label: "Réseaux sociaux", Icon: ChartLine }, { href: "/crm/developpement", label: "Développement", Icon: Code2 }] },
-  { title: "Équipe", items: [{ href: "/crm/equipe", label: "Équipe et accès", Icon: ShieldCheck, min: 1 }, { href: "/crm/journal", label: "Journal", Icon: History, min: 1 }] },
+  { title: "Équipe", items: [{ href: "/crm/pannes", label: "Pannes", Icon: Siren }, { href: "/crm/equipe", label: "Équipe et accès", Icon: ShieldCheck, min: 1 }, { href: "/crm/journal", label: "Journal", Icon: History, min: 1 }] },
 ];
 
 export function CrmShell({ children }: { children: React.ReactNode }) {

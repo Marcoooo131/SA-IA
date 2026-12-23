@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     email_provider: str = "log"
     # Boîte de l'équipe Veanio : demandes de rendez-vous commercial et candidatures de vendeurs indépendants.
     sales_inbox: str = "veniopro.contact@gmail.com"
+    # Adresse prévenue en cas de panne (à défaut : sales_inbox).
+    alert_email: str = ""
     email_from: str = "Veanio <no-reply@venio.local>"
     smtp_host: str = ""
     smtp_port: int = 587

@@ -1,102 +1,127 @@
 "use client";
-import { BellRing, CalendarClock, Search, Star, Trash2 } from "lucide-react";
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, Checkbox, IconButton, Input, Tabs, Textarea, useToast } from "@/components/ui";
+import { BellRing, ChevronRight, Search, Star, Trash2, UserPlus, Users } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Sheet } from "@/components/agenda/Sheet";
+import { ClientSheet } from "@/components/clients/ClientSheet";
+import { DuplicatesSheet } from "@/components/clients/Duplicates";
+import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, IconButton, Input, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { PageSkeleton } from "@/components/motion";
+import { type ClientList, type ClientRow, type Counts, SEGMENTS, SEGMENT_HELP, type Segment, fullName, showDay, showPhone } from "@/lib/clients";
+import { PageSkeleton, Pills } from "@/components/motion";
 
-type Client = { key: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number;
-  no_shows: number; last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean };
-type Detail = Client & { note: string; bookings: { id: string; starts_at: string; status: string; service: string; case_file_id: string }[] };
 type Entry = { id: string; first_name: string; email: string; phone: string | null; note: string | null; service: string | null;
   created_at: string; notified_count: number };
-
-const d = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—");
-const STATUS: Record<string, string> = { confirmed: "Confirmé", completed: "Honoré", cancelled: "Annulé", no_show: "Absent" };
+const PAGE = 50;
 
 export default function ClientsPage() {
   const [tab, setTab] = useState<"clients" | "attente">("clients");
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("onglet") === "attente") setTab("attente"); }, []);
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
       <Tabs label="Clients" value={tab} onChange={setTab} items={[{ value: "clients" as const, label: "Fiches clients" }, { value: "attente" as const, label: "Liste d'attente" }]} />
-      {tab === "clients" ? <Clients /> : <Waitlist />}
+      {tab === "clients" ? <Suspense fallback={<PageSkeleton rows={5} />}><Clients /></Suspense> : <Waitlist />}
     </div>
   );
 }
 
 function Clients() {
-  const toast = useToast();
   const [q, setQ] = useState("");
-  useEffect(() => { const s = new URLSearchParams(window.location.search).get("q"); if (s) setQ(s); }, []);
-  const [list, setList] = useState<Client[] | null>(null);
+  const [segment, setSegment] = useState<Segment>("tous");
+  const [list, setList] = useState<ClientRow[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<Counts | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState<Detail | null>(null);
-  const load = useCallback((query: string) => api<{ clients: Client[] }>(`/clients${query ? `?q=${encodeURIComponent(query)}` : ""}`)
-    .then((r) => setList(r.clients)).catch((e) => setError(errorMessage(e))), []);
-  useEffect(() => { const t = setTimeout(() => load(q), 250); return () => clearTimeout(t); }, [q, load]);
-  const show = async (key: string) => {
-    try { setOpen(await api<Detail>(`/clients/detail?key=${encodeURIComponent(key)}`)); } catch (e) { toast(errorMessage(e), "error"); }
-  };
-  const save = async () => {
-    if (!open) return;
-    try { await api("/clients/note", { method: "PUT", body: { key: open.key, note: open.note, favorite: open.favorite } }); toast("Fiche enregistrée"); load(q); }
-    catch (e) { toast(errorMessage(e), "error"); }
-  };
+  const [open, setOpen] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"new" | "doublons" | null>(null);
+  const [more, setMore] = useState(false);
+  const turn = useRef(0);   // seule la dernière recherche s'affiche
+  const url = useSearchParams();   // lien direct vers une fiche ou une recherche, y compris depuis cette page
+  useEffect(() => { if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); }, [url]);
+  const load = useCallback(async (offset = 0, size = PAGE) => {
+    const mine = ++turn.current, p = new URLSearchParams({ limit: String(size), offset: String(offset), ...(!offset && { totaux: "1" }) });
+    if (q.trim()) p.set("q", q.trim());
+    if (segment !== "tous") p.set("segment", segment);
+    try {
+      const r = await api<ClientList>(`/clients?${p}`);
+      if (mine !== turn.current) return;
+      setList((l) => (offset && l ? [...l, ...r.clients.filter((c) => !l.some((x) => x.key === c.key))] : r.clients));
+      setTotal(r.total ?? r.clients.length); setError("");
+      if (r.counts) setCounts(r.counts);
+    } catch (e) { if (mine === turn.current) setError(errorMessage(e)); }
+  }, [q, segment]);
+  useEffect(() => { const t = setTimeout(() => load(), 220); return () => clearTimeout(t); }, [load]);
+  const refresh = () => load(0, Math.min(300, Math.max(PAGE, list?.length ?? 0)));
+  const filtered = !!q.trim() || segment !== "tous";
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_420px]">
-      <div className="space-y-3">
-        <div className="relative"><Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-          <Input className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un client" /></div>
-        {error && <Alert>{error}</Alert>}
-        {!list ? <PageSkeleton rows={3} /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucun client pour l&apos;instant : ils apparaissent dès leur première demande.</p></Card> : (
-          <ul className="divide-y divide-line rounded-frame border border-line bg-surface">
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
+          <Input type="search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, e-mail…" aria-label="Rechercher un client" /></div>
+        {counts && <Button aria-label="Ajouter un client" icon={<UserPlus className="h-4 w-4" />} onClick={() => setPanel("new")}><span className="max-sm:hidden">Ajouter un client</span></Button>}
+      </div>
+      {counts && <Pills label="Filtrer les clients" value={segment} onChange={setSegment} items={SEGMENTS.filter(([k]) => k === "tous" || k === segment || counts[k] > 0).map(([k, l]) => [k, l, counts[k]] as const)} />}
+      {SEGMENT_HELP[segment] && <p className="text-sm text-ink-muted">{SEGMENT_HELP[segment]}</p>}
+      {!!counts?.doublons && segment === "tous" && !q && (
+        <button type="button" onClick={() => setPanel("doublons")} className="press-soft flex w-full items-center gap-3 rounded-card border border-warning/30 bg-warning-soft/60 px-4 py-3 text-left text-sm">
+          <Users aria-hidden className="h-5 w-5 shrink-0 text-warning" /><span className="flex-1"><strong className="font-semibold">{counts.doublons} doublon{counts.doublons > 1 && "s"} possible{counts.doublons > 1 && "s"}</strong><span className="block text-ink-muted">Dites-nous si c&apos;est la même personne.</span></span><ChevronRight aria-hidden className="h-4 w-4 text-ink-muted" />
+        </button>)}
+      {error && <Alert>{error}</Alert>}
+      {!list ? !error && <PageSkeleton rows={5} /> : list.length === 0 ? (
+        filtered ? <EmptyState title="Aucun client trouvé" action={<Button variant="secondary" onClick={() => { setQ(""); setSegment("tous"); }}>Voir tous les clients</Button>}>Essayez avec le nom, ou seulement la fin du numéro.</EmptyState>
+          : <EmptyState title="Pas encore de client" icon={<Users className="h-7 w-7" />} action={counts && <Button onClick={() => setPanel("new")}>Ajouter un client</Button>}>Chaque personne qui réserve a sa fiche ici, créée toute seule.</EmptyState>
+      ) : (
+        <>
+          <ul className="overflow-hidden rounded-card bg-surface shadow-card">
             {list.map((c) => (
-              <li key={c.key}>
-                <button type="button" onClick={() => show(c.key)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-sunken ${open?.key === c.key ? "bg-sunken" : ""}`}>
-                  <span>
-                    <span className="flex items-center gap-1.5 font-medium">{c.favorite && <Star aria-label="Client fidèle" className="h-4 w-4 fill-amber-400 text-amber-400" />}{c.first_name} {c.last_name ?? ""}</span>
-                    <span className="block text-sm text-ink-muted">{c.phone ?? c.email}</span>
+              <li key={c.key} className="border-b border-line last:border-b-0">
+                <button type="button" onClick={() => setOpen(c.key)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken/70">
+                  <Avatar name={fullName(c)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5"><span className="truncate font-medium text-ink">{fullName(c)}</span>{c.favorite && <Star aria-label="Favori" className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />}</span>
+                    <span className="block truncate text-sm text-ink-muted">{showPhone(c.phone) || c.email || "Sans coordonnée"}</span>
                   </span>
-                  <span className="text-right text-sm text-ink-muted">
-                    <span className="block">{c.visits} visite{c.visits > 1 ? "s" : ""}{c.no_shows ? ` · ${c.no_shows} absence${c.no_shows > 1 ? "s" : ""}` : ""}</span>
-                    {c.next_visit ? <span className="text-ink">Prochain : {d(c.next_visit)}</span> : <span>Dernier : {d(c.last_visit)}</span>}
+                  <span className="shrink-0 text-right text-sm text-ink-muted">
+                    {c.to_call ? <Badge tone="warning">À rappeler</Badge> : <span className="block">{c.visits} visite{c.visits > 1 && "s"}</span>}
+                    {c.next_visit ? <span className="block text-ink">Prévu le {showDay(c.next_visit).replace(/ \d{4}$/, "")}</span> : c.last_visit && <span className="block">{showDay(c.last_visit)}</span>}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
-      </div>
-      {open && (
-        <Card className="h-fit space-y-4 lg:sticky lg:top-6">
-          <div>
-            <h2 className="text-lg font-semibold">{open.first_name} {open.last_name ?? ""}</h2>
-            <p className="text-sm text-ink-muted">{[open.phone, open.email].filter(Boolean).join(" · ")}</p>
-          </div>
-          <Checkbox checked={open.favorite} onChange={(e) => setOpen({ ...open, favorite: e.target.checked })} label="Client fidèle (en tête de liste)" />
-          <div>
-            <label className="mb-1 block text-sm font-medium" htmlFor="note">Notes privées</label>
-            <Textarea id="note" rows={4} maxLength={4000} value={open.note} onChange={(e) => setOpen({ ...open, note: e.target.value })}
-              placeholder="Préférences, couleur utilisée, informations utiles… (visible par vous seul)" />
-          </div>
-          <Button onClick={save}>Enregistrer</Button>
-          <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-medium"><CalendarClock aria-hidden className="h-4 w-4" />Historique</p>
-            <ul className="space-y-1.5 text-sm">
-              {open.bookings.length === 0 && <li className="text-ink-muted">Pas encore de rendez-vous.</li>}
-              {open.bookings.map((b) => (
-                <li key={b.id} className="flex items-center justify-between gap-2">
-                  <Link className="underline" href={`/app/dossiers/${b.case_file_id}`}>{d(b.starts_at)} · {b.service}</Link>
-                  <Badge tone={b.status === "no_show" || b.status === "cancelled" ? "bad" : "neutral"}>{STATUS[b.status] ?? b.status}</Badge>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
+          {list.length < total && <div className="text-center"><Button variant="secondary" loading={more} onClick={async () => { setMore(true); await load(list.length); setMore(false); }}>Afficher plus</Button><p className="tabular mt-2 text-xs text-ink-muted">{list.length} sur {total}</p></div>}
+        </>
       )}
+      {panel === "new" && <NewClient onClose={() => setPanel(null)} onDone={(key) => { setPanel(null); refresh(); setOpen(key); }} />}
+      {panel === "doublons" && <DuplicatesSheet onClose={() => setPanel(null)} onChanged={refresh} />}
+      {open && <ClientSheet id={open} onClose={() => setOpen(null)} onChanged={refresh} onOpen={setOpen} />}
     </div>
+  );
+}
+
+function NewClient({ onClose, onDone }: { onClose: () => void; onDone: (key: string) => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ first_name: "", last_name: "", phone: "", email: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError("");
+    try { const r = await api<{ key: string; existing: boolean }>("/clients", { method: "POST", body: f }); toast(r.existing ? "Déjà connu : voici sa fiche" : "Client ajouté", r.existing ? "info" : "success"); onDone(r.key); }
+    catch (x) { setError(errorMessage(x)); setBusy(false); }
+  };
+  return (
+    <Sheet title="Ajouter un client" onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <div className="grid grid-cols-2 gap-3"><Field label="Prénom"><Input required maxLength={80} value={f.first_name} onChange={set("first_name")} autoComplete="off" /></Field><Field label="Nom" optional><Input maxLength={80} value={f.last_name} onChange={set("last_name")} autoComplete="off" /></Field></div>
+        <Field label="Téléphone" optional><Input type="tel" inputMode="tel" maxLength={30} value={f.phone} onChange={set("phone")} autoComplete="off" /></Field>
+        <Field label="E-mail" optional><Input type="email" inputMode="email" maxLength={200} value={f.email} onChange={set("email")} autoComplete="off" /></Field>
+        <Button type="submit" loading={busy} className="w-full">Ajouter</Button>
+      </form>
+    </Sheet>
   );
 }
 
@@ -116,7 +141,7 @@ function Waitlist() {
             <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <span>
                 <span className="font-medium">{r.first_name}</span> · {r.phone ?? r.email}
-                <span className="block text-ink-muted">{r.service ?? "Toute prestation"}{r.note ? ` · ${r.note}` : ""} · inscrit le {d(r.created_at)}{r.notified_count ? ` · prévenu ${r.notified_count} fois` : ""}</span>
+                <span className="block text-ink-muted">{r.service ?? "Toute prestation"}{r.note ? ` · ${r.note}` : ""} · inscrit le {showDay(r.created_at)}{r.notified_count ? ` · prévenu ${r.notified_count} fois` : ""}</span>
               </span>
               <IconButton label="Retirer de la liste" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4" /></IconButton>
             </li>

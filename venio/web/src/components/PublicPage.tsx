@@ -46,7 +46,7 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
         {p.phone && <p className="text-sm text-ink-muted">Ou appelez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</p>}
       </div>
     : page.accepting_bookings
-      ? booking ?? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} />
+      ? booking ?? <BookingFlow slug={page.slug} tenantName={page.name} timezone={page.timezone} services={page.services} intro={page.flow?.intro} cancelNoticeMin={page.cancel_notice_min ?? 120} smsReminders={!!page.sms_reminders} />
       : <p className="text-ink-muted">La réservation en ligne est momentanément indisponible.{p.phone && <> Contactez-nous au <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>.</>}</p>;
   const panel = <section id="reserver" className="scroll-mt-4 rounded-frame border border-line bg-surface p-5 shadow-float md:p-8" aria-label="Prise de rendez-vous">
     {page.external_booking && <h2 className="mb-4 text-center">Prendre rendez-vous</h2>}{reserve}</section>;

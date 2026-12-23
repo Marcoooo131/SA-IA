@@ -1,0 +1,44 @@
+# À placer dans un dépôt GitHub PRIVÉ (.github/workflows/sauvegarde.yml), jamais dans le dépôt public SA-IA.
+name: Veanio, copie de secours et surveillance
+
+on:
+  schedule:
+    - cron: "40 3 * * *"    # chaque nuit : copie chiffrée et essai de restauration
+    - cron: "11 5-21 * * *" # chaque heure en journée : le site et la base répondent
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copie:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '40 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: postgres:17
+    services:
+      essai:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: essai }
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    env:
+      BASE_URL: ${{ secrets.BASE_URL }}
+      PHRASE: ${{ secrets.PHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuser un dépôt public
+        if: ${{ !github.event.repository.private && github.event_name == 'workflow_dispatch' }}
+        run: echo "Ce dépôt est public. Passe-le en privé avant de lancer une copie." && exit 1
+      - run: apt-get update -qq && apt-get install -yqq gnupg > /dev/null
+      - run: bash sauvegarde.sh sauver "veanio-$(date -u +%F).gpg"
+      - run: bash sauvegarde.sh essayer veanio-*.gpg postgresql://postgres:essai@essai:5432/postgres
+      - uses: actions/upload-artifact@v4
+        with: { name: veanio-base, path: "veanio-*.gpg", retention-days: 30, if-no-files-found: error }
+
+  surveillance:
+    if: github.event.schedule != '40 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Un échec envoie un e-mail GitHub au propriétaire du dépôt.
+      - run: curl --fail --silent --show-error --max-time 30 --retry 4 --retry-delay 20 --retry-all-errors https://veanio.fr/api/health/ready

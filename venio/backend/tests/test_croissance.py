@@ -84,7 +84,7 @@ async def test_client_file_with_history_and_note(client_factory):
     await _book(client_factory, t["slug"])
     clients = (await pro.get("/api/clients")).json()["clients"]
     lea = next(c for c in clients if c["first_name"] == "Léa")
-    assert lea["next_visit"] and lea["key"] == "e:lea@venio-tests.fr"
+    assert lea["next_visit"] and lea["email"] == "lea@venio-tests.fr"
     assert (await pro.put("/api/clients/note", json={"key": lea["key"], "note": "Préfère le matin", "favorite": True})).status_code == 200
     d = (await pro.get("/api/clients/detail", params={"key": lea["key"]})).json()
     assert d["note"] == "Préfère le matin" and d["favorite"] and d["bookings"][0]["status"] == "confirmed"

@@ -1,85 +1,528 @@
-"""Fiches clients : les prospects regroupés par e-mail (ou téléphone), avec historique des rendez-vous et notes du pro."""
+"""Fiches clients : une fiche par personne, corrigeable, avec tout ce qui s'est passé avec elle.
+
+Depuis la migration 0038, chaque demande (`contact`) est reliée à une fiche (`client`) par la base elle-même. Le
+rapprochement automatique se limite aux cas certains ; les autres sont proposés au professionnel, qui peut aussi
+annuler une fusion. Tant que la migration n'est pas passée, l'ancien regroupement par e-mail ou téléphone est utilisé.
+"""
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
+import asyncio
+import re
+import time
+from datetime import datetime, timezone
+from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import DBAPIError
 
-from ..db import execute, fetch_all, tx
+from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..telephony.phone import normalize
 
 router = APIRouter(prefix="/api/clients", tags=["clients"])
-member = require_role("member")
+member, admin = require_role("member"), require_role("admin")
 
-KEY = ("CASE WHEN c.email IS NOT NULL THEN 'e:' || lower(c.email::text)"
-       " WHEN c.phone IS NOT NULL THEN 'p:' || regexp_replace(c.phone, '[^0-9+]', '', 'g') ELSE 'c:' || c.id::text END")
+LEGACY_KEY = ("CASE WHEN c.email IS NOT NULL THEN 'e:' || lower(c.email::text)"
+              " WHEN c.phone IS NOT NULL THEN 'p:' || regexp_replace(c.phone, '[^0-9+]', '', 'g') ELSE 'c:' || c.id::text END")
+CLIENT_KEY = "coalesce(c.client_id::text, 'c:' || c.id::text)"
+INACTIVE_DAYS, NEW_DAYS, LOYAL_VISITS = 90, 30, 3
+_state: dict[str, float | bool] = {"ok": False, "checked": float("-inf")}
+
+
+async def ready(conn) -> bool:
+    """La migration 0038 est-elle passée ? Revérifié chaque minute tant que ce n'est pas le cas."""
+    if not _state["ok"] and time.monotonic() - float(_state["checked"]) > 60:
+        row = await fetch_one(conn, "SELECT to_regclass('client_merge') IS NOT NULL AS ok")
+        _state.update(ok=bool(row["ok"]), checked=time.monotonic())
+    return bool(_state["ok"])
+
+
+async def key_sql(conn) -> str:
+    """Expression SQL de l'identifiant de fiche pour un contact « c »."""
+    return CLIENT_KEY if await ready(conn) else LEGACY_KEY
+
+
+async def marks(conn, keys: list[str] | None = None) -> dict[str, dict]:
+    """Note privée et favori, par identifiant de fiche."""
+    if await ready(conn):
+        sql, where = "SELECT id::text AS key, note, favorite FROM client", " WHERE id::text = ANY(:keys)"
+    else:
+        sql, where = "SELECT client_key AS key, note, favorite FROM client_note", " WHERE client_key = ANY(:keys)"
+    try:
+        async with conn.begin_nested():
+            rows = await fetch_all(conn, sql + (where if keys is not None else ""), **({"keys": keys} if keys is not None else {}))
+    except DBAPIError:   # table absente (migration 0022)
+        return {}
+    return {r["key"]: r for r in rows}
 
 
 def _iso(v: Any) -> Any:
-    return v.isoformat() if isinstance(v, datetime) else v
+    return v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, UUID) else v
 
 
-async def _notes(conn) -> dict[str, dict]:
-    try:
-        async with conn.begin_nested():
-            rows = await fetch_all(conn, "SELECT client_key, note, favorite FROM client_note")
-    except DBAPIError:
-        return {}
-    return {r["client_key"]: r for r in rows}
+def _row(r: dict) -> dict:
+    return {k: _iso(v) for k, v in r.items()}
+
+
+async def _need_ready(conn) -> None:
+    if not await ready(conn):
+        raise api_error(503, "migration_missing", "Cette fonction sera disponible dans quelques minutes (mise à jour en cours).")
+
+
+# ----------------------------------------------------------------------------- liste
+
+# Une ligne par fiche, avec ce qui la qualifie. Les rendez-vous importés de Planity comptent comme les autres.
+STATS = """WITH visit AS (
+    SELECT cf.contact_id, b.starts_at, b.status FROM booking b JOIN case_file cf ON cf.id = b.case_file_id WHERE b.status NOT IN ('held', 'expired')
+    UNION ALL SELECT contact_id, starts_at, status FROM external_booking WHERE contact_id IS NOT NULL
+), stat AS (
+    SELECT c.client_id AS id,
+      count(v.starts_at) FILTER (WHERE v.status IN ('confirmed', 'completed') AND v.starts_at < now())::int AS visits,
+      count(v.starts_at) FILTER (WHERE v.status = 'no_show')::int AS no_shows,
+      count(v.starts_at) FILTER (WHERE v.status = 'cancelled')::int AS cancelled,
+      max(v.starts_at) FILTER (WHERE v.status IN ('confirmed', 'completed') AND v.starts_at < now()) AS last_visit,
+      min(v.starts_at) FILTER (WHERE v.status = 'confirmed' AND v.starts_at >= now()) AS next_visit,
+      max(c.created_at) AS last_seen
+    FROM contact c LEFT JOIN visit v ON v.contact_id = c.id WHERE c.deleted_at IS NULL AND c.client_id IS NOT NULL GROUP BY c.client_id
+), waiting AS (
+    SELECT from_number AS phone, NULL::text AS email FROM missed_call_recovery
+      WHERE handled_at IS NULL AND booked_at IS NULL AND from_number IS NOT NULL AND created_at > now() - interval '30 days'
+    UNION SELECT phone_key(phone), lower(email::text) FROM contact_request WHERE status = 'new'
+), wait_phone AS (SELECT DISTINCT phone FROM waiting WHERE phone IS NOT NULL
+), wait_mail AS (SELECT DISTINCT email FROM waiting WHERE email IS NOT NULL
+), fiche AS (
+    SELECT k.id, k.first_name, k.last_name, k.email::text AS email, k.phone, k.favorite, k.tags, k.created_at, k.note <> '' AS has_note, s.visits, s.no_shows,
+      s.cancelled, s.last_visit, s.next_visit, s.last_seen,
+      (phone_key(k.phone) IN (SELECT phone FROM wait_phone) OR lower(k.email::text) IN (SELECT email FROM wait_mail)) IS TRUE AS to_call
+    FROM client k JOIN stat s ON s.id = k.id
+)"""
+SEGMENTS = {
+    "nouveaux": f"created_at > now() - interval '{NEW_DAYS} days'",
+    "fideles": f"visits >= {LOYAL_VISITS}",
+    "inactifs": f"visits > 0 AND next_visit IS NULL AND last_visit < now() - interval '{INACTIVE_DAYS} days'",
+    "annules": "cancelled > 0",
+    "absents": "no_shows > 0",
+    "a_rappeler": "to_call",
+}
+Segment = Literal["tous", "nouveaux", "fideles", "inactifs", "annules", "absents", "a_rappeler"]
+
+
+def _like(value: str) -> str:
+    return "%" + re.sub(r"([\\%_])", r"\\\1", value) + "%"
+
+
+def _search(q: str | None) -> tuple[str, dict[str, Any]]:
+    """Nom sans accent ni ordre imposé, e-mail, étiquette, ou numéro tapé avec ou sans indicatif."""
+    q = (q or "").strip()
+    if not q:
+        return "", {}
+    digits = re.sub(r"\D", "", q)
+    digits = digits[2:] if digits.startswith("33") else digits.lstrip("0")
+    sql = (" AND (name_key(concat(first_name, last_name)) LIKE '%' || name_key(:q) || '%' OR name_key(concat(last_name, first_name)) LIKE '%' || name_key(:q) || '%'"
+           " OR email ILIKE :like OR EXISTS (SELECT 1 FROM unnest(tags) t WHERE t ILIKE :like)")
+    params: dict[str, Any] = {"q": re.sub(r"[%_\\]", "", q), "like": _like(q)}
+    if len(digits) >= 3 and not re.search(r"[A-Za-z@]", q):
+        sql += " OR phone_key(phone) LIKE :digits"
+        params["digits"] = f"%{digits}%"
+    return sql + ")", params
 
 
 @router.get("")
-async def list_clients(q: str | None = Query(default=None, max_length=80), auth: Auth = Depends(member)) -> dict:
+async def list_clients(q: str | None = Query(default=None, max_length=80), segment: Segment = "tous",
+                       limit: int = Query(default=300, ge=1, le=300), offset: int = Query(default=0, ge=0, le=100_000), totaux: bool = False,
+                       auth: Auth = Depends(member)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
+        if not await ready(conn):
+            return await _legacy_list(conn, q)
+        where, params = _search(q)
+        if segment != "tous":
+            where += f" AND ({SEGMENTS[segment]})"
         rows = await fetch_all(
-            conn,
-            f"SELECT {KEY} AS key, (array_agg(c.first_name ORDER BY c.created_at DESC))[1] AS first_name,"
-            " (array_agg(c.last_name ORDER BY c.created_at DESC))[1] AS last_name,"
-            " (array_agg(c.email::text ORDER BY c.created_at DESC) FILTER (WHERE c.email IS NOT NULL))[1] AS email,"
-            " (array_agg(c.phone ORDER BY c.created_at DESC) FILTER (WHERE c.phone IS NOT NULL))[1] AS phone,"
-            " count(b.id) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS visits,"
-            " count(b.id) FILTER (WHERE b.status = 'no_show') AS no_shows,"
-            " max(b.starts_at) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS last_visit,"
-            " min(b.starts_at) FILTER (WHERE b.status = 'confirmed' AND b.starts_at >= now()) AS next_visit,"
-            " max(c.created_at) AS last_seen"
-            " FROM contact c LEFT JOIN case_file cf ON cf.contact_id = c.id LEFT JOIN booking b ON b.case_file_id = cf.id"
-            " WHERE c.deleted_at IS NULL AND (CAST(:q AS text) IS NULL OR c.first_name ILIKE :like OR c.last_name ILIKE :like"
-            "   OR c.email::text ILIKE :like OR c.phone ILIKE :like)"
-            f" GROUP BY {KEY} ORDER BY max(c.created_at) DESC LIMIT 300",
-            q=q, like=f"%{q}%" if q else None)
-        notes = await _notes(conn)
+            conn, f"{STATS} SELECT *, count(*) OVER ()::int AS total FROM fiche WHERE true{where}"
+                  " ORDER BY favorite DESC, last_seen DESC, id LIMIT :n OFFSET :o", n=limit, o=offset, **params)
+        counts = None
+        if totaux:   # l'écran Clients les demande ; pas les recherches pendant la frappe
+            counts = await fetch_one(conn, f"{STATS} SELECT count(*)::int AS tous, "
+                                     + ", ".join(f"count(*) FILTER (WHERE {c})::int AS {n}" for n, c in SEGMENTS.items()) + " FROM fiche")
+            counts["doublons"] = len(await _duplicates(conn))
+    total = rows[0]["total"] if rows else 0
+    return {"clients": [{"key": str(r["id"]), **{k: _iso(v) for k, v in r.items() if k not in ("total", "created_at")}} for r in rows],
+            "total": total, "counts": counts}
+
+
+# ----------------------------------------------------------------------------- doublons possibles
+
+REASONS = {"phone": "Même téléphone", "email": "Même adresse e-mail", "name": "Même nom et prénom"}
+
+
+async def _duplicates(conn, client_id: UUID | None = None, limit: int = 100) -> list[dict]:
+    """Paires de fiches qui se ressemblent sans que ce soit certain, hors paires déjà écartées par le pro."""
+    return await fetch_all(conn, "SELECT a, b, rank FROM client_pairs(:c, :n)", c=client_id, n=limit)
+
+
+async def _pairs(conn, client_id: UUID | None = None) -> list[dict]:
+    pairs = await _duplicates(conn, client_id, 20 if client_id else 100)
+    if not pairs:
+        return []
+    ids = list({x for p in pairs for x in (p["a"], p["b"])})
+    cards = {r["id"]: r for r in await fetch_all(
+        conn, f"{STATS} SELECT id, first_name, last_name, email, phone, visits, last_visit, next_visit FROM fiche WHERE id = ANY(:ids)", ids=ids)}
     out = []
-    for r in rows:
-        n = notes.get(r["key"])
-        out.append({**{k: _iso(v) for k, v in r.items()}, "visits": int(r["visits"]), "no_shows": int(r["no_shows"]),
-                    "favorite": bool(n and n["favorite"]), "has_note": bool(n and n["note"])})
-    out.sort(key=lambda c: not c["favorite"])
-    return {"clients": out}
+    for p in pairs:
+        two = [cards.get(p["a"]), cards.get(p["b"])]
+        if all(two):
+            two.sort(key=lambda c: (-c["visits"], c["email"] is None, c["phone"] is None))   # la plus complète est proposée à garder
+            out.append({"reason": REASONS[("email", "phone", "name")[p["rank"] - 1]], "clients": [_row(c) for c in two]})
+    return out
+
+
+@router.get("/duplicates")
+async def duplicates(auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        return {"pairs": await _pairs(conn) if await ready(conn) else []}
+
+
+class PairIn(BaseModel):
+    keep: UUID
+    drop: UUID
+
+
+async def _audit(conn, auth: Auth, action: str, target: Any, data: dict | None = None) -> None:
+    from .privacy import audit
+    await audit(conn, auth, action, str(target), data)
+
+
+@router.post("/merge")
+async def merge(body: PairIn, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await _need_ready(conn)
+        row = await fetch_one(conn, "SELECT client_absorb(:k, :d, :u) AS id", k=body.keep, d=body.drop, u=auth.user_id)
+        if not row["id"]:
+            raise api_error(404, "not_found", "Une de ces fiches n'existe plus. Rechargez la page.")
+        await _audit(conn, auth, "client.merge", body.keep)
+    return {"key": str(body.keep), "merge_id": str(row["id"])}
+
+
+@router.post("/merges/{merge_id}/undo")
+async def undo_merge(merge_id: UUID, auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await _need_ready(conn)
+        row = await fetch_one(conn, "SELECT client_undo_merge(:m) AS id", m=merge_id)
+        if not row["id"]:
+            raise api_error(404, "not_found", "Cette fusion ne peut plus être annulée.")
+        await _audit(conn, auth, "client.unmerge", row["id"])
+    return {"key": str(row["id"])}
+
+
+@router.post("/distinct")
+async def mark_distinct(body: PairIn, auth: Auth = Depends(member)) -> dict:
+    a, b = sorted((body.keep, body.drop))
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await _need_ready(conn)
+        found = await fetch_one(conn, "SELECT count(*) AS n FROM client WHERE id IN (:a, :b)", a=a, b=b)
+        if a == b or found["n"] != 2:
+            raise api_error(404, "not_found", "Une de ces fiches n'existe plus. Rechargez la page.")
+        await execute(conn, "INSERT INTO client_distinct (tenant_id, a, b) VALUES (:t, :a, :b) ON CONFLICT DO NOTHING", t=auth.tenant_id, a=a, b=b)
+    return {"ok": True}
+
+
+# ----------------------------------------------------------------------------- fiche
+
+TEMPLATES = {
+    "client_confirmation": "Confirmation du rendez-vous", "client_reminder": "Rappel du rendez-vous", "client_reminder_sms": "Rappel du rendez-vous",
+    "client_review_request": "Demande d'avis", "client_cancellation": "Annulation du rendez-vous", "client_rescheduled": "Rendez-vous déplacé",
+    "missed_call_sms": "Lien de réservation après un appel manqué", "loyalty_winback": "Relance fidélité", "loyalty_card": "Carte de fidélité",
+}
+SEND_STATE = {"sent": "envoyé", "logged": "enregistré, non envoyé", "failed": "échec de l'envoi", "scheduled": "prévu", "sending": "en cours", "skipped": "non envoyé"}
+KIND = {"sav": "SAV", "question": "Question", "autre": "Demande"}
+
+
+async def _safe(conn, sql: str, **params: Any) -> list[dict]:
+    """Une source indisponible ne doit jamais empêcher d'ouvrir la fiche."""
+    try:
+        async with conn.begin_nested():
+            return await fetch_all(conn, sql, **params)
+    except DBAPIError:
+        return []
+
+
+async def _timeline(conn, ids: list[UUID], phones: list[str], emails: list[str], bookings: list[dict]) -> list[dict]:
+    events: list[dict] = []
+
+    def add(kind: str, at: datetime | None, title: str, text: str = "", href: str | None = None, state: str = "neutral") -> None:
+        if at:
+            events.append({"kind": kind, "at": at, "title": title, "text": text, "href": href, "state": state})
+
+    labels = {"confirmed": "Rendez-vous", "completed": "Rendez-vous honoré", "cancelled": "Rendez-vous annulé", "no_show": "Absence au rendez-vous"}
+    for b in bookings:
+        add("booking", b["starts_at"], labels.get(b["status"], "Rendez-vous"), b["service"], f"/app/dossiers/{b['case_file_id']}" if b["case_file_id"] else None,
+            "bad" if b["status"] in ("cancelled", "no_show") else "good" if b["status"] == "completed" else "neutral")
+    for r in await _safe(conn, "SELECT created_at, decision, booked_at, handled_at FROM missed_call_recovery WHERE from_number = ANY(:p)"
+                               " ORDER BY created_at DESC LIMIT 50", p=phones):
+        text = "a réservé ensuite" if r["booked_at"] else "traité" if r["handled_at"] else "SMS envoyé" if r["decision"] == "sent" else "à rappeler"
+        add("call", r["created_at"], "Appel manqué", text, "/app/appels", "good" if r["booked_at"] else "neutral" if r["handled_at"] or r["decision"] == "sent" else "warn")
+    for r in await _safe(conn, "SELECT channel, template_key, status, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
+                               " WHERE status <> 'cancelled' AND (contact_id = ANY(:ids) OR (channel = 'sms' AND to_address = ANY(:p)))"
+                               " ORDER BY at DESC LIMIT 60", ids=ids, p=phones):
+        add("sms" if r["channel"] == "sms" else "email", r["at"], TEMPLATES.get(r["template_key"], "Message"),
+            f"{'SMS' if r['channel'] == 'sms' else 'E-mail'} {SEND_STATE.get(r['status'], r['status'])}"
+            + (f" ({r['last_error']})" if r["status"] == "skipped" and r["last_error"] else ""), None, "bad" if r["status"] == "failed" else "neutral")
+    for r in await _safe(conn, "SELECT created_at, kind, message, status FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)"
+                               " ORDER BY created_at DESC LIMIT 30", p=phones, e=emails):
+        add("message", r["created_at"], KIND.get(r["kind"], "Message"), r["message"][:240], "/app/messages", "warn" if r["status"] == "new" else "neutral")
+    for r in await _safe(conn, "SELECT e.created_at, e.kind, e.amount_cents, e.stamps FROM loyalty_entry e JOIN loyalty_card l ON l.id = e.card_id"
+                               " WHERE l.contact_id = ANY(:ids) ORDER BY e.created_at DESC LIMIT 50", ids=ids):
+        gain = f"{abs(r['amount_cents']) / 100:.2f} €".replace(".", ",") if r["amount_cents"] else f"{abs(r['stamps'])} tampon{'s' if abs(r['stamps']) > 1 else ''}"
+        add("loyalty", r["created_at"], {"earn": "Fidélité cumulée", "redeem": "Récompense utilisée"}.get(r["kind"], "Fidélité corrigée"), gain, "/app/fidelite")
+    for r in await _safe(conn, "SELECT v.submitted_at, v.rating, v.comment FROM review v JOIN booking b ON b.id = v.booking_id JOIN case_file cf ON cf.id = b.case_file_id"
+                               " WHERE cf.contact_id = ANY(:ids) AND v.submitted_at IS NOT NULL", ids=ids):
+        add("review", r["submitted_at"], f"Avis {r['rating']} sur 5", (r["comment"] or "")[:240], "/app/avis", "good" if r["rating"] >= 4 else "warn")
+    for r in await _safe(conn, "SELECT n.created_at, n.body, n.case_file_id FROM note n JOIN case_file cf ON cf.id = n.case_file_id"
+                               " WHERE cf.contact_id = ANY(:ids) ORDER BY n.created_at DESC LIMIT 30", ids=ids):
+        add("note", r["created_at"], "Note", r["body"][:240], f"/app/dossiers/{r['case_file_id']}")
+    events.sort(key=lambda e: e["at"], reverse=True)
+    return events[:150]
 
 
 @router.get("/detail")
 async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(member)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
-        contacts = await fetch_all(conn, f"SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
-                                         f" WHERE c.deleted_at IS NULL AND {KEY} = :k ORDER BY c.created_at DESC", k=key)
-        if not contacts:
-            raise api_error(404, "not_found", "Client introuvable.")
-        bookings = await fetch_all(
-            conn, "SELECT b.id, b.starts_at, b.status, s.name AS service, cf.id AS case_file_id FROM booking b"
+        if not await ready(conn):
+            return await _legacy_detail(conn, key)
+        head = await _load(conn, key)
+        contacts = await fetch_all(conn, "SELECT id, first_name, last_name, email::text AS email, phone, created_at FROM contact"
+                                         " WHERE client_id = :c AND deleted_at IS NULL ORDER BY created_at DESC", c=head["id"])
+        ids = [c["id"] for c in contacts]
+        phones = sorted({n for n in (normalize(c["phone"]) for c in [head, *contacts]) if n})
+        emails = sorted({c["email"].lower() for c in [head, *contacts] if c["email"]})
+        from . import promotions
+        from .agenda import _price_sql
+        found = await fetch_all(
+            conn, f"SELECT b.id, b.starts_at, b.status, s.name AS service, cf.id AS case_file_id, {await _price_sql(conn)} FROM booking b"
                   " JOIN case_file cf ON cf.id = b.case_file_id JOIN service s ON s.id = b.service_id"
-                  " WHERE cf.contact_id = ANY(:ids) AND b.status <> 'held' ORDER BY b.starts_at DESC LIMIT 100",
-            ids=[c["id"] for c in contacts])
-        note = (await _notes(conn)).get(key)
-    head = contacts[0]
-    return {"key": key, "first_name": head["first_name"], "last_name": head["last_name"],
-            "email": next((c["email"] for c in contacts if c["email"]), None),
-            "phone": next((c["phone"] for c in contacts if c["phone"]), None),
-            "bookings": [{k: (str(v) if k in ("id", "case_file_id") else _iso(v)) for k, v in b.items()} for b in bookings],
-            "note": note["note"] if note else "", "favorite": bool(note and note["favorite"])}
+                  " WHERE cf.contact_id = ANY(:ids) AND b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC LIMIT 200", ids=ids)
+        bookings = [{**{k: b[k] for k in ("id", "starts_at", "status", "service", "case_file_id")}, "price_cents": promotions.fold(b).get("price_cents")}
+                    for b in map(dict, found)]
+        bookings += [{**r, "service": r["service"] or "Rendez-vous Planity", "case_file_id": None, "price_cents": None, "external": True} for r in await _safe(
+            conn, "SELECT id, starts_at, status, service_name AS service FROM external_booking WHERE contact_id = ANY(:ids) ORDER BY starts_at DESC LIMIT 200", ids=ids)]
+        bookings.sort(key=lambda b: b["starts_at"], reverse=True)
+        now = datetime.now(timezone.utc)
+        done = [b for b in bookings if b["status"] in ("confirmed", "completed") and b["starts_at"] < now]
+        coming = [b for b in bookings if b["status"] == "confirmed" and b["starts_at"] >= now]
+        cards = await _safe(conn, "SELECT balance_cents, stamps, visits, number FROM loyalty_card WHERE contact_id = ANY(:ids)", ids=ids)
+        stopped = await _safe(conn, "SELECT number FROM phone_exclusion WHERE kind = 'opt_out' AND number = ANY(:p)", p=phones)
+        merges = await fetch_all(conn, "SELECT m.id, m.merged_at, m.removed->>'first_name' AS first_name, m.removed->>'last_name' AS last_name,"
+                                       " coalesce(m.removed->>'phone', m.removed->>'email') AS reach, m.merged_by IS NULL AS automatic"
+                                       " FROM client_merge m WHERE m.kept_id = :c ORDER BY m.merged_at DESC LIMIT 20", c=head["id"])
+        pairs = await _pairs(conn, head["id"])
+        events = await _timeline(conn, ids, phones, emails, bookings)
+    return {
+        **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
+        "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" for b in bookings),
+        "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
+        "spent_cents": sum(b["price_cents"] or 0 for b in done), "has_note": bool(head["note"]),
+        "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped),
+        "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs,
+    }
+
+
+async def _load(conn, key: str) -> dict:
+    try:
+        cid = UUID(key)
+    except ValueError:
+        raise api_error(404, "not_found", "Client introuvable.") from None
+    row = await fetch_one(conn, "SELECT id, first_name, last_name, email::text AS email, phone, note, favorite, tags, created_at FROM client WHERE id = :c", c=cid)
+    if not row:
+        raise api_error(404, "not_found", "Client introuvable.")
+    return row
+
+
+def _identities(contacts: list[dict]) -> list[dict]:
+    """Coordonnées telles que saisies à chaque demande, regroupées quand elles sont identiques."""
+    groups: dict[tuple, dict] = {}
+    for c in contacts:
+        k = (c["first_name"].strip().lower(), (c["last_name"] or "").strip().lower(), (c["email"] or "").lower(), normalize(c["phone"]) or c["phone"] or "")
+        g = groups.setdefault(k, {"first_name": c["first_name"], "last_name": c["last_name"], "email": c["email"], "phone": c["phone"], "contact_ids": []})
+        g["contact_ids"].append(str(c["id"]))
+    return list(groups.values())
+
+
+# ----------------------------------------------------------------------------- écriture
+
+def _clean_phone(v: str | None) -> str | None:
+    v = (v or "").strip()
+    if not v:
+        return None
+    number = normalize(v)
+    if not number:
+        raise ValueError("numéro de téléphone invalide")
+    return number
+
+
+def _clean_email(v: str | None) -> str | None:
+    v = (v or "").strip()
+    if v and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s.]+", v):
+        raise ValueError("adresse e-mail invalide")
+    return v or None
+
+
+class ClientIn(BaseModel):
+    first_name: str = Field(min_length=1, max_length=80)
+    last_name: str | None = Field(default=None, max_length=80)
+    email: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=30)
+
+    _p = field_validator("phone")(lambda v: _clean_phone(v))
+    _e = field_validator("email")(lambda v: _clean_email(v))
+
+    @field_validator("first_name")
+    @classmethod
+    def _first(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("indiquez un prénom ou un nom")
+        return v.strip()
+
+
+class ClientPatch(ClientIn):
+    first_name: str | None = Field(default=None, min_length=1, max_length=80)
+    note: str | None = Field(default=None, max_length=4000)
+    favorite: bool | None = None
+    tags: list[str] | None = Field(default=None, max_length=20)
+    sms_stop: bool | None = None
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str] | None) -> list[str] | None:
+        out: list[str] = []
+        for t in v or []:
+            t = " ".join(t.split())[:30]
+            if t and t.lower() not in (x.lower() for x in out):
+                out.append(t)
+        return out if v is not None else None
+
+
+@router.post("", status_code=201)
+async def create(body: ClientIn, auth: Auth = Depends(member)) -> dict:
+    """Client ajouté à la main. S'il est déjà connu avec certitude, sa fiche est ouverte au lieu d'en créer une seconde."""
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        await _need_ready(conn)
+        known = await fetch_one(conn, "SELECT client_match(:t, :f, :l, :e, :p) AS id", t=auth.tenant_id, f=body.first_name, l=(body.last_name or "").strip() or None,
+                                e=body.email, p=body.phone)
+        if known["id"]:
+            return {"key": str(known["id"]), "existing": True}
+        row = await fetch_one(conn, "INSERT INTO contact (tenant_id, first_name, last_name, email, phone) VALUES (:t, :f, :l, :e, :p) RETURNING client_id",
+                              t=auth.tenant_id, f=body.first_name, l=(body.last_name or "").strip() or None, e=body.email, p=body.phone)
+    return {"key": str(row["client_id"]), "existing": False}
+
+
+@router.patch("/{client_id}")
+async def update(client_id: UUID, body: ClientPatch, auth: Auth = Depends(member)) -> dict:
+    """Corrige la fiche. Les demandes et les messages encore à envoyer suivent : un numéro corrigé sert dès le prochain rappel."""
+    given = body.model_dump(exclude_unset=True)
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await _need_ready(conn)
+        old = await _load(conn, str(client_id))
+        await execute(conn, "SELECT 1 FROM client WHERE id = :c FOR UPDATE", c=client_id)
+        new = {k: given[k] for k in ("first_name", "last_name", "email", "phone", "note", "favorite", "tags") if k in given}
+        for k in ("first_name", "note", "favorite", "tags"):
+            if new.get(k, 0) is None:
+                new.pop(k)
+        if "last_name" in new:
+            new["last_name"] = (new["last_name"] or "").strip() or None
+        if "note" in new:
+            new["note"] = new["note"].strip()
+        if new:
+            await execute(conn, f"UPDATE client SET {', '.join(f'{k} = :{k}' for k in new)}, updated_at = now() WHERE id = :c", c=client_id, **new)
+        ids = [r["id"] for r in await fetch_all(conn, "SELECT id FROM contact WHERE client_id = :c", c=client_id)]
+        for k in ("first_name", "last_name"):
+            if k in new and new[k] != old[k]:
+                await execute(conn, f"UPDATE contact SET {k} = :v WHERE id = ANY(:ids) AND {k} IS NOT DISTINCT FROM CAST(:o AS text)", v=new[k], ids=ids, o=old[k])
+        if "email" in new and (new["email"] or "").lower() != (old["email"] or "").lower():
+            await execute(conn, "UPDATE contact SET email = :v WHERE id = ANY(:ids) AND lower(email::text) IS NOT DISTINCT FROM lower(CAST(:o AS text))", v=new["email"], ids=ids, o=old["email"])
+            await _redirect(conn, "email", ids, old["email"], new["email"])
+        if "phone" in new and new["phone"] != normalize(old["phone"]):
+            await execute(conn, "UPDATE contact SET phone = :v WHERE id = ANY(:ids) AND phone_key(phone) IS NOT DISTINCT FROM phone_key(CAST(:o AS text))", v=new["phone"], ids=ids, o=old["phone"])
+            await _redirect(conn, "sms", ids, normalize(old["phone"]), new["phone"])
+        if given.get("sms_stop") is not None:
+            number = normalize((await _load(conn, str(client_id)))["phone"])
+            if not number:
+                raise api_error(422, "phone_required", "Ajoutez d'abord un numéro de téléphone.")
+            await set_sms_stop(conn, auth.tenant_id, number, given["sms_stop"], "Demandé au professionnel")
+        changed = sorted(k for k in new if new[k] != old[k] and k in ("first_name", "last_name", "email", "phone"))
+        if changed:
+            await _audit(conn, auth, "client.update", client_id, {"champs": changed})
+    return {"ok": True}
+
+
+async def _redirect(conn, channel: str, ids: list[UUID], old: str | None, new: str | None) -> None:
+    """Messages déjà prévus : nouvelle adresse, ou annulation si la coordonnée est retirée."""
+    if not old:
+        return
+    await execute(conn, "UPDATE notification SET to_address = coalesce(CAST(:n AS text), to_address), status = CASE WHEN CAST(:n AS text) IS NULL THEN 'cancelled' ELSE status END"
+                        " WHERE status = 'scheduled' AND channel = :ch AND contact_id = ANY(:ids) AND lower(to_address) = lower(:o)", n=new, ch=channel, ids=ids, o=old)
+
+
+async def set_sms_stop(conn, tenant_id, number: str, stop: bool, label: str) -> None:
+    """Refus de recevoir des SMS : même liste que pour les appels manqués, respectée par tous les envois."""
+    if stop:
+        await execute(conn, "INSERT INTO phone_exclusion (tenant_id, number, kind, label) VALUES (:t, :n, 'opt_out', :l)"
+                            " ON CONFLICT (tenant_id, number) DO UPDATE SET kind = 'opt_out'", t=tenant_id, n=number, l=label)
+        await execute(conn, "UPDATE notification SET status = 'cancelled' WHERE status = 'scheduled' AND channel = 'sms' AND to_address = :n", n=number)
+    else:
+        await execute(conn, "DELETE FROM phone_exclusion WHERE number = :n AND kind = 'opt_out'", n=number)
+
+
+class SplitIn(BaseModel):
+    contact_ids: list[UUID] = Field(min_length=1, max_length=500)
+
+
+@router.post("/{client_id}/split")
+async def split(client_id: UUID, body: SplitIn, auth: Auth = Depends(member)) -> dict:
+    """Sort de la fiche des demandes qui appartiennent à quelqu'un d'autre (même numéro partagé, par exemple)."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await _need_ready(conn)
+        await _load(conn, str(client_id))
+        rows = await fetch_all(conn, "SELECT id, first_name, last_name, email::text AS email, phone, created_at FROM contact WHERE client_id = :c"
+                                     " ORDER BY created_at DESC", c=client_id)
+        chosen = [r for r in rows if r["id"] in set(body.contact_ids)]
+        if not chosen or len(chosen) == len(rows):
+            raise api_error(422, "nothing_to_split", "Gardez au moins une demande dans la fiche d'origine.")
+        pick = {k: next((r[k] for r in chosen if r[k]), None) for k in ("first_name", "last_name", "email", "phone")}
+        new = await fetch_one(conn, "INSERT INTO client (tenant_id, first_name, last_name, email, phone, created_at) VALUES (:t, :first_name, :last_name, :email, :phone, :at)"
+                                    " RETURNING id", t=auth.tenant_id, at=min(r["created_at"] for r in chosen), **pick)
+        await execute(conn, "UPDATE contact SET client_id = :n WHERE id = ANY(:ids)", n=new["id"], ids=[r["id"] for r in chosen])
+        a, b = sorted((client_id, new["id"]))
+        await execute(conn, "INSERT INTO client_distinct (tenant_id, a, b) VALUES (:t, :a, :b) ON CONFLICT DO NOTHING", t=auth.tenant_id, a=a, b=b)
+        await _audit(conn, auth, "client.split", client_id, {"demandes": len(chosen)})
+    return {"key": str(new["id"])}
+
+
+@router.delete("/{client_id}")
+async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
+    """Droit à l'effacement, pour la personne entière : toutes ses demandes, ses rendez-vous, ses messages et ses appels."""
+    from .privacy import _delete_files, erase_contacts
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await _need_ready(conn)
+        head = await _load(conn, str(client_id))
+        contacts = await fetch_all(conn, "SELECT id, email::text AS email, phone FROM contact WHERE client_id = :c", c=client_id)
+        people = [head, *contacts]
+        phones = sorted({n for n in (normalize(c["phone"]) for c in people) if n})
+        emails = sorted({c["email"].lower() for c in people if c["email"]})
+        # Coordonnées partagées avec une autre fiche (couple, parent) : ses appels et messages ne sont pas effacés.
+        others = await fetch_all(conn, "SELECT phone_key(phone) AS p, lower(email::text) AS e FROM contact WHERE client_id <> :c", c=client_id)
+        phones = [p for p in phones if p not in {o["p"] for o in others}]
+        emails = [e for e in emails if e not in {o["e"] for o in others}]
+        done, keys = await erase_contacts(conn, [c["id"] for c in contacts], phones)
+        await execute(conn, "DELETE FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)", p=phones, e=emails)
+        await execute(conn, "DELETE FROM notification WHERE to_address = ANY(:a) OR lower(to_address) = ANY(:a)", a=[*phones, *emails])
+        await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
+        await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
+        await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})
+    await asyncio.to_thread(_delete_files, keys)
+    return {"deleted": True, "files": len(keys), **done}
 
 
 class NoteIn(BaseModel):
@@ -91,7 +534,59 @@ class NoteIn(BaseModel):
 @router.put("/note")
 async def save_note(body: NoteIn, auth: Auth = Depends(member)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
-        await execute(conn, "INSERT INTO client_note (tenant_id, client_key, note, favorite) VALUES (:t, :k, :n, :f)"
-                            " ON CONFLICT (tenant_id, client_key) DO UPDATE SET note = :n, favorite = :f, updated_at = now()",
-                      t=auth.tenant_id, k=body.key, n=body.note.strip(), f=body.favorite)
+        if await ready(conn):
+            head = await _load(conn, body.key)
+            await execute(conn, "UPDATE client SET note = :n, favorite = :f, updated_at = now() WHERE id = :c", n=body.note.strip(), f=body.favorite, c=head["id"])
+        else:
+            await execute(conn, "INSERT INTO client_note (tenant_id, client_key, note, favorite) VALUES (:t, :k, :n, :f)"
+                                " ON CONFLICT (tenant_id, client_key) DO UPDATE SET note = :n, favorite = :f, updated_at = now()",
+                          t=auth.tenant_id, k=body.key, n=body.note.strip(), f=body.favorite)
     return {"ok": True}
+
+
+# ----------------------------------------------------------------------------- avant la migration 0038
+
+async def _legacy_list(conn, q: str | None) -> dict:
+    rows = await fetch_all(
+        conn,
+        f"SELECT {LEGACY_KEY} AS key, (array_agg(c.first_name ORDER BY c.created_at DESC))[1] AS first_name,"
+        " (array_agg(c.last_name ORDER BY c.created_at DESC))[1] AS last_name,"
+        " (array_agg(c.email::text ORDER BY c.created_at DESC) FILTER (WHERE c.email IS NOT NULL))[1] AS email,"
+        " (array_agg(c.phone ORDER BY c.created_at DESC) FILTER (WHERE c.phone IS NOT NULL))[1] AS phone,"
+        " count(b.id) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS visits,"
+        " count(b.id) FILTER (WHERE b.status = 'no_show') AS no_shows,"
+        " max(b.starts_at) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS last_visit,"
+        " min(b.starts_at) FILTER (WHERE b.status = 'confirmed' AND b.starts_at >= now()) AS next_visit,"
+        " max(c.created_at) AS last_seen"
+        " FROM contact c LEFT JOIN case_file cf ON cf.contact_id = c.id LEFT JOIN booking b ON b.case_file_id = cf.id"
+        " WHERE c.deleted_at IS NULL AND (CAST(:q AS text) IS NULL OR c.first_name ILIKE :like OR c.last_name ILIKE :like"
+        "   OR c.email::text ILIKE :like OR c.phone ILIKE :like)"
+        f" GROUP BY {LEGACY_KEY} ORDER BY max(c.created_at) DESC LIMIT 300",
+        q=q, like=f"%{q}%" if q else None)
+    notes = await marks(conn)
+    out = []
+    for r in rows:
+        n = notes.get(r["key"])
+        out.append({**{k: _iso(v) for k, v in r.items()}, "visits": int(r["visits"]), "no_shows": int(r["no_shows"]),
+                    "favorite": bool(n and n["favorite"]), "has_note": bool(n and n["note"])})
+    out.sort(key=lambda c: not c["favorite"])
+    return {"clients": out}
+
+
+async def _legacy_detail(conn, key: str) -> dict:
+    contacts = await fetch_all(conn, f"SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
+                                     f" WHERE c.deleted_at IS NULL AND {LEGACY_KEY} = :k ORDER BY c.created_at DESC", k=key)
+    if not contacts:
+        raise api_error(404, "not_found", "Client introuvable.")
+    bookings = await fetch_all(
+        conn, "SELECT b.id, b.starts_at, b.status, s.name AS service, cf.id AS case_file_id FROM booking b"
+              " JOIN case_file cf ON cf.id = b.case_file_id JOIN service s ON s.id = b.service_id"
+              " WHERE cf.contact_id = ANY(:ids) AND b.status <> 'held' ORDER BY b.starts_at DESC LIMIT 100",
+        ids=[c["id"] for c in contacts])
+    note = (await marks(conn)).get(key)
+    head = contacts[0]
+    return {"key": key, "first_name": head["first_name"], "last_name": head["last_name"],
+            "email": next((c["email"] for c in contacts if c["email"]), None),
+            "phone": next((c["phone"] for c in contacts if c["phone"]), None),
+            "bookings": [{k: (str(v) if k in ("id", "case_file_id") else _iso(v)) for k, v in b.items()} for b in bookings],
+            "note": note["note"] if note else "", "favorite": bool(note and note["favorite"])}

@@ -5,7 +5,7 @@ import { useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { withBase } from "@/lib/routes";
 
-export type Activity = { id: string; kind: "confirmed" | "rescheduled" | "cancelled" | "call" | "message" | "review" | "waitlist" | "absence" | "support"; title: string; text: string; at: string; href: string; todo: boolean; starts_at: string | null };
+export type Activity = { id: string; kind: "confirmed" | "rescheduled" | "cancelled" | "call" | "message" | "review" | "waitlist" | "absence" | "support" | "failure"; title: string; text: string; at: string; href: string; todo: boolean; starts_at: string | null };
 const EVERY = 45_000;
 
 export function useActivity(tenantId: string | undefined, enabled: boolean) {

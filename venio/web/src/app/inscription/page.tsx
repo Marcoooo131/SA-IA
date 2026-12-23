@@ -8,7 +8,9 @@ import { DrawnCheck } from "@/components/motion";
 import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 import { calm } from "@/lib/motion";
+import { passage } from "@/lib/passage";
 import { SOURCES } from "@/lib/pilot";
+import { PassageCounter } from "@/components/site/PassageCounter";
 
 const VERTICALS = [
   { code: "renovation", label: "Rénovation de l'habitat", Icon: Hammer, hint: "Salle de bain, cuisine, menuiseries, isolation…" },
@@ -61,6 +63,7 @@ export default function Signup() {
     setLoading(true);
     try {
       await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null } });
+      passage("inscription", "/inscription");
       router.push("/app?bienvenue=1");
     } catch (err) {
       setError(errorMessage(err));
@@ -75,6 +78,7 @@ export default function Signup() {
   return (
     <AuthShell wide title={["Quel est votre métier\u00a0?", "Votre entreprise", "Votre accès"][step]} progress={loading ? 1 : [0.12, 0.45, 0.8][step]}
       intro={["Il prépare vos prestations et les questions posées à vos clients. Tout reste modifiable.", "C'est ce que vos clients verront.", "Dernière étape, votre page est créée aussitôt."][step]}>
+      <PassageCounter />
       <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Étapes">{["Métier", "Entreprise", "Accès"].map((l, i) => (
         <li key={l} aria-current={i === step ? "step" : undefined}><button type="button" disabled={i >= step} onClick={() => go(i)} className="press w-full text-left text-xs font-medium text-ink-muted enabled:hover:text-ink">
           <span aria-hidden className="mb-1.5 block h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full origin-left rounded-full bg-signal transition-transform duration-500 ease-out-soft" style={{ transform: `scaleX(${i <= step ? 1 : 0})` }} /></span>{l}</button></li>))}</ol>
