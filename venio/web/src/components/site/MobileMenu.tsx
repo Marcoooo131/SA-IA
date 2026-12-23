@@ -25,7 +25,7 @@ export function MobileMenu({ children }: { children: ReactNode }) {
       </summary>
       {/* Toucher un lien referme aussitôt, y compris celui de la page déjà ouverte. */}
       <nav aria-label="Navigation mobile" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) close(); }}
-        className="absolute right-0 top-12 max-h-[calc(100dvh-4.5rem)] w-72 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-2 shadow-float">
+        className="absolute right-0 top-[52px] max-h-[calc(100dvh-4.5rem)] w-72 overflow-y-auto overscroll-contain menu-in stagger rounded-card bg-surface p-2 shadow-float">
         {children}
       </nav>
     </details>

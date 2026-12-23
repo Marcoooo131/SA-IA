@@ -8,7 +8,7 @@ import { useStaff } from "@/components/crm/CrmShell";
 import { DeleteAccount } from "@/components/crm/DeleteAccount";
 import { type Ticket, TicketBadge } from "@/components/support/Thread";
 import { GestureButtons } from "@/components/crm/GestureButtons";
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Modal, Select, Spinner, Tabs, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, Modal, Select, Tabs, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import {
   AUDIT_ACTIONS, type AccountDetail, HEALTH, LIFECYCLE, MEMBER_ROLES, NOTE_KINDS, STAGES, STAGE_TONE, type Stage, VERTICALS,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/crm";
 import { NOTIF_STATUS, TEMPLATE_LABELS } from "@/lib/format";
 import { publicPagePath, withBase } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type Tab = "overview" | "usage" | "access" | "phone" | "reviews" | "follow" | "billing";
 
@@ -44,7 +45,7 @@ export default function AccountPage() {
   };
 
   if (error) return <div className="space-y-4"><BackLink /><Alert>{error}</Alert></div>;
-  if (!d || !id) return <Spinner label="Chargement de la fiche…" />;
+  if (!d || !id) return <PageSkeleton />;
   const a = d.account;
 
   return (
@@ -564,7 +565,7 @@ function AccountNumber({ id, canAssign }: { id: string; canAssign: boolean }) {
   return (
     <Card>
       <CardHeader title="Numéro Veanio (Twilio)" description="Le client renvoie ses appels non répondus vers ce numéro ; Veanio envoie alors le SMS de rappel." />
-      {!lines ? <Spinner /> : (
+      {!lines ? <PageSkeleton rows={3} /> : (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">Aucune ligne pour ce compte.</li>}
           {lines.map((l) => (
@@ -603,7 +604,7 @@ function AccountReviews({ id }: { id: string }) {
   return (
     <Card>
       <CardHeader title="Avis clients" description="Masquer uniquement un avis contraire aux règles (injurieux, hors sujet, faux client). Les avis signalés apparaissent en premier." />
-      {!rows ? <Spinner /> : rows.length === 0 ? <p className="text-sm text-ink-muted">Aucun avis.</p> : (
+      {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <p className="text-sm text-ink-muted">Aucun avis.</p> : (
         <ul className="divide-y divide-line">
           {rows.map((r) => (
             <li key={r.id} className="space-y-1 py-3 text-sm">

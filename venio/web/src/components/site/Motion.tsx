@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui";
+import { calm } from "@/lib/motion";
 
 /** Apparition au défilement. Sans JavaScript ou avec « réduire les animations », le contenu est simplement affiché. */
 export function Reveal({ children, className, delay = 0, as: Tag = "div" }: { children: React.ReactNode; className?: string; delay?: number; as?: "div" | "li" | "section" }) {
@@ -8,7 +9,7 @@ export function Reveal({ children, className, delay = 0, as: Tag = "div" }: { ch
   const [state, setState] = useState<"idle" | "ready" | "in">("idle");
   useEffect(() => {
     const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    if (!el || calm() || !("IntersectionObserver" in window)) return;
     if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return; // déjà visible au chargement : pas d'effet
     setState("ready");
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setState("in"); io.disconnect(); } }, { rootMargin: "0px 0px -10% 0px" });
@@ -27,7 +28,7 @@ export function Reveal({ children, className, delay = 0, as: Tag = "div" }: { ch
 export function RotatingWord({ words, interval = 2200, className }: { words: string[]; interval?: number; className?: string }) {
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (calm()) return;
     const t = setInterval(() => setI((x) => (x + 1) % words.length), interval);
     return () => clearInterval(t);
   }, [words.length, interval]);

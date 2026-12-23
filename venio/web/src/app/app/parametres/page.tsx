@@ -2,17 +2,17 @@
 import { ExternalLink, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { AccountSettings } from "@/components/AccountSettings";
 import { ComplementSettings } from "@/components/ComplementSettings";
 import { WeekEditor, type Rule } from "@/components/hr/parts";
 import { DepositSettings } from "@/components/DepositSettings";
-import { PushToggle } from "@/components/PushToggle";
+import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
-import { Alert, Button, Card, Checkbox, Field, Input, Select, Spinner, Textarea, cx } from "@/components/ui";
+import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+import { PageSkeleton, Pills } from "@/components/motion";
 
 const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -29,9 +29,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
-      <div className="flex flex-wrap gap-2">
-        {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("rounded-full px-3 py-1.5 text-sm", tab === k ? "bg-ink text-white" : "bg-surface hover:bg-ink/5")}>{l}</button>)}
-      </div>
+      <Pills label="Réglages" value={tab} items={TABS} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
+      <div key={tab} className="page-in">
       {tab === "page" && <ProfileTab />}
       {tab === "horaires" && <HoursTab />}
       {tab === "prestations" && <ServicesTab />}
@@ -39,18 +38,20 @@ export default function SettingsPage() {
       {tab === "appels" && <MissedCallSettings />}
       {tab === "acomptes" && <DepositSettings />}
       {tab === "planity" && <ComplementSettings />}
-      {tab === "compte" && <div className="space-y-5"><PushToggle /><AccountSettings /></div>}
+      {tab === "compte" && <ProfileView />}
+      </div>
     </div>
   );
 }
 
 function useSaver() {
-  const [state, setState] = useState<{ busy: boolean; error: string; ok: string }>({ busy: false, error: "", ok: "" });
+  const toast = useToast();
+  const [state, setState] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" });
   const run = async (fn: () => Promise<unknown>, ok = "Enregistré.") => {
-    setState({ busy: true, error: "", ok: "" });
-    try { await fn(); setState({ busy: false, error: "", ok }); } catch (e) { setState({ busy: false, error: errorMessage(e), ok: "" }); }
+    setState({ busy: true, error: "" });
+    try { await fn(); setState({ busy: false, error: "" }); toast(ok); } catch (e) { setState({ busy: false, error: errorMessage(e) }); }
   };
-  const feedback = <>{state.error && <Alert>{state.error}</Alert>}{state.ok && <Alert kind="success">{state.ok}</Alert>}</>;
+  const feedback = <>{state.error && <Alert>{state.error}</Alert>}</>;
   return { busy: state.busy, run, feedback };
 }
 
@@ -76,7 +77,7 @@ function ProfileTab() {
       settings: { postal_prefixes: [], cancel_notice_min: 120, ...r.settings },
     }));
   }, []);
-  if (!p) return <Spinner />;
+  if (!p) return <PageSkeleton />;
   const pp = p.public_profile;
   const setPP = (k: keyof Profile["public_profile"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
 
@@ -85,7 +86,7 @@ function ProfileTab() {
       <Card className="space-y-4 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Apparence de votre page</h2>
-          <a className="inline-flex items-center gap-1 text-sm underline" href={withBase(publicPagePath(p.slug))} target="_blank" rel="noreferrer">
+          <a className="press inline-flex min-h-11 items-center gap-1 text-sm underline" href={withBase(publicPagePath(p.slug))} target="_blank" rel="noreferrer">
             Voir ma page<ExternalLink aria-hidden className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -145,7 +146,7 @@ function HoursTab() {
   const { busy, run, feedback } = useSaver();
   const load = useCallback(() => api<Resource[]>("/settings/resources").then(setResources), []);
   useEffect(() => { load(); }, [load]);
-  if (!resources) return <Spinner />;
+  if (!resources) return <PageSkeleton />;
 
   const update = (rid: string, rules: Resource["rules"]) => setResources(resources.map((r) => (r.id === rid ? { ...r, rules } : r)));
 
@@ -180,7 +181,7 @@ function ServicesTab() {
   const { busy, run, feedback } = useSaver();
   const load = useCallback(() => api<Service[]>("/settings/services").then(setServices), []);
   useEffect(() => { load(); }, [load]);
-  if (!services) return <Spinner />;
+  if (!services) return <PageSkeleton />;
   const set = (id: string, patch: Partial<Service>) => setServices(services.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
   const cents = (v: string) => (v.trim() === "" ? null : Math.round(Number(v.replace(",", ".")) * 100));
@@ -280,7 +281,7 @@ function TimeOffTab() {
       </Card>
       <Card>
         <h2 className="mb-3 font-semibold">Périodes à venir</h2>
-        {!rows ? <Spinner /> : rows.length === 0 ? <p className="text-sm text-ink-muted">Aucune.</p> : (
+        {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <p className="text-sm text-ink-muted">Aucune.</p> : (
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">

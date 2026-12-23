@@ -98,7 +98,7 @@ export default function SellerSpace() {
         const d = await api<Demo>("/vendeur/demo");
         if (!alive) return;
         const ids = new Set(d.bookings.map((b) => b.id));
-        if (seen.current && d.bookings.some((b) => !seen.current!.has(b.id))) { confettiRef.current?.(); toastRef.current?.("🎉 Nouvelle réservation dans le salon démo !"); }
+        if (seen.current && d.bookings.some((b) => !seen.current!.has(b.id))) { confettiRef.current?.(); toastRef.current?.("Nouvelle réservation dans le salon démo !"); }
         seen.current = ids;
         setDemo(d);
       } catch { /* réessai au prochain tour */ }
@@ -181,7 +181,7 @@ export default function SellerSpace() {
       const page = await api<DemoPage>("/vendeur/demo/pages", { method: "POST", body: { ...draft, business_name: draft.business_name.trim(), services } });
       setDemoPage(page); setDraft(null);
       setSmsForm((f) => ({ ...f, business_name: page.business_name }));
-      toast("✨ Démo personnalisée prête");
+      toast("Démo personnalisée prête");
     } catch (e) { toast(errorMessage(e)); }
     setReading(false);
   };
@@ -218,7 +218,7 @@ export default function SellerSpace() {
         <div className="top"><Logo /><button type="button" className="beta" onClick={logout}>Déconnexion</button></div>
         <div className="hello">
           <div className="avatar">{s.first_name.charAt(0).toUpperCase()}</div>
-          <div><h1>Bonjour {s.first_name} 👋</h1><p>Commercial indépendant{s.sector ? ` · Secteur ${s.sector}` : ""}</p></div>
+          <div><h1>Bonjour {s.first_name}</h1><p>Commercial indépendant{s.sector ? ` · Secteur ${s.sector}` : ""}</p></div>
         </div>
         <div className="tabs">
           {TABS.map(([v, l]) => <button key={v} type="button" className={view === v ? "on" : ""} onClick={() => { setView(v); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{l}</button>)}
@@ -284,7 +284,7 @@ export default function SellerSpace() {
             <section className="card"><h2>Démo en direct</h2><p className="src">Le salon de démonstration n&apos;est pas encore prêt : prévenez l&apos;équipe Veanio.</p></section>
           ) : (<>
             <section className="card" style={{ marginBottom: 12 }}>
-              <h2>✨ Démo à son image</h2>
+              <h2>Démo à son image</h2>
               <p className="src">Collez le lien de son site ou de sa page de réservation : Veanio crée sa page de démo, à son nom, avec ses prestations et ses prix.</p>
               {!demoPage && !draft && (<>
                 <input className="inp" type="url" inputMode="url" placeholder="https://son-salon.fr" value={siteUrl}
@@ -393,7 +393,7 @@ export default function SellerSpace() {
                       {st === "new" ? (!p.phone && <button type="button" className="btn ghost" onClick={() => setSheet({ p, kind: "call" })}>📞 Appeler</button>)
                       : st === "call" ? <button type="button" className="btn ghost" onClick={() => { setWhen(""); setSheet({ p, kind: "demo" }); }}>📅 Démo</button>
                       : st === "demo" ? <button type="button" className="btn green" onClick={async () => {
-                          if (await update(p, { status: "signe" }, `🎉 ${p.name} signé ! Il saisit le code ${s.code} à l'inscription`)) confetti();
+                          if (await update(p, { status: "signe" }, `${p.name} signé ! Il saisit le code ${s.code} à l'inscription`)) confetti();
                         }}>✅ Signé</button>
                       : <span className="ok">Code {s.code}</span>}</div>
                   </div>

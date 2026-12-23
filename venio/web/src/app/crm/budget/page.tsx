@@ -7,10 +7,11 @@ import { BarChart, Meter } from "@/components/crm/BarChart";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
 import { PriceInput } from "@/components/SettingsFields";
-import { Alert, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Select, Spinner, Textarea, useToast } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Select, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { eur, eurExact, monthLabel } from "@/lib/crm";
 import { type Budget, CATEGORIES, CHANNELS, type Expense, dayShort } from "@/lib/pilot";
+import { PageSkeleton } from "@/components/motion";
 
 const shift = (m: string, n: number) => { const d = new Date(`${m.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return `${d.toISOString().slice(0, 7)}-01`; };
 type Draft = Omit<Expense, "id" | "amount_cents"> & { id?: string; amount_cents: number | null };
@@ -24,7 +25,7 @@ export default function BudgetPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [settings, setSettings] = useState(false);
   if (error) return <Alert>{error}</Alert>;
-  if (!b) return <Spinner />;
+  if (!b) return <PageSkeleton />;
   if (!b.ready) return <><PageTitle title="Budget" /><NotReady /></>;
   const admin = staff.can.manage_access, now = b.month.slice(0, 7) === b.today.slice(0, 7);
   const add = () => setDraft({ label: "", category: "marketing", channel: null, amount_cents: null, recurrence: "once", spent_on: now ? b.today : b.month, ends_on: null, note: null });

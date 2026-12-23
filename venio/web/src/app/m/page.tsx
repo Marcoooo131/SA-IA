@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { type Row } from "@/components/BookingRow";
 import { BookingItem, Empty, List, Section } from "@/components/mobile/parts";
-import { Alert, Spinner, useToast } from "@/components/ui";
+import { Alert, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -31,12 +32,12 @@ export default function MobileHome() {
       else { await navigator.clipboard.writeText(me.public_url); toast("Lien copié"); }
     } catch { /* partage annulé */ }
   };
-  const action = "flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-2 py-3 text-xs font-medium text-ink active:bg-sunken";
+  const action = "press flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-card bg-surface px-2 py-3 shadow-card text-xs font-medium text-ink active:bg-sunken";
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-2xl font-semibold tracking-tight text-ink">Bonjour {first} 👋</p>
+        <p className="font-display text-3xl font-semibold tracking-tight text-ink">Bonjour {first}</p>
         <p className="text-sm text-ink-muted">{me.tenant.name}</p>
       </div>
 
@@ -47,7 +48,7 @@ export default function MobileHome() {
       </div>}
 
       {error && <Alert>{error}</Alert>}
-      {!d ? <Spinner /> : (
+      {!d ? <PageSkeleton rows={3} /> : (
         <>
           <Section title={`Aujourd'hui · ${d.today.length} rendez-vous`} action={<Link href="/m/agenda" className="text-xs font-medium text-ink-muted underline">Agenda</Link>}>
             {d.today.length === 0 ? <Empty>Aucun rendez-vous aujourd&apos;hui.</Empty>

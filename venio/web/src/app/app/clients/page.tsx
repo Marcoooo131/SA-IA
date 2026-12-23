@@ -2,8 +2,9 @@
 import { BellRing, CalendarClock, Search, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, Checkbox, IconButton, Input, Spinner, Tabs, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, IconButton, Input, Tabs, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { PageSkeleton } from "@/components/motion";
 
 type Client = { key: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number;
   no_shows: number; last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean };
@@ -28,6 +29,7 @@ export default function ClientsPage() {
 function Clients() {
   const toast = useToast();
   const [q, setQ] = useState("");
+  useEffect(() => { const s = new URLSearchParams(window.location.search).get("q"); if (s) setQ(s); }, []);
   const [list, setList] = useState<Client[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Detail | null>(null);
@@ -48,7 +50,7 @@ function Clients() {
         <div className="relative"><Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
           <Input className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un client" /></div>
         {error && <Alert>{error}</Alert>}
-        {!list ? <Spinner /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucun client pour l&apos;instant : ils apparaissent dès leur première demande.</p></Card> : (
+        {!list ? <PageSkeleton rows={3} /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucun client pour l&apos;instant : ils apparaissent dès leur première demande.</p></Card> : (
           <ul className="divide-y divide-line rounded-frame border border-line bg-surface">
             {list.map((c) => (
               <li key={c.key}>
@@ -108,7 +110,7 @@ function Waitlist() {
     <div className="space-y-3">
       <p className="flex items-start gap-2 text-sm text-ink-muted"><BellRing aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
         Les visiteurs qui ne trouvent pas de créneau s&apos;inscrivent depuis votre page. Dès qu&apos;un rendez-vous est annulé, les 10 premiers reçoivent un e-mail : le premier qui réserve prend la place.</p>
-      {!rows ? <Spinner /> : rows.length === 0 ? <Card><p className="text-sm text-ink-muted">Personne en attente.</p></Card> : (
+      {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Card><p className="text-sm text-ink-muted">Personne en attente.</p></Card> : (
         <ul className="divide-y divide-line rounded-frame border border-line bg-surface">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">

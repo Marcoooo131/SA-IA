@@ -27,13 +27,13 @@ export function Balances({ b, period }: { b: Balance; period: { start: string; e
   const y = (d: string) => d.slice(0, 4);
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-card border border-line bg-surface p-4">
+      <div className="rounded-card bg-surface shadow-card p-4">
         <p className="text-sm text-ink-muted">Congés payés restants</p>
         <p className={cx("tabular mt-1 text-3xl font-semibold tracking-tight", b.leave_left < 0 && "text-danger")}>{daysLabel(b.leave_left)}</p>
         <p className="mt-2 text-sm text-ink-muted">{daysLabel(b.leave_allowance + b.leave_adjust)} de droits, {daysLabel(b.leave_taken)} posé{b.leave_taken >= 2 && "s"}{b.leave_pending > 0 && `, ${daysLabel(b.leave_pending)} en attente`}</p>
         <p className="mt-1 text-xs text-ink-subtle">Période {y(period.start)}-{y(period.end)}</p>
       </div>
-      <div className="rounded-card border border-line bg-surface p-4">
+      <div className="rounded-card bg-surface shadow-card p-4">
         <p className="text-sm text-ink-muted">Compteur d&apos;heures</p>
         <p className={cx("tabular mt-1 text-3xl font-semibold tracking-tight", b.overtime_minutes < 0 && "text-danger")}>{counterLabel(b.overtime_minutes)}</p>
         <p className="mt-2 text-sm text-ink-muted">Heures supplémentaires validées, moins les heures récupérées ou payées.</p>

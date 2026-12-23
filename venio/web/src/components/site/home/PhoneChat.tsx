@@ -5,6 +5,7 @@ import { CalendarCheck, PhoneMissed, Star, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui";
 import { Phone3D } from "./Stage";
+import { calm } from "@/lib/motion";
 
 export type ChatLine =
   | { kind: "me" | "them"; text: string }
@@ -20,7 +21,7 @@ export function PhoneChat({ lines, contact, time, className }: { lines: ChatLine
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || calm()) return;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const play = () => {
       timers.forEach(clearTimeout); timers = [];

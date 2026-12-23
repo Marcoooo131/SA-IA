@@ -3,9 +3,10 @@
 // rendez-vous Planity à partir des emails de réservation transférés automatiquement.
 import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Spinner, Switch, useToast, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Switch, useToast, type BadgeTone } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
+import { PageSkeleton } from "@/components/motion";
 
 type Recent = { id: string; received_at: string; sender: string | null; subject: string | null; outcome: string; detail: string | null };
 type Cfg = {
@@ -39,7 +40,7 @@ export function ComplementSettings() {
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  if (!cfg) return error ? <Alert>{error}</Alert> : <Spinner />;
+  if (!cfg) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const confirmation = cfg.recent.find((r) => r.outcome === "gmail_confirmation");
 
   return (

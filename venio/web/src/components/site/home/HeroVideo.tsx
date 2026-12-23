@@ -4,6 +4,7 @@
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTilt } from "./tilt";
+import { calm } from "@/lib/motion";
 
 export function HeroVideo() {
   const video = useRef<HTMLVideoElement>(null);
@@ -16,7 +17,7 @@ export function HeroVideo() {
 
   useEffect(() => {
     const v = video.current;
-    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!v || calm()) return;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !stopped.current) v.play().catch(() => {});
       else if (!e.isIntersecting) v.pause();

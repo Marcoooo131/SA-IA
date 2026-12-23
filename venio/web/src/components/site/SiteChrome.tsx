@@ -2,7 +2,9 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
+import { HeaderBar, HeaderNav } from "./HeaderBar";
 import { MobileMenu } from "./MobileMenu";
+import { Reveal } from "./Motion";
 
 export const NAV = [
   { href: "/fonctionnalites", label: "Fonctionnalités" },
@@ -18,12 +20,9 @@ export const NAV = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
-        <Link href="/" aria-label="Veanio, accueil"><Logo className="text-lg" /></Link>
-        <nav aria-label="Navigation principale" className="hidden items-center text-sm xl:flex">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-control px-2.5 py-2 text-ink-muted transition-colors hover:text-ink">{n.label}</Link>)}
-        </nav>
+    <HeaderBar>
+        <Link href="/" aria-label="Veanio, accueil" className="press"><Logo className="text-lg" /></Link>
+        <HeaderNav items={NAV} />
         <div className="hidden shrink-0 items-center gap-1 xl:flex">
           <Link href="/trouver" className={cx(buttonClass("ghost"), "gap-1.5 whitespace-nowrap")}><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
           <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
@@ -37,8 +36,7 @@ export function SiteHeader() {
           {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
           <Link href="/trouver" className="mt-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
         </MobileMenu>
-      </div>
-    </header>
+    </HeaderBar>
   );
 }
 
@@ -106,9 +104,9 @@ export function Section({ id, eyebrow, title, intro, children, tone = "paper", c
   return (
     <section id={id} className={cx(tone === "surface" && "border-y border-line bg-surface", tone === "ink" && "bg-ink text-white", tone === "night" && "night relative overflow-hidden text-white", className)}>
       <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
-        {eyebrow && <p className={cx("mb-3 text-sm font-semibold", tone === "ink" || tone === "night" ? "text-signal" : "text-signal-strong")}>{eyebrow}</p>}
+        <Reveal>{eyebrow && <p className={cx("mb-3 text-sm font-semibold", tone === "ink" || tone === "night" ? "text-signal" : "text-signal-strong")}>{eyebrow}</p>}
         <h2 className={tone === "night" ? "caps max-w-3xl text-[2rem] md:text-5xl" : cx("max-w-3xl font-display text-4xl font-semibold leading-tight md:text-5xl", tone === "ink" ? "text-white" : "text-ink")}>{title}</h2>
-        {intro && <p className={cx("mt-5 max-w-2xl text-lg", tone === "ink" || tone === "night" ? "text-white/80" : "text-ink-muted")}>{intro}</p>}
+        {intro && <p className={cx("mt-5 max-w-2xl text-lg", tone === "ink" || tone === "night" ? "text-white/80" : "text-ink-muted")}>{intro}</p>}</Reveal>
         {children && <div className="mt-12">{children}</div>}
       </div>
     </section>
@@ -117,7 +115,7 @@ export function Section({ id, eyebrow, title, intro, children, tone = "paper", c
 
 export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-12 pt-16 md:pb-16 md:pt-24">
+    <div className="stagger mx-auto max-w-6xl px-5 pb-12 pt-14 md:pb-16 md:pt-20">
       {eyebrow && <p className="mb-4 text-sm font-semibold text-signal-strong">{eyebrow}</p>}
       <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[1.05] text-ink md:text-6xl">{title}</h1>
       {intro && <p className="mt-6 max-w-2xl text-lg text-ink-muted md:text-xl">{intro}</p>}

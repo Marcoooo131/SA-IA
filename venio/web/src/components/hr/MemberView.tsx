@@ -2,12 +2,13 @@
 // Fiche d'un employé : prestations, horaires, congés et heures, informations du contrat.
 import { ArrowLeft, Mail, Plus, UserMinus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Spinner, Switch, Tabs, Textarea, useToast, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Switch, Tabs, Textarea, useToast, type BadgeTone } from "@/components/ui";
 import { PALETTE } from "@/lib/agenda";
 import { api, errorMessage } from "@/lib/api";
 import { type Absence, CONTRACTS, type Entry, type Member, type Overview, type Profile, dateLabel, daysLabel } from "@/lib/hr";
 import { Balances, Face, type Rule, WeekEditor } from "./parts";
 import { AbsenceDetail, AbsenceRow, AbsenceSheet, EntryRow, HoursSheet } from "./Sheets";
+import { PageSkeleton } from "@/components/motion";
 
 const ACCESS: Record<string, [string, BadgeTone]> = { responsable: ["Responsable", "accent"], actif: ["Accès actif", "good"], "invité": ["Invitation envoyée", "warning"] };
 type Tab = "prestations" | "horaires" | "conges" | "fiche";
@@ -107,7 +108,7 @@ function HoursTab({ m, onChanged }: { m: Member; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { api<{ id: string; rules: Rule[] }[]>("/settings/resources").then((l) => setRules(l.find((r) => r.id === m.id)?.rules ?? [])).catch((e) => setError(errorMessage(e))); }, [m.id]);
-  if (!rules) return error ? <Alert>{error}</Alert> : <Spinner />;
+  if (!rules) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const minutes = rules.reduce((n, r) => { const f = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)); return n + Math.max(0, f(r.end_time) - f(r.start_time)); }, 0);
   const save = async () => {
     setBusy(true); setError("");
@@ -135,7 +136,7 @@ function LeaveTab({ m, data, onChanged }: { m: Member; data: Overview; onChanged
   return (
     <div className="space-y-5">
       <Balances b={m.balance} period={data.period} />
-      {!h ? <Spinner /> : (
+      {!h ? <PageSkeleton rows={3} /> : (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader title="Congés et absences" action={<Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setPanel("absence")}>Ajouter</Button>} />

@@ -298,7 +298,38 @@ function seedShowcase(t: Tenant) {
       ends_at: start + svc.duration_min * MIN, block: [start, start + svc.duration_min * MIN], status: "completed", hold_expires_at: null,
       location: null, token: uuid(), events: [] });
   });
+  // Journée d'exemple : l'accueil montre un fil déjà rempli.
+  const [hh, mm] = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: t.timezone }).format(now()).split(":").map(Number);
+  const midnight = Math.floor(now() / MIN) * MIN - (hh * 60 + mm) * MIN;
+  [["Inès", "Moreau", 570], ["Hugo", "Petit", 690], ["Manon", "Girard", 870], ["Karim", "Haddad", 975], ["Emma", "Faure", 1050]].forEach(([first, last, at], i) => {
+    const contact = { id: uuid(), first_name: String(first), last_name: String(last), email: `${String(first).normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()}@exemple.fr`, phone: `06 12 34 57 0${i}`, address: null };
+    const c = { id: uuid(), contact_id: contact.id, service_id: svc.id, status: "confirmed", summary: `${svc.name} (démonstration)`, answers: [], completeness: 1, source: {}, created_at: now() - (i + 1) * 5 * 60 * MIN, notes: [], consents: [] };
+    const start = midnight + Number(at) * MIN, end = start + svc.duration_min * MIN;
+    t.contacts.push(contact); t.cases.push(c);
+    t.bookings.push({ id: uuid(), session_id: null, case_file_id: c.id, service_id: svc.id, resource_id: res.id, starts_at: start, ends_at: end, block: [start, end], status: end < now() ? "completed" : "confirmed", hold_expires_at: null, location: null, token: uuid(), events: [] });
+  });
 }
+
+/** Fil d'activité et état des services, comme modules/activity.py. */
+on("GET", "/activity", (db) => {
+  const { t } = auth(db), svc = (id: string) => t.services.find((s) => s.id === id)?.name ?? "", since = now() - 30 * 1440 * MIN;
+  const name = (cid: string | null) => { const c = t.cases.find((x) => x.id === cid), p = t.contacts.find((x) => x.id === c?.contact_id); return { who: [p?.first_name, p?.last_name].filter(Boolean).join(" ") || "Un client", at: c?.created_at ?? now() }; };
+  const row = (id: string, kind: string, title: string, text: string, at: number, href: string, todo = false) => ({ id, kind, title, text, at: isoOf(at), href, todo, starts_at: null });
+  const items = [
+    ...t.bookings.filter((b) => ["confirmed", "completed", "cancelled"].includes(b.status)).map((b) => { const n = name(b.case_file_id), off = b.status === "cancelled"; return row(`booking-${b.id}-${off}`, off ? "cancelled" : "confirmed", off ? "Rendez-vous annulé" : "Nouveau rendez-vous", `${n.who}, ${svc(b.service_id)}`, off ? now() : n.at, `/app/agenda?rdv=${b.id}`); }),
+    ...(t.requests ?? []).map((r) => row(`message-${r.id}`, "message", `Message de ${r.name}`, r.message.slice(0, 140), r.created_at, "/app/messages", r.status === "new")),
+    ...demoReviews(t).map((r) => row(`review-${r.id}`, "review", `Avis ${r.rating} sur 5`, `${r.author}${r.comment ? ` : ${r.comment}` : ""}`, Date.parse(r.submitted_at), "/app/avis")),
+    ...(t.tickets ?? []).filter((x) => x.unread_by_client).map((x) => row(`support-${x.id}`, "support", "Veanio vous a répondu", x.subject, x.updated_at, "/app/contact", true)),
+  ];
+  return { items: items.filter((i) => Date.parse(i.at) > since).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40) };
+});
+on("GET", "/activity/status", (db) => {
+  const { t } = auth(db), week: Record<string, number> = {};
+  for (const b of t.bookings) if (["confirmed", "completed"].includes(b.status) && b.starts_at > now() - 1440 * MIN && b.starts_at < now() + 8 * 1440 * MIN) { const d = localDate(b.starts_at, t.timezone); week[d] = (week[d] ?? 0) + 1; }
+  return { services: [{ key: "page", label: "Page de réservation", state: "on", text: "En ligne", href: "/app/ma-page" }, { key: "calls", label: "Appels manqués", state: "off", text: "À activer", href: "/app/parametres?onglet=appels" }, { key: "push", label: "Notifications", state: "off", text: "À activer", href: "/app/profil" }],
+    week: Object.entries(week).map(([day, count]) => ({ day, count })) };
+});
+on("PUT", "/auth/me", (db, req) => { const { u } = auth(db); u.full_name = String((req.body as { full_name: string }).full_name).trim().replace(/\s+/g, " "); return { full_name: u.full_name }; });
 
 // Nouveautés (démonstration) : avis vérifiés, fiches clients, liste d'attente, acomptes, notifications.
 const DEMO_REVIEWS = [
@@ -483,7 +514,7 @@ on("GET", "/dashboard", (db) => {
       return { id: c.id, created_at: isoOf(c.created_at), summary: c.summary, completeness: c.completeness, first_name: ct.first_name,
         last_name: ct.last_name, service_name: t.services.find((s) => s.id === c.service_id)?.name ?? "" };
     }),
-    counts: { visits: count("page_view"), starts, bookings, cancelled: visible.filter((b) => b.status === "cancelled").length,
+    counts: { visits: count("page_view"), starts, bookings: Math.max(bookings, visible.filter((b) => b.status !== "cancelled" && b.starts_at >= since).length), cancelled: visible.filter((b) => b.status === "cancelled").length,
       no_show: noShow, past: past.length, new_requests: t.cases.filter((c) => c.status === "new").length,
       pending: t.cases.filter((c) => ["to_process", "waiting", "to_recontact"].includes(c.status)).length },
     rates_30d: { conversion: starts ? bookings / starts : null, abandon: starts ? 1 - bookings / starts : null,

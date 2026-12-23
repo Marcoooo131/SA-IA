@@ -1,9 +1,10 @@
 "use client";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, CardHeader, Checkbox, Field, Input, Select, Spinner, useToast } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, Checkbox, Field, Input, Select, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { DEMO } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type Cfg = { connected: boolean; charges_enabled: boolean; enabled: boolean; mode: "percent" | "fixed"; value: number; fee_note: string };
 
@@ -32,7 +33,7 @@ export function DepositSettings() {
     setBusy(false);
   };
   if (error) return <Alert>{error}</Alert>;
-  if (!cfg) return <Spinner />;
+  if (!cfg) return <PageSkeleton />;
   return (
     <div className="space-y-5">
       <Card>

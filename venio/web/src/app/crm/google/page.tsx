@@ -5,9 +5,10 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageTitle } from "@/components/crm/CrmShell";
-import { Alert, Badge, Button, Card, CardHeader, Spinner, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { VERTICALS } from "@/lib/crm";
+import { PageSkeleton } from "@/components/motion";
 
 type Merchant = { id: string; name: string; vertical: string; city: string | null; connected: boolean; published_at: string | null; google_bookings: number; missing: string[] };
 type Data = { migration: boolean; configured: boolean; open: boolean; redirect_uri: string; merchants: Merchant[] };
@@ -57,7 +58,7 @@ export default function GooglePage() {
   const [error, setError] = useState("");
   useEffect(() => { api<Data>("/crm/google").then(setD).catch((e) => setError(errorMessage(e))); }, []);
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner label="Chargement…" />;
+  if (!d) return <PageSkeleton />;
   const ready = d.merchants.filter((m) => m.missing.length === 0).length;
 
   return (

@@ -2,7 +2,8 @@
 import { Download, LogOut, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Button, Card, Field, Input, Table, Td, Th } from "@/components/ui";
+import { Alert, Button, Card, Field, Table, Td, Th } from "@/components/ui";
+import { PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
@@ -25,7 +26,7 @@ export function AccountSettings() {
 
   const loadSessions = () => api<{ sessions: Session[] }>("/auth/sessions").then((r) => setSessions(r.sessions)).catch(() => setSessions([]));
   useEffect(() => {
-    if (DEMO) return;
+    if (DEMO) { setSessions([]); setJournal([]); return; }
     loadSessions();
     if (isAdmin) api<Entry[]>("/audit?limit=50").then(setJournal).catch(() => setJournal([]));
   }, [isAdmin]);
@@ -54,9 +55,9 @@ export function AccountSettings() {
       <Card>
         <h2 className="font-semibold">Mot de passe</h2>
         <form onSubmit={changePassword} className="mt-4 space-y-4">
-          <Field label="Mot de passe actuel"><Input required type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
-          <Field label="Nouveau mot de passe" hint="10 caractères minimum."><Input required minLength={10} type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></Field>
-          <Field label="Confirmez le nouveau mot de passe"><Input required type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="Mot de passe actuel"><PasswordInput aria-label="Mot de passe actuel" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
+          <Field label="Nouveau mot de passe"><PasswordInput aria-label="Nouveau mot de passe" required min={10} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="Confirmez le nouveau mot de passe"><PasswordInput aria-label="Confirmez le nouveau mot de passe" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
           {pwd.error && <Alert>{pwd.error}</Alert>}
           {pwd.ok && <Alert kind="success">{pwd.ok}</Alert>}
           <Button type="submit" loading={pwd.busy}>Changer le mot de passe</Button>

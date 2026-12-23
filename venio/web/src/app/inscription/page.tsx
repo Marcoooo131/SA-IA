@@ -3,8 +3,11 @@ import { Baby, Car, Dog, Gem, Hammer, KeyRound, School, Scissors, Sparkles, Spra
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, Field, Input, Logo, Select, cx } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, Input, Select, cx } from "@/components/ui";
+import { DrawnCheck } from "@/components/motion";
+import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
+import { calm } from "@/lib/motion";
 import { SOURCES } from "@/lib/pilot";
 
 const VERTICALS = [
@@ -27,6 +30,10 @@ export default function Signup() {
   const [form, setForm] = useState({ company_name: "", full_name: "", email: "", password: "" });
   const [source, setSource] = useState("");   // facultatif, prérempli par le lien (?src=tiktok)
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [step, setStep] = useState(0);
+  const [way, setWay] = useState<"next" | "back">("next");
+  const [picked, setPicked] = useState(false);
+  const go = (n: number) => { setWay(n < step ? "back" : "next"); if (n > 0) setPicked(true); setError(""); setStep(n); window.scrollTo({ top: 0 }); };
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // Code vendeur (facultatif) : prérempli depuis le lien du commercial (?code=), vérifié à la saisie.
@@ -41,7 +48,7 @@ export default function Signup() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const m = q.get("metier");
-    if (m && VERTICALS.some((v) => v.code === m)) setVertical(m);
+    if (m && VERTICALS.some((v) => v.code === m)) { setVertical(m); setPicked(true); setStep(1); }
     const src = q.get("src");
     if (src && SOURCES.some(([k]) => k === src)) setSource(src);
     const c = q.get("code") ?? q.get("parrain");
@@ -62,43 +69,48 @@ export default function Signup() {
   }
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
+  // Trois étapes courtes ; choisir son métier fait avancer tout seul.
+  const next = (e: React.FormEvent) => { e.preventDefault(); if (step < 2) go(step + 1); else void submit(e); };
+  const chosen = VERTICALS.find((v) => v.code === vertical)!;
   return (
-    <main className="mx-auto max-w-xl px-5 py-10">
-      <Link href="/"><Logo className="text-lg" /></Link>
-      <h1 className="mt-10 font-display text-4xl font-semibold">Créez votre page de réservation</h1>
-      <p className="mt-2 text-ink-muted">Elle sera prête en quelques minutes. Tout reste modifiable ensuite.</p>
-      <form onSubmit={submit} className="mt-8 space-y-5">
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Votre activité</legend>
-          <div className="grid gap-2">
-            {VERTICALS.map((v) => (
-              <button type="button" key={v.code} onClick={() => setVertical(v.code)} aria-pressed={vertical === v.code}
-                className={cx("flex items-center gap-3 rounded-card border bg-surface p-3 text-left transition",
-                  vertical === v.code ? "border-ink ring-1 ring-ink" : "border-line hover:border-ink/40")}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-sunken text-ink"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
-                <span><span className="block font-medium">{v.label}</span><span className="text-sm text-ink-muted">{v.hint}</span></span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <Field label="Nom de l'entreprise"><Input required minLength={2} value={form.company_name} onChange={set("company_name")} autoComplete="organization" /></Field>
-        <Field label="Votre nom"><Input required minLength={2} value={form.full_name} onChange={set("full_name")} autoComplete="name" /></Field>
-        <Field label="Email professionnel"><Input required type="email" value={form.email} onChange={set("email")} autoComplete="email" /></Field>
-        <Field label="Mot de passe" hint="10 caractères minimum."><Input required type="password" minLength={10} value={form.password} onChange={set("password")} autoComplete="new-password" /></Field>
-        <Field label="Code vendeur ou de parrainage (facultatif)" hint="Un commercial Veanio vous accompagne, ou un professionnel vous a recommandé Veanio ? Saisissez son code.">
-          <Input value={code} maxLength={24} autoCapitalize="characters" autoComplete="off" placeholder="Ex. KADER35"
-            onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeCheck(null); }} onBlur={(e) => checkCode(e.target.value)} />
-        </Field>
-        {codeCheck && (codeCheck.valid
-          ? <p className="-mt-3 text-sm text-signal-strong">{codeCheck.seller ? `Code reconnu : vous serez accompagné par ${codeCheck.seller}.` : `Code de parrainage de ${codeCheck.sponsor} : bienvenue !`}</p>
-          : <p className="-mt-3 text-sm text-red-700">Code inconnu : vérifiez-le ou laissez le champ vide.</p>)}
-        <Field label="Comment avez-vous connu Veanio ?" optional><Select value={source} onChange={(e) => setSource(e.target.value)}><option value="">Je préfère ne pas répondre</option>{SOURCES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
-        <Checkbox required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)}
-          label={<>J&apos;accepte les <Link className="underline underline-offset-2" href="/legal/cgv" target="_blank">conditions générales de vente</Link>, les <Link className="underline underline-offset-2" href="/legal/cgu" target="_blank">conditions d&apos;utilisation</Link> et le <Link className="underline underline-offset-2" href="/legal/sous-traitance" target="_blank">contrat de sous-traitance des données</Link>.</>} />
+    <AuthShell wide title={["Quel est votre métier\u00a0?", "Votre entreprise", "Votre accès"][step]} progress={loading ? 1 : [0.12, 0.45, 0.8][step]}
+      intro={["Il prépare vos prestations et les questions posées à vos clients. Tout reste modifiable.", "C'est ce que vos clients verront.", "Dernière étape, votre page est créée aussitôt."][step]}>
+      <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Étapes">{["Métier", "Entreprise", "Accès"].map((l, i) => (
+        <li key={l} aria-current={i === step ? "step" : undefined}><button type="button" disabled={i >= step} onClick={() => go(i)} className="press w-full text-left text-xs font-medium text-ink-muted enabled:hover:text-ink">
+          <span aria-hidden className="mb-1.5 block h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full origin-left rounded-full bg-signal transition-transform duration-500 ease-out-soft" style={{ transform: `scaleX(${i <= step ? 1 : 0})` }} /></span>{l}</button></li>))}</ol>
+      <form key={step} onSubmit={next} className={cx("mt-7 space-y-5", way === "back" ? "step-back" : "step-next")}>
+        {step === 0 && (
+          <fieldset>
+            <legend className="sr-only">Votre activité</legend>
+            <div className="grid gap-2">{VERTICALS.map((v) => (
+              <button type="button" key={v.code} onClick={() => { setVertical(v.code); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && vertical === v.code}
+                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift", picked && vertical === v.code && "ring-2 ring-ink")}>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
+                <span className="min-w-0 flex-1"><span className="block font-medium">{v.label}</span><span className="text-sm text-ink-muted">{v.hint}</span></span>
+              </button>))}</div>
+          </fieldset>)}
+        {step === 1 && <>
+          <button type="button" onClick={() => go(0)} className="press-soft flex w-full items-center gap-3 rounded-card bg-sunken/70 p-3 text-left"><chosen.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /><span className="flex-1 font-medium">{chosen.label}</span><span className="text-sm text-ink-muted underline underline-offset-2">Changer</span></button>
+          <Field label="Nom de l'entreprise"><Input autoFocus required minLength={2} value={form.company_name} onChange={set("company_name")} autoComplete="organization" /></Field>
+          <Field label="Votre nom"><Input required minLength={2} value={form.full_name} onChange={set("full_name")} autoComplete="name" /></Field>
+        </>}
+        {step === 2 && <>
+          <Field label="Email professionnel"><Input autoFocus required type="email" value={form.email} onChange={set("email")} autoComplete="email" /></Field>
+          <Field label="Mot de passe"><PasswordInput required min={10} value={form.password} onChange={set("password")} autoComplete="new-password" /></Field>
+          <Field label="Code vendeur ou de parrainage" optional hint="Celui du commercial qui vous accompagne, ou du professionnel qui vous a recommandé Veanio.">
+            <Input value={code} maxLength={24} autoCapitalize="characters" autoComplete="off" placeholder="Ex. KADER35"
+              onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeCheck(null); }} onBlur={(e) => checkCode(e.target.value)} /></Field>
+          {codeCheck && (codeCheck.valid
+            ? <p className="-mt-3 flex items-center gap-1.5 text-sm text-success"><DrawnCheck className="h-4 w-4" />{codeCheck.seller ? `Code reconnu : vous serez accompagné par ${codeCheck.seller}.` : `Code de parrainage de ${codeCheck.sponsor} : bienvenue !`}</p>
+            : <p className="nudge -mt-3 text-sm text-danger">Code inconnu : vérifiez-le ou laissez le champ vide.</p>)}
+          <Field label="Comment avez-vous connu Veanio ?" optional><Select value={source} onChange={(e) => setSource(e.target.value)}><option value="">Je préfère ne pas répondre</option>{SOURCES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Checkbox required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)}
+            label={<>J&apos;accepte les <Link className="underline underline-offset-2" href="/legal/cgv" target="_blank">conditions générales de vente</Link>, les <Link className="underline underline-offset-2" href="/legal/cgu" target="_blank">conditions d&apos;utilisation</Link> et le <Link className="underline underline-offset-2" href="/legal/sous-traitance" target="_blank">contrat de sous-traitance des données</Link>.</>} />
+        </>}
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={loading} size="lg" className="w-full">Créer mon espace</Button>
+        {step > 0 && <div className="flex gap-2"><Button type="button" variant="secondary" size="lg" onClick={() => go(step - 1)}>Retour</Button><Button type="submit" loading={loading} size="lg" className="flex-1">{step === 2 ? "Créer mon espace" : "Continuer"}</Button></div>}
         <p className="text-center text-sm text-ink-muted">Déjà inscrit ? <Link className="font-medium text-signal-strong underline underline-offset-2" href="/connexion">Se connecter</Link></p>
       </form>
-    </main>
+    </AuthShell>
   );
 }

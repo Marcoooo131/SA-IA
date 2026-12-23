@@ -2,8 +2,9 @@
 import { Flag, MessageSquareReply } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RatingBadge, Stars } from "@/components/Stars";
-import { Alert, Badge, Button, Card, Spinner, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { PageSkeleton } from "@/components/motion";
 
 type R = { id: string; author: string; rating: number; comment: string | null; service: string | null; visit_at: string; submitted_at: string;
   reply: string | null; status: string; reported: boolean };
@@ -35,7 +36,7 @@ export default function ReviewsPage() {
       </div>
       <p className="text-sm text-ink-muted">Après chaque rendez-vous honoré, votre client reçoit un e-mail pour vous noter. Les avis s&apos;affichent sur votre page de réservation et dans l&apos;annuaire. Vous pouvez répondre publiquement ; un avis abusif se signale à l&apos;équipe Veanio.</p>
       {error && <Alert>{error}</Alert>}
-      {!d ? <Spinner /> : d.reviews.length === 0 ? <Card><p className="text-sm text-ink-muted">Pas encore d&apos;avis : les premières demandes partent 2 heures après vos prochains rendez-vous.</p></Card> : (
+      {!d ? <PageSkeleton rows={3} /> : d.reviews.length === 0 ? <Card><p className="text-sm text-ink-muted">Pas encore d&apos;avis : les premières demandes partent 2 heures après vos prochains rendez-vous.</p></Card> : (
         <div className="space-y-3">
           {d.reviews.map((r) => (
             <Card key={r.id}>

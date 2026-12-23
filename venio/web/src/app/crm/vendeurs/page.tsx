@@ -6,6 +6,7 @@ import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Spinner, useToast, type BadgeTone } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { euros } from "@/lib/format";
+import { PageSkeleton } from "@/components/motion";
 
 type Seller = { id: string; code: string; phone: string | null; sector: string | null; active: boolean; created_at: string;
   full_name: string; email: string; last_login_at: string | null; clients: number; link: string;
@@ -123,7 +124,7 @@ export default function SellersPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader title="Salon de démo vendeurs" description="Un vrai numéro Veanio au nom de « Salon Démo Veanio » : le pro l'appelle, personne ne décroche, il reçoit le SMS et réserve." />
-            {!demo ? <Spinner /> : !demo.exists ? (
+            {!demo ? <PageSkeleton rows={3} /> : !demo.exists ? (
               me.can.edit ? <Button loading={busy} onClick={async () => { setBusy(true); await act(() => api("/crm/vendeurs/demo", { method: "POST" }), "Salon de démo créé"); setBusy(false); }}>Créer le salon de démo</Button>
                 : <p className="text-sm text-ink-muted">Pas encore créé.</p>
             ) : (

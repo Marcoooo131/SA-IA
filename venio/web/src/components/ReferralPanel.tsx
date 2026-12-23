@@ -2,9 +2,10 @@
 // Parrainage : le code de l'entreprise, son lien d'inscription, les filleuls et les mois offerts.
 import { Check, Copy, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
+import { PageSkeleton } from "@/components/motion";
 
 type Referral = {
   code: string; link: string; months_earned: number;
@@ -18,7 +19,7 @@ export function ReferralPanel() {
   const [error, setError] = useState("");
   useEffect(() => { api<Referral>("/referral").then(setD).catch((e) => setError(errorMessage(e))); }, []);
   if (error) return <Alert>{error}</Alert>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageSkeleton />;
 
   const copy = async (what: "code" | "link") => {
     try { await navigator.clipboard.writeText(what === "code" ? d.code : d.link); setCopied(what); setTimeout(() => setCopied(null), 1800); } catch { /* rien */ }

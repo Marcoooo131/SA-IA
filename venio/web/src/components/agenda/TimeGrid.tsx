@@ -99,7 +99,7 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
 
   const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? 104 : 118}px, 1fr))` };
   return (
-    <div ref={scroller} className="overflow-auto rounded-card border border-line bg-surface md:max-h-[calc(100dvh-13rem)]" role="region" aria-label="Grille de l'agenda">
+    <div ref={scroller} className="overflow-auto rounded-card bg-surface shadow-card md:max-h-[calc(100dvh-13rem)]" role="region" aria-label="Grille de l'agenda">
       <div className="min-w-fit">
         <div className="sticky top-0 z-20 flex border-b border-line bg-surface">
           <div className="sticky left-0 z-10 w-12 shrink-0 bg-surface" />

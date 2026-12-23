@@ -1,11 +1,40 @@
+// Jetons communs au site : mêmes couleurs, mêmes rayons, même façon de bouger.
+import * as Haptics from "expo-haptics";
+
 export const C = {
-  ink: "#141a2e", muted: "#5b6275", subtle: "#8a90a0", line: "#e6e3dc", paper: "#faf8f4", surface: "#ffffff",
-  sunken: "#f1eee8", signal: "#f28c28", danger: "#c8372d", good: "#1f8a4c",
+  ink: "#14213d", muted: "#4a5468", subtle: "#6b7385", line: "#e6e3dc", paper: "#faf9f6", surface: "#ffffff",
+  sunken: "#f1efea", signal: "#f28c28", signalSoft: "#fdebd8", signalStrong: "#a6470a", danger: "#b42318", dangerSoft: "#fcedeb", good: "#1f7a4d", goodSoft: "#e8f3ec", info: "#1f4e8c", infoSoft: "#eaf0f8", night: "#070d1e",
+};
+export const TITLE = "Fraunces";   // titres seulement ; le texte garde la police du téléphone
+export const SHADOW = "0 1px 2px rgba(20,33,61,0.05), 0 12px 24px -16px rgba(20,33,61,0.30)";
+/** Ressorts : vif pour ce qu'on touche, posé pour ce qui arrive. */
+export const SNAP = { stiffness: 420, damping: 26, mass: 0.7 } as const;
+export const SETTLE = { stiffness: 230, damping: 27, mass: 0.9 } as const;
+
+const quiet = (p: Promise<unknown>) => { p.catch(() => {}); };
+export const buzz = {
+  tap: () => quiet(Haptics.selectionAsync()),
+  press: () => quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  done: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  error: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };
 
 const TZ = "Europe/Paris";
 export const fmtTime = (iso: string, tz = TZ) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz });
 export const fmtDate = (iso: string, tz = TZ) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: tz });
+export const minutesOf = (at: string | number, tz = TZ) => { const [h, m] = new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz }).split(":").map(Number); return h * 60 + m; };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
 export const euros = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
+/** « 25 min », « 1 h 10 » */
+export const span = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+/** « il y a 5 min », « hier à 14:20 », « 12 déc. » */
+export function ago(iso: string) {
+  const now = Date.now(), min = Math.max(0, Math.round((now - Date.parse(iso)) / 60000)), d = new Date(iso);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 360) return `il y a ${Math.round(min / 60)} h`;
+  if (isoDay(d) === isoDay(new Date(now))) return `à ${fmtTime(iso)}`;
+  if (isoDay(d) === isoDay(new Date(now - 86_400_000))) return `hier à ${fmtTime(iso)}`;
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}

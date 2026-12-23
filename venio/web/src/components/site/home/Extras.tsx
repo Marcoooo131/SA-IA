@@ -37,7 +37,7 @@ export function FaqTabs({ groups }: { groups: { group: string; items: [string, s
       <div role="tablist" aria-label="Thèmes" className="flex flex-wrap gap-2">
         {groups.map((g, i) => (
           <button key={g.group} role="tab" type="button" aria-selected={i === tab} onClick={() => setTab(i)}
-            className={cx("rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+            className={cx("press min-h-11 rounded-full border px-4 text-sm font-medium",
               i === tab ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-muted hover:border-ink/40")}>{g.group}</button>
         ))}
       </div>

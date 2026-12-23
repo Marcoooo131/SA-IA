@@ -2,6 +2,7 @@
 // Agenda du pro : jour, semaine, mois ou liste ; ajouter, déplacer, bloquer, et savoir à qui on a affaire.
 import { ChevronLeft, ChevronRight, Plus, Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMe } from "@/components/AppShell";
 import { BookingSheet, type Prefill } from "@/components/agenda/BookingSheet";
 import { MoveSheet } from "@/components/agenda/MoveSheet";
@@ -32,7 +33,7 @@ function useSmall() {
   return small;
 }
 
-export function AgendaView({ tabs = false }: { tabs?: boolean }) {
+export function AgendaView() {
   const me = useMe();
   const tz = me.tenant.timezone;
   const toast = useToast();
@@ -151,7 +152,7 @@ export function AgendaView({ tabs = false }: { tabs?: boolean }) {
         <div className="order-3 flex w-full items-center gap-2 md:w-auto">
           <div role="group" aria-label="Affichage" className="flex flex-1 rounded-control bg-sunken p-0.5 md:flex-none">
             {VIEWS.map((v) => <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => setView(v.value)}
-              className={cx("flex-1 whitespace-nowrap rounded px-2.5 py-1.5 text-sm font-medium md:flex-none", view === v.value ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>{v.value === "semaine" && small ? "3 jours" : v.label}</button>)}
+              className={cx("press min-h-10 flex-1 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium md:min-h-9 md:flex-none", view === v.value ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>{v.value === "semaine" && small ? "3 jours" : v.label}</button>)}
           </div>
           {!employee && <IconButton label="Retrouver un rendez-vous" onClick={() => setPanel({ kind: "search" })}><Search className="h-5 w-5" /></IconButton>}
           {!employee && <Button className="max-md:hidden" icon={<Plus className="h-4 w-4" />} onClick={() => startNew()}>Rendez-vous</Button>}
@@ -177,7 +178,7 @@ export function AgendaView({ tabs = false }: { tabs?: boolean }) {
         <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Collaborateur">
           {[{ id: null as string | null, name: "Toute l'équipe", color: null as string | null }, ...people].map((m) => (
             <button key={m.id ?? "tous"} type="button" onClick={() => setWho(m.id)} aria-pressed={who === m.id}
-              className={cx("flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm", who === m.id ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
+              className={cx("press flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm", who === m.id ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
               {m.color && <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />}{m.name}
             </button>
           ))}
@@ -191,10 +192,10 @@ export function AgendaView({ tabs = false }: { tabs?: boolean }) {
             <span><strong className="tabular font-semibold">{sum!.count}</strong> rendez-vous</span>
             {!employee && sum!.priced && <span><strong className="tabular font-semibold">{euros(sum!.revenue)}</strong> prévus</span>}
             {sum!.fill !== null && <span className="flex items-center gap-2"><span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken max-md:hidden"><span className="block h-full rounded-full bg-signal" style={{ width: `${sum!.fill}%` }} /></span>rempli à <strong className="tabular font-semibold">{sum!.fill} %</strong></span>}
-            {next && days.includes(today) && view !== "mois" && <button type="button" className="underline decoration-line-strong underline-offset-4" onClick={() => setPanel({ kind: "booking", b: next })}>Prochain : {clientName(next)} à {hm(minutesOf(next.starts_at, tz))}</button>}
+            {next && days.includes(today) && view !== "mois" && <button type="button" className="py-2 underline decoration-line-strong underline-offset-4 md:py-0" onClick={() => setPanel({ kind: "booking", b: next })}>Prochain : {clientName(next)} à {hm(minutesOf(next.starts_at, tz))}</button>}
             {view === "liste" && <label className="flex items-center gap-2 text-ink-muted"><input type="checkbox" className="h-4 w-4 accent-[var(--color-ink)]" checked={cancelled} onChange={(e) => setCancelled(e.target.checked)} />Voir les annulés</label>}
             {!employee && !me.tenant.complement?.enabled && free >= 30 && days[days.length - 1] >= today && view !== "mois" && (
-              <button type="button" className="inline-flex items-center gap-1.5 font-medium text-signal-strong md:ml-auto" onClick={() => setPanel({ kind: "fill" })}><Share2 aria-hidden className="h-4 w-4" />Remplir mes créneaux libres</button>
+              <button type="button" className="inline-flex items-center gap-1.5 py-2 font-medium text-signal-strong md:ml-auto md:py-0" onClick={() => setPanel({ kind: "fill" })}><Share2 aria-hidden className="h-4 w-4" />Remplir mes créneaux libres</button>
             )}
           </div>
 
@@ -206,7 +207,7 @@ export function AgendaView({ tabs = false }: { tabs?: boolean }) {
           {!employee && !small && (view === "semaine" || view === "jour") && <p className="text-xs text-ink-muted">Cliquez sur un vide pour ajouter, glissez un rendez-vous pour le déplacer, tirez son bord bas pour l&apos;allonger.</p>}
         </>
       )}
-      {!employee && small && <><div className="h-16" /><button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className={cx("fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float active:scale-95", tabs ? "bottom-24" : "bottom-5")}><Plus className="h-6 w-6" /></button></>}
+      {!employee && small && <><div className="h-16" />{createPortal(<button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className="fab press pop grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float"><Plus className="h-6 w-6" /></button>, document.body)}</>}
 
       {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} onClose={() => setPanel(null)} onChanged={reload}
         onMove={(b) => setPanel({ kind: "move", b })}

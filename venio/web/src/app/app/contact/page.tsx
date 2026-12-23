@@ -3,9 +3,10 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { type ThreadData, type Ticket, TOPICS, Thread, TicketBadge } from "@/components/support/Thread";
-import { Alert, Button, Card, CardHeader, Field, Input, Select, Spinner, Textarea, useToast } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
+import { PageSkeleton } from "@/components/motion";
 
 export default function ContactPage() {
   const [id, setId] = useState<string | null | undefined>(undefined);
@@ -16,7 +17,7 @@ export default function ContactPage() {
     return () => window.removeEventListener("popstate", read);
   }, []);
   const go = (v: string | null) => { window.history.pushState(null, "", v ? `?id=${v}` : window.location.pathname); setId(v); window.scrollTo(0, 0); };
-  if (id === undefined) return <Spinner />;
+  if (id === undefined) return <PageSkeleton />;
   return id ? <Conversation key={id} id={id} back={() => go(null)} /> : <Home open={go} />;
 }
 
@@ -52,7 +53,7 @@ function Home({ open }: { open: (id: string) => void }) {
         </Card>}
         <Card>
           <CardHeader title="Vos demandes" />
-          {!tickets ? <Spinner /> : tickets.length === 0 ? <p className="text-sm text-ink-muted">Vos échanges avec Veanio s&apos;afficheront ici.</p> : (
+          {!tickets ? <PageSkeleton rows={3} /> : tickets.length === 0 ? <p className="text-sm text-ink-muted">Vos échanges avec Veanio s&apos;afficheront ici.</p> : (
             <ul className="-mx-2 divide-y divide-line">{tickets.map((t) => (
               <li key={t.id}><button type="button" onClick={() => { if (t.unread_by_client) window.dispatchEvent(new Event("veanio:reponse-lue")); open(t.id); }} className="flex w-full items-center gap-3 rounded-control px-2 py-3 text-left hover:bg-sunken">
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.subject}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted"><TicketBadge t={t} />{fmtDate(t.updated_at)}</span></span>
@@ -73,7 +74,7 @@ function Conversation({ id, back }: { id: string; back: () => void }) {
     <div className="max-w-2xl space-y-5">
       <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Contacter Veanio</button>
       {error && <Alert>{error}</Alert>}
-      {!d ? !error && <Spinner /> : <>
+      {!d ? !error && <PageSkeleton rows={3} /> : <>
         <div className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight">{d.subject}</h1><p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted"><TicketBadge t={d} />{TOPICS[d.topic]}</p></div>
         <Thread data={d} path={`/support/${id}`} onSent={load} />
       </>}

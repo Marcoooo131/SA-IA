@@ -35,8 +35,8 @@ export function ThreadProgress({ value, label = "Progression" }: { value: number
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="relative h-3">
       <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-line-strong" />
-      <span aria-hidden className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-[var(--brand)] transition-[width] duration-500 ease-out-soft motion-reduce:transition-none" style={{ width: `${pct}%` }} />
-      <span aria-hidden className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--brand)] bg-surface transition-[left] duration-500 ease-out-soft motion-reduce:transition-none" style={{ left: `${pct}%` }} />
+      <span aria-hidden className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-[var(--brand)] transition-[width] duration-700 ease-out-soft motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+      <span aria-hidden className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--brand)] bg-surface shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_14%,transparent)] transition-[left] duration-700 ease-out-soft motion-reduce:transition-none" style={{ left: `${pct}%` }} />
     </div>
   );
 }

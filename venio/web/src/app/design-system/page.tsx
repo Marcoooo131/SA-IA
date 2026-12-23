@@ -94,7 +94,7 @@ function Catalogue() {
       <Section title="Couleurs" intro="Palette limitée : bleu nuit dominant, fonds chauds, un seul accent. L'orange clair n'accepte jamais de texte blanc.">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {COLORS.map((c) => (
-            <div key={c.token} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
+            <div key={c.token} className="flex items-center gap-3 rounded-card bg-surface shadow-card p-3">
               <span className="h-12 w-12 shrink-0 rounded-control border border-ink/10" style={{ background: c.hex }} />
               <div className="min-w-0 text-sm">
                 <p className="font-mono text-xs text-ink">{c.token} · {c.hex}</p>

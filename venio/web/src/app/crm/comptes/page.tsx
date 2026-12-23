@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { DeleteAccount } from "@/components/crm/DeleteAccount";
-import { Alert, Badge, Card, Input, Select, Spinner, Tabs, useToast } from "@/components/ui";
+import { Alert, Badge, Card, Input, Select, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type Account, type Benchmarks, HEALTH, LIFECYCLE, STAGES, STAGE_TONE, VERTICALS, accountPath, eur, months, num, sinceLabel } from "@/lib/crm";
 import { DEMO } from "@/lib/routes";
+import { PageSkeleton } from "@/components/motion";
 
 type Filter = "all" | "paying" | "trial" | "risk" | "lost";
 const FILTERS: Record<Filter, (a: Account) => boolean> = {
@@ -54,7 +55,7 @@ export default function AccountsPage() {
   }, [rows, q, filter, sort]);
 
   if (error) return <Alert>{error}</Alert>;
-  if (!rows) return <Spinner label="Chargement des comptes…" />;
+  if (!rows) return <PageSkeleton />;
   const count = (f: Filter) => rows.filter(FILTERS[f]).length;
 
   return (

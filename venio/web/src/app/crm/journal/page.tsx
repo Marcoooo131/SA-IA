@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
-import { Alert, Card, Spinner } from "@/components/ui";
+import { Alert, Card } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { AUDIT_ACTIONS, accountPath } from "@/lib/crm";
+import { PageSkeleton } from "@/components/motion";
 
 type Ev = { action: string; data: Record<string, unknown>; created_at: string; target_tenant_id: string | null; actor: string | null; account: string | null };
 
@@ -21,7 +22,7 @@ export default function JournalPage() {
       <PageTitle title="Journal de l'équipe" sub="Traçabilité : qui a consulté ou modifié quel compte, et quand."
         action={<label className="flex items-center gap-2 text-sm text-ink-muted"><input type="checkbox" checked={views} onChange={(e) => setViews(e.target.checked)} />Afficher les consultations</label>} />
       {error && <Alert>{error}</Alert>}
-      {!rows ? <Spinner /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune action enregistrée.</p></Card> : (
+      {!rows ? <PageSkeleton rows={3} /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune action enregistrée.</p></Card> : (
         <Card padded={false} className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Date</th><th className="px-3 py-2">Membre</th><th className="px-3 py-2">Action</th><th className="px-3 py-2">Compte</th><th className="px-3 py-2">Détail</th></tr></thead>

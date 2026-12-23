@@ -108,7 +108,7 @@ export function EmployeesView() {
 
 function PeopleList({ people, total, onOpen }: { people: Member[]; total: number; onOpen: (id: string) => void }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+    <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">
       {people.map((m) => (
         <li key={m.id}>
           <button type="button" onClick={() => onOpen(m.id)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left hover:bg-sunken/50 md:grid-cols-[auto_1.6fr_1fr_1fr_1fr_auto] md:gap-x-5">
@@ -134,7 +134,7 @@ function Planning({ d, people, month, today, onMonth, onAdd, onOpen }: { d: Over
   return (
     <div className="space-y-4">
       <MonthNav month={month} onChange={onMonth} />
-      <div className={cx("overflow-x-auto rounded-card border border-line bg-surface", !fresh && "opacity-50")} role="region" aria-label="Planning du mois" tabIndex={0}
+      <div className={cx("overflow-x-auto rounded-card bg-surface shadow-card", !fresh && "opacity-50")} role="region" aria-label="Planning du mois" tabIndex={0}
         ref={(el) => { if (el && !el.dataset.placed && today.startsWith(month)) { el.dataset.placed = "1"; el.scrollLeft = Math.max(0, (Number(today.slice(8)) - 3) * 36); } }}>
         <table className="border-separate border-spacing-0 text-sm">
           <thead><tr>
@@ -186,7 +186,7 @@ function Recap({ d, month, version, onMonth, onChanged }: { d: Overview; month: 
             <tbody>{rows.map((r) => <tr key={r.id}><Td className="font-medium">{r.name}</Td><Td>{h(r.planned_minutes)}</Td><Td>{away(r) || "Aucune"}</Td><Td>{h(r.overtime_minutes)}</Td><Td>{h(r.recovered_minutes)}</Td><Td className="font-semibold">{h(r.worked_minutes)}</Td></tr>)}</tbody>
           </Table>
           <ul className="space-y-3 md:hidden">{rows.map((r) => (
-            <li key={r.id} className="rounded-card border border-line bg-surface p-4 text-sm">
+            <li key={r.id} className="rounded-card bg-surface shadow-card p-4 text-sm">
               <p className="flex items-baseline justify-between gap-3"><span className="font-medium">{r.name}</span><span className="tabular text-lg font-semibold">{h(r.worked_minutes)}</span></p>
               <p className="mt-1 text-ink-muted">{h(r.planned_minutes)} prévues{r.overtime_minutes > 0 && `, + ${h(r.overtime_minutes)} supplémentaires`}{r.recovered_minutes > 0 && `, − ${h(r.recovered_minutes)} récupérées`}</p>
               {away(r) && <p className="mt-1 text-ink-muted">{away(r)}</p>}

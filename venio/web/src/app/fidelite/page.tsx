@@ -150,7 +150,7 @@ export default function LoyaltyCardPage() {
 
       <section className="mt-8">
         <h2 className="font-semibold text-ink">Mon avantage</h2>
-        <div className="mt-2.5 flex items-center gap-4 rounded-card border border-line bg-surface p-4">
+        <div className="mt-2.5 flex items-center gap-4 rounded-card bg-surface shadow-card p-4">
           <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-full", p.ready ? "bg-signal text-ink" : "bg-sunken text-ink-muted")}><Gift aria-hidden className="h-6 w-6" /></span>
           <div className="min-w-0 flex-1">
             <p className="font-medium text-ink">{program.mode === "tampons" ? program.reward_label : `${program.percent} % de chaque achat`}</p>
@@ -165,7 +165,7 @@ export default function LoyaltyCardPage() {
       {!!d.entries?.length && (
         <section className="mt-8">
           <h2 className="font-semibold text-ink">Historique</h2>
-          <ul className="mt-2.5 divide-y divide-line rounded-card border border-line bg-surface">
+          <ul className="mt-2.5 divide-y divide-line rounded-card bg-surface shadow-card">
             {d.entries.map((e) => { const t = entryText(e, program); return (
               <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                 <span className="min-w-0"><span className={cx("block font-medium text-ink", e.cancelled && "line-through opacity-70")}>{t.label}</span><span className="block text-ink-muted">{new Date(e.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}{e.cancelled && " · annulé"}</span></span>

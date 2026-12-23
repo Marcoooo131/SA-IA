@@ -27,7 +27,7 @@ export function LineChart({ title, points }: { title: string; points: { day: str
       <svg ref={box} viewBox={`0 0 ${W} ${H}`} height={H} className="w-full touch-pan-y" role="img" aria-label={`${title} : de ${points[0].value} à ${last.value}`} onPointerMove={(e) => move(e.clientX)} onPointerDown={(e) => move(e.clientX)} onPointerLeave={() => setAt(null)}>
         {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--color-line)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={11} fill="var(--color-ink-subtle)">{t.toLocaleString("fr-FR")}</text></g>)}
         <text x={L} y={H - 5} fontSize={11} fill="var(--color-ink-subtle)">{dayShort(points[0].day)}</text><text x={W - R} y={H - 5} textAnchor="end" fontSize={11} fill="var(--color-ink-subtle)">{dayShort(last.day)}</text>
-        <path d={path} fill="none" stroke="#3a6fb5" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path} fill="none" stroke="#3a6fb5" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="trace" />
         {cur && <line x1={x(cur.day)} x2={x(cur.day)} y1={T} y2={H - B} stroke="var(--color-line-strong)" />}
         <circle cx={x((cur ?? last).day)} cy={y((cur ?? last).value)} r={5} fill="#3a6fb5" stroke="var(--color-surface)" strokeWidth={2} />
       </svg>

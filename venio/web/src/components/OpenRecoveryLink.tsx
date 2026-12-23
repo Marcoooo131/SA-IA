@@ -82,7 +82,7 @@ export function OpenRecoveryLink({ code }: { code: string }) {
 
   const Choice = ({ Icon, title, text, onClick }: { Icon: typeof Hammer; title: string; text: string; onClick: () => void }) => (
     <button type="button" onClick={onClick} disabled={busy}
-      className="flex w-full items-start gap-4 rounded-card border border-line bg-surface p-4 text-left transition-colors hover:border-ink/40 disabled:opacity-60">
+      className="flex w-full items-start gap-4 rounded-card bg-surface shadow-card p-4 text-left transition-colors hover:border-ink/40 disabled:opacity-60">
       <Icon aria-hidden className="mt-0.5 h-6 w-6 shrink-0 text-ink" strokeWidth={1.5} />
       <span><span className="block font-semibold text-ink">{title}</span><span className="mt-0.5 block text-sm text-ink-muted">{text}</span></span>
     </button>

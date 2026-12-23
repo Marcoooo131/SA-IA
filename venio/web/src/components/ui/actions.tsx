@@ -5,23 +5,23 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "acce
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-white hover:bg-ink/90 active:bg-ink",
-  secondary: "bg-surface text-ink border border-line-strong hover:border-ink/50 hover:bg-sunken/60",
+  primary: "sheen bg-ink text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(20_33_61/0.3),0_10px_18px_-12px_rgb(20_33_61/0.7)] hover:bg-[#1c2c50]",
+  secondary: "bg-surface text-ink border border-line-strong shadow-[0_1px_1px_rgb(20_33_61/0.04)] hover:border-ink/50 hover:bg-sunken/60",
   ghost: "text-ink-muted hover:bg-sunken hover:text-ink",
   danger: "bg-surface text-danger border border-danger/30 hover:bg-danger-soft",
   // Accent : orange foncé avec texte blanc (6,0:1). L'orange clair n'accepte que du texte ink.
-  accent: "bg-signal-strong text-white hover:bg-signal-strong/90",
+  accent: "sheen bg-signal-strong text-white hover:bg-signal-strong/90",
   // Couleur de l'entreprise cliente (pages de réservation) ; --brand-fg garantit le contraste.
-  brand: "bg-[var(--brand)] text-[var(--brand-fg)] hover:opacity-90",
+  brand: "sheen bg-[var(--brand)] text-[var(--brand-fg)] hover:opacity-90",
 };
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
-  lg: "h-12 px-5 text-base gap-2",
+  sm: "h-9 px-3 text-sm gap-1.5",
+  md: "h-11 px-4 text-sm gap-2",
+  lg: "h-[52px] px-6 text-base gap-2",
 };
 
 export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) =>
-  cx("inline-flex select-none items-center justify-center rounded-control font-medium transition-colors duration-150",
+  cx("inline-flex select-none items-center justify-center rounded-control font-medium press",
     "disabled:cursor-not-allowed disabled:opacity-50", VARIANTS[variant], SIZES[size], className);
 
 export function Button({ variant = "primary", size = "md", className, loading, icon, children, ...p }:
@@ -44,7 +44,7 @@ export function IconButton({ label, className, children, ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button type="button" aria-label={label} title={label} {...p}
-      className={cx("inline-grid h-9 w-9 place-items-center rounded-control text-ink-muted transition-colors hover:bg-sunken hover:text-ink disabled:opacity-50", className)}>
+      className={cx("inline-grid h-10 w-10 place-items-center rounded-control text-ink-muted press hover:bg-sunken hover:text-ink disabled:opacity-50", className)}>
       {children}
     </button>
   );

@@ -4,11 +4,12 @@ import { ChevronLeft, ChevronRight, MoveHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BeforeAfter, GalleryStyle, Photo } from "@/lib/page-design";
 import { Pic, photoUrl } from "./Pic";
+import { calm } from "@/lib/motion";
 
 export function Slideshow({ slug, photos, still }: { slug: string; photos: Photo[]; still?: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (still || photos.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (still || photos.length < 2 || calm()) return;
     const t = setInterval(() => { if (!document.hidden) setI((x) => (x + 1) % photos.length); }, 6000);
     return () => clearInterval(t);
   }, [photos.length, still]);

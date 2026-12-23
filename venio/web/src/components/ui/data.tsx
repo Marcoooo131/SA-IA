@@ -1,9 +1,11 @@
+"use client";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { Count, useGlide } from "@/components/motion";
 import { cx } from "./cx";
 
 export function Card({ className, children, padded = true, ...p }: HTMLAttributes<HTMLDivElement> & { padded?: boolean }) {
-  return <div {...p} className={cx("rounded-card border border-line bg-surface", padded && "p-5", className)}>{children}</div>;
+  return <div {...p} className={cx("rounded-card bg-surface shadow-card", padded && "p-5", className)}>{children}</div>;
 }
 
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
@@ -23,7 +25,7 @@ export function Kpi({ label, value, delta, hint }: { label: string; value: React
   return (
     <div>
       <p className="text-sm text-ink-muted">{label}</p>
-      <p className="tabular mt-1 text-3xl font-semibold tracking-tight text-ink">{value}</p>
+      <p className="tabular mt-1 text-3xl font-semibold tracking-tight text-ink">{typeof value === "number" ? <Count value={value} /> : value}</p>
       {delta != null && (
         <p className={cx("mt-1 inline-flex items-center gap-0.5 text-xs font-medium", delta >= 0 ? "text-success" : "text-danger")}>
           {delta >= 0 ? <ArrowUpRight aria-hidden className="h-3.5 w-3.5" /> : <ArrowDownRight aria-hidden className="h-3.5 w-3.5" />}
@@ -37,13 +39,13 @@ export function Kpi({ label, value, delta, hint }: { label: string; value: React
 
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cx("overflow-x-auto rounded-card border border-line bg-surface", className)}>
+    <div className={cx("overflow-x-auto rounded-card bg-surface shadow-card", className)}>
       <table className="tabular w-full text-left text-sm">{children}</table>
     </div>
   );
 }
 export function Th({ className, ...p }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th scope="col" {...p} className={cx("border-b border-line bg-sunken/50 px-4 py-2.5 text-xs font-medium tracking-wide text-ink-muted uppercase", className)} />;
+  return <th scope="col" {...p} className={cx("border-b border-line bg-sunken/50 px-4 py-2.5 text-xs font-medium text-ink-muted", className)} />;
 }
 export function Td({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) {
   return <td {...p} className={cx("border-b border-line px-4 py-3 align-middle text-ink [tr:last-child>&]:border-b-0", className)} />;
@@ -51,12 +53,14 @@ export function Td({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) 
 
 export function Tabs<T extends string>({ value, onChange, items, label }:
   { value: T; onChange: (v: T) => void; items: { value: T; label: string; count?: number }[]; label: string }) {
+  const { box, rect } = useGlide<HTMLDivElement>(value);
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
+    <div ref={box} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
+      <span aria-hidden className="glide absolute bottom-0 left-0 h-0.5 rounded-full bg-ink" style={rect ? { transform: `translateX(${rect.x + 12}px)`, width: rect.w - 24 } : { opacity: 0 }} />
       {items.map((it) => (
-        <button key={it.value} role="tab" type="button" aria-selected={value === it.value} onClick={() => onChange(it.value)}
-          className={cx("-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors",
-            value === it.value ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink")}>
+        <button key={it.value} role="tab" type="button" aria-selected={value === it.value} data-on={value === it.value || undefined} onClick={() => onChange(it.value)}
+          className={cx("press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 text-sm font-medium",
+            value === it.value ? "text-ink" : "text-ink-muted hover:text-ink")}>
           {it.label}{it.count != null && <span className="tabular rounded-full bg-sunken px-1.5 text-xs text-ink-muted">{it.count}</span>}
         </button>
       ))}

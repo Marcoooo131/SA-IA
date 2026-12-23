@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { type ThreadData, type Ticket, TOPICS, Thread, TicketBadge } from "@/components/support/Thread";
-import { Alert, Button, Card, Spinner, Tabs, useToast } from "@/components/ui";
+import { Alert, Button, Card, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { accountPath, sinceLabel } from "@/lib/crm";
+import { PageSkeleton } from "@/components/motion";
 
 type Row = Ticket & { tenant_id: string; tenant_name: string; author_name: string | null; last_body: string | null; last_author: string | null; messages: number };
 type Detail = ThreadData & { tenant_id: string; tenant_name: string; author_name: string | null; author_email: string | null };
@@ -22,7 +23,7 @@ export default function SupportInbox() {
     return () => window.removeEventListener("popstate", read);
   }, []);
   const go = (v: string | null) => { window.history.pushState(null, "", v ? `?id=${v}` : window.location.pathname); setId(v); window.scrollTo(0, 0); };
-  if (id === undefined) return <Spinner />;
+  if (id === undefined) return <PageSkeleton />;
   return id ? <One id={id} back={() => go(null)} /> : <Inbox open={go} />;
 }
 
@@ -37,7 +38,7 @@ function Inbox({ open }: { open: (id: string) => void }) {
     <div className="space-y-5">
       <PageTitle title="Demandes clients" sub="Les messages envoyés par vos clients depuis leur espace. Votre réponse leur arrive par e-mail et dans leur espace." />
       {error && <Alert>{error}</Alert>}
-      {!rows ? !error && <Spinner /> : <>
+      {!rows ? !error && <PageSkeleton rows={3} /> : <>
         <Tabs label="Filtrer les demandes" value={filter} onChange={setFilter} items={[{ value: "open", label: "À répondre", count: count("open") }, { value: "answered", label: "Répondues", count: count("answered") }, { value: "closed", label: "Terminées", count: count("closed") }]} />
         {list.length === 0 ? <Card><p className="text-sm text-ink-muted">{filter === "open" ? "Aucune demande en attente." : "Aucune demande ici."}</p></Card> : (
           <Card padded={false}><ul className="divide-y divide-line">{list.map((t) => (
@@ -76,7 +77,7 @@ function One({ id, back }: { id: string; back: () => void }) {
     <div className="max-w-2xl space-y-5">
       <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Demandes clients</button>
       {error && <Alert>{error}</Alert>}
-      {!d ? !error && <Spinner /> : <>
+      {!d ? !error && <PageSkeleton rows={3} /> : <>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight">{d.subject}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted"><TicketBadge t={d} team /><Link className="underline underline-offset-2" href={accountPath(d.tenant_id)}>{d.tenant_name}</Link>{d.author_email && <a className="underline underline-offset-2" href={`mailto:${d.author_email}`}>{d.author_name}</a>}</p></div>
