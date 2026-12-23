@@ -5,6 +5,7 @@ import { FlowIcon } from "@/lib/icons";
 import { Alert, Button, Checkbox, buttonClass, Field, Input, Spinner, Textarea, ThreadProgress, cx } from "@/components/ui";
 import { SlotPicker, type SlotsResponse } from "@/components/SlotPicker";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { MEETING_LABELS, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
@@ -129,11 +130,12 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const shownStepId = viewStep ?? state?.current_step ?? null;
   const shownStep = definition?.steps.find((s) => s.id === shownStepId) ?? null;
 
-  const firstRender = useRef(true);
+  const before = useRef<{ phase: Phase; step: string | null }>({ phase: "questions", step: null });
   useEffect(() => {
-    // Pas de défilement au chargement : l'en-tête de l'entreprise doit rester visible.
-    if (firstRender.current) firstRender.current = false;
-    else topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    // Pas de défilement au chargement : l'en-tête de l'entreprise doit rester visible. On ne bouge que lorsque le client avance.
+    const was = before.current;
+    before.current = { phase, step: shownStepId };
+    if (phase === "done" || (was.step !== null && (was.phase !== phase || was.step !== shownStepId))) topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     if (phase === "questions" && shownStepId && session) {
       api(`/public/${slug}/events`, { method: "POST", body: { session_id: session.id, type: "step_view", step: shownStepId }, headers })
         .catch(() => undefined);
@@ -155,6 +157,21 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       setBusy(false);
     }
   }
+
+  // Prestation touchée plus haut dans la page : elle répond d'avance à la question « quelle prestation ? ».
+  const pickRef = useRef<(key: string) => void>(() => {});
+  pickRef.current = (key) => {
+    const step = definition?.steps.find((s) => s.type === "service");
+    if (!step || !state || busy || phase === "done" || !step.options.some((o) => o.value === key)) return;
+    if (step.id !== state.current_step && !state.visited.includes(step.id)) return;
+    if (answers[step.id] === key && phase !== "questions") return;
+    void answer(step, key);
+  };
+  useEffect(() => {
+    const on = (e: Event) => pickRef.current(String((e as CustomEvent).detail));
+    window.addEventListener("veanio:prestation", on);
+    return () => window.removeEventListener("veanio:prestation", on);
+  }, []);
 
   function back() {
     setError("");
@@ -264,7 +281,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
         <div className="fade-in space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
-          {choice && choice.mode !== "off" && <StaffPicker choice={choice} value={staff} onChange={setStaff} />}
+          {choice && choice.mode !== "off" && <StaffPicker slug={slug} choice={choice} value={staff} onChange={setStaff} />}
           <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
             <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
             <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
@@ -321,7 +338,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   );
 }
 
-function StaffPicker({ choice, value, onChange }: { choice: NonNullable<SlotsResponse["staff"]>; value: string | null; onChange: (id: string | null) => void }) {
+function StaffPicker({ slug, choice, value, onChange }: { slug: string; choice: NonNullable<SlotsResponse["staff"]>; value: string | null; onChange: (id: string | null) => void }) {
   const cls = (on: boolean) => cx("flex min-h-14 items-center gap-3 rounded-card border bg-surface px-3 py-2 text-left transition", on ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-line hover:border-[var(--brand)]");
   return (
     <div role="radiogroup" aria-label="Avec qui ?" className="space-y-2">
@@ -334,7 +351,7 @@ function StaffPicker({ choice, value, onChange }: { choice: NonNullable<SlotsRes
         )}
         {choice.members.map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={value === m.id} onClick={() => onChange(m.id)} className={cls(value === m.id)}>
-            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand)] text-sm font-semibold text-[var(--brand-fg)]">{m.name.charAt(0).toUpperCase()}</span>
+            {m.photo ? <Pic slug={slug} photo={m.photo} small alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand)] text-sm font-semibold text-[var(--brand-fg)]">{m.name.charAt(0).toUpperCase()}</span>}
             <span className="min-w-0"><span className="block truncate font-medium leading-tight">{m.name}</span>{m.job_title && <span className="block truncate text-xs text-ink-muted">{m.job_title}</span>}</span>
           </button>
         ))}

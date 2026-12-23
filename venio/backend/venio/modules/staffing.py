@@ -38,7 +38,9 @@ async def choices(conn, tenant: dict[str, Any], service_id: UUID) -> dict[str, A
                                   " WHERE sr.service_id = :s AND r.is_active", s=service_id)
     if not rows or total["n"] < 2:   # une seule personne possible : rien à choisir
         return {"mode": "off", "members": []}
-    return {"mode": mode, "members": [{"id": str(r["id"]), "name": public_name(r), "job_title": r["job_title"], "color": r["color"]}
+    cards = ((tenant.get("branding") or {}).get("page") or {}).get("team") or {}
+    return {"mode": mode, "members": [{"id": str(r["id"]), "name": public_name(r), "job_title": r["job_title"], "color": r["color"],
+                                       "photo": (cards.get(str(r["id"])) or {}).get("photo")}
                                       for r in rows]}
 
 

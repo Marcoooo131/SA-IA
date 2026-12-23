@@ -67,7 +67,8 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <div className="rounded-frame border border-line bg-surface p-7">
           <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-ink">Inclus aussi</h2><Badge tone="good">Disponible</Badge></div>
           <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-            {["Votre équipe : un accès pour chaque salarié, ses prestations, ses congés, ses absences et ses heures",
+            {["Votre page à votre image : dix modèles, vos couleurs, vos photos, des avant/après et des animations",
+              "Votre équipe : un accès pour chaque salarié, ses prestations, ses congés, ses absences et ses heures",
               "Carte de fidélité dans Google Wallet et relances SMS des clients qui ne reviennent pas",
               "Rappel par SMS la veille, en option",
               "Application Android avec notification à chaque rendez-vous",

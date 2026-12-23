@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy, Download, ExternalLink, RefreshCw, Search } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Palette, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
@@ -23,7 +23,7 @@ type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
 type Service = { id: string; name: string; duration_min: number; price_cents: number | null; price_from: boolean; price_display: string | null; is_active: boolean } & Record<string, unknown>;
 
 const STEPS = [
-  { key: "vitrine", title: "Votre vitrine", text: "Nom, accroche, logo et photo" },
+  { key: "vitrine", title: "Votre vitrine", text: "Nom, logo, style et photos" },
   { key: "infos", title: "Infos pratiques", text: "Adresse, ville, téléphone, horaires" },
   { key: "prestations", title: "Prestations et prix", text: "Ce que vos clients peuvent réserver" },
   { key: "partager", title: "Partager", text: "Lien, Google, QR code et annuaire" },
@@ -65,7 +65,7 @@ export default function MyPage() {
     setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
 
   const done: Record<StepKey, boolean> = {
-    vitrine: !!(pp.tagline && (p.branding.logo_url || p.branding.cover_url)),
+    vitrine: !!pp.tagline,
     infos: !!((pp.address || p.city) && pp.phone),
     prestations: services.some((s) => s.is_active && priceLabel(s)),
     partager: p.directory_listed,
@@ -133,10 +133,8 @@ export default function MyPage() {
               <div className="grid gap-5 md:grid-cols-[200px_1fr]">
                 <ImageField label="Logo" hint="Carré de préférence." value={p.branding.logo_url} maxW={320} maxH={320} square
                   onChange={(v) => setP({ ...p, branding: { ...p.branding, logo_url: v } })} />
-                <ImageField label="Photo de couverture" hint="Votre salon, votre atelier, une réalisation : c'est la première chose que voient vos clients." value={p.branding.cover_url}
-                  maxW={1600} maxH={640} onChange={(v) => setP({ ...p, branding: { ...p.branding, cover_url: v } })} />
+                <StudioCard />
               </div>
-              <Field label="Couleur de votre marque" className="max-w-xs"><Input type="color" className="h-11 p-1" value={p.branding.primary_color} onChange={(e) => setP({ ...p, branding: { ...p.branding, primary_color: e.target.value } })} /></Field>
             </Card>
           )}
           {step === "infos" && (
@@ -257,6 +255,16 @@ export default function MyPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Entrée du studio : modèles, couleurs, photos et animations. */
+function StudioCard() {
+  return (
+    <Link href="/app/ma-page/studio" className="group flex flex-col justify-between gap-5 rounded-card bg-ink p-5 text-white">
+      <span><span className="block text-lg font-semibold">Une page qui vous ressemble</span><span className="mt-1 block text-sm text-white/80">Dix modèles, vos couleurs, les photos de votre lieu et de votre équipe, des avant/après et des animations. Vous voyez le résultat en direct.</span></span>
+      <span className="inline-flex w-fit items-center gap-2 rounded-control bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-transform group-hover:-translate-y-0.5"><Palette aria-hidden className="h-4 w-4" />Ouvrir le studio</span>
+    </Link>
   );
 }
 

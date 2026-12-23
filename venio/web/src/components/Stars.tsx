@@ -16,7 +16,7 @@ export function Stars({ value, className = "h-4 w-4" }: { value: number; classNa
 /** « ★★★★☆ 4,6 · 12 avis », avec un texte lisible par les lecteurs d'écran. */
 export function RatingBadge({ rating, className = "" }: { rating: { average: number; count: number }; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
       <Stars value={rating.average} />
       <span className="font-semibold tabular-nums">{fmt(rating.average)}</span>
       <span className="opacity-80">· {rating.count} avis</span>
