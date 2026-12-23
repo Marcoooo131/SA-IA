@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 
 export const C = {
   ink: "#14213d", muted: "#4a5468", subtle: "#6b7385", line: "#e6e3dc", paper: "#faf9f6", surface: "#ffffff",
-  sunken: "#f1efea", signal: "#f28c28", signalSoft: "#fdebd8", signalStrong: "#a6470a", danger: "#b42318", dangerSoft: "#fcedeb", good: "#1f7a4d", goodSoft: "#e8f3ec", info: "#1f4e8c", infoSoft: "#eaf0f8", night: "#070d1e",
+  sunken: "#f1efea", signal: "#f28c28", signalSoft: "#fdebd8", signalStrong: "#a6470a", danger: "#b42318", dangerSoft: "#fcedeb", good: "#1f7a4d", goodSoft: "#e8f3ec", info: "#1f4e8c", infoSoft: "#eaf0f8", night: "#17326b", blue: "#17326b", blueLight: "#2a5cc0",
 };
 export const TITLE = "Fraunces";   // titres seulement ; le texte garde la police du téléphone
 export const SHADOW = "0 1px 2px rgba(20,33,61,0.05), 0 12px 24px -16px rgba(20,33,61,0.30)";
@@ -27,7 +27,7 @@ export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
 export const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
 export const euros = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
 /** « 25 min », « 1 h 10 » */
-export const span = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+export const span = (min: number) => (min < 60 ? `${min}\u00a0min` : `${Math.floor(min / 60)}\u00a0h${min % 60 ? `\u00a0${String(min % 60).padStart(2, "0")}` : ""}`);
 /** « il y a 5 min », « hier à 14:20 », « 12 déc. » */
 export function ago(iso: string) {
   const now = Date.now(), min = Math.max(0, Math.round((now - Date.parse(iso)) / 60000)), d = new Date(iso);

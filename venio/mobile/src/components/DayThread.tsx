@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Booking } from "../api";
+import { useRevealed } from "../intro";
 import { C, fmtTime, minutesOf } from "../theme";
 import { Touch } from "./ui";
 
@@ -21,12 +22,13 @@ export function DayThread({ bookings, tz, now, onOpen }: { bookings: Booking[]; 
     return { d: p.map(([X, Y], i) => `${i ? "L" : "M"}${X.toFixed(1)},${Y.toFixed(1)}`).join(""), len: p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0) };
   };
   const here = Math.min(to, Math.max(from, cur)), all = curve(from, to), done = curve(from, here);
-  const draw = useSharedValue(0), pulse = useSharedValue(0);
+  const draw = useSharedValue(0), pulse = useSharedValue(0), on = useRevealed();
   useEffect(() => {
+    if (!on) return;
     draw.value = withDelay(200, withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }));
     pulse.value = withDelay(1300, withRepeat(withTiming(1, { duration: 2400, easing: Easing.out(Easing.quad) }), -1));
     return () => { cancelAnimation(pulse); };
-  }, [draw, pulse]);
+  }, [draw, pulse, on]);
   const L1 = all.len, L2 = done.len;
   const p1 = useAnimatedProps(() => ({ strokeDashoffset: L1 * (1 - draw.value) })), p2 = useAnimatedProps(() => ({ strokeDashoffset: L2 * (1 - draw.value) }));
   const halo = useAnimatedStyle(() => ({ opacity: 0.5 * (1 - pulse.value), transform: [{ scale: 1 + pulse.value * 2.2 }] }));
@@ -43,7 +45,7 @@ export function DayThread({ bookings, tz, now, onOpen }: { bookings: Booking[]; 
         {[from, Math.round((from + to) / 120) * 60, to].map((m, i) => <Text key={m} style={{ position: "absolute", bottom: 0, fontSize: 12, color: "rgba(255,255,255,0.5)", ...(i === 0 ? { left: PAD - 6 } : i === 2 ? { right: PAD - 6 } : { left: x(m) - 14 }) }}>{m / 60} h</Text>)}
         <View pointerEvents="none" style={{ position: "absolute", left: x(here) - 8, top: y(here) - 8, width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
           <Animated.View style={[{ position: "absolute", width: 14, height: 14, borderRadius: 7, backgroundColor: C.signal }, halo]} /><View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: C.signal, borderWidth: 3, borderColor: C.night }} /></View>
-        {bookings.map((b, i) => {
+        {on && bookings.map((b, i) => {
           const next = i === nextI, past = b.status === "completed" || at[i] < cur, miss = b.status === "no_show", r = next ? 22 : 16;
           return (
             <Animated.View key={b.id} entering={ZoomIn.delay(420 + i * 70).springify().stiffness(300).damping(17)} style={{ position: "absolute", left: x(at[i]) - 22, top: y(at[i]) - 22 }}>

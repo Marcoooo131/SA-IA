@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { Button, Card, Divider, Rise, Section, Touch, s } from "../components/ui";
 import { C, TITLE } from "../theme";
@@ -39,7 +39,8 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 24 }}>
       <Rise><Touch haptic="tap" depth={0.98} onPress={() => open("/app/profil", "Mon profil")} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 18, borderRadius: 22, backgroundColor: C.night, overflow: "hidden" }}>
-        <LinearGradient colors={["rgba(38,88,178,0.6)", "rgba(7,13,30,0)"]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <LinearGradient colors={[C.blueLight, C.blue]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -110, bottom: -130, width: 260, height: 260, opacity: 0.8 }} />
         <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "700", fontSize: 17 }}>{initials}</Text></View>
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ fontFamily: TITLE, fontSize: 22, color: "#fff" }}>{name}</Text><Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", marginTop: 2 }}>{me.tenant.name}, mon profil</Text></View>
         <ChevronRight size={20} color="rgba(255,255,255,0.7)" /></Touch></Rise>
