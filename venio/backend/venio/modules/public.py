@@ -30,6 +30,7 @@ from . import deposits, notifications, page_design, promotions, reviews, staffin
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
+from ..telephony.phone import normalize
 from ..billing import service as billing_service
 from .booking_core import (
     MAX_DAYS_PER_QUERY, SlotUnavailable, create_hold, group_slots_by_day, load_default_flow,
@@ -160,7 +161,7 @@ async def public_page(slug: str) -> dict:
         "services": services if (tenant["branding"] or {}).get("show_prices", True) is not False
         else [_without_price(x) for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
-        "cancel_notice_min": cancel_notice,
+        "cancel_notice_min": cancel_notice, "sms_reminders": notifications.sms_reminders_on(tenant.get("settings")),
         "rating": rating, "team": team,
     }
 
@@ -390,7 +391,6 @@ class ConfirmIn(BaseModel):
     phone: str = Field(default="", max_length=30)
     address: AddressIn | None = None
     preferred_channel: Literal["email", "sms", "phone"] = "email"
-    consent_sms_reminders: bool = False
     accept_privacy: bool
 
 
@@ -473,14 +473,6 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
             " VALUES (:t, :c, 'email', 'transactional', true, CAST(:p AS jsonb))",
             t=tenant["id"], c=contact["id"], p=j(proof),
         )
-        if body.phone:
-            await execute(
-                conn,
-                "INSERT INTO consent (tenant_id, contact_id, channel, purpose, granted, proof)"
-                " VALUES (:t, :c, 'sms', 'transactional', :g, CAST(:p AS jsonb))",
-                t=tenant["id"], c=contact["id"], g=body.consent_sms_reminders,
-                p=j({"text": "Recevoir les rappels de rendez-vous par SMS", "at": utcnow().isoformat()}),
-            )
         service = await promotions.with_promised_price(conn, held["id"], service)
         amount = deposits.amount_for(await deposits.load_config(conn), service)
         if amount:
@@ -634,7 +626,38 @@ async def manage(slug: str, token: str) -> dict:
         tenant = await _tenant_or_404(conn, slug)
     async with tx(tenant_id=tenant["id"]) as conn:
         booking = await _managed(conn, tenant, token)
-        return await _booking_view(conn, tenant, booking["id"])
+        return {**await _booking_view(conn, tenant, booking["id"]), "sms": await _sms_state(conn, tenant, booking)}
+
+
+async def _sms_state(conn, tenant, booking) -> str | None:
+    """« on » : un rappel SMS peut partir ; « off » : le client l'a arrêté ; None : aucun SMS prévu par ce professionnel."""
+    contact = await _contact_of(conn, booking)
+    number = normalize(contact["phone"]) if contact and contact["phone"] else None
+    if not number:
+        return None
+    if await notifications.sms_stopped(conn, number):
+        return "off"
+    return "on" if notifications.sms_reminders_on(tenant.get("settings")) else None
+
+
+class SmsChoiceIn(BaseModel):
+    stop: bool
+
+
+@router.post("/{slug}/manage/{token}/sms", dependencies=[Depends(limit("manage", 60, 600))])
+async def sms_choice(slug: str, token: str, body: SmsChoiceIn) -> dict:
+    """Le client arrête (ou reprend) les SMS de cette entreprise, depuis le lien reçu avec son rendez-vous."""
+    from .clients import set_sms_stop
+    async with tx(public_slug=slug) as conn:
+        tenant = await _tenant_or_404(conn, slug)
+    async with tx(tenant_id=tenant["id"]) as conn:
+        booking = await _managed(conn, tenant, token)
+        contact = await _contact_of(conn, booking)
+        number = normalize(contact["phone"]) if contact and contact["phone"] else None
+        if not number:
+            raise api_error(422, "phone_required", "Aucun numéro de téléphone n'est associé à ce rendez-vous.")
+        await set_sms_stop(conn, tenant["id"], number, body.stop, "Demandé par le client")
+        return {"sms": await _sms_state(conn, tenant, booking)}
 
 
 async def _contact_of(conn, booking) -> dict[str, Any] | None:

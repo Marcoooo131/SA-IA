@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Download, ShieldCheck, Smartphone } from "lucide-react";
+import { ShieldCheck, Smartphone } from "lucide-react";
 import { withBase } from "@/lib/routes";
+import { AppDownload } from "@/components/site/AppDownload";
 import { PageHero } from "@/components/site/SiteChrome";
-import { buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Application Android Veanio",
@@ -32,7 +32,7 @@ export default function ApplicationPage() {
         intro="L'application Android ouvre directement votre espace : agenda, demandes, appels manqués et avis, en plein écran." />
       <div className="mx-auto max-w-3xl space-y-10 px-5 pb-24">
         <div className="flex flex-wrap items-center gap-4">
-          <a href={APK_URL} className={buttonClass("primary", "lg")}><Download aria-hidden className="h-5 w-5" />Télécharger l&apos;application</a>
+          <AppDownload href={APK_URL} />
           <span className="text-sm text-ink-muted">Android 7 ou plus récent, gratuit. Déjà installée ? Téléchargez-la à nouveau pour passer à la dernière version.</span>
         </div>
         <ul className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">

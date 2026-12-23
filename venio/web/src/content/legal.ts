@@ -116,7 +116,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Les photos envoyées sont ré-encodées pour supprimer leurs métadonnées, dont la position GPS." ] },
       { title: "5. SMS après appel manqué", paragraphs: [
         "Si l'entreprise renvoie ses appels non répondus vers un numéro Veanio, l'appelant entend un court message vocal l'informant qu'il va recevoir un SMS ; l'appel n'est pas enregistré.",
-        "Lorsque la fonction est activée par l'entreprise, la personne dont l'appel n'a pas abouti peut recevoir un SMS unique contenant le lien de réservation de l'entreprise. Des règles limitent les envois : jamais vers un numéro masqué ou fixe, jamais la nuit, au plus un SMS pour des appels rapprochés et trois par numéro sur 30 jours. Une demande d'opposition (STOP) met fin aux envois vers ce numéro." ] },
+        "Lorsque la fonction est activée par l'entreprise, la personne dont l'appel n'a pas abouti peut recevoir un SMS unique contenant le lien de réservation de l'entreprise. Des règles limitent les envois : jamais vers un numéro masqué ou fixe, jamais la nuit, au plus un SMS pour des appels rapprochés et trois par numéro sur 30 jours. Une demande d'opposition (STOP) met fin aux envois vers ce numéro.",
+        "Rappel de rendez-vous : si l'entreprise l'a activé, le client qui a laissé son numéro reçoit un SMS la veille de son rendez-vous. Ce message concerne uniquement le rendez-vous pris, sans contenu publicitaire. Il est annoncé avant la réservation et peut être arrêté à tout moment depuis le lien de gestion du rendez-vous." ] },
       { title: "5 bis. Acomptes", paragraphs: [
         "Une entreprise peut demander un acompte pour confirmer un rendez-vous. Son montant est affiché avant le paiement, qui se fait par carte sur la page sécurisée de Stripe ; le rendez-vous n'est confirmé qu'une fois l'acompte payé. Les sommes sont versées directement à l'entreprise, qui en est seule bénéficiaire : Veanio n'est pas partie au contrat de prestation.",
         "L'acompte est déduit du prix de la prestation. Il est remboursé intégralement et automatiquement si le client annule depuis son lien de gestion avant le délai d'annulation fixé par l'entreprise, ou si l'entreprise annule le rendez-vous. Il reste acquis à l'entreprise en cas d'annulation plus tardive ou d'absence, sauf geste commercial de sa part. Si le créneau n'est plus disponible au moment du paiement, l'acompte est remboursé.",
@@ -141,7 +142,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     ],
   },
   {
-    slug: "confidentialite", title: "Politique de confidentialité", version: "22 décembre 2026",
+    slug: "confidentialite", title: "Politique de confidentialité", version: "23 décembre 2026",
     sections: [
       { title: "1. Qui est responsable de vos données", paragraphs: [
         `Pour les comptes des entreprises clientes (identité, email, facturation, utilisation du Service), le responsable du traitement est ${PROVIDER}. Contact : ${CONTACT}.`,
@@ -154,6 +155,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Demandes de rendez-vous et candidatures de vendeurs indépendants envoyées depuis le site (Veanio responsable) : nom, entreprise, métier, ville, email, téléphone, disponibilités, message ou expérience, statut professionnel. Finalités : organiser un rendez-vous commercial ; étudier une candidature et, le cas échéant, conclure un contrat d'apporteur. Base légale : mesures précontractuelles prises à votre demande. Ces demandes sont transmises par email à la boîte de l'équipe commerciale (messagerie Google Gmail) et ne sont pas stockées dans la base du Service.",
         "Annuaire et pages publiques (Veanio responsable) : informations professionnelles que l'entreprise choisit de publier (nom, métier, ville, code postal, logo, photo, description, prestations, prix, prochain créneau). Finalité : permettre aux particuliers de trouver un professionnel et de réserver. Base légale : exécution du contrat et choix de l'entreprise (inscription facultative, retrait à tout moment). Si l'entreprise est une personne physique (entrepreneur individuel), seules les informations qu'elle a elle-même saisies sont publiées.",
         "Sécurité et prévention des abus (Veanio responsable) : adresse IP et compte visé, conservés uniquement en mémoire pendant quelques minutes à une heure pour limiter les tentatives répétées (connexion, formulaires) ; journaux techniques de l'hébergeur, conservés pour une courte durée. Base légale : intérêt légitime à protéger le Service et ses utilisateurs.",
+        "Fréquentation du site veanio.fr (Veanio responsable) : nombre de visites, de pages vues, de démonstrations et d'inscriptions par jour, avec le nom du site d'origine (Instagram, Google…). Ce sont de simples compteurs : aucun cookie, aucune lecture d'information sur votre appareil, aucune adresse IP ni identifiant enregistrés. Base légale : intérêt légitime à savoir si le site est utile.",
+        "Incidents techniques (Veanio responsable) : endroit du code et type d'erreur, sans donnée personnelle, pour corriger les pannes.",
         "Statistiques : uniquement agrégées par entreprise (nombre de demandes, taux de conversion). Aucune donnée n'est revendue, utilisée à des fins publicitaires, ni utilisée pour entraîner un modèle d'intelligence artificielle." ] },
       { title: "3. Destinataires et sous-traitants", paragraphs: [
         "Les données ne sont accessibles qu'à l'entreprise concernée et, si nécessaire, au Prestataire pour assurer le Service ou l'assistance.",
@@ -209,7 +212,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "L'annuaire, les pages de réservation et le site ne déposent aucun cookie. Les vidéos de présentation sont hébergées par nos soins (aucun lecteur tiers de type YouTube).",
         "Sur les pages de réservation, la progression du parcours est conservée dans le stockage local de votre navigateur pour vous permettre de reprendre plus tard ; elle n'est pas transmise à des tiers." ] },
       { title: "Ce que nous ne déposons pas", paragraphs: [
-        "Aucun cookie publicitaire, aucun outil de mesure d'audience déposant des cookies. C'est pourquoi aucun bandeau de consentement n'est affiché. Si cela change, ce bandeau sera ajouté avant tout dépôt." ] },
+        "Aucun cookie publicitaire, aucun outil de mesure d'audience déposant des cookies : la fréquentation du site est comptée par nos soins, avec de simples totaux par jour. C'est pourquoi aucun bandeau de consentement n'est affiché. Si cela change, ce bandeau sera ajouté avant tout dépôt." ] },
     ],
   },
 ];

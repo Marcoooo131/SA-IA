@@ -15,9 +15,6 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 import { DrawnCheck } from "@/components/motion";
 import { buzz } from "@/lib/motion";
 
-/** Les rappels par SMS ne sont pas encore envoyés : on ne recueille pas un consentement sans finalité réelle. */
-const SMS_REMINDERS_AVAILABLE = false;
-
 type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
 type Service = Priced & { key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
@@ -25,17 +22,17 @@ type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
   first_name: string; last_name: string; email: string; phone: string;
   address: { line: string; postal_code: string; city: string };
-  consent_sms_reminders: boolean; accept_privacy: boolean;
+  accept_privacy: boolean;
 };
 type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
-  consent_sms_reminders: false, accept_privacy: false,
+  accept_privacy: false,
 };
 
-export function BookingFlow({ slug, tenantName, timezone, services, intro, cancelNoticeMin = 120 }: {
-  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string; cancelNoticeMin?: number;
+export function BookingFlow({ slug, tenantName, timezone, services, intro, cancelNoticeMin = 120, smsReminders = false }: {
+  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string; cancelNoticeMin?: number; smsReminders?: boolean;
 }) {
   const storageKey = `venio:${slug}`;
   const [session, setSession] = useState<{ id: string; token: string } | null>(null);
@@ -298,7 +295,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       )}
 
       {phase === "details" && hold && (
-        <div className={`step-${way}`}><ContactForm contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
+        <div className={`step-${way}`}><ContactForm smsReminders={smsReminders} contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
           hold={hold} timezone={timezone} onNext={() => { setError(""); setWay("next"); setPhase("recap"); }} /></div>
       )}
 
@@ -549,9 +546,9 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
   );
 }
 
-function ContactForm({ contact, setContact, meetingType, tenantName, hold, timezone, onNext }: {
+function ContactForm({ smsReminders, contact, setContact, meetingType, tenantName, hold, timezone, onNext }: {
   contact: Contact; setContact: (c: Contact) => void; meetingType: string; tenantName: string;
-  hold: NonNullable<Hold>; timezone: string; onNext: () => void;
+  hold: NonNullable<Hold>; timezone: string; onNext: () => void; smsReminders: boolean;
 }) {
   const needsAddress = meetingType === "on_site";
   const needsPhone = meetingType === "on_site" || meetingType === "phone";
@@ -586,11 +583,7 @@ function ContactForm({ contact, setContact, meetingType, tenantName, hold, timez
           </div>
         </>
       )}
-      {SMS_REMINDERS_AVAILABLE && contact.phone && (
-        <Checkbox style={{ "--check": "var(--brand)" } as React.CSSProperties} checked={contact.consent_sms_reminders}
-          onChange={(e) => setContact({ ...contact, consent_sms_reminders: e.target.checked })}
-          label="J'accepte de recevoir un rappel de rendez-vous par SMS." />
-      )}
+      {smsReminders && contact.phone && <p className="text-sm text-ink-muted">Vous recevrez un rappel par SMS la veille. Vous pourrez l&apos;arrêter depuis le lien du message.</p>}
       <Checkbox style={{ "--check": "var(--brand)" } as React.CSSProperties} required checked={contact.accept_privacy}
         onChange={(e) => setContact({ ...contact, accept_privacy: e.target.checked })}
         label={<>J&apos;accepte que {tenantName} utilise ces informations pour organiser ce rendez-vous et me recontacter à son sujet. Elles ne sont ni revendues ni partagées avec d&apos;autres entreprises.</>} />

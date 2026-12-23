@@ -25,7 +25,7 @@ from ..errors import api_error
 from ..scheduling.holidays import is_holiday
 from . import notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, price_columns, service_by_id, service_slots, spec_of
-from .clients import KEY
+from .clients import key_sql, marks
 from .complement import external_rows
 
 router = APIRouter(prefix="/api/agenda", tags=["agenda"])
@@ -59,7 +59,7 @@ BOOKING_SQL = (
     "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.service_id, b.resource_id, b.location,"
     " r.name AS resource_name, r.color AS resource_color, r.user_id AS staff_user, {asked}, s.name AS service_name, s.meeting_type, {price},"
     " c.first_name, c.last_name, c.phone, cf.source,"
-    f" CASE WHEN c.id IS NULL THEN NULL ELSE {KEY} END AS client_key,"
+    " CASE WHEN c.id IS NULL THEN NULL ELSE {key} END AS client_key,"
     " (SELECT n.body FROM note n WHERE n.case_file_id = b.case_file_id ORDER BY n.created_at DESC LIMIT 1) AS note"
     " FROM booking b JOIN service s ON s.id = b.service_id JOIN resource r ON r.id = b.resource_id"
     " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
@@ -76,31 +76,28 @@ async def _price_sql(conn) -> str:
 
 async def _booking_sql(conn) -> str:
     asked = "b.staff_requested" if await staffing.ready(conn) else "false AS staff_requested"
-    return BOOKING_SQL.replace("{price}", await _price_sql(conn)).replace("{asked}", asked)
+    return BOOKING_SQL.replace("{price}", await _price_sql(conn)).replace("{asked}", asked).replace("{key}", await key_sql(conn))
 
 
 async def _client_stats(conn, keys: list[str]) -> dict[str, dict]:
     """Ce qui qualifie un client : passages, absences, première et dernière visite, favori."""
     if not keys:
         return {}
+    key = await key_sql(conn)
     rows = await fetch_all(
         conn,
-        f"SELECT {KEY} AS key,"
+        f"SELECT {key} AS key,"
         " count(b.id) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS visits,"
         " count(b.id) FILTER (WHERE b.status = 'no_show') AS no_shows,"
         " count(b.id) FILTER (WHERE b.status = 'cancelled') AS cancelled,"
         " max(b.starts_at) FILTER (WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now()) AS last_visit"
         " FROM contact c JOIN case_file cf ON cf.contact_id = c.id JOIN booking b ON b.case_file_id = cf.id"
-        f" WHERE c.deleted_at IS NULL AND {KEY} = ANY(:keys) GROUP BY {KEY}", keys=keys)
+        f" WHERE c.deleted_at IS NULL AND {key} = ANY(:keys) GROUP BY {key}", keys=keys)
     out = {r["key"]: {"visits": r["visits"], "no_shows": r["no_shows"], "cancelled": r["cancelled"], "last_visit": r["last_visit"],
                       "favorite": False} for r in rows}
-    try:
-        async with conn.begin_nested():
-            for n in await fetch_all(conn, "SELECT client_key FROM client_note WHERE favorite AND client_key = ANY(:keys)", keys=keys):
-                if n["client_key"] in out:
-                    out[n["client_key"]]["favorite"] = True
-    except DBAPIError:   # table absente (migration 0022)
-        pass
+    for k, m in (await marks(conn, keys)).items():
+        if k in out:
+            out[k]["favorite"] = m["favorite"]
     return out
 
 
@@ -207,18 +204,13 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
             history = await fetch_all(
                 conn, f"SELECT b.id, b.starts_at, b.status, s.name AS service_name, {await _price_sql(conn)}"
                       " FROM booking b JOIN case_file cf ON cf.id = b.case_file_id JOIN contact c ON c.id = cf.contact_id JOIN service s ON s.id = b.service_id"
-                      f" WHERE c.deleted_at IS NULL AND {KEY} = :k AND b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC LIMIT 100", k=key)
+                      f" WHERE c.deleted_at IS NULL AND {await key_sql(conn)} = :k AND b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC LIMIT 100", k=key)
             history = [promotions.fold(h) for h in history]
             now = datetime.now(timezone.utc)
             spent = sum(h["price_cents"] or 0 for h in history if h["status"] in ("confirmed", "completed") and h["starts_at"] < now)
             contact = await fetch_one(conn, "SELECT c.email::text AS email FROM contact c JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=case_id)
             email = contact["email"] if contact else None
-            try:
-                async with conn.begin_nested():
-                    n = await fetch_one(conn, "SELECT note FROM client_note WHERE client_key = :k", k=key)
-                    client_note = n["note"] if n else ""
-            except DBAPIError:
-                pass
+            client_note = (await marks(conn, [key])).get(key, {}).get("note") or ""
         upcoming_reminder = await fetch_one(
             conn, "SELECT min(scheduled_for) AS at FROM notification WHERE booking_id = :b AND status = 'scheduled'"
                   " AND template_key IN ('client_reminder', 'client_reminder_sms')", b=booking_id)
@@ -350,7 +342,7 @@ class BookingIn(BaseModel):
 async def _contact(conn, auth: Auth, body: BookingIn) -> dict:
     cols = "c.id, c.first_name, c.last_name, c.email::text AS email, c.phone"
     if body.client_key:
-        row = await fetch_one(conn, f"SELECT {cols} FROM contact c WHERE c.deleted_at IS NULL AND {KEY} = :k ORDER BY c.created_at DESC LIMIT 1",
+        row = await fetch_one(conn, f"SELECT {cols} FROM contact c WHERE c.deleted_at IS NULL AND {await key_sql(conn)} = :k ORDER BY c.created_at DESC LIMIT 1",
                               k=body.client_key)
         if not row:
             raise api_error(404, "not_found", "Client introuvable.")

@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
-from .db import dispose_engine
-from .modules import activity, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
+from .db import dispose_engine, tx
+from .modules import activity, alerts, audience, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -26,10 +26,12 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("VENIO_COOKIE_SECURE doit valoir true en production.")
     from .billing.stripe_api import check_key_mode
     check_key_mode(settings.stripe_secret_key, settings.stripe_live_enabled)
+    schema_check = asyncio.create_task(alerts.check_schema()) if settings.environment == "production" else None
     worker = asyncio.create_task(worker_loop()) if settings.run_worker else None
     yield
-    if worker:
-        worker.cancel()
+    for task in (worker, schema_check):
+        if task:
+            task.cancel()
     await dispose_engine()
 
 
@@ -68,9 +70,28 @@ def create_app() -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception):
+        """Erreur imprévue : message clair pour l'utilisateur, alerte pour l'équipe (chemin générique, sans identifiant)."""
+        route = request.scope.get("route")
+        asyncio.get_running_loop().create_task(alerts.record(exc, f"{request.method} {getattr(route, 'path', 'adresse inconnue')}"))
+        return JSONResponse({"detail": {"code": "server_error", "message": "Un problème est survenu de notre côté. L'équipe est prévenue, réessayez dans un instant."}},
+                            status_code=500)
+
     @app.get("/api/health")
     async def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/api/health/ready")
+    async def health_ready():
+        """Contrôle complet : la base répond et elle est à jour avec le code."""
+        try:
+            async with asyncio.timeout(8):
+                async with tx() as conn:
+                    missing = await alerts.pending_migrations(conn)
+        except Exception:  # noqa: BLE001
+            return JSONResponse({"status": "error", "database": False}, status_code=503)
+        return JSONResponse({"status": "late" if missing else "ok", "database": True, "missing_migrations": len(missing)}, status_code=503 if missing else 200)
 
     # Le lien court et le webhook de téléphonie passent avant /api/public/{slug} (même préfixe).
     app.include_router(complement.public_router)
@@ -94,7 +115,9 @@ def create_app() -> FastAPI:
     app.include_router(referrals.crm_router)
     app.include_router(google_business.crm_router)
     app.include_router(support.crm_router)
-    for module in (identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
+    app.include_router(alerts.router)
+    app.include_router(audience.public_router)
+    for module in (audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
         app.include_router(module.router)
     return app
 

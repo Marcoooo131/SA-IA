@@ -17,6 +17,7 @@ from ..db import execute, fetch_one, j, tx
 from ..errors import api_error
 from ..ratelimit import limit
 from ..security import hash_password, new_token, token_hash
+from . import clients
 from .identity import _open_session
 from .provisioning import create_tenant
 
@@ -107,8 +108,12 @@ async def seed_showcase(conn, tenant_id) -> None:
                     t=tenant_id, b=b["id"], h=token_hash(new_token()), a=f"{first} {last[0]}.", s=svc["name"], v=b["starts_at"],
                     r=rating, c=comment, rp=reply, d=days)
                 if i == 0:
-                    await execute(conn, "INSERT INTO client_note (tenant_id, client_key, note, favorite) VALUES (:t, :k, :n, true)",
-                                  t=tenant_id, k=f"e:{email}", n="Cliente fidèle. Préfère les rendez-vous du matin.")
+                    note = "Cliente fidèle. Préfère les rendez-vous du matin."
+                    if await clients.ready(conn):
+                        await execute(conn, "UPDATE client SET note = :n, favorite = true WHERE id = (SELECT client_id FROM contact WHERE id = :c)", n=note, c=c["id"])
+                    else:
+                        await execute(conn, "INSERT INTO client_note (tenant_id, client_key, note, favorite) VALUES (:t, :k, :n, true)",
+                                      t=tenant_id, k=f"e:{email}", n=note)
             for first, note in (("Inès", "Le samedi matin"), ("Hugo", "Après 18 h")):
                 await execute(conn, "INSERT INTO waitlist_entry (tenant_id, service_id, first_name, email, note, token_hash)"
                                     " VALUES (:t, :s, :f, :e, :n, :h)", t=tenant_id, s=svc["id"], f=first,

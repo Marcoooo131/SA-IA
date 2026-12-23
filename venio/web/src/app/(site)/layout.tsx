@@ -1,4 +1,5 @@
 import { PageTransition } from "@/components/motion";
+import { PassageCounter } from "@/components/site/PassageCounter";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -8,6 +9,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <SiteHeader />
       <main id="contenu"><PageTransition quiet>{children}</PageTransition></main>
       <SiteFooter />
+      <PassageCounter />
     </>
   );
 }

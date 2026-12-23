@@ -58,7 +58,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: "clients", tag: "Nouveau", title: "Fiches clients et liste d'attente",
-    what: "Chaque client avec son historique, ses visites, ses absences, vos notes privées et un repère « client fidèle ». Quand aucun créneau ne convient, le client s'inscrit sur la liste d'attente et il est prévenu automatiquement dès qu'une place se libère.",
+    what: "Une fiche par client, avec tout ce qui s'est passé : rendez-vous, appels manqués, SMS, e-mails, messages, avis et vos notes privées. Vous corrigez ses coordonnées, vous réunissez deux fiches en double et vous retrouvez d'un geste les clients à rappeler ou qui ne sont pas revenus. Quand aucun créneau ne convient, le client s'inscrit sur la liste d'attente et il est prévenu automatiquement dès qu'une place se libère.",
     benefit: "Vous personnalisez l'accueil et vous remplissez les créneaux annulés sans passer un coup de fil.",
     example: "Un rendez-vous du samedi est annulé : Inès, inscrite pour « le samedi matin », reçoit l'alerte et réserve la place en cinq minutes.",
     capture: { src: "app-clients.jpg", alt: "Fiches clients avec notes privées et historique (données de démonstration)" },

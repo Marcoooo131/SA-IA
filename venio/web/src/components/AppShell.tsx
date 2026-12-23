@@ -173,7 +173,7 @@ function SideNav({ me, path, locked, logout, onTour }: { me: Me; path: string; l
         <span aria-hidden className="glide absolute left-0 top-0 rounded-control bg-surface shadow-card" style={style}><span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-signal" /></span>
         {!locked && navFor(me).map((g) => (
           <div key={g.title ?? "jour"} className="mb-3 last:mb-0">
-            {g.title && <p className="px-3 pb-1 text-xs text-ink-subtle">{g.title}</p>}
+            {g.title && <p className="px-3 pb-1 text-xs text-ink-muted">{g.title}</p>}
             {g.items.map(({ href, label, Icon }) => {
               const on = isOn(href, path);
               return <Link key={href} href={href} aria-current={on ? "page" : undefined} data-on={on || undefined} className={cx("press-soft icon-live relative flex items-center gap-3 rounded-control px-3 py-[7px] text-sm font-medium transition-colors", on ? "text-ink" : "text-ink-muted hover:text-ink")}><Icon aria-hidden className={cx("h-[18px] w-[18px] shrink-0", on && "text-signal-strong")} strokeWidth={1.75} />{label}</Link>;

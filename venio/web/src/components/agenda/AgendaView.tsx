@@ -59,7 +59,12 @@ export function AgendaView() {
     const d = q.get("jour");
     const start = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dayOf(new Date(), tz);
     setDay(start);
-    if (q.has("nouveau") && !employee) setPanel({ kind: "new", p: { day: start, minutes: nextQuarter(tz), auto: true } });
+    if (q.has("nouveau") && !employee) {
+      const p = { day: start, minutes: nextQuarter(tz), auto: true }, key = q.get("client");
+      if (!key) setPanel({ kind: "new", p });
+      else api<{ first_name: string; last_name: string | null; phone: string | null; email: string | null }>(`/clients/detail?key=${encodeURIComponent(key)}`)
+        .then((c) => setPanel({ kind: "new", p: { ...p, client: { key, name: [c.first_name, c.last_name].filter(Boolean).join(" "), phone: c.phone, email: c.email } } })).catch(() => setPanel({ kind: "new", p }));
+    }
     const id = q.get("rdv");
     if (id) api<Booking>(`/agenda/bookings/${encodeURIComponent(id)}`).then((b) => { setDay(dayOf(b.starts_at, tz)); setPanel({ kind: "booking", b }); }).catch(() => {});
   }, [tz, employee]);

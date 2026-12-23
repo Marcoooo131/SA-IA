@@ -184,7 +184,11 @@ async def ensure_card(conn, tenant_id, *, contact_id=None, first_name=None, last
             contact = await fetch_one(
                 conn, "INSERT INTO contact (tenant_id, first_name, last_name, email, phone) VALUES (:t, :f, :l, :e, :p) RETURNING id",
                 t=tenant_id, f=first_name.strip(), l=(last_name or "").strip() or None, e=email, p=phone)
-    existing = await fetch_one(conn, "SELECT id FROM loyalty_card WHERE contact_id = :c", c=contact["id"])
+    # Une seule carte par personne, même si elle a laissé plusieurs demandes.
+    from . import clients
+    same = "contact_id IN (SELECT id FROM contact WHERE id = :c OR client_id = (SELECT client_id FROM contact WHERE id = :c))" \
+        if await clients.ready(conn) else "contact_id = :c"
+    existing = await fetch_one(conn, f"SELECT id FROM loyalty_card WHERE {same} ORDER BY created_at LIMIT 1", c=contact["id"])
     if existing:
         if sms_consent:
             await execute(conn, "UPDATE loyalty_card SET sms_consent = true WHERE id = :i", i=existing["id"])
@@ -598,7 +602,7 @@ async def run_winback(now: datetime | None = None) -> int:
     """Envoie les SMS de relance dus (appelé environ toutes les heures par le worker)."""
     from ..billing.service import public_blocked
     from ..telephony.service import consume_credits
-    from .notifications import sms_segments
+    from .notifications import sms_segments, sms_stopped
     now = now or datetime.now(timezone.utc)
     sent = 0
     async with tx() as conn:
@@ -625,7 +629,7 @@ async def run_winback(now: datetime | None = None) -> int:
                           " ORDER BY lc.last_visit_at LIMIT 50", now=now, d=program["winback_days"])
                 for card in due:
                     number = normalize(card["phone"])
-                    if not number:
+                    if not number or await sms_stopped(conn, number):
                         continue
                     body = winback_message(card["first_name"], tenant["name"], program, card, card_url(card["token"]))
                     seg = sms_segments(body)["segments"]

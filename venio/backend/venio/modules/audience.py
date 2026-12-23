@@ -1,0 +1,94 @@
+"""Fréquentation du site veanio.fr, sans cookie ni identifiant : uniquement des totaux par jour.
+
+Rien n'est déposé ni lu sur l'appareil du visiteur, et son adresse n'est pas enregistrée. On sait combien de visites
+arrivent, d'où, et combien vont jusqu'à la démonstration et à l'inscription ; jamais qui.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime, timedelta
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import DBAPIError
+
+from ..db import execute, fetch_all, tx
+from ..deps import Staff, require_staff
+from ..ratelimit import limit
+
+public_router = APIRouter(prefix="/api/public/passage", tags=["public"])
+router = APIRouter(prefix="/api/crm/audience", tags=["back-office"])
+viewer = require_staff("viewer")
+
+# Pages publiques comptées. Une page d'entreprise (/r/…) a déjà ses propres statistiques, réservées à l'entreprise.
+PAGES = re.compile(r"^/(?:aide|alternative-planity|application|contact|demo|devenir-vendeur|faq|fonctionnalites|guide|guide-vendeur|inscription|tarifs|trouver"
+                   r"|sms-appel-manque|veanio-vs-calendly|logiciel-[a-z-]{3,60}|(?:ressources|secteurs|legal)(?:/[a-z0-9-]{1,60})?)?$")
+SOURCES = {"instagram": "Instagram", "tiktok": "TikTok", "google": "Google", "facebook": "Facebook", "snapchat": "Snapchat", "whatsapp": "WhatsApp",
+           "linkedin": "LinkedIn", "youtube": "YouTube", "bing": "Bing", "email": "E-mail", "vendeur": "Vendeur", "affiche": "Affiche, QR code",
+           "direct": "Accès direct", "autre": "Autre site"}
+
+
+def source_of(ref: str) -> str:
+    """Site d'arrivée ou étiquette utm_source ramenés à une courte liste : aucune adresse n'est conservée."""
+    ref = ref.strip().lower()
+    if not ref:
+        return "direct"
+    if re.search(r"(^|\.)(ig|insta)$", ref):
+        return "instagram"
+    return next((k for k in SOURCES if k in ref and k not in ("direct", "autre")), "autre")
+
+
+class PassageIn(BaseModel):
+    event: Literal["visite", "page", "demo", "inscription", "app"]
+    page: str = Field(max_length=200)
+    ref: str = Field(default="", max_length=200)
+
+
+@public_router.post("", status_code=204, response_class=Response, response_model=None, dependencies=[Depends(limit("passage", 150, 600))])
+async def add(body: PassageIn) -> None:
+    page = "/" + body.page.split("?")[0].split("#")[0].strip("/").lower()
+    if not PAGES.match(page):
+        page = "autre"
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    try:
+        async with tx() as conn:
+            await execute(conn, "SELECT site_stat_add(:d, :e, :p, :s)", d=today, e=body.event, p=page, s=source_of(body.ref))
+    except DBAPIError:   # migration 0038 absente : la mesure attend, le site n'est pas gêné
+        pass
+
+
+@router.get("")
+async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depends(viewer)) -> dict[str, Any]:
+    today: date = datetime.now(ZoneInfo("Europe/Paris")).date()
+    since, before = today - timedelta(days=jours - 1), today - timedelta(days=2 * jours - 1)
+    try:
+        async with tx(user_id=staff.user_id) as conn:
+            rows = await fetch_all(conn, "SELECT day, event, page, source, count FROM site_stat WHERE day >= :d", d=before)
+    except DBAPIError:
+        return {"ready": False}
+
+    def total(event: str, start: date, end: date | None = None) -> int:
+        return sum(r["count"] for r in rows if r["event"] == event and r["day"] >= start and (end is None or r["day"] < end))
+
+    now_rows = [r for r in rows if r["day"] >= since]
+
+    def split(event: str, field: str) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for r in now_rows:
+            if r["event"] == event:
+                out[r[field]] = out.get(r[field], 0) + r["count"]
+        return out
+
+    visits, signups = split("visite", "source"), split("inscription", "source")
+    per_day = split("visite", "day")
+    pages = split("page", "page")
+    return {
+        "ready": True, "days": jours,
+        "steps": [{"key": k, "label": label, "count": total(k, since), "before": total(k, before, since)}
+                  for k, label in (("visite", "Visites"), ("demo", "Démos ouvertes"), ("inscription", "Inscriptions"), ("app", "Téléchargements de l'app"))],
+        "sources": [{"key": k, "label": SOURCES.get(k, k), "visits": n, "signups": signups.get(k, 0)} for k, n in sorted(visits.items(), key=lambda x: -x[1])],
+        "pages": [{"page": p, "count": n} for p, n in sorted(pages.items(), key=lambda x: -x[1])[:12]],
+        "daily": [{"day": (since + timedelta(days=i)).isoformat(), "count": per_day.get(since + timedelta(days=i), 0)} for i in range(jours)],
+    }

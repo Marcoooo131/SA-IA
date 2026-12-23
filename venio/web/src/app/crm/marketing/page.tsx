@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Lightbulb, Plus } from "lucide
 import { useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
+import { Audience } from "@/components/pilot/Audience";
 import { AssigneeField, NotReady, Segmented, useLoad } from "@/components/pilot/common";
 import { Alert, Badge, Button, Card, CardHeader, Field, IconButton, Input, Select, Table, Td, Textarea, Th, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -51,6 +52,7 @@ export default function MarketingPage() {
               {edit && i.status !== "publie" && i.planned_on && i.planned_on <= d.today && <Button size="sm" variant="secondary" onClick={() => publish(i)}>Publié</Button>}</li>))}</ul></Card>))}
         {d.items.length === 0 && <Card><p className="text-sm text-ink-muted">Le calendrier est vide. Prévoyez deux ou trois publications pour la semaine : elles apparaîtront ici et dans la synthèse.</p></Card>}
       </div>
+      <Audience />
       <Card><CardHeader title="D'où viennent les inscriptions" description="90 derniers jours. L'origine est la réponse donnée à l'inscription, la dépense vient du budget marketing." />
         {d.acquisition.length === 0 ? <p className="text-sm text-ink-muted">Aucune inscription ni dépense marketing sur la période.</p>
           : <Table><thead><tr><Th>Canal</Th><Th className="text-right">Inscrits</Th><Th className="text-right">Abonnés</Th><Th className="text-right">Dépensé</Th><Th className="text-right">Par inscrit</Th></tr></thead>

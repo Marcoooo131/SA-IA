@@ -93,7 +93,7 @@ async def test_full_public_journey(client_factory):
     assert f.status_code == 200 and f.headers["content-type"] == "image/jpeg"
     keys = sorted(n["template_key"] for n in detail["notifications"])
     assert keys == ["business_new_booking", "client_confirmation", "client_reminder", "client_review_request"]
-    assert {c["channel"] for c in detail["consents"]} == {"email", "sms"}
+    assert {c["channel"] for c in detail["consents"]} == {"email"}   # aucun choix SMS enregistré : la question n'est pas posée
     assert (await visitor.get(f"/api/files/{detail['files'][0]['id']}")).status_code == 401
 
     # Le worker traite les messages dus (fournisseur "log" : enregistrés, non envoyés)

@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from .. import storage
-from . import staffing, support
+from . import clients, staffing, support
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
@@ -31,6 +31,10 @@ ACTION_LABELS = {
     "data.export": "Export des données de l'entreprise",
     "flow.publish": "Publication du parcours",
     "case_file.status": "Changement de statut d'un dossier",
+    "client.update": "Fiche client corrigée",
+    "client.merge": "Fiches clients fusionnées",
+    "client.unmerge": "Fusion de fiches annulée",
+    "client.split": "Fiche client séparée",
     "employee.erase": "Données RH d'une personne effacées",
     "employee.export": "Export du récapitulatif des employés",
     "google.connect": "Connexion de la fiche Google",
@@ -57,6 +61,21 @@ def _delete_files(keys: list[str]) -> None:
             log.exception("Fichier non supprimé du stockage : %s", key)
 
 
+async def erase_contacts(conn, ids: list[UUID], phones: list[str]) -> tuple[dict[str, int], list[str]]:
+    """Efface des demandes et tout ce qui en dépend. Rend les totaux et les fichiers à retirer du stockage après validation."""
+    cases = "SELECT id FROM case_file WHERE contact_id = ANY(:c)"
+    sessions = f"SELECT id FROM intake_session WHERE case_file_id IN ({cases})"
+    keys = [r["storage_key"] for r in await fetch_all(
+        conn, f"SELECT storage_key FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})", c=ids)]
+    await execute(conn, f"DELETE FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})", c=ids)
+    bookings = await fetch_one(conn, f"WITH d AS (DELETE FROM booking WHERE case_file_id IN ({cases}) RETURNING 1) SELECT count(*)::int AS n FROM d", c=ids)
+    await execute(conn, f"DELETE FROM intake_session WHERE id IN ({sessions})", c=ids)
+    await execute(conn, "DELETE FROM external_booking WHERE contact_id = ANY(:c)", c=ids)
+    calls = await fetch_one(conn, "WITH d AS (DELETE FROM call WHERE from_number = ANY(:p) RETURNING 1) SELECT count(*)::int AS n FROM d", p=phones)
+    await execute(conn, "DELETE FROM contact WHERE id = ANY(:c)", c=ids)   # demandes, notes, consentements, messages, carte de fidélité
+    return {"bookings": bookings["n"], "calls": calls["n"]}, keys
+
+
 @router.delete("/contacts/{contact_id}")
 async def delete_contact(contact_id: UUID, auth: Auth = Depends(admin)) -> dict:
     """Droit à l'effacement : le client, ses demandes, réponses, photos, rendez-vous, messages et appels."""
@@ -64,24 +83,12 @@ async def delete_contact(contact_id: UUID, auth: Auth = Depends(admin)) -> dict:
         contact = await fetch_one(conn, "SELECT id, phone FROM contact WHERE id = :c", c=contact_id)
         if not contact:
             raise api_error(404, "not_found", "Client introuvable.")
-        cases = "SELECT id FROM case_file WHERE contact_id = :c"
-        sessions = f"SELECT id FROM intake_session WHERE case_file_id IN ({cases})"
-        keys = [r["storage_key"] for r in await fetch_all(
-            conn, f"SELECT storage_key FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})",
-            c=contact_id)]
-        await execute(conn, f"DELETE FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})", c=contact_id)
-        bookings = await fetch_one(conn, f"WITH d AS (DELETE FROM booking WHERE case_file_id IN ({cases}) RETURNING 1) SELECT count(*) AS n FROM d",
-                                   c=contact_id)
-        await execute(conn, f"DELETE FROM intake_session WHERE id IN ({sessions})", c=contact_id)
-        calls = {"n": 0}
         phone = normalize(contact["phone"]) if contact["phone"] else None
-        if phone:
-            calls = await fetch_one(conn, "WITH d AS (DELETE FROM call WHERE from_number = :p RETURNING 1) SELECT count(*) AS n FROM d", p=phone)
-        await execute(conn, "DELETE FROM contact WHERE id = :c", c=contact_id)   # demandes, notes, consentements, messages
+        done, keys = await erase_contacts(conn, [contact_id], [phone] if phone else [])
         await audit(conn, auth, "contact.delete", str(contact_id),
-                    {"rendez_vous": bookings["n"], "fichiers": len(keys), "appels": calls["n"]})
+                    {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})
     await asyncio.to_thread(_delete_files, keys)
-    return {"deleted": True, "bookings": bookings["n"], "files": len(keys), "calls": calls["n"]}
+    return {"deleted": True, "bookings": done["bookings"], "files": len(keys), "calls": done["calls"]}
 
 
 # Tables exportées (toutes celles de l'entreprise courante, la RLS limitant la lecture à celle-ci).
@@ -108,6 +115,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         extra = ["employee_profile", "absence", "work_entry"] if await staffing.ready(conn) else []
         extra += ["promotion", "support_ticket", "support_message"] if await support.ready(conn) else []
+        extra += ["client"] if await clients.ready(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

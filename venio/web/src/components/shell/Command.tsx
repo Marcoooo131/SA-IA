@@ -29,7 +29,7 @@ export function Command({ me, locked, onClose }: { me: Me; locked: boolean; onCl
     const words = plain(q).split(/\s+/).filter(Boolean);
     const pages: NavItem[] = locked ? ACCOUNT : pro ? [...DEEP.slice(0, 1), ...navFor(me).flatMap((g) => g.items), ...DEEP.slice(1), ...ACCOUNT] : [...navFor(me).flatMap((g) => g.items), ACCOUNT[0]];
     const hit = pages.filter((p) => words.every((w) => plain(`${p.label} ${p.hint ?? ""}`).includes(w)));
-    return [...clients.map((c) => ({ id: c.key, href: `/app/clients?q=${encodeURIComponent(c.email ?? c.phone ?? c.first_name)}`, label: `${c.first_name} ${c.last_name ?? ""}`.trim(), sub: c.phone ?? c.email ?? "Client", Icon: UserRound })),
+    return [...clients.map((c) => ({ id: c.key, href: `/app/clients?fiche=${encodeURIComponent(c.key)}`, label: `${c.first_name} ${c.last_name ?? ""}`.trim(), sub: c.phone ?? c.email ?? "Client", Icon: UserRound })),
       ...hit.slice(0, q ? 8 : 9).map((p) => ({ id: p.href, href: p.href, label: p.label, sub: "", Icon: p.Icon }))];
   }, [q, clients, me, pro, locked]);
   useEffect(() => setAt(0), [q]);

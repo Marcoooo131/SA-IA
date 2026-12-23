@@ -17,6 +17,9 @@
 - ❌ **Perte du projet Supabase lui-même** (compte supprimé, incident majeur chez Supabase) : les instantanés sont dans la même base.
 - ❌ Les **fichiers** (photos des prospects) du stockage Supabase ne sont pas copiés.
 
+**Copie extérieure gratuite (prête, à activer avant le premier client payant)** : `venio/deploy/sauvegarde-externe/`. Copie chiffrée
+chaque nuit dans un dépôt GitHub privé, avec essai de restauration automatique. Décision du 23/12/2026 : rester sur l'offre gratuite de Supabase.
+
 **Palier 1 (dès 10 clients payants)** : passer à Supabase Pro (sauvegardes quotidiennes gérées par Supabase, 7 jours)
 et ajouter une copie externe chiffrée hebdomadaire. Décision déjà prévue au document 09.
 

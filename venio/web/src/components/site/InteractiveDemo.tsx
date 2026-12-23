@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, ExternalLink, Phone, PhoneMissed, RotateCcw }
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Badge, BrowserFrame, Button, PhoneFrame, SmsBubble, Spinner, ThreadProgress, buttonClass, cx } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { passage } from "@/lib/passage";
 import type { McCall } from "@/lib/missedCalls";
 
 type Phase = "intro" | "ready" | "calling" | "sms" | "booking" | "booked";
@@ -47,7 +48,7 @@ export function InteractiveDemo() {
 
   const start = async () => {
     setBusy(true); setError("");
-    try { await api("/demo/start", { method: "POST" }); setPhase("ready"); setCall(null); setCases([]); }
+    try { await api("/demo/start", { method: "POST" }); passage("demo"); setPhase("ready"); setCall(null); setCases([]); }
     catch (e) { setError(errorMessage(e)); }
     setBusy(false);
   };

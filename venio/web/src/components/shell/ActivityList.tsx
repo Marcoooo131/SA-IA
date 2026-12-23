@@ -1,12 +1,12 @@
 "use client";
-import { CalendarCheck, CalendarClock, CalendarX, Headset, Hourglass, MessageSquare, Palmtree, PhoneMissed, Star, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Headset, Hourglass, MessageSquare, MessageSquareWarning, Palmtree, PhoneMissed, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState, cx } from "@/components/ui";
 import type { Activity } from "./useActivity";
 
 const LOOK: Record<Activity["kind"], [LucideIcon, string]> = {
   confirmed: [CalendarCheck, "bg-success-soft text-success"], rescheduled: [CalendarClock, "bg-info-soft text-info"], cancelled: [CalendarX, "bg-danger-soft text-danger"], call: [PhoneMissed, "bg-signal-soft text-signal-strong"],
-  message: [MessageSquare, "bg-info-soft text-info"], review: [Star, "bg-signal-soft text-signal-strong"], waitlist: [Hourglass, "bg-sunken text-ink-muted"], absence: [Palmtree, "bg-warning-soft text-warning"], support: [Headset, "bg-ink text-white"] };
+  message: [MessageSquare, "bg-info-soft text-info"], review: [Star, "bg-signal-soft text-signal-strong"], waitlist: [Hourglass, "bg-sunken text-ink-muted"], absence: [Palmtree, "bg-warning-soft text-warning"], support: [Headset, "bg-ink text-white"], failure: [MessageSquareWarning, "bg-danger-soft text-danger"] };
 
 /** « il y a 5 min », « hier à 14:20 », « 12 déc. » */
 export function ago(iso: string, now = Date.now()) {
@@ -21,7 +21,7 @@ export function ago(iso: string, now = Date.now()) {
 }
 
 export function ActivityRow({ a, fresh, onPick }: { a: Activity; fresh?: boolean; onPick?: () => void }) {
-  const [Icon, look] = LOOK[a.kind];
+  const [Icon, look] = LOOK[a.kind] ?? LOOK.message;
   return (
     <li>
       <Link href={a.href} onClick={onPick} className="press-soft icon-live -mx-2 flex items-start gap-3 rounded-control px-2 py-3 hover:bg-sunken/70">
