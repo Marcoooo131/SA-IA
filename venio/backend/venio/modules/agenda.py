@@ -24,7 +24,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
 from . import hours, notifications, promotions, staffing
-from .booking_core import group_slots_by_day, log_booking_event, price_columns, service_by_id, service_slots, spec_of
+from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
 from .complement import external_rows
 
@@ -281,6 +281,7 @@ async def _place(conn, tenant: dict, service: dict, resource_id: UUID, start: da
         raise why
     spec = spec_of(service)
     a, b = start - timedelta(minutes=spec.buffer_before_min), end + timedelta(minutes=spec.buffer_after_min)
+    await one_at_a_time(conn, tenant["id"])
     # Un créneau bloqué par un visiteur qui n'est jamais allé au bout ne doit pas gêner.
     await execute(conn, "UPDATE booking SET status = 'expired' WHERE resource_id = :r AND status = 'held' AND hold_expires_at <= now()"
                         " AND time_range && tstzrange(:a, :b)", r=resource_id, a=a, b=b)
