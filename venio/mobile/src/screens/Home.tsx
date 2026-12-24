@@ -42,7 +42,7 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
   useEffect(() => { dusk.value = withTiming(evening ? 0.82 : 0, { duration: 600 }); }, [evening, dusk]);
   const share = () => Share.share({ message: `Réservez votre rendez-vous en ligne : ${me.public_url}` });
   const quick = [
-    { label: "Scanner une carte", Icon: ScanLine, look: [C.signal, "#a6560d", C.ink], onPress: () => go("scan") }, { label: "Appels manqués", Icon: PhoneMissed, look: ["#24509a", "#12305f", "#fff"], onPress: () => open("/app/appels", "Appels manqués") }, { label: "Promotions", Icon: Tag, look: ["#efe6d8", "#b9a88d", C.ink], onPress: () => open("/app/promotions", "Promotions") }];
+    { label: "Scanner une carte", Icon: ScanLine, onPress: () => go("scan") }, { label: "Appels manqués", Icon: PhoneMissed, onPress: () => open("/app/appels", "Appels manqués") }, { label: "Promotions", Icon: Tag, onPress: () => open("/app/promotions", "Promotions") }];
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 24 }} showsVerticalScrollIndicator={false}
@@ -68,7 +68,7 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
 
       {!!error && <ErrorText>{error}</ErrorText>}
       {pro && <View style={{ flexDirection: "row", gap: 10 }}>{quick.map((a, i) => (
-        <Rise key={a.label} i={i + 1} style={{ flex: 1 }}><Plate label={a.label} color={a.look[0]} edge={a.look[1]} onPress={a.onPress} style={{ justifyContent: "space-between", height: 92, padding: 13 }}><a.Icon size={23} color={a.look[2]} strokeWidth={2} /><Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 17, fontWeight: "700", color: a.look[2] }}>{a.label}</Text></Plate></Rise>))}</View>}
+        <Rise key={a.label} i={i + 1} style={{ flex: 1 }}><Plate label={a.label} colors={["#2b4b8d", "#14285a"]} edge="#0b1838" onPress={a.onPress} style={{ justifyContent: "space-between", height: 92, padding: 13 }}><a.Icon size={23} color={C.signal} strokeWidth={2} /><Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 17, fontWeight: "700", color: "#fff" }}>{a.label}</Text></Plate></Rise>))}</View>}
 
       {st && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginVertical: -6 }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap: 8 }}>{st.services.map((x) => (
         <Touch key={x.key} haptic="tap" onPress={() => open(x.href, x.label)} style={{ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: C.surface, boxShadow: SHADOW }}>
