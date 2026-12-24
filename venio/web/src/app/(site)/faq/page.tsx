@@ -3,16 +3,16 @@ import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageHero } from "@/components/site/SiteChrome";
 import { FAQ } from "@/content/faq";
+import { breadcrumbs, graph, webPage } from "@/lib/schema";
 
-export const metadata: Metadata = { title: "Questions fréquentes", description: "Fonctionnement, appels manqués, SMS, données personnelles, abonnement : les réponses aux questions fréquentes sur Veanio." };
-
+const DESCRIPTION = "Appels manqués, SMS, Planity, agenda d'équipe, données personnelles, abonnement et résiliation : les réponses claires aux questions sur Veanio.";
+export const metadata: Metadata = { title: "FAQ : toutes les questions sur Veanio", description: DESCRIPTION };
 
 export default function FaqPage() {
   return (
     <>
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage",
-        mainEntity: FAQ.flatMap((g) => g.items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } }))) }} />
-      <PageHero eyebrow="FAQ" title="Questions fréquentes" />
+      <JsonLd data={graph(webPage("/faq", "Questions fréquentes sur Veanio", DESCRIPTION), breadcrumbs(["Questions fréquentes", "/faq"]))} />
+      <PageHero eyebrow="FAQ" title="Vos questions sur Veanio" />
       <div className="mx-auto max-w-3xl px-5 pb-24">
         {FAQ.map((g) => (
           <section key={g.group} className="mb-12">
@@ -29,7 +29,7 @@ export default function FaqPage() {
             </div>
           </section>
         ))}
-        <p className="text-ink-muted">Une autre question ? <Link className="font-medium text-signal-strong underline" href="/demo">Essayez la démonstration</Link> ou <Link className="font-medium text-signal-strong underline" href="/inscription">créez un espace d&apos;essai</Link>.</p>
+        <p className="text-ink-muted">Une autre question ? <Link className="font-medium text-signal-strong underline" href="/demo">Essayez la démonstration</Link>, lisez <Link className="font-medium text-signal-strong underline" href="/a-propos">qui est Veanio</Link>, comparez <Link className="font-medium text-signal-strong underline" href="/alternative-planity">avec Planity</Link> ou <Link className="font-medium text-signal-strong underline" href="/veanio-vs-calendly">avec Calendly</Link>.</p>
       </div>
     </>
   );

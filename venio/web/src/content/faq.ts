@@ -1,5 +1,6 @@
+import { typo } from "@/lib/typo";
 // Questions fréquentes : page FAQ et accueil.
-export const FAQ: { group: string; items: [string, string][] }[] = [
+export const FAQ: { group: string; items: [string, string][] }[] = typo([
   { group: "Fonctionnement", items: [
     ["Mes clients doivent-ils créer un compte ?", "Non. Ils répondent aux questions, choisissent un créneau et laissent leurs coordonnées. Un lien personnel leur permet ensuite de reporter ou d'annuler."],
     ["Puis-je modifier les questions du parcours ?", "Oui : textes, icônes et caractère obligatoire depuis votre espace, avec un brouillon et une publication versionnée. Les demandes en cours restent sur la version qu'elles ont commencée."],
@@ -31,4 +32,4 @@ export const FAQ: { group: string; items: [string, string][] }[] = [
     ["Y a-t-il un engagement ?", "Pas avec la formule mensuelle : vous résiliez à tout moment, avec effet à la fin du mois payé. La formule annuelle vous engage 12 mois, en échange d'une remise de 15 % (397,80 € par an au lieu de 468 €)."],
     ["Que deviennent mes rendez-vous si mon abonnement s'arrête ?", "Les rendez-vous déjà confirmés sont maintenus, avec leurs rappels. Seules les nouvelles réservations sont suspendues."],
   ] },
-];
+]);

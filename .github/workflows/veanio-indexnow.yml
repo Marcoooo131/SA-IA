@@ -1,0 +1,36 @@
+# Prévient Bing (donc Copilot et la recherche de ChatGPT) que les pages de veanio.fr ont changé, après chaque mise en ligne du site.
+# IndexNow est un protocole public et gratuit. La clé n'est pas un secret : elle est publiée sur le site pour prouver qu'il est à nous.
+# Google n'utilise pas IndexNow : pour lui, tout passe par le plan du site déclaré dans Search Console.
+name: Veanio — prévenir Bing
+
+on:
+  push:
+    branches: ["claude/saas-booking-platform-xvbma3"]
+    paths: ["venio/web/src/content/**", "venio/web/src/app/(site)/**", ".github/workflows/veanio-indexnow.yml"]
+
+permissions:
+  contents: read
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SITE: https://veanio.fr
+      KEY: ec686d0fe717f7430fd3dd6f894d30ec
+    steps:
+      - name: Attendre la mise en ligne
+        run: |
+          sleep 480
+          for i in $(seq 20); do [ "$(curl -sf "$SITE/$KEY.txt")" = "$KEY" ] && exit 0; sleep 30; done
+          echo "La clé n'est pas encore en ligne" && exit 1
+      - name: Envoyer les adresses du plan du site
+        run: |
+          curl -sf "$SITE/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' | jq -R . | jq -s \
+            --arg k "$KEY" '{host: "veanio.fr", key: $k, keyLocation: ("https://veanio.fr/" + $k + ".txt"), urlList: .}' > envoi.json
+          jq '.urlList | length' envoi.json
+          curl -sS -o reponse.txt -w '%{http_code}\n' -H 'Content-Type: application/json; charset=utf-8' --data @envoi.json https://api.indexnow.org/indexnow | tee code.txt
+          cat reponse.txt; grep -qE '^20[02]$' code.txt

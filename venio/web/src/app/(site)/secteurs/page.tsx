@@ -7,8 +7,8 @@ import { cx } from "@/components/ui";
 import { LANDING, SECTORS } from "@/content/secteurs";
 
 export const metadata: Metadata = {
-  title: "Prise de rendez-vous en ligne par métier : artisans, coiffeurs, ongles",
-  description: "Des parcours de réservation prêts à l'emploi pour les artisans, garages, salons de coiffure, prothésistes ongulaires, agences immobilières, déménageurs et indépendants.",
+  title: "Veanio par métier : 14 parcours de réservation",
+  description: "Coiffure, ongles, artisans, garages, ménage, crèches, immobilier : les questions, prestations et durées de votre métier sont déjà prêtes dans Veanio.",
 };
 
 const ICONS: Record<string, LucideIcon> = { artisans: Hammer, garages: Car, coiffure: Scissors, ongles: Gem, menage: SprayCan, "garde-enfants": Baby, creche: School, "pet-sitting": Dog, "bien-etre": Leaf, sport: Dumbbell, coaching: Compass, immobilier: KeyRound, demenagement: Truck, independants: Sparkles };
@@ -16,7 +16,7 @@ const ICONS: Record<string, LucideIcon> = { artisans: Hammer, garages: Car, coif
 export default function SectorsPage() {
   return (
     <>
-      <PageHero eyebrow="Secteurs" title="Un parcours qui parle votre métier."
+      <PageHero eyebrow="Veanio par métier" title="Un parcours qui parle votre métier."
         intro="Chaque entreprise part d'un modèle prêt à l'emploi. Vous changez les questions, les conditions et les prestations proposées sans rien coder.">
         <nav aria-label="Secteurs" className="flex flex-wrap gap-2 text-sm">
           {SECTORS.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-ink-muted hover:text-ink">{s.name}</a>)}

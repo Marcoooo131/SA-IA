@@ -1,12 +1,12 @@
 // Pages comparatives (référencement). Uniquement des faits publics et vérifiables sur les autres solutions,
 import { PRICE } from "@/lib/pricing";
+import { typo } from "@/lib/typo";
 // datés, sans dénigrement ; à relire à chaque changement de leurs offres.
 export type Comparatif = {
   slug: string;
   other: string;
   title: string;
   description: string;
-  keywords: string[];
   h1: string;
   intro: string;
   checkedOn: string;
@@ -16,13 +16,12 @@ export type Comparatif = {
   faq: { q: string; a: string }[];
 };
 
-export const COMPARATIFS: Comparatif[] = [
+export const COMPARATIFS: Comparatif[] = typo([
   {
     slug: "alternative-planity",
     other: "Planity",
-    title: "Alternative à Planity : prix affiché, sans commission, pour tous les métiers",
-    description: "Vous cherchez une alternative à Planity ? Veanio : 39 € par mois affiché, sans engagement, SMS après appel manqué, avis vérifiés et acomptes. Essai gratuit 14 jours.",
-    keywords: ["alternative Planity", "Planity alternative", "Planity pro prix", "logiciel comme Planity", "Planity ou Veanio"],
+    title: "Alternative à Planity : prix affiché, 39 € par mois",
+    description: "Veanio ou Planity ? Prix, métiers, SMS après appel manqué, avis, acomptes : le comparatif point par point, et comment utiliser les deux ensemble.",
     h1: "Une alternative à Planity, avec un prix affiché.",
     intro: "Planity est une plateforme de réservation reconnue dans la beauté et le bien-être. Veanio s'adresse aux indépendants qui veulent leur propre page de réservation, un prix connu d'avance et la récupération des appels manqués, y compris hors beauté.",
     checkedOn: "décembre 2026",
@@ -56,9 +55,8 @@ export const COMPARATIFS: Comparatif[] = [
   {
     slug: "veanio-vs-calendly",
     other: "Calendly",
-    title: "Veanio ou Calendly : quel outil de rendez-vous pour un artisan ou un salon ?",
-    description: "Calendly planifie des réunions ; Veanio gère les rendez-vous clients des indépendants : prestations, prix, SMS après appel manqué, rappels, avis. Comparatif honnête.",
-    keywords: ["Veanio vs Calendly", "alternative Calendly", "Calendly français", "Calendly pour salon de coiffure", "Calendly artisan"],
+    title: "Veanio ou Calendly : le comparatif pour indépendants",
+    description: "Calendly planifie des réunions, Veanio les rendez-vous clients d'un salon ou d'un artisan : prestations, prix, SMS après appel manqué. Comparatif.",
     h1: "Veanio ou Calendly ?",
     intro: "Calendly est excellent pour planifier des réunions entre professionnels. Veanio est pensé pour les rendez-vous clients d'un indépendant : prestations avec prix et durée, questions avant le rendez-vous, rappels SMS et récupération des appels manqués.",
     checkedOn: "décembre 2026",
@@ -84,10 +82,10 @@ export const COMPARATIFS: Comparatif[] = [
     ],
     faq: [
       { q: "Veanio a-t-il une formule gratuite comme Calendly ?", a: "Non, mais l'essai de 14 jours est complet et sans carte bancaire. Ensuite, une seule offre à 39 € par mois, sans engagement." },
-      { q: "Veanio se synchronise-t-il avec Google Agenda ?", a: "Pas encore. Vos disponibilités se règlent dans Veanio (horaires, absences, jours fériés) et vos rendez-vous s'affichent dans l'agenda Veanio, sur ordinateur comme dans l'application. Vos clients, eux, peuvent ajouter leur rendez-vous à leur propre agenda." },
+      { q: "Veanio se synchronise-t-il avec Google Agenda ?", a: "Oui, par lien d'agenda. Les créneaux occupés de votre agenda Google, Apple ou Outlook se bloquent dans Veanio (seuls les horaires sont lus, jamais le contenu), et vous pouvez afficher vos rendez-vous Veanio dans votre agenda habituel." },
       { q: "Ces informations sur Calendly sont-elles à jour ?", a: "Elles reprennent les informations publiques consultées en décembre 2026. Les offres évoluent : vérifiez toujours auprès de chaque éditeur." },
     ],
   },
-];
+]);
 
 export const comparatifBySlug = (slug: string) => COMPARATIFS.find((c) => c.slug === slug);

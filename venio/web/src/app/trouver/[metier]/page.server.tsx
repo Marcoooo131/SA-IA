@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DirectoryView } from "@/components/DirectoryView";
 import { directoryPath, directoryTitle, tradeFromSlug, type DirectoryResult } from "@/lib/directory";
-import { searchDirectory } from "@/lib/server";
+import { isEmpty, searchDirectory } from "@/lib/server";
 
 type Props = { params: Promise<{ metier: string }> };
 
@@ -10,10 +10,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const metier = tradeFromSlug((await params).metier);
   if (!metier) return { robots: { index: false, follow: true } };
   const title = directoryTitle(metier);
+  const empty = await isEmpty({ metier, ville: "", nom: "", dispo: "", exclure: "" });
   return {
-    title: { absolute: `${title} — réservez en ligne · Veanio` },
-    description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
+    title: { absolute: `${title} : réservation en ligne · Veanio` },
+    description: `${title} : comparez les prestations et les prix, voyez le prochain créneau libre et réservez en ligne, sans compte.`,
     alternates: { canonical: directoryPath(metier)! },
+    // Aucun professionnel inscrit pour ce métier : la page reste utilisable mais n'est pas indexée (page vide).
+    robots: empty ? { index: false, follow: true } : undefined,
   };
 }
 

@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/site/SiteChrome";
 import { PricingTable } from "@/components/site/PricingTable";
 import { Alert } from "@/components/ui";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { breadcrumbs, graph, organization, software, webPage } from "@/lib/schema";
 import { getPublicPlans } from "@/lib/server";
-import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
+import { PRICE } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Tarifs : 39 € par mois, essai gratuit 14 jours",
-  description: "Une seule offre, par entreprise, sans engagement : prise de rendez-vous qualifiés, récupération des appels manqués et SMS inclus. Annuel à 33,15 € par mois.",
+  description: "Une seule offre par entreprise, sans engagement ni commission : réservation, SMS après appel manqué et 100 SMS inclus. 33,15 € par mois à l'année.",
 };
 export const revalidate = 600;
 
@@ -25,10 +27,11 @@ export default async function PricingPage() {
   const data = await getPublicPlans();
   return (
     <>
-      <PageHero eyebrow="Tarifs" title="Un prix simple, par entreprise."
+      <JsonLd data={graph(organization, software, webPage("/tarifs", "Tarifs de Veanio", metadata.description!), breadcrumbs(["Tarifs", "/tarifs"]))} />
+      <PageHero eyebrow="Tarifs de Veanio" title="Un prix simple, par entreprise."
         intro="Un rendez-vous de plus par mois rembourse largement l'abonnement d'une entreprise à devis. Sans engagement, avec un essai gratuit." />
       <div className="mx-auto max-w-6xl px-5 pb-20">
-        {data ? <PricingTable data={data} /> : <Alert kind="warning">Les tarifs sont momentanément indisponibles. Réessayez dans un instant.</Alert>}
+        {data ? <PricingTable data={data} /> : <Alert kind="info" title="Une seule offre">{PRICE.month}, sans engagement, après 14 jours d'essai gratuit sans carte bancaire. À l'année : {PRICE.annual}. 100 SMS inclus chaque mois.</Alert>}
       </div>
       <section className="border-t border-line bg-surface">
         <div className="mx-auto max-w-3xl px-5 py-20">

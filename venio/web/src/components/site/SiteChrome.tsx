@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
 import { OpenSearch } from "@/components/motion/gestes";
+import { SOCIALS } from "@/content/veanio";
 import { HeaderBar, HeaderNav } from "./HeaderBar";
 import { MobileMenu } from "./MobileMenu";
 import { Reveal } from "./Motion";
@@ -50,11 +51,6 @@ const LEGAL = [
   { href: "/legal/cookies", label: "Cookies" },
 ];
 
-/** Comptes officiels (pied de page et données structurées de l'accueil). */
-export const SOCIALS = [
-  { href: "https://www.instagram.com/veanio35/", label: "Instagram", handle: "@veanio35" },
-  { href: "https://www.tiktok.com/@veanio588", label: "TikTok", handle: "@veanio588" },
-];
 
 export function SiteFooter() {
   return (
@@ -72,23 +68,28 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>
-          <ul className="space-y-2">{NAV.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
+          <ul className="space-y-2">{[...NAV, { href: "/a-propos", label: "À propos" }].map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
         </nav>
         <nav aria-label="Par métier" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Par métier</p>
           <ul className="space-y-2">
-            {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
-              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
+            {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-barbier", "Barbiers"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
+              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-rendez-vous-menuisier", "Menuisiers"], ["logiciel-rendez-vous-cuisiniste", "Cuisinistes"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
               ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["logiciel-reservation-creche", "Crèches et micro-crèches"],
               ["logiciel-reservation-pet-sitting", "Pet sitters"], ["logiciel-rendez-vous-garage", "Garages"], ["logiciel-rendez-vous-demenageur", "Déménageurs"],
-              ["logiciel-rendez-vous-agence-immobiliere", "Agences immobilières"], ["sms-appel-manque", "SMS après appel manqué"]].map(([slug, label]) => (
+              ["logiciel-rendez-vous-agence-immobiliere", "Agences immobilières"]].map(([slug, label]) => (
               <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
           </ul>
         </nav>
-        <nav aria-label="Informations légales" className="text-sm">
+        <nav aria-label="Usages et informations légales" className="text-sm">
+          <p className="mb-3 font-semibold text-ink">Usages</p>
+          <ul className="mb-8 space-y-2">
+            {[["sms-appel-manque", "SMS après appel manqué"], ["logiciel-prise-de-rendez-vous", "Prise de rendez-vous en ligne"], ["logiciel-planning-equipe", "Planning d'équipe"], ["logiciel-gestion-clients", "Gestion de clients"], ["carte-de-fidelite-digitale", "Carte de fidélité digitale"]].map(([slug, label]) => (
+              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
+          </ul>
           <p className="mb-3 font-semibold text-ink">Comparer</p>
           <ul className="mb-8 space-y-2">
-            {[["logiciel-prise-de-rendez-vous", "Logiciel de prise de rendez-vous"], ["alternative-planity", "Alternative à Planity"], ["veanio-vs-calendly", "Veanio ou Calendly"]].map(([slug, label]) => (
+            {[["alternative-planity", "Alternative à Planity"], ["veanio-vs-calendly", "Veanio ou Calendly"]].map(([slug, label]) => (
               <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
           </ul>
           <p className="mb-3 font-semibold text-ink">Légal</p>
@@ -126,8 +127,11 @@ export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string
 }
 
 /** Capture réelle du produit (générée depuis l'espace de démonstration). */
-export function Capture({ src, alt, width, height, className }: { src: string; alt: string; width: number; height: number; className?: string }) {
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+export function Capture({ src, alt, width, height, priority, className }: { src: string; alt: string; width: number; height: number; priority?: boolean; className?: string }) {
+  // Fichiers WebP préparés par scripts/images.mjs à partir des JPEG d'origine : une petite et une grande taille.
+  const file = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/captures/${src.replace(/\.jpg$/, "")}`, mobile = height > width;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${base}/captures/${src}`} alt={alt} width={width} height={height} loading="lazy" decoding="async" className={cx("h-auto w-full", className)} />;
+  return <img src={`${file}.webp`} srcSet={mobile ? `${file}-s.webp 420w, ${file}.webp 780w` : `${file}-s.webp 640w, ${file}.webp 1280w`}
+    sizes={mobile ? "300px" : "(min-width: 1024px) 560px, 92vw"} alt={alt} width={width} height={height}
+    loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className={cx("h-auto w-full", className)} />;
 }

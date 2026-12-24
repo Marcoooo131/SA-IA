@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!r) return { robots: { index: false, follow: true } };
   const title = directoryTitle(r.metier, r.ville);
   return {
-    title: { absolute: `${title} — réservez en ligne · Veanio` },
-    description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
+    title: { absolute: `${title} : réservation en ligne · Veanio` },
+    description: `${title} : comparez les prestations et les prix, voyez le prochain créneau libre et réservez en ligne, sans compte.`,
     alternates: { canonical: directoryPath(r.metier, r.ville)! },
     // Une ville sans professionnel inscrit n'est pas indexée (page vide).
     robots: r.known ? undefined : { index: false, follow: true },

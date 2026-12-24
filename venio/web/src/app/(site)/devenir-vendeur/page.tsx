@@ -5,7 +5,7 @@ import { ResellerForm } from "@/components/site/LeadForms";
 import { PageHero, Section } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Devenir vendeur indépendant Veanio",
+  title: "Devenir vendeur indépendant pour Veanio",
   description: "Vendez Veanio aux artisans, salons de coiffure et prothésistes ongulaires de votre secteur : 80 € par client, 120 € avec engagement d'un an.",
   alternates: { canonical: "/devenir-vendeur" },
 };

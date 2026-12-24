@@ -1,18 +1,22 @@
 // Pages d'atterrissage par métier (référencement) : une page = une recherche cible.
 import { PRICE } from "@/lib/pricing";
+import { typo } from "@/lib/typo";
 // Uniquement des fonctions réellement disponibles dans Veanio ; aucun avis ni chiffre inventé.
 export type Metier = {
   slug: string;
   sector: string;            // ancre de /secteurs
-  title: string;             // balise <title>
-  description: string;       // meta description (≤ 160 caractères)
-  keywords: string[];
+  title: string;             // balise <title>, sans « · Veanio » (≤ 53 caractères, sinon Google la coupe)
+  description: string;       // meta description (≤ 158 caractères)
   h1: string;
   intro: string;
   capture: { src: string; alt: string };
   benefits: { title: string; text: string }[];
   steps: string[];
   faq: { q: string; a: string }[];
+  /** Page d'usage (et non de métier) : rattachée à la page Fonctionnalités. */
+  usage?: string;            // ancre de /fonctionnalites
+  heading?: string;          // titre du bloc des bénéfices
+  sections?: { title: string; paragraphs: string[]; list?: string[] }[];
 };
 
 const COMMON_FAQ = [
@@ -21,13 +25,12 @@ const COMMON_FAQ = [
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
 
-export const METIERS: Metier[] = [
+export const METIERS: Metier[] = typo([
   {
     slug: "logiciel-rendez-vous-coiffeur",
     sector: "coiffure",
-    title: "Logiciel de prise de rendez-vous pour coiffeur : réservation en ligne",
-    description: "Agenda et réservation en ligne pour salon de coiffure : vos clients choisissent la prestation, voient le prix et la durée, et réservent seuls. Essai gratuit 14 jours.",
-    keywords: ["logiciel rendez-vous coiffeur", "réservation en ligne salon de coiffure", "agenda en ligne coiffure", "prise de rendez-vous coiffeur"],
+    title: "Logiciel de rendez-vous en ligne pour coiffeur",
+    description: "Agenda et réservation en ligne pour salon de coiffure : vos clients voient les prix, les durées et réservent seuls. Essai gratuit 14 jours, sans carte.",
     h1: "La réservation en ligne pour votre salon de coiffure.",
     intro: "Vos clients choisissent leur prestation, voient le prix et la durée, puis prennent un créneau libre. Vous coupez, Veanio répond.",
     capture: { src: "mobile-coiffure-prestations.jpg", alt: "Réservation en ligne d'un salon de coiffure sur téléphone : choix de la prestation avec durée et prix (données de démonstration)" },
@@ -49,9 +52,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-prothesiste-ongulaire",
     sector: "ongles",
-    title: "Logiciel de rendez-vous pour prothésiste ongulaire : réservation en ligne",
-    description: "Réservation en ligne pour prothésiste ongulaire : pose gel, remplissage, semi-permanent avec prix et durée, photo d'inspiration, rappels. Essai gratuit 14 jours.",
-    keywords: ["logiciel rendez-vous prothésiste ongulaire", "réservation en ligne onglerie", "prise de rendez-vous ongles", "agenda prothésiste ongulaire"],
+    title: "Logiciel de rendez-vous pour prothésiste ongulaire",
+    description: "Réservation en ligne pour prothésiste ongulaire : pose gel, remplissage, semi-permanent, avec prix, durée et photo d'inspiration. Essai gratuit 14 jours.",
     h1: "Vos rendez-vous ongles réservés en ligne, sans répondre aux messages.",
     intro: "Pose complète, remplissage, semi-permanent : vos clientes choisissent, voient le prix et la durée, et réservent le créneau qui tient vraiment.",
     capture: { src: "mobile-ongles-prestations.jpg", alt: "Réservation en ligne d'une prothésiste ongulaire sur téléphone : prestations avec durée et prix (données de démonstration)" },
@@ -73,9 +75,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-artisan",
     sector: "artisans",
-    title: "Logiciel de prise de rendez-vous pour artisan : devis et visites techniques",
-    description: "Prise de rendez-vous en ligne pour artisans du bâtiment : le client décrit son projet, ajoute ses photos et réserve une visite. SMS après appel manqué. Essai gratuit.",
-    keywords: ["logiciel rendez-vous artisan", "prise de rendez-vous artisan bâtiment", "agenda en ligne artisan", "rendez-vous devis en ligne"],
+    title: "Logiciel de rendez-vous en ligne pour artisan",
+    description: "Le client décrit son projet, ajoute ses photos et réserve la visite, même quand vous êtes sur le chantier. SMS après appel manqué. Essai gratuit 14 jours.",
     h1: "Des rendez-vous de devis qualifiés, même quand vous êtes sur le chantier.",
     intro: "Le client décrit son projet, ajoute ses photos et choisit un créneau libre. Vous arrivez au rendez-vous en sachant déjà ce qu'il veut.",
     capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation d'un artisan sur téléphone : le client ajoute des photos de son projet (données de démonstration)" },
@@ -97,9 +98,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-reservation-menage-domicile",
     sector: "menage",
-    title: "Logiciel de réservation pour femme de ménage et aide ménagère",
-    description: "Réservation en ligne pour le ménage à domicile : vos clients choisissent la prestation, la fréquence, indiquent la surface et réservent. Essai gratuit 14 jours.",
-    keywords: ["logiciel réservation ménage", "femme de ménage réservation en ligne", "agenda aide ménagère", "prise de rendez-vous ménage à domicile"],
+    title: "Logiciel de réservation pour ménage à domicile",
+    description: "Femmes de ménage et aides ménagères : vos clients choisissent la prestation, la fréquence et la surface, puis réservent en ligne. Essai gratuit 14 jours.",
     h1: "Vos ménages réservés en ligne, sans passer vos soirées au téléphone.",
     intro: "Ménage, repassage, fin de bail : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
@@ -121,9 +121,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-reservation-baby-sitter",
     sector: "garde-enfants",
-    title: "Logiciel de réservation pour baby-sitter et garde d'enfants",
-    description: "Les parents réservent votre baby-sitting en ligne : type de garde, nombre et âge des enfants, consignes, créneau. Soirées et week-ends compris. Essai gratuit 14 jours.",
-    keywords: ["réservation baby-sitter en ligne", "logiciel garde d'enfants", "agenda baby-sitting", "planning nounou à domicile"],
+    title: "Logiciel de réservation pour baby-sitter",
+    description: "Les parents réservent votre baby-sitting en ligne : type de garde, âge des enfants, consignes et créneau, soirées comprises. Essai gratuit 14 jours.",
     h1: "Les parents réservent vos gardes en ligne, soirées comprises.",
     intro: "Garde de quelques heures, sortie d'école, soirée, journée complète : les familles choisissent, voient votre tarif et réservent le créneau libre.",
     capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
@@ -145,9 +144,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-plombier",
     sector: "artisans",
-    title: "Logiciel de prise de rendez-vous pour plombier : demandes et interventions",
-    description: "Prise de rendez-vous en ligne pour plombier et chauffagiste : le client décrit la panne ou le projet, ajoute des photos et réserve. SMS après appel manqué. Essai gratuit.",
-    keywords: ["logiciel rendez-vous plombier", "prise de rendez-vous plombier en ligne", "agenda plombier chauffagiste", "réservation intervention plomberie"],
+    title: "Logiciel de rendez-vous en ligne pour plombier",
+    description: "Plombier, chauffagiste : le client décrit la panne ou le projet, ajoute des photos et réserve. SMS automatique après un appel manqué. Essai gratuit 14 jours.",
     h1: "Plombier : les demandes arrivent complètes, même quand vous êtes sous un évier.",
     intro: "Fuite, chauffe-eau, salle de bain : le client décrit son besoin, joint une photo et choisit un créneau libre. Vous savez quoi emporter avant de partir.",
     capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation sur téléphone : le client joint des photos de son installation (données de démonstration)" },
@@ -169,9 +167,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-electricien",
     sector: "artisans",
-    title: "Logiciel de prise de rendez-vous pour électricien : devis et dépannages",
-    description: "Prise de rendez-vous en ligne pour électricien : le client décrit ses travaux, ajoute des photos du tableau et réserve une visite. SMS après appel manqué. Essai gratuit.",
-    keywords: ["logiciel rendez-vous électricien", "prise de rendez-vous électricien en ligne", "agenda électricien", "devis électricité en ligne"],
+    title: "Logiciel de rendez-vous en ligne pour électricien",
+    description: "Le client décrit ses travaux, ajoute une photo du tableau et réserve sa visite. SMS automatique après un appel manqué. Essai gratuit 14 jours.",
     h1: "Électricien : des rendez-vous de devis préparés, sans décrocher en plein chantier.",
     intro: "Mise aux normes, tableau, prises, borne de recharge : le client décrit son projet, joint ses photos et réserve. Vous arrivez en sachant ce qui vous attend.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
@@ -193,9 +190,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-cuisiniste",
     sector: "artisans",
-    title: "Logiciel de prise de rendez-vous pour cuisiniste et salle de bain",
-    description: "Rendez-vous en ligne pour cuisiniste et installateur de salle de bain : projet, dimensions, budget indicatif, photos, puis réservation de la visite. Essai gratuit.",
-    keywords: ["logiciel rendez-vous cuisiniste", "prise de rendez-vous salle de bain", "rendez-vous projet cuisine en ligne", "agenda cuisiniste"],
+    title: "Logiciel de rendez-vous cuisiniste et salle de bain",
+    description: "Cuisinistes et installateurs de salle de bain : projet, dimensions, budget et photos reçus avant la première visite. Essai gratuit 14 jours.",
     h1: "Cuisine, salle de bain : des projets qualifiés avant le premier rendez-vous.",
     intro: "Cuisine neuve, rénovation partielle, douche à l'italienne : le client décrit son projet, sa surface, son délai et son budget, puis réserve.",
     capture: { src: "mobile-photos.jpg", alt: "Parcours de réservation : le client ajoute des photos de sa pièce (données de démonstration)" },
@@ -217,9 +213,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-menuisier",
     sector: "artisans",
-    title: "Logiciel de prise de rendez-vous pour menuisier et poseur de fenêtres",
-    description: "Prise de rendez-vous en ligne pour menuisier : fenêtres, portes, baies vitrées, volets. Le client décrit son projet, joint des photos et réserve la prise de cotes.",
-    keywords: ["logiciel rendez-vous menuisier", "prise de rendez-vous fenêtres", "rendez-vous prise de cotes en ligne", "agenda menuiserie"],
+    title: "Logiciel de rendez-vous en ligne pour menuisier",
+    description: "Fenêtres, portes, volets : le client décrit son projet, joint des photos et réserve la prise de cotes en ligne. Essai gratuit 14 jours, sans carte.",
     h1: "Menuisier : la prise de cotes réservée en ligne, le projet déjà décrit.",
     intro: "Fenêtres, porte d'entrée, baie vitrée, volets : le client précise ce qu'il veut remplacer, joint des photos et choisit un créneau libre.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : choix du type de projet (données de démonstration)" },
@@ -240,9 +235,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-barbier",
     sector: "coiffure",
-    title: "Logiciel de prise de rendez-vous pour barbier : réservation en ligne",
-    description: "Réservation en ligne pour barbier et coiffeur homme : coupe, barbe, dégradé avec prix et durée, créneaux libres et rappels. Essai gratuit 14 jours.",
-    keywords: ["logiciel rendez-vous barbier", "réservation en ligne barbier", "prise de rendez-vous barber shop", "agenda coiffeur homme"],
+    title: "Logiciel de réservation pour barbier et barber shop",
+    description: "Coupe, barbe, dégradé : vos clients voient le prix et la durée, choisissent un créneau libre et reçoivent un rappel. Essai gratuit 14 jours.",
     h1: "Votre barber shop réservé en ligne, sans lâcher la tondeuse.",
     intro: "Coupe, barbe, dégradé : vos clients voient le prix et la durée, choisissent un créneau libre et reçoivent un rappel.",
     capture: { src: "mobile-coiffure-page.jpg", alt: "Page de réservation d'un salon sur téléphone (données de démonstration)" },
@@ -263,9 +257,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-reservation-creche",
     sector: "creche",
-    title: "Logiciel de rendez-vous pour crèche et micro-crèche : visites et inscriptions",
-    description: "Visites, inscriptions, adaptation, accueil occasionnel : les parents réservent en ligne et vous savez l'âge de l'enfant et la date d'entrée. Essai gratuit 14 jours.",
-    keywords: ["logiciel micro-crèche", "logiciel crèche rendez-vous", "réservation visite crèche", "inscription crèche en ligne", "gestion des visites micro-crèche"],
+    title: "Logiciel de rendez-vous pour crèche et micro-crèche",
+    description: "Visites, inscriptions, adaptation : les parents réservent en ligne, vous connaissez l'âge de l'enfant et la date d'entrée. Essai gratuit 14 jours.",
     h1: "Les visites et inscriptions de votre crèche, réservées en ligne.",
     intro: "Micro-crèche ou crèche : les parents choisissent une visite ou un rendez-vous d'inscription, disent l'âge de l'enfant et la date d'entrée souhaitée, puis réservent un créneau libre.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
@@ -287,9 +280,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-reservation-pet-sitting",
     sector: "pet-sitting",
-    title: "Logiciel de réservation pour pet sitter : visites, promenades, garde d'animaux",
-    description: "Pet sitters : vos clients réservent visites, promenades et gardes en ligne, avec le type d'animal, la période et la remise des clés. Essai gratuit 14 jours.",
-    keywords: ["logiciel pet sitter", "réservation pet sitting en ligne", "agenda pet sitter", "réservation promenade chien", "garde de chat à domicile réservation"],
+    title: "Logiciel de réservation pour pet sitter",
+    description: "Visites, promenades et gardes réservées en ligne, avec le type d'animal, la période et la remise des clés. Essai gratuit 14 jours, sans carte.",
     h1: "Vos visites et promenades réservées en ligne, même pendant les vacances.",
     intro: "Visite de 30 minutes, promenade, garde en soirée : vos clients choisissent, voient votre tarif, décrivent leurs animaux et réservent.",
     capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
@@ -311,9 +303,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-garage",
     sector: "garages",
-    title: "Logiciel de prise de rendez-vous pour garage automobile",
-    description: "Rendez-vous atelier, diagnostic, pneus : vos clients décrivent le besoin de leur véhicule et réservent en ligne, 24 h/24. Essai gratuit 14 jours, sans engagement.",
-    keywords: ["logiciel rendez-vous garage", "prise de rendez-vous garage en ligne", "agenda atelier automobile", "réservation en ligne garage"],
+    title: "Logiciel de rendez-vous pour garage automobile",
+    description: "Entretien, diagnostic, pneus : vos clients décrivent le besoin de leur véhicule et réservent en ligne, 24 h/24. Essai gratuit 14 jours, sans engagement.",
     h1: "Les rendez-vous de votre atelier, pris en ligne.",
     intro: "Entretien, panne, pneus, freins : le client décrit le besoin de son véhicule, indique la marque et le modèle, puis choisit un créneau atelier. Vous restez sous le capot.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
@@ -335,9 +326,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-demenageur",
     sector: "demenagement",
-    title: "Logiciel de rendez-vous pour déménageur : visites d'estimation en ligne",
-    description: "Vos prospects décrivent leur déménagement (logement, surface, étage, distance) et réservent une visite d'estimation ou une visio. Essai gratuit 14 jours.",
-    keywords: ["logiciel déménageur", "rendez-vous estimation déménagement", "prise de rendez-vous déménagement en ligne", "devis déménagement en ligne"],
+    title: "Logiciel de rendez-vous pour déménageur",
+    description: "Vos prospects décrivent leur déménagement et réservent une visite d'estimation ou une visio. Essai gratuit 14 jours, sans carte bancaire.",
     h1: "Les visites d'estimation de vos déménagements, réservées en ligne.",
     intro: "Type de logement, surface, étage, ascenseur, distance : le prospect décrit son déménagement, puis réserve une visite sur place ou une estimation en visio.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
@@ -359,9 +349,8 @@ export const METIERS: Metier[] = [
   {
     slug: "logiciel-rendez-vous-agence-immobiliere",
     sector: "immobilier",
-    title: "Logiciel de prise de rendez-vous pour agence immobilière",
-    description: "Estimations, rendez-vous en agence, appels conseil : vos prospects décrivent leur projet immobilier et réservent en ligne. Essai gratuit 14 jours, sans engagement.",
-    keywords: ["logiciel rendez-vous agence immobilière", "prise de rendez-vous estimation immobilière", "agenda agent immobilier", "réservation en ligne agence immobilière"],
+    title: "Logiciel de rendez-vous pour agence immobilière",
+    description: "Estimations, rendez-vous en agence, appels conseil : vos prospects décrivent leur projet et réservent en ligne. Essai gratuit 14 jours.",
     h1: "Les rendez-vous de votre agence immobilière, pris en ligne.",
     intro: "Vendre, mettre en location, acheter ou louer : le prospect décrit son projet et son bien, puis réserve une estimation, un rendez-vous en agence ou un appel.",
     capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
@@ -382,10 +371,10 @@ export const METIERS: Metier[] = [
   },
   {
     slug: "logiciel-prise-de-rendez-vous",
+    usage: "parcours",
     sector: "independants",
-    title: "Logiciel de prise de rendez-vous en ligne pour indépendants et TPE",
-    description: "Page de réservation, agenda, rappels SMS, SMS après appel manqué, avis vérifiés et acomptes : la prise de rendez-vous en ligne à 39 € par mois. Essai gratuit 14 jours.",
-    keywords: ["logiciel prise de rendez-vous", "prise de rendez-vous en ligne", "logiciel de réservation en ligne", "agenda en ligne professionnel"],
+    title: "Logiciel de prise de rendez-vous en ligne",
+    description: "Page de réservation, agenda, rappels, SMS après appel manqué, avis vérifiés et acomptes, à 39 € par mois sans commission. Essai gratuit 14 jours.",
     h1: "Le logiciel de prise de rendez-vous des indépendants.",
     intro: "Une page de réservation à votre nom, un agenda qui ne propose que vos vrais créneaux, et un SMS automatique quand vous ratez un appel. Sans commission sur vos rendez-vous.",
     capture: { src: "mobile-creneaux.jpg", alt: "Choix du créneau sur téléphone (données de démonstration)" },
@@ -406,10 +395,10 @@ export const METIERS: Metier[] = [
   },
   {
     slug: "sms-appel-manque",
+    usage: "appels-manques",
     sector: "artisans",
-    title: "SMS automatique après un appel manqué : ne perdez plus de clients",
-    description: "Un appel sans réponse ? Veanio envoie un SMS avec votre lien de réservation : le client choisit un nouveau projet, un rendez-vous ou un rappel. Essai gratuit 14 jours.",
-    keywords: ["SMS appel manqué", "réponse automatique appel manqué", "SMS automatique appel en absence", "appel manqué client perdu"],
+    title: "SMS automatique après un appel manqué",
+    description: "Un appel sans réponse ? Veanio envoie un SMS avec votre lien : le client réserve, décrit son projet ou demande un rappel. Essai gratuit 14 jours.",
     h1: "Un appel manqué n'est plus un client perdu.",
     intro: "Quand vous ne pouvez pas décrocher, l'appelant reçoit un SMS avec votre lien. Il réserve seul, ou demande à être rappelé.",
     capture: { src: "mobile-lien-sms.jpg", alt: "Page ouverte depuis le SMS après un appel manqué : nouveau projet, rendez-vous existant ou être rappelé (données de démonstration)" },
@@ -428,6 +417,106 @@ export const METIERS: Metier[] = [
       ...COMMON_FAQ,
     ],
   },
-];
+  {
+    slug: "logiciel-planning-equipe",
+    usage: "creneaux",
+    sector: "independants",
+    title: "Logiciel de planning d'équipe pour petite entreprise",
+    description: "Agenda de chaque salarié, congés, absences et heures supplémentaires : le planning de votre équipe, relié à la réservation en ligne. Essai gratuit 14 jours.",
+    h1: "Le planning de votre équipe, relié à vos rendez-vous.",
+    intro: "Un salarié pose un congé : ses créneaux se ferment, et Veanio vous montre les rendez-vous à déplacer. Le planning et la réservation en ligne ne se contredisent plus.",
+    capture: { src: "mobile-employes.jpg", alt: "Rubrique Employés sur téléphone : les quatre personnes de l'équipe et qui travaille aujourd'hui (données de démonstration)" },
+    heading: "Une équipe organisée, sans tableau à tenir à la main.",
+    benefits: [
+      { title: "Un agenda par personne", text: "Horaires, pauses et prestations propres à chacun. Un salarié ne reçoit que les rendez-vous qu'il sait faire." },
+      { title: "Congés et absences", text: "Vos salariés font leur demande depuis leur accès, vous acceptez ou refusez, et l'agenda se bloque tout seul." },
+      { title: "Rendez-vous à déplacer", text: "Quand une absence tombe sur des rendez-vous déjà pris, Veanio les liste aussitôt pour que vous préveniez les clients." },
+      { title: "Heures supplémentaires", text: "Heures faites, récupérées ou payées : le compteur de chaque personne est à jour." },
+      { title: "Récapitulatif du mois", text: "Heures prévues, absences et heures supplémentaires de chacun, dans un fichier à transmettre à votre comptable." },
+      { title: "Le client choisit la personne", text: "Si vous l'activez, vos clients réservent avec le salarié qu'ils préfèrent, parmi ceux qui sont disponibles." },
+    ],
+    steps: ["Ajoutez vos salariés et leurs horaires.", "Cochez les prestations que chacun sait faire et ce qu'il peut voir : son agenda ou celui de toute l'équipe.", "Partagez votre lien : la réservation suit le planning."],
+    sections: [
+      { title: "Pour quelles équipes ?", paragraphs: [
+        "Veanio convient aux petites structures où chacun a ses clients et ses rendez-vous : un salon de coiffure avec trois fauteuils, un atelier avec deux mécaniciens, une entreprise de ménage dont les intervenants se déplacent.",
+        "Le prix est par entreprise, pas par utilisateur : ajouter un salarié ne change pas votre abonnement." ] },
+      { title: "Ce que ce planning ne fait pas", paragraphs: ["Autant le savoir avant d'essayer :"],
+        list: ["Il ne fabrique pas de roulements automatiques (3 × 8, équipes de nuit).", "Il ne remplace pas une badgeuse.", "Il ne fait pas la paie : il prépare le récapitulatif que vous transmettez à votre comptable."] },
+    ],
+    faq: [
+      { q: "Mes salariés voient-ils l'agenda de tout le monde ?", a: "Vous choisissez pour chacun : son agenda seulement, ou l'agenda commun de l'équipe." },
+      { q: "Faut-il payer pour chaque salarié ?", a: "Non. L'abonnement est par entreprise, quelle que soit la taille de l'équipe, et chaque salarié peut avoir son propre accès sans supplément." },
+      { q: "Puis-je ouvrir exceptionnellement un dimanche ?", a: "Oui. Choisissez le jour, les heures et la personne : vos clients peuvent réserver aussitôt, et les horaires habituels ne changent pas." },
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: "logiciel-gestion-clients",
+    usage: "clients",
+    sector: "independants",
+    title: "Logiciel de gestion de clients pour indépendants",
+    description: "Une fiche par client, créée toute seule : rendez-vous, appels, messages, photos et notes au même endroit. Liste d'attente comprise. Essai gratuit 14 jours.",
+    h1: "Votre fichier clients se remplit tout seul.",
+    intro: "Chaque réservation, chaque appel manqué et chaque message se rangent dans la fiche de la bonne personne. Avant un rendez-vous, vous savez à qui vous avez affaire.",
+    capture: { src: "mobile-clients.jpg", alt: "Fichier clients sur téléphone : recherche, nombre de visites et date du dernier rendez-vous (données de démonstration)" },
+    heading: "Tout ce que vous savez d'un client, sur une seule fiche.",
+    benefits: [
+      { title: "Une fiche créée toute seule", text: "À la première réservation, la fiche existe avec les coordonnées du client. Vous la complétez si besoin." },
+      { title: "L'historique complet", text: "Rendez-vous, appels manqués, SMS, e-mails, messages et avis dans l'ordre, sans chercher dans trois applications." },
+      { title: "Photos et documents", text: "Un avant/après, un devis signé, la photo d'un tableau électrique : rangés dans la fiche, visibles par votre équipe seulement." },
+      { title: "Les clients à rappeler", text: "Des filtres montrent d'un geste les clients à recontacter, les fidèles et ceux qui ne sont pas revenus depuis trois mois." },
+      { title: "Liste d'attente", text: "Aucun créneau ne convient ? Le client s'inscrit et reçoit une alerte dès qu'une place se libère." },
+      { title: "Plus de doublons", text: "Deux fiches pour la même personne ? Vous les réunissez en une seule, sans perdre l'historique." },
+    ],
+    steps: ["Créez votre espace : les fiches se créent à chaque réservation.", "Ajoutez vos notes et vos photos au fil des rendez-vous.", "Une fois par semaine, ouvrez le filtre « à rappeler »."],
+    sections: [
+      { title: "Un CRM, mais sans le vocabulaire", paragraphs: [
+        "Les logiciels de relation client sont souvent pensés pour des équipes commerciales, avec des étapes de vente et des prévisions. Un coiffeur, un plombier ou une nounou a besoin d'autre chose : retrouver vite une personne, savoir ce qui a été fait la dernière fois et ne pas oublier de rappeler.",
+        "La fiche client de Veanio part du rendez-vous, parce que c'est là que tout se passe." ] },
+      { title: "Les données de vos clients restent à vous", paragraphs: [
+        "Vous êtes responsable du fichier, Veanio l'héberge pour votre compte dans l'Union européenne et ne contacte jamais vos clients pour autre chose que leur rendez-vous avec vous. Vous pouvez l'exporter ou supprimer une fiche à tout moment." ] },
+    ],
+    faq: [
+      { q: "Qui voit mes notes privées ?", a: "Votre équipe seulement. Le client ne voit ni vos notes ni les documents rangés dans sa fiche." },
+      { q: "Puis-je récupérer mon fichier si j'arrête ?", a: "Oui. Vous exportez vos données depuis votre espace, y compris après la fin de votre abonnement." },
+      { q: "Veanio envoie-t-il des promotions à mes clients ?", a: "Non, jamais de sa propre initiative. Les campagnes groupées sont en préparation et ne partiront qu'avec votre accord et celui des clients concernés." },
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: "carte-de-fidelite-digitale",
+    usage: "clients",
+    sector: "independants",
+    title: "Carte de fidélité digitale pour commerçants",
+    description: "Tampons ou cagnotte, dans le téléphone de vos clients : ils s'inscrivent par QR code, vous scannez en caisse, un SMS relance les absents. 39 € par mois.",
+    h1: "La carte de fidélité que vos clients ne perdent plus.",
+    intro: "Le client scanne un QR code au comptoir, sa carte est dans son téléphone. À chaque visite, vous la scannez avec le vôtre. S'il ne revient pas, un SMS lui rappelle ce qui l'attend.",
+    capture: { src: "mobile-fidelite.jpg", alt: "Carte de fidélité à dix tampons sur téléphone, avec son aperçu et ses réglages (données de démonstration)" },
+    heading: "Simple au comptoir, utile ensuite.",
+    benefits: [
+      { title: "Tampons ou cagnotte", text: "Dix passages, le onzième offert ? Ou 5 % de chaque achat crédités en euros ? Vous choisissez la règle et la récompense." },
+      { title: "Inscription par QR code", text: "Vous affichez un QR code, le client laisse son nom et obtient sa carte. Rien à imprimer, rien à saisir pour vous." },
+      { title: "Dans Google Wallet", text: "Sur Android, la carte s'ajoute à Google Wallet. Sur iPhone, elle s'ouvre dans le navigateur et se garde sur l'écran d'accueil." },
+      { title: "Scan avec votre téléphone", text: "Pas de lecteur à acheter : l'appareil photo suffit. Un double passage par erreur demande confirmation, et une erreur s'annule pendant 24 heures." },
+      { title: "Relance des absents", text: "Un client qui a des tampons ou une cagnotte et ne revient pas reçoit un SMS, s'il l'a accepté. Il peut se désinscrire en un geste." },
+      { title: "À vos couleurs", text: "Titre, couleur, finition et motif : la carte ressemble à votre commerce, avec un aperçu en direct." },
+    ],
+    steps: ["Choisissez tampons ou cagnotte, puis la récompense.", "Affichez le QR code d'inscription au comptoir.", "Scannez la carte du client à chaque passage."],
+    sections: [
+      { title: "Tampons ou cagnotte : que choisir ?", paragraphs: [
+        "Les tampons conviennent aux prestations de prix voisin et aux visites régulières : barbier, manucure, lavage auto. La règle se comprend en une seconde.",
+        "La cagnotte convient mieux quand les prix varient beaucoup, comme en coiffure ou en institut : un client qui dépense plus gagne plus, et vous maîtrisez ce que cela vous coûte.",
+        "Dans les deux cas, choisissez une récompense que le client peut atteindre en quelques mois. Trop loin, il oublie sa carte." ] },
+      { title: "Vous utilisez déjà Planity ?", paragraphs: [
+        "Vous pouvez garder Planity pour vos réservations et n'utiliser Veanio que pour la fidélité, les appels manqués et les avis." ] },
+    ],
+    faq: [
+      { q: "Le client doit-il installer une application ?", a: "Non. La carte s'ouvre depuis un lien ou un QR code, et peut s'ajouter à Google Wallet sur Android." },
+      { q: "Combien coûte la carte de fidélité ?", a: "Elle est comprise dans l'abonnement Veanio, sans supplément. Seuls les SMS de relance utilisent vos crédits, dont 100 sont inclus chaque mois." },
+      { q: "Que se passe-t-il si je me trompe en caisse ?", a: "Vous annulez l'opération pendant 24 heures. L'annulation est tracée et le solde du client est corrigé." },
+      ...COMMON_FAQ,
+    ],
+  },
+]);
 
 export const metierBySlug = (slug: string) => METIERS.find((m) => m.slug === slug);

@@ -4,8 +4,8 @@ import { PageHero, Section } from "@/components/site/SiteChrome";
 import { Alert } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Aide",
-  description: "Démarrer en 10 minutes, partager votre lien de réservation, renvoyer vos appels sans réponse : le guide pas à pas.",
+  title: "Aide : bien démarrer avec Veanio",
+  description: "Préparer votre espace en 10 minutes, partager votre lien de réservation, renvoyer vos appels sans réponse : l'aide officielle de Veanio, pas à pas.",
 };
 
 const Steps = ({ items }: { items: React.ReactNode[] }) => (

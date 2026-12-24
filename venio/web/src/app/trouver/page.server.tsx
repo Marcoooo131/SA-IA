@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DirectoryView } from "@/components/DirectoryView";
 import { permanentRedirect } from "next/navigation";
 import { directoryPath, directoryTitle, type DirectoryQuery, type DirectoryResult } from "@/lib/directory";
-import { searchDirectory } from "@/lib/server";
+import { isEmpty, searchDirectory } from "@/lib/server";
 
 type Props = { searchParams: Promise<{ metier?: string; ville?: string; nom?: string; dispo?: string; exclure?: string; page?: string }> };
 
@@ -14,11 +14,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const canon = new URLSearchParams();
   if (clean(q.metier)) canon.set("metier", clean(q.metier));
   if (clean(q.ville)) canon.set("ville", clean(q.ville));
-  // Les recherches par nom, disponibilité, exclusion ou page suivante ne sont pas indexées (contenu dupliqué).
-  const variant = Boolean(clean(q.nom) || q.dispo || q.exclure || (q.page && q.page !== "1"));
+  // Les recherches par nom, disponibilité, exclusion ou page suivante ne sont pas indexées (contenu dupliqué),
+  // ni l'annuaire tant qu'aucun professionnel n'y figure (page vide).
+  const variant = Boolean(clean(q.nom) || q.dispo || q.exclure || (q.page && q.page !== "1"))
+    || await isEmpty({ metier: clean(q.metier), ville: clean(q.ville), nom: "", dispo: "", exclure: "" });
   return {
-    title: { absolute: `${title} — réservez en ligne · Veanio` },
-    description: `${title} : consultez les prestations et les prix, voyez le prochain créneau libre et réservez votre rendez-vous en ligne, sans compte.`,
+    title: { absolute: `${title}${title.length < 40 ? " : réservation en ligne" : ""} · Veanio` },
+    description: `${title} : comparez les prestations et les prix, voyez le prochain créneau libre et réservez en ligne, sans compte.`,
     alternates: { canonical: (clean(q.metier) && directoryPath(clean(q.metier), clean(q.ville))) || `/trouver${canon.size ? `?${canon}` : ""}` },
     robots: variant ? { index: false, follow: true } : undefined,
   };
