@@ -31,8 +31,18 @@ const config: NextConfig = DEMO
       async rewrites() {
         return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
       },
+      async redirects() {
+        return [
+          // Deux guides sur le même sujet se concurrençaient dans Google : ils n'en font plus qu'un.
+          { source: "/ressources/bouton-reserver-fiche-google", destination: "/ressources/fiche-google-lien-de-reservation", permanent: true },
+        ];
+      },
       async headers() {
         return [{
+          // Images et vidéos du site : gardées une journée par le navigateur, puis rafraîchies en arrière-plan.
+          source: "/:dir(captures|guide|video|icons)/:file+",
+          headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+        }, {
           source: "/:path*",
           headers: [
             { key: "X-Content-Type-Options", value: "nosniff" },

@@ -4,10 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 // confiance à cette adresse (limites anti-abus) que si la clé est la bonne. Les valeurs envoyées par le
 // navigateur sous ces noms sont toujours écrasées.
 export function middleware(req: NextRequest) {
-  // Adresse technique Render (…onrender.com) : les pages redirigent définitivement vers veanio.fr, pour que Google
-  // n'indexe qu'une seule adresse. L'API reste servie telle quelle (webhooks Stripe, Twilio, téléphone).
+  // Adresses techniques (Render et l'ancienne copie Netlify) : les pages redirigent définitivement vers veanio.fr, pour que
+  // Google n'indexe qu'une seule adresse. Les aperçus Netlify d'une modification (deploy-preview-…) restent consultables. L'API reste servie telle quelle (webhooks Stripe, Twilio, téléphone).
   const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").toLowerCase();
-  if (host.endsWith(".onrender.com") && !req.nextUrl.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) {
+  if ((host.endsWith(".onrender.com") || host === "venio-rdv.netlify.app") && !req.nextUrl.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) {
     const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://veanio.fr").replace(/\/$/, "");
     return NextResponse.redirect(`${site}${req.nextUrl.pathname}${req.nextUrl.search}`, 301);
   }

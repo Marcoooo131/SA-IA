@@ -11,7 +11,8 @@ function Shot({ src, alt, mobile }: { src: string; alt: string; mobile?: boolean
   return (
     <a href={`${base}/guide/${src}.jpg`} target="_blank" rel="noreferrer" className={cx("block overflow-hidden rounded-card border border-line bg-surface shadow-sm", mobile ? "mx-auto max-w-[300px]" : "")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`${base}/guide/${src}.jpg`} alt={alt} width={mobile ? 780 : 1280} height={mobile ? 1688 : 800} loading="lazy" decoding="async" className="h-auto w-full" />
+      <img src={`${base}/guide/${src}.webp`} srcSet={`${base}/guide/${src}-s.webp ${mobile ? 420 : 640}w, ${base}/guide/${src}.webp ${mobile ? 780 : 1280}w`} sizes={mobile ? "300px" : "(min-width: 1024px) 640px, 92vw"}
+        alt={alt} width={mobile ? 780 : 1280} height={mobile ? 1688 : 800} loading="lazy" decoding="async" className="h-auto w-full" />
     </a>
   );
 }

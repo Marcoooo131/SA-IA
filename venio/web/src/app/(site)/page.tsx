@@ -1,7 +1,8 @@
 import { ArrowRight, Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SITE, SITE_DESCRIPTION } from "@/lib/site";
+import { graph, organization, software, website } from "@/lib/schema";
 import { Cta, LineButton } from "@/components/site/Cta";
 import { DayArc } from "@/components/site/home/DayArc";
 import { FaqTabs, Marquee } from "@/components/site/home/Extras";
@@ -14,7 +15,8 @@ import { OpenSearch } from "@/components/motion/gestes";
 import { TryPhone } from "@/components/site/home/TryPhone";
 import { RotatingWord } from "@/components/site/Motion";
 import { FAQ } from "@/content/faq";
-import { SOCIALS, Section } from "@/components/site/SiteChrome";
+import { DEFINITION, FACTS } from "@/content/veanio";
+import { Section } from "@/components/site/SiteChrome";
 
 const STEPS = [
   ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct."],
@@ -23,35 +25,38 @@ const STEPS = [
 ] as const;
 
 const SECTORS = [
-  { Icon: Hammer, label: "Artisans du bâtiment", href: "/secteurs#artisans" },
-  { Icon: Car, label: "Garages", href: "/secteurs#garages" },
-  { Icon: Scissors, label: "Coiffeurs", href: "/secteurs#coiffure" },
-  { Icon: Gem, label: "Prothésistes ongulaires", href: "/secteurs#ongles" },
-  { Icon: SprayCan, label: "Ménage à domicile", href: "/secteurs#menage" },
-  { Icon: Baby, label: "Baby-sitters", href: "/secteurs#garde-enfants" },
-  { Icon: School, label: "Crèches", href: "/secteurs#creche" },
-  { Icon: Dog, label: "Pet sitters", href: "/secteurs#pet-sitting" },
+  { Icon: Hammer, label: "Artisans du bâtiment", href: "/logiciel-rendez-vous-artisan" },
+  { Icon: Car, label: "Garages", href: "/logiciel-rendez-vous-garage" },
+  { Icon: Scissors, label: "Coiffeurs", href: "/logiciel-rendez-vous-coiffeur" },
+  { Icon: Gem, label: "Prothésistes ongulaires", href: "/logiciel-rendez-vous-prothesiste-ongulaire" },
+  { Icon: SprayCan, label: "Ménage à domicile", href: "/logiciel-reservation-menage-domicile" },
+  { Icon: Baby, label: "Baby-sitters", href: "/logiciel-reservation-baby-sitter" },
+  { Icon: School, label: "Crèches", href: "/logiciel-reservation-creche" },
+  { Icon: Dog, label: "Pet sitters", href: "/logiciel-reservation-pet-sitting" },
   { Icon: Leaf, label: "Bien-être", href: "/secteurs#bien-etre" },
   { Icon: Dumbbell, label: "Coachs sportifs", href: "/secteurs#sport" },
   { Icon: Compass, label: "Coachs", href: "/secteurs#coaching" },
-  { Icon: KeyRound, label: "Immobilier", href: "/secteurs#immobilier" },
-  { Icon: Truck, label: "Déménagement", href: "/secteurs#demenagement" },
+  { Icon: KeyRound, label: "Immobilier", href: "/logiciel-rendez-vous-agence-immobiliere" },
+  { Icon: Truck, label: "Déménagement", href: "/logiciel-rendez-vous-demenageur" },
   { Icon: Sparkles, label: "Indépendants et services", href: "/secteurs#independants" },
 ];
 
-const LD = [
-  { "@context": "https://schema.org", "@type": "Organization", name: "Veanio", url: SITE, logo: `${SITE}/icons/icon-512.png`, sameAs: SOCIALS.map((s) => s.href) },
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Veanio", url: SITE, inLanguage: "fr-FR",
-    potentialAction: { "@type": "SearchAction", target: `${SITE}/trouver?nom={search_term_string}`, "query-input": "required name=search_term_string" } },
-  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
-    operatingSystem: "Web", url: SITE, description: SITE_DESCRIPTION, inLanguage: "fr-FR",
-    offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
-];
+/** Pages clés, liées depuis l'accueil (visiteurs et moteurs de recherche). */
+const EXPLORE = [
+  ["À propos de Veanio", "/a-propos"],
+  ["Le SMS après un appel manqué", "/sms-appel-manque"],
+  ["La prise de rendez-vous en ligne", "/logiciel-prise-de-rendez-vous"],
+  ["Le planning de l'équipe", "/logiciel-planning-equipe"],
+  ["Le fichier clients", "/logiciel-gestion-clients"],
+  ["La carte de fidélité digitale", "/carte-de-fidelite-digitale"],
+  ["Veanio ou Planity ?", "/alternative-planity"],
+  ["Tous les tarifs", "/tarifs"],
+] as const;
 
 export default function Home() {
   return (
     <>
-      <JsonLd data={LD} />
+      <JsonLd data={graph(organization, website, software)} />
       <Link href="/fonctionnalites#assistant" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
         <span className="mr-2 rounded-full bg-signal px-2 py-0.5 text-xs font-semibold text-ink">Nouveau</span>
         Un assistant qui prépare vos rendez-vous, compris dans l'abonnement
@@ -66,7 +71,7 @@ export default function Home() {
               <RotatingWord words={["artisans", "coiffeurs", "prothésistes ongulaires", "garages", "déménageurs", "indépendants"]} className="font-semibold text-white" />
             </p>
             <h1 className="caps text-[2.375rem] md:text-6xl">
-              Le secrétariat de vos rendez-vous, <span className="text-signal">sans embaucher de secrétaire.</span>
+              Veanio, le secrétariat de vos <span className="whitespace-nowrap">rendez-vous,</span> <span className="text-signal">sans embaucher de secrétaire.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/80 md:text-xl">
               Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie votre lien à l&apos;appelant,
@@ -82,8 +87,8 @@ export default function Home() {
               ))}
             </ul>
           </div>
-          <div className="max-lg:order-last lg:[--video:276px]"><HeroVideo /></div>
-          <div className="min-w-0 lg:col-span-2 lg:mt-2"><HeroThread /></div>
+          <div className="max-lg:order-last lg:[--video:276px]"><Suspense><HeroVideo /></Suspense></div>
+          <div className="min-w-0 lg:col-span-2 lg:mt-2"><Suspense><HeroThread /></Suspense></div>
         </div>
       </div>
 
@@ -95,13 +100,14 @@ export default function Home() {
         ))}
       </Marquee>
 
-      <TryPhone />
+      {/* Suspense : chaque bloc animé devient interactif à son tour, au lieu de figer la page d'un seul tenant au chargement. */}
+      <Suspense><TryPhone /></Suspense>
 
-      <DayArc />
+      <Suspense><DayArc /></Suspense>
 
       <Section tone="night" title={<>Combien de clients <span className="text-[#ff4d68]">vous passent sous le nez&nbsp;?</span></>}
         intro="Déplacez les curseurs avec vos propres chiffres : les dominos tombent.">
-        <MissedCallsSimulator />
+        <Suspense><MissedCallsSimulator /></Suspense>
       </Section>
 
       <Section eyebrow="Mise en route" title="Prêt en dix minutes.">
@@ -121,11 +127,31 @@ export default function Home() {
 
       <Section tone="night" title={<>Moins d&apos;opportunités perdues. <span className="text-signal">Plus de suivi.</span></>}
         intro="Les appels, les demandes, l'agenda, les clients et leur suivi : tout est dans le même outil.">
-        <Plates />
+        <Suspense><Plates /></Suspense>
+      </Section>
+
+      <Section eyebrow="En bref" title="Qu'est-ce que Veanio ?" intro={DEFINITION}>
+        <div className="grid items-start gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+          <dl className="divide-y divide-line border-y border-line">
+            {FACTS.filter(([k]) => ["Pour qui", "Prix", "Essai gratuit", "Commission", "Données"].includes(k)).map(([k, v]) => (
+              <div key={k} className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr] sm:gap-6"><dt className="font-semibold text-ink">{k}</dt><dd className="text-ink-muted">{v}</dd></div>
+            ))}
+          </dl>
+          <nav aria-label="Découvrir Veanio">
+            <p className="font-semibold text-ink">Pour aller plus loin</p>
+            <ul className="mt-3">
+              {EXPLORE.map(([label, href]) => (
+                <li key={href} className="border-b border-line">
+                  <Link href={href} className="group flex min-h-12 items-center justify-between gap-4 py-2 text-ink">{label}<ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-signal-strong transition-transform group-hover:translate-x-1" /></Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       </Section>
 
       <Section tone="surface" eyebrow="Questions fréquentes" title="Vous vous demandez sûrement…">
-        <FaqTabs groups={FAQ.filter((g) => ["Fonctionnement", "Appels manqués et SMS", "Avec Planity", "Abonnement"].includes(g.group))} />
+        <Suspense><FaqTabs groups={FAQ.filter((g) => ["Fonctionnement", "Appels manqués et SMS", "Avec Planity", "Abonnement"].includes(g.group))} /></Suspense>
         <Link href="/faq" className="link-grow mt-6 inline-block font-medium text-ink">Toutes les questions</Link>
         <div className="mt-10 flex flex-col gap-4 rounded-card border border-line bg-paper p-6 md:flex-row md:items-center md:justify-between">
           <div>

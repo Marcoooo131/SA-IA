@@ -5,7 +5,7 @@ import { PageHero } from "@/components/site/SiteChrome";
 import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
-  title: "Prendre rendez-vous avec Veanio",
+  title: "Contacter Veanio, prendre rendez-vous",
   description: "Un conseiller Veanio vous appelle ou vous rencontre dans votre entreprise pour vous montrer comment ne plus perdre de clients sur appel manqué.",
   alternates: { canonical: "/contact" },
 };

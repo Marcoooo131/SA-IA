@@ -4,18 +4,20 @@ import { AdPlayer } from "@/components/site/AdPlayer";
 import { PageHero } from "@/components/site/SiteChrome";
 import { DayPlay } from "@/components/site/DayPlay";
 import { InteractiveDemo } from "@/components/site/InteractiveDemo";
+import { breadcrumbs, graph } from "@/lib/schema";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Démonstration gratuite : testez la prise de rendez-vous en ligne",
+  title: "Démo gratuite de Veanio, sans inscription",
   description: "Jouez une journée complète selon votre métier, puis simulez un appel manqué et réservez comme un client. Données fictives, aucun envoi, sans inscription.",
 };
 
-const LD = [
-  { "@context": "https://schema.org", "@type": "VideoObject", name: "Veanio : un appel manqué ne doit plus devenir un client perdu", inLanguage: "fr-FR",
+const LD = graph(
+  { "@type": "VideoObject", name: "Veanio : un appel manqué ne doit plus devenir un client perdu", inLanguage: "fr-FR",
     description: "En 45 secondes : l'appel manqué, le SMS automatique, la réservation en ligne et l'agenda qui se remplit.", uploadDate: "2026-12-22T15:00:00+01:00", duration: "PT45S",
     thumbnailUrl: `${SITE}/video/veanio-pub.jpg`, contentUrl: `${SITE}/video/veanio-pub.mp4` },
-];
+  breadcrumbs(["Démonstration", "/demo"]),
+);
 
 export default function DemoPage() {
   return (

@@ -5,8 +5,8 @@ import { PageHero } from "@/components/site/SiteChrome";
 import { GUIDES } from "@/content/guides";
 
 export const metadata: Metadata = {
-  title: "Ressources",
-  description: "Guides pratiques : réduire les appels manqués, préparer une visite technique, réduire les absences aux rendez-vous.",
+  title: "Guides pratiques pour vos rendez-vous et appels",
+  description: "Appels manqués, absences, fiche Google, SMS et loi, avis clients : des guides courts et concrets pour les indépendants qui travaillent sur rendez-vous.",
 };
 
 export default function ResourcesPage() {

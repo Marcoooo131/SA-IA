@@ -37,6 +37,11 @@ export async function searchDirectory(query: import("./directory").DirectoryQuer
   return res.json();
 }
 
+/** Vrai si l'annuaire n'a aucun résultat pour cette recherche. En cas de panne de l'API : faux (on ne désindexe pas sur une panne). */
+export async function isEmpty(query: import("./directory").DirectoryQuery): Promise<boolean> {
+  try { return (await searchDirectory(query, 1)).items.length === 0; } catch { return false; }
+}
+
 export async function getSitemapEntries(): Promise<{ pros: string[]; places: { vertical: string; city: string }[] }> {
   try {
     const res = await fetch(`${API_URL}/api/directory/sitemap`, { next: { revalidate: 3600 } });

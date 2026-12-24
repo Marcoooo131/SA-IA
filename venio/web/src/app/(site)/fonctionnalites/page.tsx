@@ -7,8 +7,8 @@ import { Scenes } from "@/components/site/home/Scenes";
 import { Badge, BrowserFrame, PhoneFrame, buttonClass, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Fonctionnalités : réservation en ligne, SMS après appel manqué, rappels",
-  description: "Récupération des appels manqués, parcours de réservation par métier, créneaux réels, rappels automatiques, dossier client et statistiques.",
+  title: "Fonctionnalités : réservation, SMS, agenda, clients",
+  description: "Tout ce que fait Veanio : appels manqués, réservation en ligne, rappels, fiches clients, avis vérifiés, acomptes, assistant et application Android.",
 };
 
 type Feature = {
@@ -113,7 +113,7 @@ const FEATURES: Feature[] = [
 export default function FeaturesPage() {
   return (
     <>
-      <PageHero eyebrow="Fonctionnalités" title="Du premier contact au rendez-vous confirmé."
+      <PageHero eyebrow="Fonctionnalités de Veanio" title="Du premier contact au rendez-vous confirmé."
         intro="Chaque fonctionnalité répond à une perte concrète : un appel sans réponse, un formulaire incomplet, un aller-retour pour trouver une date, un rendez-vous oublié.">
         <nav aria-label="Sur cette page" className="flex flex-wrap gap-2 text-sm">
           {FEATURES.map((f) => <a key={f.id} href={`#${f.id}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-ink-muted hover:text-ink">{f.title}</a>)}

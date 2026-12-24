@@ -3,7 +3,7 @@ import { Code, GuideChapters, GuideToc, Key, type GuideChapter } from "@/compone
 import { PageHero } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Guide complet pas à pas",
+  title: "Guide d'utilisation de Veanio, écran par écran",
   description: "Le guide illustré de Veanio : chaque écran, chaque bouton, de la création du compte au premier rendez-vous, aux avis et aux acomptes.",
 };
 

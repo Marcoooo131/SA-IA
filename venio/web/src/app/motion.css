@@ -64,6 +64,9 @@
   .stagger > * { animation: rise 520ms var(--ease-out-soft) backwards; animation-delay: calc(min(var(--i, 7), 7) * 45ms); }
   .stagger > :nth-child(1) { --i: 0; } .stagger > :nth-child(2) { --i: 1; } .stagger > :nth-child(3) { --i: 2; } .stagger > :nth-child(4) { --i: 3; }
   .stagger > :nth-child(5) { --i: 4; } .stagger > :nth-child(6) { --i: 5; } .stagger > :nth-child(7) { --i: 6; }
+  /* Le titre et l'accroche sont lisibles dès la première image : Google mesure ce moment (LCP), et le visiteur n'attend pas. */
+  .stagger > h1, .stagger > h1 + p { animation-name: rise-shown; }
+  @keyframes rise-shown { from { transform: translateY(16px) scale(0.985); } to { transform: none; } }
   @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
 
   /* Étapes d'un parcours : on avance vers la droite, on revient par la gauche. */

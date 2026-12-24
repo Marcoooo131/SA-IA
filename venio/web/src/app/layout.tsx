@@ -11,10 +11,12 @@ import { SITE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "Veanio — Prise de rendez-vous en ligne pour artisans, coiffeurs et ongleries", template: "%s · Veanio" },
+  title: { default: "Veanio, site officiel | Prise de rendez-vous en ligne", template: "%s · Veanio" },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   alternates: { canonical: "./" },
+  // La démonstration publiée sur GitHub Pages est une copie du site : elle ne doit pas concurrencer veanio.fr dans Google.
+  ...(DEMO ? { robots: { index: false, follow: false } } : {}),
   openGraph: {
     type: "website", locale: "fr_FR", siteName: SITE_NAME, url: "./",
     title: "Veanio — Le secrétariat de vos rendez-vous, sans secrétaire",

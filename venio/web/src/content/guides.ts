@@ -1,12 +1,24 @@
+import { typo } from "@/lib/typo";
 // Guides de la page Ressources. Conseils pratiques, sans chiffre de marché ni statistique invérifiable.
-export type Guide = { slug: string; title: string; summary: string; minutes: number; sections: { title: string; paragraphs: string[]; list?: string[] }[] };
+export type Guide = {
+  slug: string; title: string; summary: string; minutes: number;
+  seo?: string;                    // balise <title> si le titre de l'article est trop long (≤ 53 caractères)
+  published: string; updated: string;
+  pages: [string, string][];       // pages Veanio liées au sujet : [adresse, texte du lien]
+  related: string[];               // autres guides à lire ensuite
+  sections: { title: string; paragraphs: string[]; list?: string[] }[];
+};
 
-export const GUIDES: Guide[] = [
+export const GUIDES: Guide[] = typo([
   {
     slug: "reduire-les-appels-manques",
     title: "Réduire les appels manqués quand on travaille sur le terrain",
     summary: "Renvoi d'appel, message d'accueil, rappel rapide : les réglages qui évitent de perdre un prospect pendant un chantier ou une intervention.",
     minutes: 5,
+    seo: "Appels manqués : comment perdre moins de clients",
+    published: "2026-11-18", updated: "2026-11-18",
+    pages: [["sms-appel-manque", "Le SMS automatique après un appel manqué"], ["logiciel-rendez-vous-artisan", "Veanio pour les artisans"], ["logiciel-rendez-vous-plombier", "Veanio pour les plombiers"], ["logiciel-rendez-vous-electricien", "Veanio pour les électriciens"]],
+    related: ["codes-renvoi-appel-non-reponse", "message-repondeur-professionnel"],
     sections: [
       { title: "Comprendre pourquoi on manque des appels", paragraphs: [
         "Sur un chantier, au volant ou en rendez-vous, décrocher n'est pas toujours possible ni prudent. Le problème n'est pas l'appel manqué lui-même, mais ce qui se passe ensuite : un prospect qui tombe sur une messagerie appelle souvent le concurrent suivant.",
@@ -26,6 +38,9 @@ export const GUIDES: Guide[] = [
     title: "Préparer une visite technique avant de se déplacer",
     summary: "Les informations à demander avant de vous déplacer chez un client, pour arriver préparé et éviter les visites inutiles.",
     minutes: 4,
+    published: "2026-11-18", updated: "2026-11-18",
+    pages: [["logiciel-rendez-vous-artisan", "Veanio pour les artisans"], ["logiciel-rendez-vous-menuisier", "Veanio pour les menuisiers"], ["logiciel-rendez-vous-cuisiniste", "Veanio pour les cuisinistes"], ["logiciel-rendez-vous-demenageur", "Veanio pour les déménageurs"], ["logiciel-rendez-vous-electricien", "Veanio pour les électriciens"], ["logiciel-rendez-vous-plombier", "Veanio pour les plombiers"]],
+    related: ["organiser-son-agenda-creneaux-durees", "reduire-les-absences-aux-rendez-vous"],
     sections: [
       { title: "Ce qu'il faut savoir avant de partir", paragraphs: ["Chaque déplacement coûte du temps. Avant une visite, quelques informations suffisent souvent à préparer le bon matériel, le bon interlocuteur, ou à se rendre compte qu'un appel suffit :"],
         list: ["La nature précise des travaux ou du besoin.", "Les dimensions ou la surface approximative.", "Le type de logement et son ancienneté (utile notamment pour la TVA applicable aux travaux).", "Le délai souhaité, et si le client se renseigne seulement.", "Des photos de l'existant.", "L'adresse exacte et les conditions d'accès."] },
@@ -40,6 +55,9 @@ export const GUIDES: Guide[] = [
     title: "Réduire les absences aux rendez-vous",
     summary: "Confirmation immédiate, rappel la veille, report facile : ce qui aide réellement un client à venir, ou à prévenir.",
     minutes: 4,
+    published: "2026-11-18", updated: "2026-11-18",
+    pages: [["logiciel-prise-de-rendez-vous", "Le logiciel de prise de rendez-vous"], ["logiciel-gestion-clients", "La gestion de clients"], ["logiciel-rendez-vous-coiffeur", "Veanio pour les coiffeurs"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Veanio pour les prothésistes ongulaires"], ["logiciel-rendez-vous-garage", "Veanio pour les garages"], ["logiciel-reservation-creche", "Veanio pour les crèches"]],
+    related: ["organiser-son-agenda-creneaux-durees", "sms-clients-ce-que-dit-la-loi"],
     sections: [
       { title: "Confirmer tout de suite, par écrit", paragraphs: [
         "Une confirmation reçue dans la minute, avec la date, l'heure, l'adresse et un fichier à ajouter à l'agenda, ancre le rendez-vous. Un client qui n'a rien reçu doute de sa réservation." ] },
@@ -56,6 +74,10 @@ export const GUIDES: Guide[] = [
     title: "Renvoi d'appel sur non-réponse : les codes à taper sur votre mobile",
     summary: "Les codes standard pour renvoyer vos appels quand vous ne décrochez pas, êtes occupé ou injoignable, et comment les annuler.",
     minutes: 4,
+    seo: "Codes de renvoi d'appel sur non-réponse (mobile)",
+    published: "2026-12-08", updated: "2026-12-08",
+    pages: [["sms-appel-manque", "Le SMS automatique après un appel manqué"]],
+    related: ["message-repondeur-professionnel", "reduire-les-appels-manques"],
     sections: [
       { title: "Trois renvois conditionnels", paragraphs: [
         "Le renvoi conditionnel ne transfère l'appel que dans une situation précise. Vos clients appellent toujours votre numéro habituel ; si vous décrochez, rien ne change.",
@@ -76,6 +98,10 @@ export const GUIDES: Guide[] = [
     title: "Message de répondeur professionnel : exemples pour artisans et salons",
     summary: "Ce qu'un bon message d'annonce doit dire, et des exemples à reprendre pour un artisan, un salon de coiffure ou une prothésiste ongulaire.",
     minutes: 4,
+    seo: "Message de répondeur professionnel : 3 exemples",
+    published: "2026-12-08", updated: "2026-12-08",
+    pages: [["sms-appel-manque", "Le SMS automatique après un appel manqué"], ["logiciel-rendez-vous-garage", "Veanio pour les garages"]],
+    related: ["codes-renvoi-appel-non-reponse", "reduire-les-appels-manques"],
     sections: [
       { title: "Ce que le message doit dire", paragraphs: ["Un appelant qui tombe sur votre messagerie veut savoir trois choses, en moins de quinze secondes :"],
         list: ["Qu'il a appelé la bonne entreprise.", "Pourquoi vous ne répondez pas (sur un chantier, avec un client), sans vous excuser trop longtemps.", "Ce qu'il doit faire maintenant, et ce qui va se passer ensuite."] },
@@ -91,17 +117,23 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "fiche-google-lien-de-reservation",
-    title: "Fiche Google de votre entreprise : ajouter votre lien de réservation",
-    summary: "Bien remplir sa fiche Google Business Profile et y placer son lien de prise de rendez-vous, pour que les clients réservent directement depuis Google.",
-    minutes: 5,
+    title: "Fiche Google : ajouter un lien de réservation, étape par étape",
+    summary: "Où coller votre lien de prise de rendez-vous sur votre fiche d'établissement Google, que faire si l'option n'apparaît pas, et comment bien remplir le reste.",
+    minutes: 6,
+    seo: "Ajouter un lien de réservation sur sa fiche Google",
+    published: "2026-12-08", updated: "2026-12-24",
+    pages: [["logiciel-prise-de-rendez-vous", "Le logiciel de prise de rendez-vous"], ["logiciel-rendez-vous-coiffeur", "Veanio pour les coiffeurs"], ["logiciel-rendez-vous-barbier", "Veanio pour les barbiers"], ["logiciel-rendez-vous-agence-immobiliere", "Veanio pour les agences immobilières"], ["logiciel-reservation-menage-domicile", "Veanio pour le ménage à domicile"]],
+    related: ["obtenir-des-avis-clients", "lien-de-reservation-instagram-facebook"],
     sections: [
       { title: "Pourquoi c'est la première chose à faire", paragraphs: [
-        "Quand un client cherche « coiffeur » ou « plombier » près de chez lui, Google affiche d'abord des fiches d'entreprises sur la carte. Une fiche complète, avec des avis et un lien pour réserver, inspire confiance et évite un appel." ] },
-      { title: "Les informations à compléter", paragraphs: [],
-        list: ["Le nom exact de l'entreprise, sans mots-clés ajoutés (Google peut suspendre une fiche pour cela).", "La catégorie principale la plus précise possible : « Plombier » plutôt que « Entrepreneur ».", "Les horaires, y compris les fermetures exceptionnelles.", "La zone d'intervention si vous vous déplacez chez les clients.", "Des photos récentes : devanture, réalisations, équipe.", "Vos prestations, avec un prix si vous le souhaitez."] },
-      { title: "Ajouter le lien de réservation", paragraphs: [
-        "Dans la gestion de votre fiche, la rubrique « Réservations » accepte l'adresse de votre page de réservation. Dans Veanio, ouvrez Ma page → Partager et touchez « Ajouter à ma fiche Google » : le lien est copié et les étapes s'affichent.",
-        "Ajoutez aussi ce lien dans le champ « Site web » si vous n'avez pas de site : votre page Veanio présente vos prestations, vos horaires et votre adresse." ] },
+        "Quand un client tape le nom de votre commerce ou « coiffeur près de chez moi », Google affiche d'abord des fiches d'établissement sur la carte, avant les sites. Si un lien de réservation y figure, il peut prendre rendez-vous sans appeler, même quand vous êtes occupé ou fermé." ] },
+      { title: "Ajouter le lien de réservation", paragraphs: ["Depuis le compte Google qui gère votre fiche :"],
+        list: ["Ouvrez votre fiche d'établissement : recherchez le nom de votre entreprise une fois connecté, ou passez par business.google.com.", "Choisissez « Réservations ». Dans Google Maps : « Modifier le profil », puis « Réservations ».", "Touchez « Ajouter un lien » et collez votre lien. Dans Veanio, le bouton « Ajouter à ma fiche Google » (Ma page → Partager) le copie et ouvre Google pour vous.", "Enregistrez. Si d'autres liens sont déjà présents, choisissez « Définir un lien préféré » pour mettre le vôtre en avant.", "Ouvrez votre fiche depuis un autre téléphone et faites une réservation d'essai."] },
+      { title: "Si l'option « Réservations » n'apparaît pas", paragraphs: [
+        "Google ne la propose que pour certaines catégories d'établissement. Vérifiez d'abord que votre catégorie principale correspond bien à votre métier.",
+        "À défaut, mettez votre lien de réservation dans le champ « Site web » si vous n'avez pas de site : votre page Veanio présente vos prestations, vos horaires et votre adresse. Reprenez-le aussi dans vos posts Google." ] },
+      { title: "Les informations à compléter", paragraphs: ["Une fiche à moitié vide inspire peu confiance. Prenez dix minutes pour vérifier :"],
+        list: ["Le nom exact de l'entreprise, sans mots-clés ajoutés : Google peut suspendre une fiche pour cela.", "La catégorie principale la plus précise possible : « Plombier » plutôt que « Entrepreneur ».", "Les horaires, y compris les jours fériés et les fermetures exceptionnelles.", "La zone d'intervention si vous vous déplacez chez les clients.", "Des photos récentes : devanture, réalisations, équipe.", "Vos prestations, avec un prix si vous le souhaitez."] },
       { title: "Les avis", paragraphs: [
         "Les avis comptent beaucoup dans le classement local. Demandez-en simplement après un rendez-vous réussi, et répondez à chacun, y compris aux avis négatifs, calmement et sans détail personnel sur le client.",
         "N'achetez jamais d'avis et n'en rédigez pas vous-même : c'est interdit et Google les supprime." ] },
@@ -112,6 +144,10 @@ export const GUIDES: Guide[] = [
     title: "Mettre son lien de réservation sur Instagram, Facebook et WhatsApp",
     summary: "Où placer votre lien de prise de rendez-vous sur les réseaux sociaux pour que vos clients réservent sans vous écrire.",
     minutes: 3,
+    seo: "Lien de réservation sur Instagram et Facebook",
+    published: "2026-12-08", updated: "2026-12-08",
+    pages: [["logiciel-rendez-vous-prothesiste-ongulaire", "Veanio pour les prothésistes ongulaires"], ["logiciel-rendez-vous-barbier", "Veanio pour les barbiers"], ["logiciel-reservation-baby-sitter", "Veanio pour les baby-sitters"], ["logiciel-reservation-pet-sitting", "Veanio pour les pet sitters"]],
+    related: ["fiche-google-lien-de-reservation", "obtenir-des-avis-clients"],
     sections: [
       { title: "Instagram", paragraphs: ["Instagram est souvent la vitrine principale des salons et des prothésistes ongulaires. Votre lien peut y apparaître à plusieurs endroits :"],
         list: ["Dans la bio : modifiez votre profil, rubrique « Liens », et collez votre lien Veanio.", "Avec le bouton d'action d'un compte professionnel (« Réserver ») si votre compte le propose.", "Dans vos stories, avec l'autocollant « Lien », par exemple quand des créneaux se libèrent.", "En réponse automatique aux messages : « Pour réserver, c'est ici » suivi du lien."] },
@@ -128,6 +164,10 @@ export const GUIDES: Guide[] = [
     title: "Organiser son agenda : durées, battements et temps de trajet",
     summary: "Comment régler la durée des prestations, les pauses et les déplacements pour proposer en ligne des créneaux qui tiennent vraiment.",
     minutes: 4,
+    seo: "Organiser son agenda : durées, battements, trajets",
+    published: "2026-12-08", updated: "2026-12-08",
+    pages: [["logiciel-planning-equipe", "Le planning d'équipe"], ["logiciel-prise-de-rendez-vous", "Le logiciel de prise de rendez-vous"], ["logiciel-reservation-menage-domicile", "Veanio pour le ménage à domicile"], ["logiciel-rendez-vous-demenageur", "Veanio pour les déménageurs"], ["logiciel-reservation-pet-sitting", "Veanio pour les pet sitters"]],
+    related: ["reduire-les-absences-aux-rendez-vous", "preparer-une-visite-technique"],
     sections: [
       { title: "Partir de la durée réelle", paragraphs: [
         "Chronométrez vos prestations sur une semaine. Une couleur qui « prend une heure » en prend souvent davantage avec l'installation et l'encaissement. Une durée juste évite les retards en cascade." ] },
@@ -144,6 +184,10 @@ export const GUIDES: Guide[] = [
     title: "Envoyer des SMS à ses clients : ce que dit la loi",
     summary: "Confirmation, rappel, promotion : quels SMS vous pouvez envoyer, avec quel accord du client, et les précautions à prendre.",
     minutes: 5,
+    seo: "SMS aux clients : ce que dit la loi en France",
+    published: "2026-12-08", updated: "2026-12-08",
+    pages: [["carte-de-fidelite-digitale", "La carte de fidélité digitale"], ["sms-appel-manque", "Le SMS automatique après un appel manqué"], ["logiciel-gestion-clients", "La gestion de clients"]],
+    related: ["reduire-les-absences-aux-rendez-vous", "obtenir-des-avis-clients"],
     sections: [
       { title: "SMS de service et SMS de prospection", paragraphs: [
         "La règle n'est pas la même selon le contenu du message. Un SMS lié à un rendez-vous que le client a lui-même demandé (confirmation, rappel, report) est un message de service. Un SMS qui fait la promotion de vos offres est de la prospection commerciale, encadrée plus strictement.",
@@ -157,26 +201,13 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    slug: "bouton-reserver-fiche-google",
-    title: "Ajouter un lien de réservation sur sa fiche Google",
-    summary: "Votre fiche d'établissement Google est souvent le premier endroit où un client vous cherche. Voici comment y placer votre lien de prise de rendez-vous.",
-    minutes: 4,
-    sections: [
-      { title: "Pourquoi c'est la priorité", paragraphs: [
-        "Quand un client tape le nom de votre commerce ou « coiffeur près de chez moi », Google affiche votre fiche d'établissement avant votre site. Si un lien de réservation y figure, le client peut prendre rendez-vous sans appeler, même quand vous êtes occupé ou fermé." ] },
-      { title: "Les étapes", paragraphs: ["Depuis le compte Google qui gère votre fiche :"],
-        list: ["Ouvrez votre fiche d'établissement (recherchez le nom de votre entreprise une fois connecté, ou passez par business.google.com).", "Choisissez « Réservations ». Dans Google Maps : « Modifier le profil », puis « Réservations ».", "Touchez « Ajouter un lien » et collez votre lien. Dans Veanio, le bouton « Ajouter à ma fiche Google » (Ma page → Partager) le copie et ouvre Google pour vous.", "Enregistrez. Si d'autres liens sont déjà présents, choisissez « Définir un lien préféré » pour mettre le vôtre en avant."] },
-      { title: "Si l'option n'apparaît pas", paragraphs: [
-        "Les liens de réservation ne sont proposés que pour certaines catégories d'établissement. Vérifiez que votre catégorie principale correspond bien à votre métier. À défaut, mettez votre lien de réservation dans le champ « Site web » et dans vos posts Google." ] },
-      { title: "Compléter la fiche", paragraphs: [],
-        list: ["Horaires à jour, y compris les jours fériés.", "Photos récentes de votre établissement ou de vos réalisations.", "Une description qui reprend votre métier et votre ville.", "Des réponses à chaque avis, positifs comme négatifs."] },
-    ],
-  },
-  {
     slug: "obtenir-des-avis-clients",
     title: "Obtenir plus d'avis clients, sans les forcer",
     summary: "Le bon moment pour demander un avis, le message à envoyer et les règles à respecter : une méthode simple pour les indépendants.",
     minutes: 4,
+    published: "2026-12-11", updated: "2026-12-11",
+    pages: [["carte-de-fidelite-digitale", "La carte de fidélité digitale"], ["logiciel-gestion-clients", "La gestion de clients"], ["logiciel-rendez-vous-coiffeur", "Veanio pour les coiffeurs"], ["logiciel-rendez-vous-agence-immobiliere", "Veanio pour les agences immobilières"]],
+    related: ["fiche-google-lien-de-reservation", "reduire-les-absences-aux-rendez-vous"],
     sections: [
       { title: "Demander au bon moment", paragraphs: [
         "Le meilleur moment, c'est juste après la prestation, quand le client est encore satisfait. Une demande envoyée le jour même obtient bien plus de réponses qu'une relance une semaine plus tard. Dans Veanio, marquer le rendez-vous « Terminé » envoie automatiquement la demande d'avis." ] },
@@ -188,4 +219,4 @@ export const GUIDES: Guide[] = [
         "Remerciez les avis positifs en une phrase. Pour un avis négatif, restez factuel, proposez une solution et invitez le client à vous contacter. Les futurs clients lisent surtout vos réponses aux critiques." ] },
     ],
   },
-];
+]);

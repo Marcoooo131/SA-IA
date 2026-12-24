@@ -6,26 +6,20 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { Section } from "@/components/site/SiteChrome";
 import { buttonClass } from "@/components/ui/actions";
 import type { Comparatif } from "@/content/comparatifs";
+import { breadcrumbs, graph, webPage } from "@/lib/schema";
 import { SITE } from "@/lib/site";
 
 export function comparatifMetadata(c: Comparatif): Metadata {
   return {
     title: { absolute: `${c.title} · Veanio` },
     description: c.description,
-    keywords: c.keywords,
     alternates: { canonical: `/${c.slug}` },
     openGraph: { title: c.title, description: c.description, url: `${SITE}/${c.slug}`, type: "website" },
   };
 }
 
 export function ComparisonLanding({ c }: { c: Comparatif }) {
-  const ld = [
-    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Accueil", item: SITE },
-      { "@type": "ListItem", position: 2, name: c.h1, item: `${SITE}/${c.slug}` }] },
-    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: c.faq.map((f) => ({
-      "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
-  ];
+  const ld = graph(webPage(`/${c.slug}`, c.title, c.description), breadcrumbs([`Veanio et ${c.other}`, `/${c.slug}`]));
   return (
     <>
       <JsonLd data={ld} />

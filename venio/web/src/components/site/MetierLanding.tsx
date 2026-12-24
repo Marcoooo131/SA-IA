@@ -6,8 +6,10 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { Capture, PageHero, Section } from "@/components/site/SiteChrome";
 import { buttonClass } from "@/components/ui/actions";
 import { METIERS, type Metier } from "@/content/metiers";
+import { RelatedGuides } from "@/components/site/RelatedGuides";
+import { breadcrumbs, graph, webPage } from "@/lib/schema";
 import { SITE } from "@/lib/site";
-import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
+import { PRICE } from "@/lib/pricing";
 
 const LABELS: Record<string, string> = {
   "logiciel-rendez-vous-coiffeur": "Logiciel de rendez-vous pour coiffeur",
@@ -27,29 +29,23 @@ const LABELS: Record<string, string> = {
   "logiciel-rendez-vous-agence-immobiliere": "Logiciel de rendez-vous pour agence immobilière",
   "logiciel-prise-de-rendez-vous": "Logiciel de prise de rendez-vous en ligne",
   "sms-appel-manque": "SMS automatique après un appel manqué",
+  "logiciel-planning-equipe": "Planning d'équipe",
+  "logiciel-gestion-clients": "Gestion de clients",
+  "carte-de-fidelite-digitale": "Carte de fidélité digitale",
 };
 
 export function metierMetadata(m: Metier): Metadata {
   return {
     title: { absolute: `${m.title} · Veanio` },
     description: m.description,
-    keywords: m.keywords,
     alternates: { canonical: `/${m.slug}` },
     openGraph: { title: m.title, description: m.description, url: `${SITE}/${m.slug}`, type: "website" },
   };
 }
 
 export function MetierLanding({ m }: { m: Metier }) {
-  const ld = [
-    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Accueil", item: SITE },
-      { "@type": "ListItem", position: 2, name: m.h1, item: `${SITE}/${m.slug}` }] },
-    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: m.faq.map((f) => ({
-      "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
-    { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Veanio", applicationCategory: "BusinessApplication",
-      operatingSystem: "Web", url: `${SITE}/${m.slug}`, description: m.description, inLanguage: "fr-FR",
-      offers: { "@type": "Offer", price: "39.00", priceCurrency: "EUR", category: "subscription" } },
-  ];
+  const parent: [string, string] = m.usage ? ["Fonctionnalités", "/fonctionnalites"] : ["Secteurs", "/secteurs"];
+  const ld = graph(webPage(`/${m.slug}`, m.title, m.description), breadcrumbs(parent, [LABELS[m.slug], `/${m.slug}`]));
   const others = METIERS.filter((x) => x.slug !== m.slug);
   return (
     <>
@@ -57,7 +53,7 @@ export function MetierLanding({ m }: { m: Metier }) {
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.2fr_1fr]">
         <div>
           <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-ink-muted">
-            <Link href="/" className="hover:text-ink">Accueil</Link> › <Link href={`/secteurs#${m.sector}`} className="hover:text-ink">Secteurs</Link>
+            <Link href="/" className="hover:text-ink">Accueil</Link> › <Link href={m.usage ? `/fonctionnalites#${m.usage}` : `/secteurs#${m.sector}`} className="hover:text-ink">{parent[0]}</Link>
           </nav>
           <h1 className="font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{m.h1}</h1>
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">{m.intro}</p>
@@ -65,17 +61,17 @@ export function MetierLanding({ m }: { m: Metier }) {
             <Cta href="/inscription" tone="ink">Essai gratuit 14 jours</Cta>
             <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
           </div>
-          <p className="mt-3 text-sm text-ink-subtle">{PRICE.month} ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
+          <p className="mt-3 text-sm text-ink-subtle"><Link href="/tarifs" className="underline underline-offset-2 hover:text-ink">{PRICE.month}</Link> ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
         </div>
         <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
-          <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} />
+          <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} priority />
         </div>
       </div>
-      <Section tone="surface" eyebrow="Ce que Veanio fait pour vous" title="Tout ce qu'il faut, rien de plus.">
+      <Section tone="surface" eyebrow="Ce que Veanio fait pour vous" title={m.heading ?? "Tout ce qu'il faut, rien de plus."}>
         <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {m.benefits.map((b) => (
             <li key={b.title} className="rounded-frame border border-line bg-paper p-6">
-              <h2 className="font-display text-xl font-semibold text-ink">{b.title}</h2>
+              <h3 className="font-display text-xl font-semibold text-ink">{b.title}</h3>
               <p className="mt-2 text-ink-muted">{b.text}</p>
             </li>
           ))}
@@ -91,6 +87,17 @@ export function MetierLanding({ m }: { m: Metier }) {
           ))}
         </ol>
       </Section>
+      {m.sections && (
+        <div className="mx-auto max-w-3xl space-y-12 px-5 pb-20 md:pb-28">
+          {m.sections.map((s) => (
+            <section key={s.title}>
+              <h2 className="font-display text-3xl font-semibold leading-tight text-ink">{s.title}</h2>
+              {s.paragraphs.map((p) => <p key={p.slice(0, 40)} className="mt-4 text-lg text-ink-muted">{p}</p>)}
+              {s.list && <ul className="mt-4 list-disc space-y-2 pl-6 text-lg text-ink-muted marker:text-signal-strong">{s.list.map((l) => <li key={l}>{l}</li>)}</ul>}
+            </section>
+          ))}
+        </div>
+      )}
       <Section tone="surface" eyebrow="Questions fréquentes" title="Vos questions, nos réponses.">
         <div className="max-w-3xl divide-y divide-line rounded-frame border border-line bg-paper">
           {m.faq.map((f) => (
@@ -101,6 +108,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           ))}
         </div>
       </Section>
+      <RelatedGuides page={m.slug} />
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="font-display text-4xl font-semibold text-ink">Essayez Veanio gratuitement pendant 14 jours.</h2>
         <ul className="mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-x-6 gap-y-2 text-ink-muted">
@@ -109,12 +117,14 @@ export function MetierLanding({ m }: { m: Metier }) {
           ))}
         </ul>
         <Cta href="/inscription" tone="ink" className="mt-8">Créer ma page de réservation</Cta>
-        <nav aria-label="Autres métiers" className="mt-12 text-sm text-ink-muted">
-          <p className="mb-2 font-semibold text-ink">Veanio pour d&apos;autres métiers</p>
-          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            {others.map((o) => <li key={o.slug}><Link href={`/${o.slug}`} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
-          </ul>
-        </nav>
+        {([["Ce que fait Veanio", others.filter((o) => o.usage)], ["Veanio par métier", others.filter((o) => !o.usage)]] as const).map(([title, list]) => (
+          <nav key={title} aria-label={title} className="mt-12 text-sm text-ink-muted">
+            <p className="mb-2 font-semibold text-ink">{title}</p>
+            <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+              {list.map((o) => <li key={o.slug}><Link href={`/${o.slug}`} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
+            </ul>
+          </nav>
+        ))}
       </div>
     </>
   );
