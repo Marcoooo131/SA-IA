@@ -2,7 +2,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
 import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
-import { Button, Card, Divider, Rise, Section, Touch, s } from "../components/ui";
+import { HoldButton } from "../components/gestes";
+import { Card, Divider, Rise, Section, Touch, s } from "../components/ui";
 import { C, TITLE } from "../theme";
 
 type Item = { Icon: LucideIcon; title: string; text?: string; path: string };
@@ -49,7 +50,8 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
       ) : <>
         <Rise i={1}><Section title="Mon activité">{list(activity)}</Section></Rise>
         <Rise i={2}><Section title="Réglages">{list(settings)}</Section></Rise></>}
-      <Button title="Se déconnecter" variant="danger" Icon={LogOut} onPress={() => Alert.alert("Se déconnecter ?", "Vous ne recevrez plus les notifications sur ce téléphone.", [{ text: "Rester", style: "cancel" }, { text: "Se déconnecter", style: "destructive", onPress: logout }])} />
+      <View style={{ gap: 8 }}><HoldButton title="Se déconnecter" Icon={LogOut} onConfirm={logout} ask={() => Alert.alert("Se déconnecter ?", "Vous ne recevrez plus les notifications sur ce téléphone.", [{ text: "Rester", style: "cancel" }, { text: "Se déconnecter", style: "destructive", onPress: logout }])} />
+        <Text style={{ textAlign: "center", fontSize: 13, lineHeight: 18, color: C.muted }}>Restez appuyé pour vous déconnecter. Vous ne recevrez plus les notifications sur ce téléphone.</Text></View>
     </ScrollView>
   );
 }

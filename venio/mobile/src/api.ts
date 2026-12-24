@@ -43,6 +43,6 @@ export type Booking = {
 };
 
 export type CaseRow = { id: string; created_at: string; status: string; first_name: string; last_name: string | null; phone: string | null; service_name: string };
-export type Client = { key: string; first_name: string; last_name: string | null; phone: string | null; email: string | null; visits: number };
+export type Client = { key: string; first_name: string; last_name: string | null; phone: string | null; email: string | null; visits: number; favorite?: boolean };
 export type Activity = { id: string; kind: "confirmed" | "rescheduled" | "cancelled" | "call" | "message" | "review" | "waitlist" | "absence" | "support"; title: string; text: string; at: string; href: string; todo: boolean };
 export type Services = { services: { key: string; label: string; state: "on" | "off" | "warn"; text: string; href: string }[] };

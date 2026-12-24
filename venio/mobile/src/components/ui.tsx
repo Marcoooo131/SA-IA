@@ -2,12 +2,13 @@
 // l'écran) et respecte le réglage « Supprimer les animations » du téléphone.
 import { Check, CircleAlert, MessageSquare, Phone, X, type LucideIcon } from "lucide-react-native";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolate, LinearTransition, SlideInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolate, LinearTransition, SlideInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+import { useStretch } from "../motion";
 import { buzz, C, SETTLE, SHADOW, SNAP } from "../theme";
 
 export function LogoMark({ size = 28, ink = C.ink }: { size?: number; ink?: string }) {
@@ -64,13 +65,35 @@ export function Loading({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function Button({ title, onPress, variant = "primary", disabled, busy, Icon, style }:
-  { title: string; onPress: () => void; variant?: "primary" | "secondary" | "danger" | "signal" | "night"; disabled?: boolean; busy?: boolean; Icon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
-  const [bg, fg, border] = { primary: [C.ink, "#fff", C.ink], secondary: [C.surface, C.ink, C.line], danger: [C.surface, C.danger, C.line], signal: [C.signal, C.ink, C.signal], night: ["transparent", "#fff", "rgba(255,255,255,0.22)"] }[variant];
+const LOOKS = {   // fond, texte, contour, tranche
+  primary: [C.ink, "#fff", C.ink, "#050b1c"], secondary: [C.surface, C.ink, "#d9d4ca", "#cfc9bc"], danger: [C.surface, C.danger, "#eabdb7", "#e3aaa3"], signal: [C.signal, C.ink, C.signal, "#a6560d"], night: ["rgba(255,255,255,0.06)", "#fff", "rgba(255,255,255,0.3)", "transparent"],
+} as const;
+const EDGE = 3;
+
+/** Bouton en relief. Il s'enfonce, et son texte va vers le doigt. `busy` : il s'aplatit en barre de progression.
+ *  `done` : la barre se rouvre en vert avec ce texte. */
+export function Button({ title, onPress, variant = "primary", disabled, busy, done, big, Icon }:
+  { title: string; onPress: () => void; variant?: keyof typeof LOOKS; disabled?: boolean; busy?: boolean; done?: string | false; big?: boolean; Icon?: LucideIcon }) {
+  const [bg, fg, border, edge] = LOOKS[variant], H = big ? 56 : 50, reduced = useReducedMotion(), bar = !!busy && !done && !reduced, W = useRef(1);
+  const down = useSharedValue(0), px = useSharedValue(0), py = useSharedValue(0), open = useSharedValue(1), p = useSharedValue(0);
+  useEffect(() => {
+    if (bar) { open.value = withTiming(0, { duration: 230, easing: Easing.out(Easing.cubic) }); p.value = 0; p.value = withDelay(120, withTiming(0.93, { duration: 6000, easing: Easing.out(Easing.poly(5)) })); }
+    else { open.value = withSpring(1, { stiffness: 300, damping: 24, mass: 0.7 }); p.value = 0; }
+  }, [bar, open, p]);
+  const lean = (e: GestureResponderEvent) => { const { locationX: x, locationY: y } = e.nativeEvent; px.value = withTiming(Math.max(-1, Math.min(1, (x / W.current) * 2 - 1)) * 7, { duration: 110 }); py.value = withTiming(Math.max(-1, Math.min(1, (y / H) * 2 - 1)) * 2, { duration: 110 }); };
+  const face = useAnimatedStyle(() => { const o = Math.min(1, open.value); return { top: down.value * EDGE + (1 - o) * (H / 2 - 4), height: 8 + (H - 8) * o, borderRadius: 4 + 10 * o, transform: [{ translateX: px.value * 0.3 }] }; });
+  const side = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0.7, 1], [0, 1], "clamp") })), text = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0.6, 1], [0, 1], "clamp"), transform: [{ translateX: px.value }, { translateY: py.value }] })), fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
+  const label = done || title, color = done ? "#fff" : fg;
   return (
-    <Touch onPress={onPress} disabled={disabled || busy} haptic="press" accessibilityState={{ disabled, busy }} style={[s.button, { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.45 : 1 }, style]}>
-      {busy ? <ActivityIndicator color={fg} /> : <>{Icon && <Icon size={18} color={fg} strokeWidth={2} />}<Text numberOfLines={1} style={{ color: fg, fontWeight: "700", fontSize: 15 }}>{title}</Text></>}
-    </Touch>
+    <Pressable disabled={disabled || busy || !!done} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy }} onLayout={(e) => { W.current = e.nativeEvent.layout.width || 1; }}
+      onPressIn={(e) => { down.value = withTiming(1, { duration: 70 }); lean(e); }} onPressMove={lean} onPressOut={() => { down.value = withSpring(0, SNAP); px.value = withSpring(0, SNAP); py.value = withSpring(0, SNAP); }} onPress={() => { buzz.press(); onPress(); }} style={{ height: H + EDGE, opacity: disabled && !busy && !done ? 0.45 : 1 }}>
+      <View pointerEvents="none" style={{ flex: 1 }}>
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: EDGE, height: H, borderRadius: 14, backgroundColor: done ? "#135233" : edge }, side]} />
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, overflow: "hidden", borderWidth: bar ? 0 : 1, borderColor: done ? C.good : border, backgroundColor: bar ? (variant === "night" || variant === "signal" ? "rgba(255,255,255,0.28)" : "#d4d7de") : done ? C.good : bg }, face]}>{bar && <Animated.View style={[{ height: "100%", borderRadius: 4, backgroundColor: C.signal }, fill]} />}</Animated.View>
+        <Animated.View style={[{ height: H, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, top: 0 }, text]}>
+          {busy && reduced ? <ActivityIndicator color={color} /> : <>{Icon && !done && <Icon size={big ? 21 : 18} color={color} strokeWidth={2} />}{!!done && <Check size={19} color="#fff" strokeWidth={3} />}<Text numberOfLines={big ? 2 : 1} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{label}</Text></>}</Animated.View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -88,12 +111,10 @@ export function ContactButtons({ phone }: { phone: string | null }) {
   );
 }
 
-/** Choix en pastilles : le fond sombre glisse vers le choix. */
+/** Choix en pastilles : le fond sombre s'étire vers le choix, puis se resserre. */
 export function Pills<T extends string>({ items, value, onChange }: { items: [T, string][]; value: T; onChange: (v: T) => void }) {
   const [box, setBox] = useState<Record<string, { x: number; w: number }>>({});
-  const x = useSharedValue(0), w = useSharedValue(0), on = box[value];
-  useEffect(() => { if (on) { x.value = w.value ? withSpring(on.x, SNAP) : on.x; w.value = w.value ? withSpring(on.w, SNAP) : on.w; } }, [on, x, w]);
-  const a = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], width: w.value }));
+  const on = box[value], a = useStretch(on?.x, on?.w);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16 }}>
       <View style={{ flexDirection: "row", backgroundColor: C.sunken, borderRadius: 24, padding: 4 }}>
@@ -170,7 +191,6 @@ export const s = StyleSheet.create({
   card: { backgroundColor: C.surface, borderRadius: 18, boxShadow: SHADOW },
   empty: { borderRadius: 18, backgroundColor: C.sunken, padding: 22 },
   error: { color: C.danger, backgroundColor: C.dangerSoft, padding: 14, borderRadius: 14, overflow: "hidden", lineHeight: 20 },
-  button: { height: 50, borderRadius: 14, borderWidth: 1, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   title: { fontSize: 16, fontWeight: "600", color: C.ink },

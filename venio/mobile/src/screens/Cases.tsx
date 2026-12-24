@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { api, errorMessage, type CaseRow, type Me } from "../api";
-import { Card, ContactButtons, Divider, Empty, ErrorText, Loading, Pills, Rise, Touch, s } from "../components/ui";
+import { Card, ContactButtons, Divider, Empty, ErrorText, Loading, Pills, Touch, s } from "../components/ui";
+import { Relay } from "../components/gestes";
 import { C, fmtDate } from "../theme";
 
 type Filter = "new" | "to_process" | "all";
@@ -19,11 +20,11 @@ export function Cases({ me, open, focus }: { me: Me; open: (path: string, title?
     <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 16 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(status); setRefreshing(false); }} />}>
       <Pills items={FILTERS} value={status} onChange={setStatus} />
       {!!error && <ErrorText>{error}</ErrorText>}
-      {!list ? !error && <Loading /> : list.length === 0 ? <Empty>{status === "new" ? "Aucune nouvelle demande. Partagez votre lien pour en recevoir." : "Aucune demande ici."}</Empty> : (
-        <Rise key={status}><Card>{list.map((c, i) => (
+      {(!!list || !error) && <Relay key={status} ready={!!list} skeleton={<Loading />}>{!list?.length ? <Empty>{status === "new" ? "Aucune nouvelle demande. Partagez votre lien pour en recevoir." : "Aucune demande ici."}</Empty> : (
+        <Card>{list.map((c, i) => (
           <View key={c.id}>{i > 0 && <Divider />}<View style={s.row}>
             <View style={{ flex: 1 }}><Touch haptic="tap" depth={0.98} onPress={() => open(`/app/dossiers/${c.id}`, `${c.first_name} ${c.last_name ?? ""}`.trim())} style={{ minHeight: 44, justifyContent: "center" }}><Text style={s.title} numberOfLines={1}>{c.first_name} {c.last_name}</Text><Text style={s.sub} numberOfLines={1}>{c.service_name}, {fmtDate(c.created_at, me.tenant.timezone)}</Text></Touch></View>
-            <ContactButtons phone={c.phone} /></View></View>))}</Card></Rise>)}
+            <ContactButtons phone={c.phone} /></View></View>))}</Card>)}</Relay>}
     </ScrollView>
   );
 }
