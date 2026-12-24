@@ -1,8 +1,9 @@
 "use client";
+import { Cta } from "@/components/site/Cta";
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
-import { Badge, buttonClass, cx } from "@/components/ui";
+import { useGlide } from "@/components/motion";
+import { Badge, cx } from "@/components/ui";
 import type { PublicPlans } from "@/lib/server";
 import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
@@ -24,6 +25,7 @@ function included(e: Record<string, unknown>): string[] {
 
 export function PricingTable({ data }: { data: PublicPlans }) {
   const [interval, setInterval_] = useState<"month" | "year">("month");
+  const { box, style } = useGlide<HTMLDivElement>(interval);
   const p = data.plans[0];
   if (!p) return null;
   const monthly = interval === "month" ? p.monthly_cents : Math.round(p.yearly_cents / 12);
@@ -32,10 +34,11 @@ export function PricingTable({ data }: { data: PublicPlans }) {
       <div className="flex flex-col rounded-frame border border-ink bg-surface p-7 shadow-float md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-ink">{p.name}</h2>
-          <div role="radiogroup" aria-label="Période de facturation" className="inline-flex rounded-control border border-line bg-paper p-0.5 text-sm">
+          <div ref={box} role="radiogroup" aria-label="Période de facturation" className="relative inline-flex rounded-control border border-line bg-paper p-0.5 text-sm">
+            <span aria-hidden className="glide absolute rounded-[5px] bg-ink" style={style} />
             {([["month", "Mensuel"], ["year", "Annuel · −15 %"]] as const).map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={interval === v} onClick={() => setInterval_(v)}
-                className={cx("rounded-[5px] px-3 py-1.5 font-medium transition-colors", interval === v ? "bg-ink text-white" : "text-ink-muted hover:text-ink")}>{l}</button>
+              <button key={v} type="button" role="radio" aria-checked={interval === v} data-on={interval === v || undefined} onClick={() => setInterval_(v)}
+                className={cx("relative rounded-[5px] px-3 py-1.5 font-medium transition-colors", interval === v ? "text-white" : "text-ink-muted hover:text-ink")}>{l}</button>
             ))}
           </div>
         </div>
@@ -53,7 +56,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <ul className="mt-7 flex-1 space-y-3">
           {included(p.entitlements).map((t) => <li key={t} className="flex gap-2.5 text-ink"><Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-success" />{t}</li>)}
         </ul>
-        <Link href={`/inscription?periode=${interval}`} className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}>Commencer l&apos;essai gratuit</Link>
+        <Cta href={`/inscription?periode=${interval}`} tone="ink" className="mt-8 w-full">Commencer l&apos;essai gratuit</Cta>
         <p className="mt-3 text-center text-sm text-ink-muted">{data.trial_days} jours d&apos;essai, sans carte bancaire.</p>
       </div>
 

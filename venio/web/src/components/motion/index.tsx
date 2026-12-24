@@ -1,7 +1,8 @@
 "use client";
 // Briques de mouvement communes au site, à l'espace pro et au back-office (classes dans app/motion.css).
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRelay } from "@/lib/relay";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { calm } from "@/lib/motion";
 
@@ -57,22 +58,32 @@ export function ThreadLoader({ label = "Chargement…", className }: { label?: s
 /** Repère partagé : renvoie la position de l'élément marqué [data-on] dans le conteneur, pour y faire glisser un fond. */
 export function useGlide<T extends HTMLElement>(key: unknown) {
   const box = useRef<T>(null);
-  const [r, setR] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [r, setR] = useState<{ x: number; y: number; w: number; h: number; W: number; H: number } | null>(null);
+  const last = useRef(r);
   const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
   useIso(() => {
     const el = box.current;
     if (!el) return;
     const read = () => {
       const on = el.querySelector<HTMLElement>("[data-on]");
-      setR(on && on.offsetWidth ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight } : null);
+      setR(on && on.offsetWidth ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight, W: el.clientWidth, H: el.clientHeight } : null);
     };
     read();
     const o = new ResizeObserver(read);
     o.observe(el);
     return () => o.disconnect();
   }, [key]);
-  const style = r ? { transform: `translate(${r.x}px, ${r.y}px)`, width: r.w, height: r.h } : { opacity: 0 };
-  return { box, rect: r, style };
+  // Le bord qui avance va vite, celui qui suit prend son temps : le repère s'étire puis se resserre.
+  const dir = useRef({ "--gl": "220ms", "--gr": "220ms", "--gt": "220ms", "--gb": "220ms" });
+  if (r !== last.current) {
+    const p = last.current, slow = "460ms", fast = "200ms";
+    if (p && r && p.x !== r.x) { dir.current["--gl"] = r.x > p.x ? slow : fast; dir.current["--gr"] = r.x > p.x ? fast : slow; }
+    if (p && r && p.y !== r.y) { dir.current["--gt"] = r.y > p.y ? slow : fast; dir.current["--gb"] = r.y > p.y ? fast : slow; }
+    last.current = r;
+  }
+  const at = (inset = 0) => (r ? { left: r.x + inset, right: r.W - r.x - r.w + inset, ...dir.current } : { opacity: 0 }) as CSSProperties;
+  const style = (r ? { ...at(), top: r.y, bottom: r.H - r.y - r.h } : { opacity: 0 }) as CSSProperties;
+  return { box, rect: r, at, style };
 }
 
 /** Choix en pastilles : le fond sombre glisse vers le choix. Défile sur téléphone au lieu de passer à la ligne. */
@@ -82,7 +93,7 @@ export function Pills<T extends string>({ value, onChange, items, label }: { val
   return (
     <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
       <div ref={box} role="tablist" aria-label={label} className="relative inline-flex min-w-max gap-1 rounded-full bg-sunken p-1">
-        <span aria-hidden className="glide absolute left-0 top-0 rounded-full bg-ink shadow-card" style={style} />
+        <span aria-hidden className="glide absolute rounded-full bg-ink shadow-card" style={style} />
         {items.map(([k, l, n]) => (
           <button key={k} type="button" role="tab" aria-selected={value === k} data-on={value === k || undefined} onClick={() => onChange(k)}
             className={cx("press relative min-h-10 whitespace-nowrap rounded-full px-4 text-sm font-medium", value === k ? "text-white" : "text-ink-muted hover:text-ink")}>
@@ -107,8 +118,9 @@ export function PageTransition({ children, order, quiet }: { children: ReactNode
 
 /** Aperçu gris de l'écran qui arrive : évite le vide et les sauts. */
 export function PageSkeleton({ rows = 4, cards = 0 }: { rows?: number; cards?: number }) {
+  const ref = useRelay<HTMLDivElement>();
   return (
-    <div role="status" aria-label="Chargement" className="space-y-4">
+    <div ref={ref} role="status" aria-label="Chargement" className="space-y-4">
       {cards > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: cards }, (_, i) => <span key={i} className="shimmer block h-28 rounded-card bg-sunken" />)}</div>}
       <div className="overflow-hidden rounded-card bg-surface shadow-card">{Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4 border-b border-line px-5 py-4 last:border-b-0">

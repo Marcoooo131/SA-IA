@@ -240,3 +240,25 @@ def test_site_pages_and_links(open_page):
             r = p.request.get(f"{SITE}{u.path}" + (f"?{u.query}" if u.query else ""))
             assert r.status < 400, f"{u.path} : {r.status}"
     assert len(seen) > 40
+
+
+def test_hold_to_confirm(open_page):
+    """Une suppression demande de rester appuyé : un appui court ne fait rien, le clavier reste possible."""
+    p = open_page()
+    p.emulate_media(reduced_motion="no-preference")
+    p.goto(f"{SITE}/design-system/gestes")
+    gone, box = p.get_by_role("button", name="Supprimé. Recommencer"), p.locator("#gestes [data-hold]")
+    box.click()
+    expect(p.locator("#gestes [data-hold=hint]")).to_be_visible()
+    expect(gone).to_have_count(0)
+    box.hover()
+    p.mouse.down()
+    p.wait_for_timeout(1100)
+    expect(gone).to_be_visible()
+    p.mouse.up()
+    p.wait_for_timeout(150)
+    expect(gone).to_be_visible()   # relâcher ne clique pas sur ce qui vient d'apparaître
+    gone.click()
+    box.focus()
+    p.keyboard.press("Enter")
+    expect(gone).to_be_visible()

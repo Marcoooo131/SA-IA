@@ -160,10 +160,12 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   }
 
   // Prestation touchée plus haut dans la page : elle répond d'avance à la question « quelle prestation ? ».
-  const pickRef = useRef<(key: string) => void>(() => {});
+  const pickRef = useRef<(key: string) => void>(() => {}), wanted = useRef<string | null>(null);
   pickRef.current = (key) => {
-    const step = definition?.steps.find((s) => s.type === "service");
-    if (!step || !state || busy || phase === "done" || !step.options.some((o) => o.value === key)) return;
+    // Touchée pendant le démarrage : on garde le choix et on l'applique dès que les questions sont là.
+    if (booting || !definition || !state) { wanted.current = key; return; }
+    const step = definition.steps.find((s) => s.type === "service");
+    if (!step || busy || phase === "done" || !step.options.some((o) => o.value === key)) return;
     if (step.id !== state.current_step && !state.visited.includes(step.id)) return;
     if (answers[step.id] === key && phase !== "questions") return;
     void answer(step, key);
@@ -173,6 +175,12 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     window.addEventListener("veanio:prestation", on);
     return () => window.removeEventListener("veanio:prestation", on);
   }, []);
+  useEffect(() => {
+    if (booting || !definition || !state || !wanted.current) return;
+    const key = wanted.current;
+    wanted.current = null;
+    pickRef.current(key);
+  }, [booting, definition, state]);
 
   // Sens du mouvement : vers la droite quand on avance, vers la gauche quand on revient.
   const [way, setWay] = useState<"next" | "back">("next");

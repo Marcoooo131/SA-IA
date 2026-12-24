@@ -1,8 +1,9 @@
+import { Cta } from "@/components/site/Cta";
 import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, type LucideIcon, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/site/SiteChrome";
-import { buttonClass, cx } from "@/components/ui";
+import { cx } from "@/components/ui";
 import { LANDING, SECTORS } from "@/content/secteurs";
 
 export const metadata: Metadata = {
@@ -51,7 +52,7 @@ export default function SectorsPage() {
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="font-display text-4xl font-semibold text-ink">Votre métier n&apos;est pas dans la liste ?</h2>
         <p className="mx-auto mt-4 max-w-xl text-ink-muted">Le modèle générique s&apos;adapte à toute activité qui commence par un premier rendez-vous.</p>
-        <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-8")}>Créer ma page de réservation</Link>
+        <Cta href="/inscription" tone="ink" className="mt-8">Créer ma page de réservation</Cta>
       </div>
     </>
   );

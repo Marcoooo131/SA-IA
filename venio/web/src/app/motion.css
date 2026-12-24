@@ -16,6 +16,36 @@
   .sheen::after { content: ""; position: absolute; inset: 0; z-index: -1; transform: translateX(-110%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); }
   @media (hover: hover) { .sheen:hover::after { transform: translateX(110%) skewX(-18deg); transition: transform 700ms var(--ease-out-soft); } }
 
+  /* Boutons en relief : ils se soulèvent au survol et s'enfoncent vraiment sous le doigt. */
+  .relief { transition: transform 140ms var(--ease-out-soft), box-shadow 140ms var(--ease-out-soft), background-color 160ms, opacity 160ms; }
+  .relief:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); transition-duration: 60ms; }
+  .cta { transition: transform 160ms var(--ease-out-soft), box-shadow 160ms var(--ease-out-soft), background-color 160ms, translate 620ms var(--ease-spring); }
+  .cta [data-pull], .line-btn [data-pull] { transition: translate 620ms var(--ease-spring); }
+  .cta[data-pulled], .cta[data-pulled] [data-pull], .line-btn[data-pulled], .line-btn[data-pulled] [data-pull] { transition-duration: 160ms, 160ms, 160ms, 240ms; transition-timing-function: var(--ease-out-soft); }
+  .cta:active { transform: translateY(5px); box-shadow: 0 0 0 var(--edge); transition-duration: 60ms; }
+  .cta-dot { transition: offset-distance 520ms var(--ease-out-soft); }
+  .cta-line { transition: stroke-dashoffset 520ms var(--ease-out-soft); }
+  @media (hover: hover) {
+    .cta:hover:not(:active) { transform: translateY(-2px); box-shadow: 0 7px 0 var(--edge), 0 24px 26px -16px rgb(0 0 0 / 0.55); }
+    .line-btn:hover::after { transform: none; transform-origin: left; }
+  }
+  .cta[data-wake] .cta-dot { animation: cta-point 1500ms var(--ease-out-soft) 250ms; }
+  .cta[data-wake] .cta-line { animation: cta-trait 1500ms var(--ease-out-soft) 250ms; }
+  .cta[data-going] .cta-dot { animation: cta-aller 900ms var(--ease-out-soft) infinite; }
+  .cta[data-going] .cta-line { animation: cta-tirer 900ms var(--ease-out-soft) infinite; }
+  @keyframes cta-point { 45%, 70% { offset-distance: 100%; } }
+  @keyframes cta-trait { 45%, 70% { stroke-dashoffset: 0; } }
+  @keyframes cta-aller { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+  @keyframes cta-tirer { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .line-btn { transition: transform 160ms var(--ease-out-soft), background-color 160ms, border-color 160ms, translate 620ms var(--ease-spring); }
+  .line-btn::after { transition: transform 420ms var(--ease-out-soft); }
+  .line-btn:active { transform: scale(0.97); }
+  .line-btn:active::after { transform: none; transform-origin: left; }
+
+  /* Attente dans un bouton : le point fait la navette jusqu'à l'anneau. */
+  .thread-wait .cta-dot { animation: cta-aller 900ms var(--ease-out-soft) infinite; }
+  .thread-wait .cta-line { animation: cta-tirer 900ms var(--ease-out-soft) infinite; }
+
   /* Icônes : un petit geste au survol du bouton ou du lien qui les porte. */
   @media (hover: hover) {
     .press svg, .icon-live svg { transition: transform 420ms var(--ease-spring); }
@@ -71,7 +101,8 @@
   @keyframes thread-ring { 0%, 35%, 100% { transform: scale(0.82); opacity: 0.45; } 55% { transform: scale(1.12); opacity: 1; } }
 
   /* Repère qui glisse d'un onglet à l'autre. */
-  .glide { transition: transform 460ms var(--ease-spring), width 320ms var(--ease-out-soft), height 320ms var(--ease-out-soft), opacity 200ms; }
+  /* Il s'étire : le bord qui avance part vite, l'autre le rattrape (durées posées par useGlide). */
+  .glide { transition: left var(--gl, 220ms) var(--ease-out-soft), right var(--gr, 220ms) var(--ease-out-soft), top var(--gt, 220ms) var(--ease-out-soft), bottom var(--gb, 220ms) var(--ease-out-soft), opacity 200ms; }
   /* Icône de l'onglet choisi, sur téléphone. */
   .tab-pop { animation: tab-pop 420ms var(--ease-spring); }
   @keyframes tab-pop { from { transform: translateY(5px) scale(0.84); } to { transform: none; } }
@@ -93,7 +124,47 @@
   .control { transition: border-color 180ms, box-shadow 260ms var(--ease-out-soft), background-color 180ms; }
   .tick { transition: transform 420ms var(--ease-spring), opacity 120ms; transform: scale(0.3) rotate(-20deg); }
   .peer:checked ~ .tick { transform: none; }
-  .knob { transition: transform 420ms var(--ease-spring); }
+  /* Interrupteur écrasé : la bille s'étire en partant, s'aplatit, puis se redresse à l'arrivée. */
+  .knob { transition: left 340ms var(--ease-out-soft) 90ms, right 200ms var(--ease-out-soft); }
+  [aria-checked="false"] > .knob { transition: left 200ms var(--ease-out-soft), right 340ms var(--ease-out-soft) 90ms; }
+  [data-moved][aria-checked="true"] > .knob { animation: knob-on 480ms ease-out; }
+  [data-moved][aria-checked="false"] > .knob { animation: knob-off 480ms ease-out; }
+  @keyframes knob-on { 30% { transform: scaleY(0.68); } 72% { transform: scaleY(1.07) scaleX(0.86); } }
+  @keyframes knob-off { 30% { transform: scaleY(0.68); } 72% { transform: scaleY(1.07) scaleX(0.86); } }
+
+  /* Maintenir pour confirmer : le remplissage avance tant qu'on appuie, et repart si on lâche. */
+  .hold-fill { clip-path: inset(0 100% 0 0); transition: clip-path 280ms var(--ease-out-soft); }
+  [data-hold="hold"] > .hold-fill { clip-path: inset(0); transition: clip-path 900ms linear; }
+
+  /* Bouton qui devient une barre : il s'aplatit, la barre avance, puis il se rouvre. */
+  .loadable { clip-path: inset(-24px round 24px); transition: clip-path 260ms var(--ease-out-soft), color 140ms, background-color 200ms, transform 140ms var(--ease-out-soft), box-shadow 140ms; }
+  .loadable[data-loading] { clip-path: inset(calc(50% - 4px) 0 round 4px); color: transparent; background: color-mix(in srgb, var(--color-ink) 22%, white); opacity: 1; box-shadow: none; }
+  .loadable[data-done] { background: var(--color-success); color: transparent; opacity: 1; }
+  .load-bar { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: var(--color-signal); }
+  [data-loading] > .load-bar { animation: load-bar 7s cubic-bezier(0.08, 0.7, 0.2, 1) 120ms forwards; }
+  @keyframes load-bar { to { transform: scaleX(0.94); } }
+  .load-calm { display: none; }
+  .load-done { animation: fade-in 200ms 120ms backwards; }
+
+  /* Chargement qui passe le relais : la copie de l'aperçu s'efface de gauche à droite. */
+  .relay { mask-image: linear-gradient(90deg, transparent 47%, #000 53%); mask-size: 220% 100%; animation: relay 600ms cubic-bezier(0.45, 0, 0.3, 1) both; }
+  .relay .shimmer::after { animation: none; }
+  @keyframes relay { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
+
+  /* Recherche qui s'ouvre : du rond de la loupe au champ entier. */
+  .search-open { animation: search-open 460ms var(--ease-spring) backwards; transform-origin: var(--from, right); }
+  @keyframes search-open { from { width: 44px; } }
+  .search-field { animation: fade-in 220ms 140ms backwards; }
+
+  /* Étiquette qui suit la souris. */
+  .follow { opacity: 0; scale: 0.6; transition: opacity 160ms, scale 260ms var(--ease-spring); }
+  .follow[data-on] { opacity: 1; scale: 1; }
+
+  /* Cœur liquide. */
+  .liquid-level { transition: transform 900ms cubic-bezier(0.3, 0.1, 0.3, 1); }
+  .liquid[data-on] .liquid-front { animation: liquid 1100ms linear 1; }
+  .liquid[data-on] .liquid-back { animation: liquid 760ms linear 2 reverse; }
+  @keyframes liquid { from { transform: translateX(0); } to { transform: translateX(48px); } }
 
   /* Fenêtres : elles s'ouvrent depuis leur place et se referment vers elle. */
   dialog.veil::backdrop { animation: veil 260ms ease-out backwards; backdrop-filter: blur(3px); }
@@ -105,7 +176,11 @@
   @keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(0.95); } to { opacity: 1; transform: none; } }
   @keyframes modal-out { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
   .menu-in { animation: menu-in 300ms var(--ease-out-soft) backwards; transform-origin: var(--from, top right); }
-  @keyframes menu-in { from { opacity: 0; transform: scale(0.92) translateY(-6px); } to { opacity: 1; transform: none; } }
+  @keyframes menu-in { from { opacity: 0; transform: scale(0.5, 0.3); } 62% { opacity: 1; transform: scale(1.03, 1.05); } to { opacity: 1; transform: none; } }
+  .menu-in > a, .menu-in > button { animation: fade-in 220ms backwards; }
+  .menu-in > :nth-child(1) { animation-delay: 90ms; } .menu-in > :nth-child(2) { animation-delay: 130ms; } .menu-in > :nth-child(3) { animation-delay: 170ms; } .menu-in > :nth-child(4) { animation-delay: 210ms; } .menu-in > :nth-child(n+5) { animation-delay: 240ms; }
+  .leaving > .menu-in, .leaving.menu-in { animation: menu-out 150ms var(--ease-in-soft) both; }
+  @keyframes menu-out { to { opacity: 0; transform: scale(0.55, 0.35); } }
 }
 
 /* Mouvement réduit, choisi dans Mon profil : mêmes écrans, sans déplacement. */

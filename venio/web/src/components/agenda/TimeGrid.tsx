@@ -1,7 +1,7 @@
 "use client";
 // Grille horaire : une colonne par jour (semaine) ou par personne (jour en équipe).
 // Souris : cliquer un vide pour ajouter, glisser pour déplacer, tirer le bas pour allonger. Doigt : toucher ouvre la fiche.
-import { Check, CircleAlert, Euro, Sparkles, Star, StickyNote } from "lucide-react";
+import { Check, CircleAlert, Euro, Heart, Sparkles, Star, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
 import { type Agenda, type Booking, type Resource, type Span, type TimeOff, clientName, clientTags, clip, colorOf, dayOf, hm, lanes, minutesOf, openSpans, shortDay, subtract } from "@/lib/agenda";
@@ -156,7 +156,7 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
   );
 }
 
-const ICON = { favorite: Star, loyal: Star, new: Sparkles, no_show: CircleAlert, deposit: Euro } as const;
+const ICON = { favorite: Heart, loyal: Star, new: Sparkles, no_show: CircleAlert, deposit: Euro } as const;
 
 function Event({ b, color, tz, top, height, left, width, dragging, movable, who, onOpen, onGrab, onResize }: {
   b: Booking; color: string; tz: string; top: number; height: number; left: number; width: number; dragging: boolean; movable: boolean; who: string | null;

@@ -1,3 +1,4 @@
+import { Cta } from "@/components/site/Cta";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
@@ -6,7 +7,6 @@ import { Capture, PageHero, Section } from "@/components/site/SiteChrome";
 import { buttonClass } from "@/components/ui/actions";
 import { METIERS, type Metier } from "@/content/metiers";
 import { SITE } from "@/lib/site";
-import { cx } from "@/components/ui/cx";
 import { PRICE, VAT_REGISTERED, htCents } from "@/lib/pricing";
 
 const LABELS: Record<string, string> = {
@@ -62,7 +62,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           <h1 className="font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{m.h1}</h1>
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">{m.intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours</Link>
+            <Cta href="/inscription" tone="ink">Essai gratuit 14 jours</Cta>
             <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
           </div>
           <p className="mt-3 text-sm text-ink-subtle">{PRICE.month} ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
@@ -108,7 +108,7 @@ export function MetierLanding({ m }: { m: Metier }) {
             <li key={t} className="flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4 text-signal-strong" />{t}</li>
           ))}
         </ul>
-        <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-8")}>Créer ma page de réservation</Link>
+        <Cta href="/inscription" tone="ink" className="mt-8">Créer ma page de réservation</Cta>
         <nav aria-label="Autres métiers" className="mt-12 text-sm text-ink-muted">
           <p className="mb-2 font-semibold text-ink">Veanio pour d&apos;autres métiers</p>
           <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">

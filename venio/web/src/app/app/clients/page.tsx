@@ -1,5 +1,5 @@
 "use client";
-import { BellRing, ChevronRight, Search, Star, Trash2, UserPlus, Users } from "lucide-react";
+import { BellRing, ChevronRight, Search, Heart, Trash2, UserPlus, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
@@ -91,7 +91,7 @@ function Clients() {
                 <button type="button" onClick={() => setOpen(c.key)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken/70">
                   <Avatar name={fullName(c)} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5"><span className="truncate font-medium text-ink">{fullName(c)}</span>{c.favorite && <Star aria-label="Favori" className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />}</span>
+                    <span className="flex items-center gap-1.5"><span className="truncate font-medium text-ink">{fullName(c)}</span>{c.favorite && <Heart aria-label="Favori" className="h-4 w-4 shrink-0 fill-signal text-ink" />}</span>
                     <span className="block truncate text-sm text-ink-muted">{showPhone(c.phone) || c.email || "Sans coordonnée"}</span>
                   </span>
                   <span className="shrink-0 text-right text-sm text-ink-muted">

@@ -60,6 +60,17 @@ export function Checkbox({ label, description, className, ...p }:
   );
 }
 
+/** L'interrupteur seul. La bille est posée par ses deux bords : elle s'étire en passant d'un côté à l'autre. */
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
+      onClick={(e) => { e.currentTarget.dataset.moved = ""; onChange(!checked); }}
+      className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40", checked ? "bg-ink" : "bg-line-strong")}>
+      <span className={cx("knob absolute inset-y-0.5 rounded-full bg-white shadow-[0_1px_3px_rgb(20_33_61/0.35)]", checked ? "left-[22px] right-0.5" : "left-0.5 right-[22px]")} />
+    </button>
+  );
+}
+
 /** Interrupteur (activation d'une fonction). */
 export function Switch({ checked, onChange, label, description, disabled }:
   { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
@@ -69,11 +80,7 @@ export function Switch({ checked, onChange, label, description, disabled }:
         <span className="font-medium text-ink">{label}</span>
         {description && <span className="block text-ink-muted">{description}</span>}
       </span>
-      <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-ink" : "bg-line-strong")}>
-        <span className={cx("knob absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgb(20_33_61/0.35)]", checked && "translate-x-5")} />
-      </button>
+      <Toggle checked={checked} onChange={onChange} label={label} disabled={disabled} />
     </label>
   );
 }

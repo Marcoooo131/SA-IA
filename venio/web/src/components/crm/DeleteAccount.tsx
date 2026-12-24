@@ -2,6 +2,7 @@
 // Suppression définitive d'un compte client : montre ce qui sera effacé, demande de retaper le nom.
 import { useEffect, useState } from "react";
 import { Alert, Button, Field, Input, Modal, Spinner } from "@/components/ui";
+import { HoldButton } from "@/components/motion/gestes";
 import { api, errorMessage } from "@/lib/api";
 import { eur } from "@/lib/crm";
 
@@ -21,7 +22,7 @@ export function DeleteAccount({ id, onClose, onDeleted }: { id: string; onClose:
   };
   return (
     <Modal open onClose={onClose} title="Supprimer ce client" footer={<><Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button variant="danger" loading={busy} disabled={!p?.ready || !same(name, p.name)} onClick={run}>Supprimer définitivement</Button></>}>
+      <HoldButton loading={busy} disabled={!p?.ready || !same(name, p.name)} onConfirm={run}>Supprimer définitivement</HoldButton></>}>
       <div className="space-y-4">
         {!p ? !error && <Spinner /> : <>
           <p>Tout l&apos;espace de <strong>{p.name}</strong> sera effacé, sans retour possible.</p>
