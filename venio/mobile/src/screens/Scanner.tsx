@@ -3,9 +3,10 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { CircleCheck, Flashlight, FlashlightOff, Gift, RotateCcw, Stamp } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Text, TextInput, useWindowDimensions, Vibration, View } from "react-native";
+import { Alert, Linking, ScrollView, Text, TextInput, useWindowDimensions, Vibration, View } from "react-native";
 import { api, ApiError, errorMessage } from "../api";
 import { LoyaltyCard, type CardInfo, type Program } from "../components/LoyaltyCard";
+import { HoldButton, Toggle } from "../components/gestes";
 import { ScanFrame } from "../components/ScanFrame";
 import { Button, Card, ErrorText, Loading, s } from "../components/ui";
 import { C, euros } from "../theme";
@@ -95,16 +96,17 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           <Card style={{ padding: 16, gap: 10 }}>
             <Text style={s.title}>Pas de réponse du serveur</Text>
             <Text style={{ color: C.muted }}>Réessayez sans risque : ce passage ne sera jamais compté deux fois.</Text>
-            <Action title="Réessayer" Icon={RotateCcw} onPress={() => run(retry)} busy={busy} />
+            <Button big title="Réessayer" Icon={RotateCcw} onPress={() => run(retry)} busy={busy} />
           </Card>
-        ) : done ? <Action title="Scanner une autre carte" onPress={reset} /> : (
+        ) : done ? <Button big title="Scanner une autre carte" onPress={reset} /> : (
           <View style={{ gap: 12 }}>
             {program.mode === "cagnotte" && <View style={{ gap: 6 }}><Text style={{ fontSize: 14, fontWeight: "600", color: C.ink }}>Montant de l&apos;achat ({program.percent} % crédités)</Text>
               <TextInput style={[s.input, { height: 54, fontSize: 20 }]} keyboardType="decimal-pad" placeholder="45,00" value={amount} onChangeText={setAmount} placeholderTextColor={C.subtle} accessibilityLabel="Montant de l'achat en euros" /></View>}
-            <Action title={program.mode === "cagnotte" ? (cents > 0 ? `Créditer ${euros(Math.floor(cents * program.percent / 100))}` : "Créditer la cagnotte") : "Ajouter un tampon"} Icon={Stamp} onPress={earn} busy={busy} />
+            <Button big title={program.mode === "cagnotte" ? (cents > 0 ? `Créditer ${euros(Math.floor(cents * program.percent / 100))}` : "Créditer la cagnotte") : "Ajouter un tampon"} Icon={Stamp} onPress={earn} busy={busy} />
           </View>
         )}
-        {canRedeem && !retry && <Action secondary title={program.mode === "tampons" ? `Remettre : ${program.reward_label}` : `Utiliser la cagnotte (${euros(card.balance_cents)})`} Icon={Gift} onPress={redeem} busy={busy} />}
+        {canRedeem && !retry && <View style={{ gap: 8 }}><HoldButton big tone="ink" title={program.mode === "tampons" ? `Remettre : ${program.reward_label}` : `Utiliser la cagnotte (${euros(card.balance_cents)})`} Icon={Gift} ask={redeem} onConfirm={() => run({ path: "redeem", body: { request_id: requestId() } })} busy={busy} />
+          <Text style={{ textAlign: "center", fontSize: 14, color: C.muted }}>{program.mode === "tampons" ? `Restez appuyé : ${program.stamps_goal} tampons seront retirés.` : "Restez appuyé : la cagnotte sera déduite de la carte."}</Text></View>}
         {!done && !retry && <Button title="Annuler" variant="secondary" onPress={reset} />}
       </ScrollView>
     );
@@ -123,8 +125,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           <View style={{ width: side, height: side, alignSelf: "center", borderRadius: 24, overflow: "hidden", backgroundColor: "#0b1220" }}>
             <CameraView style={{ flex: 1 }} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={(r) => open(r.data)} />
             <ScanFrame state={phase} size={side * 0.72} />
-            <Pressable onPress={() => setTorch(!torch)} accessibilityRole="button" accessibilityLabel={torch ? "Éteindre la lampe" : "Allumer la lampe"} style={{ position: "absolute", right: 12, top: 12, width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(0,0,0,.55)", alignItems: "center", justifyContent: "center" }}>
-              {torch ? <FlashlightOff size={22} color="#fff" /> : <Flashlight size={22} color="#fff" />}</Pressable>
+            <View style={{ position: "absolute", right: 12, top: 12 }}><Toggle on={torch} onChange={setTorch} label="Lampe" Icon={torch ? Flashlight : FlashlightOff} /></View>
           </View>
           <Text accessibilityLiveRegion="polite" style={{ textAlign: "center", color: C.muted, fontSize: 15 }}>{phase === "check" ? "Vérification de la carte…" : phase === "ok" ? "Carte reconnue" : "Visez le QR code de la carte du client."}</Text>
         </>
@@ -138,15 +139,5 @@ export function Scanner({ onClose }: { onClose: () => void }) {
         </View>
       </View>
     </ScrollView>
-  );
-}
-
-function Action({ title, onPress, Icon, busy, secondary }: { title: string; onPress: () => void; Icon?: typeof Gift; busy?: boolean; secondary?: boolean }) {
-  const fg = secondary ? C.ink : "#fff";
-  return (
-    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 56, borderRadius: 14, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, backgroundColor: secondary ? C.surface : C.ink, borderWidth: secondary ? 1 : 0, borderColor: C.line, opacity: busy ? 0.55 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-      {Icon && <Icon size={21} color={fg} strokeWidth={2} />}
-      <Text style={{ color: fg, fontSize: 17, fontWeight: "700", flexShrink: 1, textAlign: "center" }}>{busy ? "Un instant…" : title}</Text>
-    </Pressable>
   );
 }

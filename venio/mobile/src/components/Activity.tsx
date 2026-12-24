@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { api, type Activity } from "../api";
 import { ago, C } from "../theme";
-import { Empty, Loading, Rise, Section, Sheet, Touch, useToast } from "./ui";
+import { Drop } from "./gestes";
+import { Empty, Loading, Rise, Section, Touch, useToast } from "./ui";
 
 const LOOK: Record<Activity["kind"], [LucideIcon, string, string]> = {
   confirmed: [CalendarCheck, C.goodSoft, C.good], rescheduled: [CalendarClock, C.infoSoft, C.info], cancelled: [CalendarX, C.dangerSoft, C.danger], call: [PhoneMissed, C.signalSoft, C.signalStrong],
@@ -46,9 +47,9 @@ export function ActivitySheet({ items, seen, onClose, open }: { items: Activity[
   const today = new Date().toDateString(), rest = (items ?? []).filter((i) => !i.todo);
   const groups: [string, Activity[]][] = [["À traiter", (items ?? []).filter((i) => i.todo)], ["Aujourd'hui", rest.filter((i) => new Date(i.at).toDateString() === today)], ["Plus tôt", rest.filter((i) => new Date(i.at).toDateString() !== today)]];
   return (
-    <Sheet title="Activité" subtitle="30 derniers jours" onClose={onClose}>
-      {!items ? <Loading /> : items.length === 0 ? <Empty>Les rendez-vous, appels manqués, messages et avis s&apos;afficheront ici.</Empty>
-        : groups.filter(([, l]) => l.length).map(([t, l]) => <Section key={t} title={t}><View>{l.map((a, i) => <Rise key={a.id} i={i}><ActivityRow a={a} fresh={Date.parse(a.at) > seen} onPress={() => { onClose(); open(a.href, a.title); }} /></Rise>)}</View></Section>)}
-    </Sheet>
+    <Drop title="Activité" subtitle="30 derniers jours" onClose={onClose}>
+      {(leave) => !items ? <Loading /> : items.length === 0 ? <Empty>Les rendez-vous, appels manqués, messages et avis s&apos;afficheront ici.</Empty>
+        : groups.filter(([, l]) => l.length).map(([t, l]) => <Section key={t} title={t}><View>{l.map((a, i) => <Rise key={a.id} i={i}><ActivityRow a={a} fresh={Date.parse(a.at) > seen} onPress={() => leave(() => open(a.href, a.title))} /></Rise>)}</View></Section>)}
+    </Drop>
   );
 }

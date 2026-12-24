@@ -16,6 +16,7 @@ import { api, ApiError, SITE, type Me } from "./src/api";
 import { ActivitySheet, useActivity } from "./src/components/Activity";
 import { Splash } from "./src/components/Splash";
 import { Button, Loading, LogoMark, ToastProvider, Touch, s } from "./src/components/ui";
+import { useStretch } from "./src/motion";
 import { registerDevice, unregisterDevice } from "./src/notifications";
 import { Agenda } from "./src/screens/Agenda";
 import { Cases } from "./src/screens/Cases";
@@ -153,12 +154,11 @@ function Pane({ on, side, children }: { on: boolean; side: number; children: Rea
 }
 
 function TabBar({ tabs, tab, onTab, bottom, dot }: { tabs: [Tab, string, LucideIcon][]; tab: Tab; onTab: (t: Tab) => void; bottom: number; dot: boolean }) {
-  const [W, setW] = useState(0), i = Math.max(0, tabs.findIndex((t) => t[0] === tab)), x = useSharedValue(i);
-  useEffect(() => { x.value = withSpring(i, SNAP); }, [i, x]);
-  const cell = W / tabs.length, mark = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * cell + cell / 2 - 13 }] }));
+  const [W, setW] = useState(0), i = Math.max(0, tabs.findIndex((t) => t[0] === tab)), cell = W / tabs.length;
+  const mark = useStretch(W ? i * cell + cell / 2 - 13 : undefined, 26);
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: "row", backgroundColor: C.surface, paddingBottom: bottom, boxShadow: "0 -1px 0 rgba(20,33,61,0.06), 0 -14px 28px -20px rgba(20,33,61,0.28)" }}>
-      {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, left: 0, width: 26, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.signal }, mark]} />}
+      {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, left: 0, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.signal }, mark]} />}
       {tabs.map(([k, label, Icon]) => <TabItem key={k} label={label} Icon={Icon} on={tab === k} dot={dot && k === "menu"} onPress={() => { buzz.tap(); if (k !== tab) onTab(k); }} />)}
     </View>
   );

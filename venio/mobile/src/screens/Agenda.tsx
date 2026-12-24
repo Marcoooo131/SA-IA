@@ -9,7 +9,9 @@ import { api, errorMessage, type Booking, type Me } from "../api";
 import { BookingItem } from "../components/BookingItem";
 import { BookingSheet } from "../components/BookingSheet";
 import { Button, Card, Divider, Empty, ErrorText, LinkText, Loading } from "../components/ui";
-import { addDays, buzz, C, isoDay, SETTLE, SNAP } from "../theme";
+import { Relay } from "../components/gestes";
+import { useStretch } from "../motion";
+import { addDays, buzz, C, isoDay, SETTLE } from "../theme";
 
 const monday = (iso: string) => addDays(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
 
@@ -36,24 +38,22 @@ export function Agenda({ me, open, focus }: { me: Me; open: (path: string, title
 
   const go = useCallback((iso: string) => { if (iso === current.current) return; buzz.tap(); setWay(iso > current.current ? 1 : -1); setDay(iso); }, []);
   const step = useCallback((n: number) => go(addDays(current.current, n)), [go]);
-  const x = useSharedValue(0);
+  const x = useSharedValue(0), lean = useSharedValue(0);   // la journée penche selon la vitesse du doigt
   const pan = usePanGesture({
     activeOffsetX: [-18, 18], failOffsetY: [-14, 14],
-    onUpdate: (e) => { x.value = e.translationX * 0.45; },
-    onDeactivate: (e) => { const n = Math.abs(e.translationX) > 70 || Math.abs(e.velocityX) > 600 ? (e.translationX < 0 ? 1 : -1) : 0; x.value = withSpring(0, SETTLE); if (n) scheduleOnRN(step, n); },
+    onUpdate: (e) => { x.value = e.translationX * 0.45; lean.value += (Math.max(-3, Math.min(3, e.velocityX / 420)) - lean.value) * 0.25; },
+    onDeactivate: (e) => { const n = Math.abs(e.translationX) > 70 || Math.abs(e.velocityX) > 600 ? (e.translationX < 0 ? 1 : -1) : 0; x.value = withSpring(0, SETTLE); lean.value = withSpring(0, SETTLE); if (n) scheduleOnRN(step, n); },
   });
-  const drag = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const drag = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { rotateZ: `${lean.value}deg` }] }));
   // Pastille du jour choisi.
-  const [W, setW] = useState(0), i = days.indexOf(day), at = useSharedValue(i);
-  useEffect(() => { at.value = withSpring(i, SNAP); }, [i, at]);
-  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: (at.value * W) / 7 }] }));
+  const [W, setW] = useState(0), i = days.indexOf(day), pill = useStretch(W ? (i * W) / 7 + 3 : undefined, W / 7 - 6);
 
   const rows = cache[day], employee = me.role === "employee";
   const long = new Date(`${day}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}><View style={{ flexDirection: "row" }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 3, width: W / 7 - 6, borderRadius: 16, backgroundColor: C.ink }, pill]} />}
+        {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 16, backgroundColor: C.ink }, pill]} />}
         {days.map((iso) => { const on = iso === day, d = new Date(`${iso}T12:00:00`), n = (cache[iso] ?? []).filter((b) => b.status !== "cancelled").length; return (
           <Pressable key={iso} onPress={() => go(iso)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}, ${n} rendez-vous`} style={{ flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 7 }}>
             <Text style={{ fontSize: 12, color: on ? "rgba(255,255,255,0.8)" : C.muted }}>{d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</Text>
@@ -68,7 +68,7 @@ export function Agenda({ me, open, focus }: { me: Me; open: (path: string, title
             <View style={{ flex: 1 }}><Button title="Vue agenda" Icon={LayoutGrid} variant="secondary" onPress={() => open(`/app/agenda?jour=${day}`, "Agenda")} /></View></View>
           {!!error && <ErrorText>{error}</ErrorText>}
           <Animated.View key={day} entering={(way > 0 ? FadeInRight : FadeInLeft).springify().stiffness(SETTLE.stiffness).damping(SETTLE.damping)}>
-            {!rows ? !error && <Loading rows={3} /> : rows.length === 0 ? <Empty>Aucun rendez-vous ce jour-là.</Empty> : <Card>{rows.map((b, k) => <View key={b.id}>{k > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} onPress={() => setPick(b)} /></View>)}</Card>}
+            {(!!rows || !error) && <Relay ready={!!rows} skeleton={<Loading rows={3} />}>{!rows?.length ? <Empty>Aucun rendez-vous ce jour-là.</Empty> : <Card>{rows.map((b, k) => <View key={b.id}>{k > 0 && <Divider />}<BookingItem b={b} tz={me.tenant.timezone} onPress={() => setPick(b)} /></View>)}</Card>}</Relay>}
           </Animated.View>
         </ScrollView>
       </Animated.View></GestureDetector>
