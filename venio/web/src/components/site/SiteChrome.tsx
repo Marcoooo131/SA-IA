@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, buttonClass, cx } from "@/components/ui";
+import { OpenSearch } from "@/components/motion/gestes";
 import { HeaderBar, HeaderNav } from "./HeaderBar";
 import { MobileMenu } from "./MobileMenu";
 import { Reveal } from "./Motion";
@@ -11,9 +12,9 @@ export const NAV = [
   { href: "/secteurs", label: "Secteurs" },
   { href: "/tarifs", label: "Tarifs" },
   { href: "/demo", label: "Démo" },
+  { href: "/aide", label: "Aide" },
   { href: "/ressources", label: "Ressources" },
   { href: "/faq", label: "FAQ" },
-  { href: "/aide", label: "Aide" },
   { href: "/application", label: "Appli" },
   { href: "/contact", label: "Rendez-vous" },
 ];
@@ -22,11 +23,11 @@ export function SiteHeader() {
   return (
     <HeaderBar>
         <Link href="/" aria-label="Veanio, accueil" className="press"><Logo className="text-lg" /></Link>
-        <HeaderNav items={NAV} />
+        <HeaderNav items={NAV.slice(0, 5)} more={NAV.slice(5)} />
         <div className="hidden shrink-0 items-center gap-1 xl:flex">
-          <Link href="/trouver" className={cx(buttonClass("ghost"), "gap-1.5 whitespace-nowrap")}><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
+          <OpenSearch label="Trouver un pro" />
           <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
-          <Link href="/inscription" className={cx(buttonClass("primary"), "whitespace-nowrap")}>Essai gratuit</Link>
+          <Link href="/inscription" className={cx(buttonClass("primary"), "ml-1 whitespace-nowrap")}>Essai gratuit</Link>
         </div>
         <MobileMenu>
           <div className="mb-2 grid grid-cols-2 gap-2 border-b border-line pb-2">
@@ -58,8 +59,8 @@ export const SOCIALS = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-10">
+        <div className="max-md:col-span-2">
           <Logo className="text-lg" />
           <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>

@@ -1,3 +1,4 @@
+import { Cta } from "@/components/site/Cta";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -33,12 +34,12 @@ export function ComparisonLanding({ c }: { c: Comparatif }) {
         <h1 className="max-w-4xl font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{c.h1}</h1>
         <p className="mt-6 max-w-3xl text-lg text-ink-muted">{c.intro}</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/inscription" className={buttonClass("primary", "lg")}>Essai gratuit 14 jours</Link>
+          <Cta href="/inscription" tone="ink">Essai gratuit 14 jours</Cta>
           <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
         </div>
       </div>
       <Section title={`Veanio et ${c.other}, point par point`} tone="surface">
-        <div className="overflow-x-auto rounded-frame border border-line bg-paper">
+        <div tabIndex={0} role="region" aria-label="Tableau comparatif" className="overflow-x-auto rounded-frame border border-line bg-paper">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead><tr className="border-b border-line">
               <th scope="col" className="p-4 font-semibold text-ink-muted"> </th>
@@ -74,7 +75,7 @@ export function ComparisonLanding({ c }: { c: Comparatif }) {
         <dl className="max-w-3xl space-y-6">
           {c.faq.map((f) => (<div key={f.q}><dt className="font-semibold text-ink">{f.q}</dt><dd className="mt-2 text-ink-muted">{f.a}</dd></div>))}
         </dl>
-        <Link href="/inscription" className={`${buttonClass("primary", "lg")} mt-10`}>Créer ma page de réservation</Link>
+        <Cta href="/inscription" tone="ink" className="mt-10">Créer ma page de réservation</Cta>
       </Section>
     </>
   );

@@ -1,5 +1,6 @@
 "use client";
 import { CalendarDays, Inbox, Phone, Plus, Search, Settings } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
   Alert, Avatar, Badge, BrowserFrame, Button, Card, CardHeader, Checkbox, ChoiceTile, ConfirmDialog, EmptyState,
@@ -75,6 +76,7 @@ function Catalogue() {
         </div>
         <nav aria-label="Sections" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {SECTIONS.map((s) => <a key={s} href={`#${slug(s)}`} className="text-ink-muted hover:text-ink">{s}</a>)}
+          <Link href="/design-system/gestes" className="text-ink-muted hover:text-ink">Gestes</Link>
         </nav>
       </header>
 

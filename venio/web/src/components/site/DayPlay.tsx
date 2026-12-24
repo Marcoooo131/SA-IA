@@ -1,6 +1,7 @@
 "use client";
 // La journée à jouer : neuf moments, un geste à chaque fois, dans des écrans simplifiés de l'espace pro.
 // Tout se passe dans la page : aucun compte, aucun envoi, noms et chiffres fictifs.
+import { Cta } from "@/components/site/Cta";
 import { ArrowLeft, ArrowRight, Check, Gift, PhoneMissed, Phone, RotateCcw, Sparkles, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -111,5 +112,5 @@ function Moment({ i, p, did, act, count, day, taps, metier, setPicked }: MomentP
   return <><Say>Vous avez touché l&apos;écran {taps} fois.</Say>
     <dl className={cx(box, "divide-y divide-line")}>{lines.map(([n, l]) => <div key={l} className="flex items-baseline gap-4 px-5 py-3.5"><dt className="order-2 text-ink-muted">{l}</dt><dd className="tabular order-1 w-8 shrink-0 text-3xl font-semibold text-ink">{n}</dd></div>)}</dl>
     <p className="text-lg font-medium text-ink">À vous de faire la vraie, avec vos prestations et vos horaires.</p>
-    <div className="flex flex-wrap gap-3"><Link href={`/inscription?metier=${metier}`} className={buttonClass("primary", "lg")}>Essayer 14 jours gratuitement</Link><Link href="/contact?sujet=demo" className={buttonClass("secondary", "lg")}>Demander une démo avec nous</Link></div></>;
+    <div className="flex flex-wrap gap-3"><Cta href={`/inscription?metier=${metier}`} tone="ink">Essayer 14 jours gratuitement</Cta><Link href="/contact?sujet=demo" className={buttonClass("secondary", "lg")}>Demander une démo avec nous</Link></div></>;
 }

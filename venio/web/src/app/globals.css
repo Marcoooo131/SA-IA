@@ -161,6 +161,27 @@ body {
 /* Touches en relief, comme les cases de l'agenda. */
 .key { background: #fff; box-shadow: 0 1px 0 #cfd5e0, 0 3px 0 #dfe3eb, 0 8px 14px -6px rgb(20 33 61 / .28); position: relative; top: 0; transition: top 120ms, box-shadow 120ms, background-color 150ms; }
 .key:active { top: 3px; box-shadow: 0 0 0 #cfd5e0, 0 1px 0 #dfe3eb, 0 3px 6px -3px rgb(20 33 61 / .3); }
+/* Bouton en relief : une tranche de la même couleur, plus foncée. Le mouvement est dans motion.css. */
+.relief { box-shadow: 0 3px 0 var(--edge), 0 12px 16px -12px rgb(20 33 61 / .55); }
+.relief:disabled { box-shadow: 0 3px 0 var(--edge); }
+.cta { box-shadow: 0 5px 0 var(--edge), 0 18px 22px -14px rgb(0 0 0 / .5); }
+.cta-signal { --edge: #a6560d; } .cta-ink { --edge: #050b1c; } .cta-light { --edge: #b9c1d2; }
+.cta-signal:hover { background: #ffa044; } .cta-ink:hover { background: #1c2c50; }
+.cta-dot { offset-path: path("M5 16C16 16 14 7 31 7"); offset-distance: 0%; fill: var(--color-signal); }
+.cta-signal .cta-dot { fill: currentColor; }
+.cta-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+@media (hover: hover) { .cta:hover .cta-dot { offset-distance: 100%; } .cta:hover .cta-line { stroke-dashoffset: 0; } }
+.cta:active .cta-dot { offset-distance: 100%; } .cta:active .cta-line { stroke-dashoffset: 0; }
+.line-btn::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--color-signal); transform: scaleX(0); transform-origin: right; }
+/* États lisibles même sans animation : attente, réussite, cœur rempli. Le mouvement est dans motion.css. */
+.load-done { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-success); color: #fff; }
+.relay { position: absolute; z-index: 30; margin: 0; pointer-events: none; background: var(--color-paper); }
+.liquid-level { transform: translateY(46px); } .liquid[data-on] .liquid-level { transform: translateY(-6px); }
+.liquid-front { fill: var(--color-signal); } .liquid-back { fill: var(--color-signal); opacity: .45; }
+.follow { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Plaques en relief de l'accueil. */
+.plate { border-radius: 26px; box-shadow: -1px 1px 0 var(--edge), -2px 2px 0 var(--edge), -3px 3px 0 var(--edge), -4px 4px 0 var(--edge), -5px 5px 0 var(--edge), -6px 6px 0 var(--edge), -7px 7px 0 var(--edge), -8px 8px 0 var(--edge), -9px 9px 0 var(--edge), -10px 10px 0 var(--edge), -40px 50px 60px rgb(0 0 0 / .45); transition: transform 620ms cubic-bezier(.2, 1.1, .35, 1); }
+.plate-scene { transform: rotateX(calc(57deg + var(--ry, 0) * -10deg)) rotateZ(calc(-36deg + var(--rx, 0) * 14deg)); transition: transform 500ms var(--ease-out-soft); }
 /* Fond des extraits 3D fondu dans le décor. */
 .clip-fade { mask-image: radial-gradient(75% 72% at 50% 50%, #000 62%, transparent 100%); }
 
@@ -175,6 +196,7 @@ body {
 .range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--color-ink); border: 4px solid #fff; box-shadow: 0 2px 8px rgb(20 33 61 / .35); }
 
 :focus-visible { outline: 2px solid var(--color-signal-strong); outline-offset: 2px; }
+.search-field:focus-visible { outline: none; } .search-open:has(.search-field:focus-visible) { outline: 2px solid var(--color-signal); outline-offset: 2px; }
 .brand-scope :focus-visible { outline-color: var(--brand); }
 
 ::selection { background: var(--color-signal-soft); color: var(--color-ink); }

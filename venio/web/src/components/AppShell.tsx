@@ -175,7 +175,7 @@ function SideNav({ me, path, locked, logout, onTour }: { me: Me; path: string; l
     <aside data-chrome className="sticky top-0 hidden h-dvh flex-col border-r border-line/80 bg-[#f6f4ef] md:flex">
       <div className="px-5 pb-4 pt-5"><Link href="/app" aria-label="Veanio, accueil" className="press inline-block"><Logo /></Link></div>
       <nav ref={box} aria-label="Navigation principale" className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
-        <span aria-hidden className="glide absolute left-0 top-0 rounded-control bg-surface shadow-card" style={style}><span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-signal" /></span>
+        <span aria-hidden className="glide absolute rounded-control bg-surface shadow-card" style={style}><span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-signal" /></span>
         {!locked && navFor(me).map((g) => (
           <div key={g.title ?? "jour"} className="mb-3 last:mb-0">
             {g.title && <p className="px-3 pb-1 text-xs text-ink-muted">{g.title}</p>}
@@ -231,13 +231,13 @@ function TopBar({ me, unseen, onSearch, onBell, onAssistant }: { me: Me; unseen:
 
 function TabBar({ me, path, locked, menuOpen, onMenu }: { me: Me; path: string; locked: boolean; menuOpen: boolean; onMenu: () => void }) {
   const tabs = locked ? [] : tabsFor(me), inTabs = tabs.some((t) => isOn(t.href, path)), menuOn = menuOpen || !inTabs;
-  const { box, rect } = useGlide<HTMLDivElement>(`${path}${menuOn}${tabs.length}`);
+  const { box, rect, at } = useGlide<HTMLDivElement>(`${path}${menuOn}${tabs.length}`);
   const item = "press relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium";
   return (
     <nav data-chrome data-tabs aria-label="Onglets" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-line/70 pb-[env(safe-area-inset-bottom)] md:hidden">
       <div ref={box} className="relative mx-auto flex h-[4.25rem] max-w-lg px-1">
         {/* Le point orange du logo suit l'onglet choisi. */}
-        <span aria-hidden className="glide absolute left-0 top-0 h-[3px] w-6 rounded-b-full bg-signal" style={rect ? { transform: `translateX(${rect.x + rect.w / 2 - 12}px)` } : { opacity: 0 }} />
+        <span aria-hidden className="glide absolute top-0 h-[3px] rounded-b-full bg-signal" style={at(rect ? rect.w / 2 - 12 : 0)} />
         {tabs.map(({ href, label, Icon }) => {
           const on = !menuOpen && isOn(href, path);
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} data-on={on || undefined} onClick={() => buzz()} className={cx(item, on ? "text-ink" : "text-ink-subtle")}><Icon key={String(on)} aria-hidden className={cx("h-[22px] w-[22px]", on && "tab-pop")} strokeWidth={on ? 2.2 : 1.75} />{label}</Link>;

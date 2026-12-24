@@ -1,3 +1,4 @@
+import { Cta } from "@/components/site/Cta";
 import type { Metadata } from "next";
 import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export default function FeaturesPage() {
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="font-display text-4xl font-semibold text-ink">Le plus simple, c&apos;est d&apos;essayer.</h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/demo" className={buttonClass("primary", "lg")}>Lancer la démonstration</Link>
+          <Cta href="/demo" tone="ink">Lancer la démonstration</Cta>
           <Link href="/inscription" className={buttonClass("secondary", "lg")}>Essai gratuit 14 jours</Link>
         </div>
       </div>

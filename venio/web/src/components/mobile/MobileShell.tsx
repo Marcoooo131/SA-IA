@@ -69,7 +69,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const tabs = me?.role === "employee" ? TABS.filter((t) => ["/m", "/m/agenda", "/m/menu"].includes(t.href))
     : me?.tenant.complement?.enabled
     ? TABS.map((t) => (t.href === "/m/demandes" ? { href: "/app/fidelite", label: "Fidélité", Icon: Gift } : t)) : TABS;
-  const { box, rect } = useGlide<HTMLDivElement>(`${path}${tabs.length}`);
+  const { box, rect, at } = useGlide<HTMLDivElement>(`${path}${tabs.length}`);
   const title = tabs.find((t) => t.href === path)?.label ?? "Veanio";
 
   return (
@@ -86,7 +86,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
           </main>
           <nav data-tabs aria-label="Onglets" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-line/70 pb-[env(safe-area-inset-bottom)]">
             <div ref={box} className="relative mx-auto flex h-[4.25rem] max-w-xl px-1">
-              <span aria-hidden className="glide absolute left-0 top-0 h-[3px] w-6 rounded-b-full bg-signal" style={rect ? { transform: `translateX(${rect.x + rect.w / 2 - 12}px)` } : { opacity: 0 }} />
+              <span aria-hidden className="glide absolute top-0 h-[3px] rounded-b-full bg-signal" style={at(rect ? rect.w / 2 - 12 : 0)} />
               {tabs.map(({ href, label, Icon }) => {
                 const active = href === "/m" ? path === "/m" : path.startsWith(href);
                 return <Link key={href} href={href} onClick={() => buzz()} aria-current={active ? "page" : undefined} data-on={active || undefined}

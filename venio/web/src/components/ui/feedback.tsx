@@ -2,6 +2,8 @@
 import { AlertTriangle, Info, X, XCircle } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { DrawnCheck } from "@/components/motion";
+import { HoldButton } from "@/components/motion/gestes";
+import { useRelay } from "@/lib/relay";
 import { buzz, calm } from "@/lib/motion";
 import { Button } from "./actions";
 import { cx } from "./cx";
@@ -61,7 +63,8 @@ export function EmptyState({ title, children, action, icon }: { title: string; c
 
 /** Squelette de chargement (évite les sauts de mise en page). */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cx("shimmer block rounded-card bg-sunken", className)} />;
+  const ref = useRelay<HTMLSpanElement>();
+  return <span ref={ref} aria-hidden className={cx("shimmer block rounded-card bg-sunken", className)} />;
 }
 
 // ----------------------------------------------------------------------------- notifications éphémères
@@ -142,8 +145,9 @@ export function ConfirmDialog({ open, onCancel, onConfirm, title, children, conf
   { safe?: boolean; open: boolean; onCancel: () => void; onConfirm: () => void; title: string; children: ReactNode; confirmLabel: string; busy?: boolean }) {
   return (
     <Modal open={open} onClose={onCancel} title={title} size="sm"
-      footer={<><Button variant="secondary" onClick={onCancel}>Annuler</Button><Button variant={safe ? "primary" : "danger"} loading={busy} onClick={onConfirm}>{confirmLabel}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onCancel}>Annuler</Button>{safe ? <Button loading={!!busy} onClick={onConfirm}>{confirmLabel}</Button> : <HoldButton loading={busy} onConfirm={onConfirm}>{confirmLabel}</HoldButton>}</>}>
       {children}
+      {!safe && <p className="mt-3 text-ink-muted">Restez appuyé sur le bouton pour confirmer.</p>}
     </Modal>
   );
 }

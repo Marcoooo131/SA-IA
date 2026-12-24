@@ -3,6 +3,7 @@
 // Un clic sur « Avec le son » la reprend du début. Avec « réduire les animations », elle attend un clic.
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useFollow } from "@/components/motion/gestes";
 import { useTilt } from "./tilt";
 import { calm } from "@/lib/motion";
 
@@ -12,6 +13,7 @@ export function HeroVideo() {
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const stopped = useRef(false); // arrêtée par le visiteur : on ne relance pas toute seule
+  const { zone, tag } = useFollow<HTMLDivElement, HTMLSpanElement>();
   const tilt = useTilt<HTMLDivElement>(6);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -34,16 +36,17 @@ export function HeroVideo() {
   };
   const btn = "inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink transition-transform hover:scale-[1.03] active:scale-95";
   return (
-    <div className="mx-auto w-full max-w-[340px]">
+    <div className="mx-auto w-full max-w-[var(--video,300px)]">
       <div ref={tilt} className="tilt relative">
         <div className="device rounded-[2.1rem] p-[3px]">
-          <div className="relative overflow-hidden rounded-[1.95rem] bg-black">
-            <video ref={video} muted loop playsInline preload="none" poster={`${base}/video/veanio-pub.jpg`} src={`${base}/video/veanio-pub.mp4`} onClick={toggle}
+          <div ref={zone} className="relative overflow-hidden rounded-[1.95rem] bg-black">
+            <video ref={video} muted loop playsInline preload="none" poster={`${base}/video/veanio-pub.jpg`} src={`${base}/video/veanio-pub.mp4`} onClick={() => (muted ? sound() : toggle())}
               onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
               onTimeUpdate={(e) => { const v = e.currentTarget; if (bar.current && v.duration) bar.current.style.transform = `scaleX(${v.currentTime / v.duration})`; }}
               className="aspect-[9/16] w-full cursor-pointer object-cover"
               aria-label="Présentation de Veanio en 45 secondes : un appel manqué, le SMS automatique, la réservation en ligne et l'agenda qui se remplit. Vidéo sous-titrée." />
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-white/20"><span ref={bar} className="block h-full origin-left scale-x-0 bg-signal" /></span>
+            <span ref={tag} aria-hidden className="follow whitespace-nowrap rounded-full bg-signal px-4 py-2 text-sm font-bold text-ink">{muted ? "Mettre le son" : playing ? "Pause" : "Lire"}</span>
+            <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/20"><span ref={bar} className="block h-full origin-left scale-x-0 bg-signal" /></span>
           </div>
         </div>
       </div>

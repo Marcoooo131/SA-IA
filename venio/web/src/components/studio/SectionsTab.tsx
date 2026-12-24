@@ -2,7 +2,7 @@
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Field, Input, Textarea, cx } from "@/components/ui";
+import { Button, Field, Input, Toggle, Textarea, cx } from "@/components/ui";
 import { type PageDesign, SECTION_LABELS, type SectionKey } from "@/lib/page-design";
 import { Group } from "./fields";
 
@@ -20,7 +20,7 @@ export function SectionsTab({ d, set, filled }: { d: PageDesign; set: (patch: Pa
               <button type="button" className="min-w-0 flex-1 py-1 text-left" aria-expanded={open === s.key} onClick={() => setOpen(open === s.key ? null : s.key)}><span className="block text-sm font-medium">{s.title || m.label}</span><span className={cx("block text-xs", empty && s.on ? "text-warning" : "text-ink-muted")}>{empty && s.on ? "Vide pour l'instant : pas affichée" : m.text}</span></button>
               <button type="button" aria-label={`Monter ${m.label}`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded-control p-2 text-ink-muted hover:bg-sunken disabled:opacity-25"><ChevronUp className="h-5 w-5" /></button>
               <button type="button" aria-label={`Descendre ${m.label}`} disabled={i === d.sections.length - 1} onClick={() => move(i, 1)} className="rounded-control p-2 text-ink-muted hover:bg-sunken disabled:opacity-25"><ChevronDown className="h-5 w-5" /></button>
-              <button type="button" role="switch" aria-checked={s.on || fixed} aria-label={`Afficher ${m.label}`} disabled={fixed} onClick={() => upd(i, { on: !s.on })} className={cx("relative ml-1 h-6 w-11 shrink-0 rounded-full disabled:opacity-40", s.on || fixed ? "bg-ink" : "bg-line-strong")}><span className={cx("absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform", (s.on || fixed) && "translate-x-5")} /></button>
+              <span className="ml-1"><Toggle checked={s.on || fixed} label={`Afficher ${m.label}`} disabled={fixed} onChange={(on) => upd(i, { on })} /></span>
             </div>
             {open === s.key && (fixed ? <p className="pb-2 text-sm text-ink-muted">La réservation reste toujours affichée.</p> : <div className="pb-2 pt-1"><Field label="Titre affiché"><Input maxLength={60} placeholder={m.title} value={s.title ?? ""} onChange={(e) => upd(i, { title: e.target.value })} /></Field>{s.key === "presentation" && <p className="mt-2 text-sm text-ink-muted">Le texte se modifie dans <Link className="underline" href="/app/ma-page">Ma page</Link>, étape Infos pratiques.</p>}</div>)}
           </li>); })}</ul>

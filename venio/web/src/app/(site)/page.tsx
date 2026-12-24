@@ -1,36 +1,26 @@
-import { ArrowRight, Baby, CalendarCheck, Car, Compass, CreditCard, Dog, Inbox, MessageCircleQuestion, Building2, Dumbbell, Gem, Gift, Hammer, KeyRound, Leaf, Link2, School, Scissors, Search, Smartphone, Sparkles, SprayCan, Star, Truck, Users } from "lucide-react";
+import { ArrowRight, Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE, SITE_DESCRIPTION } from "@/lib/site";
-import { FaqTabs, Marquee, SpotlightGrid } from "@/components/site/home/Extras";
-import { DayPreview } from "@/components/site/home/DayPreview";
+import { Cta, LineButton } from "@/components/site/Cta";
+import { DayArc } from "@/components/site/home/DayArc";
+import { FaqTabs, Marquee } from "@/components/site/home/Extras";
+import { HeroThread } from "@/components/site/home/HeroThread";
 import { HeroVideo } from "@/components/site/home/HeroVideo";
 import { Clip } from "@/components/site/home/Stage";
 import { MissedCallsSimulator } from "@/components/site/home/MissedCallsSimulator";
+import { Plates } from "@/components/site/home/Plates";
+import { OpenSearch } from "@/components/motion/gestes";
 import { TryPhone } from "@/components/site/home/TryPhone";
-import { Reveal, RotatingWord } from "@/components/site/Motion";
+import { RotatingWord } from "@/components/site/Motion";
 import { FAQ } from "@/content/faq";
 import { SOCIALS, Section } from "@/components/site/SiteChrome";
-import { buttonClass, cx } from "@/components/ui";
 
 const STEPS = [
   ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct."],
   ["Branchez votre téléphone", "Les appels sans réponse sont renvoyés vers Veanio. Vous gardez votre numéro, rien à installer."],
   ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous."],
 ] as const;
-
-const BENTO: { Icon: typeof Star; title: string; text: string; href: string; wide?: boolean }[] = [
-  { Icon: Gift, title: "Fidélité dans Google Wallet", text: "Tampons ou cagnotte, scan à la caisse, relance SMS des clients qui ne reviennent pas.", href: "/fonctionnalites", wide: true },
-  { Icon: Inbox, title: "Une seule boîte", text: "Appels manqués et messages de votre page au même endroit, avec ce qu'il reste à traiter.", href: "/fonctionnalites#messages" },
-  { Icon: MessageCircleQuestion, title: "L'assistant", text: "Demandez vos créneaux libres ou dictez un rendez-vous. Il prépare, vous confirmez.", href: "/fonctionnalites#assistant", wide: true },
-  { Icon: CreditCard, title: "Acomptes en ligne", text: "Un acompte par carte à la réservation. Fini les absences gratuites.", href: "/fonctionnalites#acomptes" },
-  { Icon: Star, title: "Avis vérifiés", text: "Seuls les clients venus peuvent noter. Votre note s'affiche sur votre page.", href: "/fonctionnalites#avis" },
-  { Icon: Users, title: "Fiches clients", text: "Historique, photos, notes privées, liste d'attente qui remplit les créneaux annulés.", href: "/fonctionnalites#clients" },
-  { Icon: Smartphone, title: "Appli Android", text: "Agenda, demandes, appel ou SMS en un geste, scanner de cartes.", href: "/application" },
-  { Icon: Link2, title: "Déjà sur Planity ?", text: "Gardez Planity pour vos réservations : Veanio ajoute la fidélité, les SMS et les avis.", href: "/faq", wide: true },
-  { Icon: Building2, title: "Plusieurs lieux", text: "Une seule connexion, chaque lieu garde sa page, son équipe et ses clients.", href: "/fonctionnalites#etablissements" },
-  { Icon: Search, title: "Annuaire Veanio", text: "Les particuliers vous trouvent par métier et par ville, et réservent.", href: "/trouver" },
-];
 
 const SECTORS = [
   { Icon: Hammer, label: "Artisans du bâtiment", href: "/secteurs#artisans" },
@@ -69,7 +59,7 @@ export default function Home() {
       </Link>
 
       <div data-tilt-zone className="night overflow-hidden text-white">
-        <div className="dive mx-auto grid max-w-6xl items-center gap-12 px-5 pb-14 pt-12 md:py-20 lg:grid-cols-[1.25fr_1fr]">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-10 px-5 pb-14 pt-12 md:pb-16 md:pt-16 lg:grid-cols-[1.45fr_1fr]">
           <div className="stagger">
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm text-white/80">
               <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
@@ -83,8 +73,8 @@ export default function Home() {
               prend le rendez-vous, le confirme et le rappelle la veille.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-              <Link href="/demo" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Voir la démo</Link>
+              <Cta href="/inscription" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
+              <LineButton href="/demo" night className="max-sm:w-full">Voir la démo</LineButton>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
               {["Sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
@@ -92,7 +82,8 @@ export default function Home() {
               ))}
             </ul>
           </div>
-          <HeroVideo />
+          <div className="max-lg:order-last lg:[--video:276px]"><HeroVideo /></div>
+          <div className="min-w-0 lg:col-span-2 lg:mt-2"><HeroThread /></div>
         </div>
       </div>
 
@@ -106,10 +97,7 @@ export default function Home() {
 
       <TryPhone />
 
-      <Section eyebrow="Votre journée avec Veanio" title="Choisissez votre métier, regardez la journée se remplir."
-        intro="C'est l'accueil de votre espace. Chaque anneau est un rendez-vous, le point orange avance avec l'heure, et ce qui se passe s'annonce tout seul.">
-        <DayPreview />
-      </Section>
+      <DayArc />
 
       <Section tone="night" title={<>Combien de clients <span className="text-[#ff4d68]">vous passent sous le nez&nbsp;?</span></>}
         intro="Déplacez les curseurs avec vos propres chiffres : les dominos tombent.">
@@ -127,29 +115,13 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <div className="overflow-hidden rounded-frame bg-[#140d08] drift"><Clip name="agenda" ratio="900 / 1030" label="Un agenda en relief se remplit de rendez-vous, un par un" /></div>
+          <div className="overflow-hidden rounded-frame bg-[#140d08]"><Clip name="agenda" ratio="900 / 1030" label="Un agenda en relief se remplit de rendez-vous, un par un" /></div>
         </div>
       </Section>
 
-      <Section eyebrow="Et aussi" title="Tout ce qu'il faut, rien de compliqué.">
-        <div className="night mb-4 grid items-center overflow-hidden rounded-frame text-white md:grid-cols-[1fr_1.1fr]">
-          <div className="p-6 pb-2 md:p-10">
-            <p className="caps text-[1.75rem] md:text-4xl">Moins d&apos;opportunités perdues. <span className="text-signal">Plus de suivi.</span></p>
-            <p className="mt-4 text-white/80">Les appels, les demandes, l&apos;agenda, les clients et leur suivi : tout est dans le même outil.</p>
-          </div>
-          <Clip name="telephone" ratio="900 / 974" className="clip-edge" label="Un téléphone s'ouvre en couches : appels, demandes, agenda, clients, suivi" />
-        </div>
-        <SpotlightGrid className="grid gap-4 md:grid-cols-3">
-          {BENTO.map(({ Icon, title, text, href, wide }, i) => (
-            <Reveal key={title} delay={i * 80} className={cx(wide && "md:col-span-2")}>
-              <Link href={href} data-spot className="flex h-full flex-col rounded-frame border border-line bg-surface p-6">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-sunken"><Icon aria-hidden className="h-5 w-5 text-ink" strokeWidth={1.75} /></span>
-                <span className="mt-5 text-lg font-semibold text-ink">{title}</span>
-                <span className="mt-1.5 text-ink-muted">{text}</span>
-              </Link>
-            </Reveal>
-          ))}
-        </SpotlightGrid>
+      <Section tone="night" title={<>Moins d&apos;opportunités perdues. <span className="text-signal">Plus de suivi.</span></>}
+        intro="Les appels, les demandes, l'agenda, les clients et leur suivi : tout est dans le même outil.">
+        <Plates />
       </Section>
 
       <Section tone="surface" eyebrow="Questions fréquentes" title="Vous vous demandez sûrement…">
@@ -160,21 +132,18 @@ export default function Home() {
             <p className="font-semibold text-ink">Vous êtes un particulier ?</p>
             <p className="mt-1 text-ink-muted">Trouvez un coiffeur, une prothésiste ongulaire, un artisan ou un garage disponible près de chez vous.</p>
           </div>
-          <Link href="/trouver" className={buttonClass("secondary", "lg")}><Search aria-hidden className="h-4 w-4" />Trouver un professionnel</Link>
+          <OpenSearch label="Trouver un professionnel" size="lg" className="md:w-[300px]" />
         </div>
       </Section>
 
-      <section className="overflow-hidden bg-black text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-x-12 px-5 pb-16 pt-6 md:py-16 lg:grid-cols-[1fr_1.1fr]">
-          <Clip name="logo" ratio="1 / 1" className="clip-fade mx-auto max-w-[460px]" label="Des éclats rouges se rassemblent et forment le logo Veanio" />
-          <div>
-            <h2 className="caps text-[2rem] md:text-5xl">Un appel manqué ne doit plus devenir <span className="text-signal">un client perdu.</span></h2>
-            <p className="mt-5 max-w-xl text-lg text-white/80">La démonstration rejoue un appel manqué, le SMS, la réservation et son arrivée dans l&apos;espace entreprise. Données fictives, rien n&apos;est envoyé.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/inscription" className={buttonClass("secondary", "lg", "!border-signal !bg-signal font-semibold hover:!bg-[#ffa044]")}>Essai gratuit 14 jours<ArrowRight aria-hidden className="h-4 w-4" /></Link>
-              <Link href="/demo" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Lancer la démonstration</Link>
-              <Link href="/contact" className="press inline-flex h-[52px] items-center rounded-control border border-white/30 px-5 font-medium text-white transition-colors hover:bg-white/10">Nous contacter</Link>
-            </div>
+      <section className="overflow-hidden bg-signal text-ink">
+        <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+          <h2 className="caps max-w-4xl text-[2.25rem] md:text-6xl">Un appel manqué ne doit plus devenir un client perdu.</h2>
+          <p className="mt-5 max-w-xl text-lg">Essayez sans carte bancaire. La démonstration, elle, rejoue tout le parcours avec des données fictives.</p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Cta href="/inscription" tone="ink" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
+            <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline decoration-ink/40 underline-offset-4 hover:decoration-ink">Lancer la démonstration</Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline decoration-ink/40 underline-offset-4 hover:decoration-ink">Nous contacter</Link>
           </div>
         </div>
       </section>

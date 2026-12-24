@@ -1,12 +1,13 @@
 "use client";
 // Fiche d'un client : qui il est, comment le joindre, et tout ce qui s'est passé avec lui.
+import { LiquidHeart } from "@/components/motion/gestes";
 import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Pills } from "@/components/motion";
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, ConfirmDialog, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type ClientDetail, type ClientEvent, type Identity, fullName, showDay, showPhone } from "@/lib/clients";
 import { euros } from "@/lib/format";
@@ -79,7 +80,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
                   {full && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>Corriger</Button>}
                 </div>
                 {!!c.tags?.length && <p className="flex flex-wrap gap-1.5">{c.tags.map((t) => <Badge key={t}>{t}</Badge>)}</p>}
-                <Checkbox checked={c.favorite} disabled={busy === "patch"} onChange={star} label="Favori, en tête de liste" />
+                <button type="button" aria-pressed={c.favorite} disabled={busy === "patch"} onClick={star} className="press-soft -mx-2 flex min-h-11 items-center gap-2.5 rounded-control px-2 text-sm font-medium text-ink hover:bg-sunken"><LiquidHeart on={c.favorite} />Favori, en tête de liste</button>
               </section>
             )}
 

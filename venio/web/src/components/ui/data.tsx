@@ -53,11 +53,11 @@ export function Td({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) 
 
 export function Tabs<T extends string>({ value, onChange, items, label }:
   { value: T; onChange: (v: T) => void; items: { value: T; label: string; count?: number }[]; label: string }) {
-  const { box, rect } = useGlide<HTMLDivElement>(value);
+  const { box, at } = useGlide<HTMLDivElement>(value);
   useEffect(() => { const p = box.current, on = p?.querySelector<HTMLElement>("[data-on]"); if (p && on) p.scrollTo({ left: on.offsetLeft - p.clientWidth / 2 + on.offsetWidth / 2 }); }, [value, box]);
   return (
     <div ref={box} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
-      <span aria-hidden className="glide absolute bottom-0 left-0 h-0.5 rounded-full bg-ink" style={rect ? { transform: `translateX(${rect.x + 12}px)`, width: rect.w - 24 } : { opacity: 0 }} />
+      <span aria-hidden className="glide absolute bottom-0 h-0.5 rounded-full bg-ink" style={at(12)} />
       {items.map((it) => (
         <button key={it.value} role="tab" type="button" aria-selected={value === it.value} data-on={value === it.value || undefined} onClick={() => onChange(it.value)}
           className={cx("press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 text-sm font-medium",

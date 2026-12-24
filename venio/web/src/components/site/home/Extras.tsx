@@ -1,6 +1,7 @@
 "use client";
-// Petits effets de la page d'accueil : bandeau défilant, cartes qui suivent la souris, FAQ à onglets.
+// Petits effets de la page d'accueil : bandeau défilant, FAQ à onglets.
 import { useState, type ReactNode } from "react";
+import { Pills } from "@/components/motion";
 import { cx } from "@/components/ui";
 
 /** Bandeau qui défile en continu (s'arrête au survol ; immobile si les animations sont réduites). */
@@ -15,32 +16,11 @@ export function Marquee({ children, className }: { children: ReactNode; classNam
   );
 }
 
-/** Grille dont les cartes s'éclairent légèrement sous la souris. */
-export function SpotlightGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={className} onPointerMove={(e) => {
-      const card = (e.target as HTMLElement).closest<HTMLElement>("[data-spot]");
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
-      card.style.setProperty("--my", `${e.clientY - r.top}px`);
-    }}>
-      {children}
-    </div>
-  );
-}
-
 export function FaqTabs({ groups }: { groups: { group: string; items: [string, string][] }[] }) {
   const [tab, setTab] = useState(0);
   return (
     <div>
-      <div role="tablist" aria-label="Thèmes" className="flex flex-wrap gap-2">
-        {groups.map((g, i) => (
-          <button key={g.group} role="tab" type="button" aria-selected={i === tab} onClick={() => setTab(i)}
-            className={cx("press min-h-11 rounded-full border px-4 text-sm font-medium",
-              i === tab ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-muted hover:border-ink/40")}>{g.group}</button>
-        ))}
-      </div>
+      <Pills label="Thèmes" value={String(tab)} onChange={(v) => setTab(Number(v))} items={groups.map((g, i) => [String(i), g.group] as const)} />
       <div role="tabpanel" className="mt-6 divide-y divide-line rounded-frame border border-line bg-surface">
         {groups[tab].items.map(([q, a]) => (
           <details key={q} className="group px-5 py-4">

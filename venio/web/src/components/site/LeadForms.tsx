@@ -25,13 +25,15 @@ const Privacy = ({ checked, onChange, purpose }: { checked: boolean; onChange: (
 function useSubmit(path: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [ok, setOk] = useState(false);
   const [sent, setSent] = useState(false);
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError("");
-    try { await api(path, { method: "POST", body }); setSent(true); } catch (e) { setError(errorMessage(e)); }
+    // Le bouton dit « Envoyé » un instant, puis le message complet prend sa place.
+    try { await api(path, { method: "POST", body }); setOk(true); setTimeout(() => setSent(true), 1100); } catch (e) { setError(errorMessage(e)); }
     setBusy(false);
   }
-  return { busy, error, sent, send, setError };
+  return { busy, ok, error, sent, send, setError };
 }
 
 const DemoNote = () => DEMO ? <p className="text-xs text-ink-subtle">Version de démonstration : le formulaire est simulé, rien n&apos;est envoyé.</p> : null;
@@ -79,7 +81,7 @@ export function MeetingForm() {
       <Honeypot value={f.website} onChange={(v) => setF({ ...f, website: v })} />
       <Privacy checked={f.accept_privacy} onChange={(v) => setF({ ...f, accept_privacy: v })} purpose="organiser ce rendez-vous et me recontacter" />
       {s.error && <Alert>{s.error}</Alert>}
-      <Button type="submit" size="lg" loading={s.busy}>Demander un rendez-vous</Button>
+      <Button type="submit" size="lg" loading={s.busy} done={s.ok && "Envoyé"}>Demander un rendez-vous</Button>
       <DemoNote />
     </form>
   );
@@ -115,7 +117,7 @@ export function ResellerForm() {
       <Honeypot value={f.website} onChange={(v) => setF({ ...f, website: v })} />
       <Privacy checked={f.accept_privacy} onChange={(v) => setF({ ...f, accept_privacy: v })} purpose="étudier ma candidature et me recontacter" />
       {s.error && <Alert>{s.error}</Alert>}
-      <Button type="submit" size="lg" loading={s.busy}>Envoyer ma candidature</Button>
+      <Button type="submit" size="lg" loading={s.busy} done={s.ok && "Envoyé"}>Envoyer ma candidature</Button>
       <DemoNote />
     </form>
   );
