@@ -51,10 +51,10 @@ export function MissedCallsSimulator() {
         <Slider label="Prix moyen d'un rendez-vous" value={price} set={setPrice} min={15} max={500} step={5} show={`${price} €`} />
       </div>
       <div className="relative flex flex-col bg-black text-white">
-        <Clip name="dominos" ratio="900 / 683" replay={monthly} label="Des cartes rouges « appel manqué », « demande oubliée » et « devis en attente » tombent comme des dominos" />
+        <Clip name="dominos-nuit" ratio="900 / 683" replay={monthly} label="Des cartes bleu nuit « appel manqué », « demande oubliée » et « devis en attente » tombent comme des dominos" />
         <div className="relative -mt-14 bg-gradient-to-b from-transparent via-black/90 via-20% to-black p-6 pt-8 md:p-9 md:pt-10">
         <p className="text-white/75">Ce qui vous échappe chaque mois</p>
-        <p className="tabular mt-1 text-6xl font-extrabold leading-none tracking-[-0.05em] text-[#ff4d68] md:text-7xl" aria-hidden>{euros(shown)} €</p>
+        <p className="tabular mt-1 text-6xl font-extrabold leading-none tracking-[-0.05em] text-signal md:text-7xl" aria-hidden>{euros(shown)} €</p>
         <p className="sr-only" aria-live="polite">{euros(monthly)} euros par mois</p>
         <p className="mt-5 text-white/75">Veanio coûte 39 € par mois&nbsp;: {months === 1 ? "un seul rendez-vous récupéré suffit" : `${months} rendez-vous récupérés suffisent`} à le payer.</p>
         <Cta href="/inscription" tone="light" className="mt-7">Essayer 14 jours gratuitement</Cta>

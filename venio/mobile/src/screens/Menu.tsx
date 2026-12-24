@@ -50,7 +50,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
       ) : <>
         <Rise i={1}><Section title="Mon activité">{list(activity)}</Section></Rise>
         <Rise i={2}><Section title="Réglages">{list(settings)}</Section></Rise></>}
-      <View style={{ gap: 8 }}><HoldButton title="Se déconnecter" Icon={LogOut} onConfirm={logout} ask={() => Alert.alert("Se déconnecter ?", "Vous ne recevrez plus les notifications sur ce téléphone.", [{ text: "Rester", style: "cancel" }, { text: "Se déconnecter", style: "destructive", onPress: logout }])} />
+      <View style={{ gap: 8 }}><HoldButton tone="ink" title="Se déconnecter" Icon={LogOut} onConfirm={logout} ask={() => Alert.alert("Se déconnecter ?", "Vous ne recevrez plus les notifications sur ce téléphone.", [{ text: "Rester", style: "cancel" }, { text: "Se déconnecter", style: "destructive", onPress: logout }])} />
         <Text style={{ textAlign: "center", fontSize: 13, lineHeight: 18, color: C.muted }}>Restez appuyé pour vous déconnecter. Vous ne recevrez plus les notifications sur ce téléphone.</Text></View>
     </ScrollView>
   );

@@ -105,7 +105,7 @@ export default function Home() {
 
       <Suspense><DayArc /></Suspense>
 
-      <Section tone="night" title={<>Combien de clients <span className="text-[#ff4d68]">vous passent sous le nez&nbsp;?</span></>}
+      <Section tone="night" title={<>Combien de clients <span className="text-signal">vous passent sous le nez&nbsp;?</span></>}
         intro="Déplacez les curseurs avec vos propres chiffres : les dominos tombent.">
         <Suspense><MissedCallsSimulator /></Suspense>
       </Section>
@@ -162,14 +162,14 @@ export default function Home() {
         </div>
       </Section>
 
-      <section className="overflow-hidden bg-signal text-ink">
+      <section className="night overflow-hidden text-white">
         <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
           <h2 className="caps max-w-4xl text-[2.25rem] md:text-6xl">Un appel manqué ne doit plus devenir un client perdu.</h2>
-          <p className="mt-5 max-w-xl text-lg">Essayez sans carte bancaire. La démonstration, elle, rejoue tout le parcours avec des données fictives.</p>
+          <p className="mt-5 max-w-xl text-lg text-white/80">Essayez sans carte bancaire. La démonstration, elle, rejoue tout le parcours avec des données fictives.</p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Cta href="/inscription" tone="ink" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
-            <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline decoration-ink/40 underline-offset-4 hover:decoration-ink">Lancer la démonstration</Link>
-            <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline decoration-ink/40 underline-offset-4 hover:decoration-ink">Nous contacter</Link>
+            <Cta href="/inscription" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
+            <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline decoration-white/40 underline-offset-4 hover:decoration-white">Lancer la démonstration</Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline decoration-white/40 underline-offset-4 hover:decoration-white">Nous contacter</Link>
           </div>
         </div>
       </section>

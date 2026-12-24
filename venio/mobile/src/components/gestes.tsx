@@ -1,6 +1,7 @@
 // Gestes des boutons, les mêmes que sur le site : maintenir pour confirmer, interrupteur qui s'étire, chargement qui passe
 // le relais, panneau qui sort de son bouton, plaque en relief, cœur liquide. Tous ont un équivalent simple quand le
 // téléphone réduit les animations ou lit l'écran.
+import { LinearGradient } from "expo-linear-gradient";
 import { X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
@@ -108,12 +109,12 @@ export function Drop({ title, subtitle, onClose, children }: { title: string; su
 }
 
 /** Plaque en relief, comme les outils de l'accueil du site : elle s'enfonce de toute son épaisseur. */
-export function Plate({ color, edge, onPress, label, children, style }: { color: string; edge: string; onPress: () => void; label: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Plate({ colors, edge, onPress, label, children, style }: { colors: [string, string]; edge: string; onPress: () => void; label: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const D = 5, v = useSharedValue(0), a = useAnimatedStyle(() => ({ transform: [{ translateY: v.value * D }] }));
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPressIn={() => { v.value = withTiming(1, { duration: 70 }); }} onPressOut={() => { v.value = withSpring(0, SNAP); }} onPress={() => { buzz.press(); onPress(); }} style={{ paddingBottom: D }}>
       <View style={{ position: "absolute", left: 0, right: 0, top: D, bottom: 0, borderRadius: 18, backgroundColor: edge }} />
-      <Animated.View style={[{ borderRadius: 18, backgroundColor: color }, style, a]}>{children}</Animated.View>
+      <Animated.View style={[{ borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" }, a]}><LinearGradient colors={colors} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={style}>{children}</LinearGradient></Animated.View>
     </Pressable>
   );
 }
