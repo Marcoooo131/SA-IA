@@ -89,6 +89,8 @@ def reserve(page: Page, name: str = "Inès") -> None:
             skip.click()
         elif choice.count():
             choice.first.click()
+        elif not page.locator("#reserver button").count():   # touché avant que la page soit prête : on recommence, comme un client
+            page.locator('[data-sec="prestations"] button').first.click()
     pick_slot(page)
     page.get_by_label("Prénom").fill(name)
     page.get_by_label("Email").fill(f"{secrets.token_hex(4)}@exemple.fr")
