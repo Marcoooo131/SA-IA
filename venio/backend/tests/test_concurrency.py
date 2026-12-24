@@ -41,3 +41,20 @@ async def test_overlapping_slots_with_buffers_never_double_book(client_factory):
         c.post(f"/api/public/{slug}/sessions/{s2['id']}/hold", json={"start": slots[1]["start"]}, headers=s2["headers"]),
     )
     assert sorted([r1.status_code, r2.status_code]) == [200, 409]
+
+
+async def test_many_overlapping_holds_never_fail(client_factory):
+    """Beaucoup de visiteurs sur des créneaux qui se chevauchent : chacun reçoit « réservé » ou « déjà pris », jamais une erreur."""
+    pro = client_factory()
+    slug = (await signup(pro, "renovation"))["slug"]
+    answers = [("projet", "autre"), ("autre_description", "Mur"), ("logement", "maison"), ("anciennete", True),
+               ("delai", "au_plus_vite"), ("budget", None), ("photos", None), ("precisions", None)]
+    sessions = [await qualified_session(client_factory(), slug, answers) for _ in range(6)]
+    c = client_factory()
+    for n in range(4, 9):   # 30 essais, la limite anti-abus
+        found = (await c.get(f"/api/public/{slug}/sessions/{sessions[0]['id']}/slots", params={"from": next_open_day(n).isoformat(), "days": 1},
+                             headers=sessions[0]["headers"])).json()["days"][0]["slots"]
+        got = await asyncio.gather(*(
+            c.post(f"/api/public/{slug}/sessions/{s['id']}/hold", json={"start": found[i % 3]["start"]}, headers=s["headers"]) for i, s in enumerate(sessions)))
+        codes = [r.status_code for r in got]
+        assert set(codes) <= {200, 409} and 200 in codes, codes

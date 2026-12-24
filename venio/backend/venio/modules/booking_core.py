@@ -181,12 +181,21 @@ async def find_slot(conn, tenant, service, start: datetime, ignore_booking_id: U
     raise SlotUnavailable()
 
 
+async def one_at_a_time(conn: AsyncConnection, tenant_id: UUID | str) -> None:
+    """Une seule prise de créneau à la fois par entreprise, jusqu'à la fin de la transaction.
+
+    Sans cela, deux créneaux qui se chevauchent, posés au même instant, s'attendent l'un l'autre : la base en annule un
+    avec une erreur technique, au lieu de répondre « créneau pris »."""
+    await execute(conn, "SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))", k=f"creneaux:{tenant_id}")
+
+
 async def create_hold(
     conn: AsyncConnection, tenant: dict[str, Any], service: dict[str, Any], start: datetime, intake_session_id: UUID,
     only: UUID | None = None,
 ) -> dict[str, Any]:
     """Bloque temporairement un créneau. La contrainte d'exclusion garantit l'absence de doublon."""
     start = start.astimezone(timezone.utc)
+    await one_at_a_time(conn, tenant["id"])
     # Un seul blocage actif par parcours (libéré d'abord : re-choisir le même créneau reste possible).
     await execute(
         conn, "UPDATE booking SET status = 'expired' WHERE intake_session_id = :s AND status = 'held'",
@@ -227,6 +236,7 @@ async def reschedule(
 ) -> dict[str, Any]:
     service = await service_by_id(conn, booking["service_id"])
     start = start.astimezone(timezone.utc)
+    await one_at_a_time(conn, tenant["id"])
     slot = await find_slot(conn, tenant, service, start, ignore_booking_id=booking["id"], only=only)
     block_start, block_end = spec_of(service).block(start)
     resource_ids = list(slot.resource_ids)
