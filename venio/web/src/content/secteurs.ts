@@ -61,6 +61,27 @@ export const SECTORS: Sector[] = [
     example: "Vous connaissez les animaux, la période et la remise des clés avant même la rencontre.",
   },
   {
+    id: "bien-etre", short: "Bien-être et massage", metier: "bien_etre", name: "Bien-être et massage",
+    who: "Praticiens en massage bien-être, réflexologie, soins du visage.",
+    questions: ["Quelle séance souhaitez-vous ? (avec la durée et le prix de chacune)", "C'est pour vous, un cadeau, ou pour deux ?", "Quelle pression préférez-vous ?", "Est-ce votre première séance ici ?"],
+    appointments: "Séances de 30 min à 1 h 30, réservées à la bonne durée, du lundi au samedi.",
+    example: "Le formulaire ne demande rien sur la santé : ces informations se partagent de vive voix, pas sur un site.",
+  },
+  {
+    id: "sport", short: "Coachs sportifs", metier: "sport", name: "Coachs sportifs et cours particuliers",
+    who: "Coachs en salle ou à domicile, professeurs de yoga et de Pilates en cours particulier.",
+    questions: ["Quelle séance souhaitez-vous ? (avec la durée et le prix de chacune)", "Quel est votre objectif ?", "Aujourd'hui, vous bougez souvent ?", "Une précision ? (matériel, date d'une course…)"],
+    appointments: "Séance d'essai, en salle, en duo ou à domicile avec le trajet compté, tôt le matin comme en soirée.",
+    example: "Vous arrivez à la séance d'essai en connaissant l'objectif et le rythme de la personne. Les cours collectifs ne sont pas gérés pour l'instant.",
+  },
+  {
+    id: "coaching", short: "Coachs et consultants", metier: "coaching", name: "Coaching et accompagnement",
+    who: "Coachs professionnels, consultants, accompagnement de carrière.",
+    questions: ["Quel rendez-vous souhaitez-vous ? (avec la durée et le prix)", "Sur quoi souhaitez-vous avancer ?", "Avez-vous déjà été accompagné par un coach ?", "Qu'aimeriez-vous avoir changé dans trois mois ?"],
+    appointments: "Appel découverte de 30 min, séances d'une heure en visio ou au cabinet, bilan d'une heure et demie.",
+    example: "L'appel découverte se réserve seul, et vous connaissez déjà le sujet en décrochant.",
+  },
+  {
     id: "immobilier", short: "Agences immobilières", metier: "immobilier", name: "Agences immobilières",
     who: "Vente, mise en location, recherche d'un bien.",
     questions: ["Quel est votre projet ? (vendre, louer, acheter…)", "De quel type de bien s'agit-il ?", "Quelle est sa surface ?", "Combien de pièces ?", "Décrivez le bien recherché (achat, location)", "Dans quel délai ?"],

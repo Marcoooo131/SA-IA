@@ -34,6 +34,9 @@ export const IDEAS: Record<string, string[]> = {
   garde_enfants: ["Le coin jeux", "Une activité manuelle (sans visage d'enfant)", "Vous, en photo simple et claire"],
   creche: ["La salle de jeux", "Le jardin", "Le coin sieste", "L'équipe devant l'entrée"],
   pet_sitting: ["Vous avec un animal", "Le jardin ou le parc", "Un compagnon heureux après la balade"],
+  bien_etre: ["La pièce de soin, lumière douce", "Un détail : serviettes, huiles, plante", "L'entrée ou le salon d'attente"],
+  coaching: ["Vous, en photo simple et claire", "Votre bureau ou votre cabinet", "Une séance, vue de dos"],
+  sport: ["Vous en train de montrer un mouvement", "La salle ou le matériel", "Une séance en extérieur"],
   garage: ["L'atelier", "L'accueil", "Une réparation en cours", "La façade avec l'enseigne"],
 };
 export const ANY_IDEAS = ["Votre local depuis l'extérieur", "L'intérieur, bien rangé et à la lumière du jour", "Vous ou votre équipe au travail", "Une réalisation dont vous êtes fier"];

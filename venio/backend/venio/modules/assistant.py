@@ -6,12 +6,13 @@ fonctions que les écrans, avec les droits de la personne connectée.
 - Préparer : enregistre une action « en attente ». Rien ne change et rien ne part.
 - Exécuter : seulement quand la personne touche « Confirmer » sur la carte, dans les 15 minutes. Le modèle ne peut pas confirmer.
 Le fournisseur d'IA ne reçoit ni téléphone ni e-mail ni note privée : les clients y apparaissent par prénom et initiale.
-Sans clé (VENIO_AI_API_KEY), les questions toutes prêtes répondent quand même : elles n'utilisent que les outils.
+Sans clé (VENIO_AI_API_KEY) ou sans accord du propriétaire, `assistant_local` répond gratuitement : mots reconnus et mêmes outils.
 """
 from __future__ import annotations
 
 import json
 import logging
+import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Literal
 from uuid import UUID
@@ -27,7 +28,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, business, clients, inbox, lots
+from . import agenda, assistant_local, business, clients, inbox, lots
 from .notifications import fr_datetime
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -214,7 +215,7 @@ def _day(d: date) -> str:
     return f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]}"
 
 
-async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
+async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | None = None) -> dict:
     tz = ZoneInfo(t["timezone"])
     today = datetime.now(tz).date()
     if key in ("aujourdhui", "demain"):
@@ -229,9 +230,10 @@ async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
         return {"text": f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Tout est traité, rien n'attend.",
                 "rows": [{"title": i["name"], "sub": f"{i['title']} : {i['preview'][:90]}", "href": f"/app/messages?id={i['id']}"} for i in d["items"][:8]]}
     if key == "relances":
-        d = await clients.list_clients(None, "inactifs", 8, 0, False, auth)
+        days, since = away or (0, "3 mois")
+        d = await clients.list_clients(None, "tous" if days else "inactifs", 8, 0, False, auth, sans_visite=days or None)
         n = d["total"]
-        return {"text": f"{n} client{'s' if n > 1 else ''} déjà venu{'s' if n > 1 else ''}, sans visite depuis 3 mois et sans rendez-vous prévu." if n else "Aucun client perdu de vue : tous sont venus depuis moins de 3 mois ou ont un rendez-vous.",
+        return {"text": f"{n} client{'s' if n > 1 else ''} déjà venu{'s' if n > 1 else ''}, sans visite depuis {since} et sans rendez-vous prévu." if n else f"Aucun client perdu de vue : tous sont venus depuis moins de {since} ou ont un rendez-vous.",
                 "rows": [{"title": clients.fullname(c), "sub": f"Dernière visite le {_when(c['last_visit'])}", "href": f"/app/clients?fiche={c['key']}"} for c in d["clients"]]}
     if key == "creneaux":
         known = (await services(auth, t))["prestations"]
@@ -248,13 +250,63 @@ async def quick_answer(auth: Auth, t: dict, key: str) -> dict:
     return {"text": "Vos 30 derniers jours, comparés aux 30 jours d'avant.", "rows": [{"title": f"{names[k]} : {a[k]}", "sub": f"{b[k]} sur la période d'avant", "href": None} for k in names]}
 
 
+QUICK = {"aujourdhui": "Mes rendez-vous du jour", "demain": "Et demain ?", "a_traiter": "Qui attend une réponse ?", "relances": "Qui n'est pas revenu ?", "creneaux": "Mes créneaux libres",
+         "chiffres": "Mes 30 derniers jours", "client_resume": "Que dois-je savoir ?", "client_creneaux": "Quel créneau lui proposer ?", "client_message": "Prépare-lui un message"}
+
+
 class QuickIn(BaseModel):
-    key: Literal["aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres"]
+    key: Literal["aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres", "client_resume", "client_creneaux", "client_message"]
+    client_id: str | None = Field(default=None, max_length=60)
 
 
 @router.post("/quick", dependencies=[Depends(limit("assistant_quick", 120, 600))])
 async def quick(body: QuickIn, auth: Auth = Depends(member)) -> dict:
-    return await quick_answer(auth, await _tenant(auth), body.key)
+    t, tools = await _tenant(auth), sys.modules[__name__]
+    if not body.key.startswith("client_"):
+        out = await quick_answer(auth, t, body.key)
+    else:
+        if not body.client_id:
+            raise api_error(422, "client_required", "Ouvrez d'abord une fiche client.")
+        c, _ = await assistant_local._who(auth, [], body.client_id)
+        out = (await assistant_local.client_card(auth, body.client_id) if body.key == "client_resume" else await assistant_local.propose_slots(auth, t, tools, c)
+               if body.key == "client_creneaux" else await assistant_local.write_to(auth, t, tools, c))
+    await _remember(auth, QUICK[body.key], out, ai=False)
+    return out
+
+
+async def _remember(auth: Auth, question: str, answer: dict | None, *, ai: bool, tools: list[str] = (), tokens: tuple[int, int] = (0, 0), outcome: str = "ok") -> None:
+    """Journal et historique personnel. Question et réponse s'effacent après 30 jours."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        kept = {k: v for k, v in (answer or {}).items() if k in ("text", "rows", "actions")}
+        full = await lots.ready40(conn)
+        if not full and not ai:
+            return
+        await execute(conn, "INSERT INTO assistant_log (tenant_id, user_id, question, tools, tokens_in, tokens_out, outcome" + (", answer, ai" if full else "") + ")"
+                            " VALUES (:t, :u, :q, :x, :i, :o, :r" + (", CAST(:a AS jsonb), :ai" if full else "") + ")", t=auth.tenant_id, u=auth.user_id, q=question[:1000], x=list(tools), i=tokens[0], o=tokens[1],
+                      r=outcome, **({"a": j(kept) if kept else None, "ai": ai} if full else {}))
+
+
+@router.get("/history")
+async def history(auth: Auth = Depends(member)) -> list[dict]:
+    """Mes demandes des 30 derniers jours. Une carte déjà traitée ou expirée ne peut plus être confirmée."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need40(conn)
+        rows = await fetch_all(conn, "SELECT id, question, answer, created_at FROM assistant_log WHERE user_id = :u AND answer IS NOT NULL ORDER BY created_at DESC LIMIT 40", u=auth.user_id)
+        ids = [a["id"] for r in rows for a in r["answer"].get("actions", [])]
+        states = {str(a["id"]): a["status"] if a["status"] != "pending" or a["fresh"] else "expired" for a in await fetch_all(
+            conn, "SELECT id, status, created_at > now() - make_interval(mins => :m) AS fresh FROM assistant_action WHERE user_id = :u AND id = ANY(CAST(:i AS uuid[]))", u=auth.user_id, i=ids, m=CONFIRM_MIN)}
+    for r in rows:
+        for a in r["answer"].get("actions", []):
+            a["state"] = states.get(a["id"], "expired")
+    return [{"id": str(r["id"]), "question": r["question"], "at": r["created_at"], **r["answer"]} for r in rows]
+
+
+@router.delete("/history")
+async def forget(auth: Auth = Depends(member)) -> dict:
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need40(conn)
+        await execute(conn, "UPDATE assistant_log SET question = NULL, answer = NULL WHERE user_id = :u", u=auth.user_id)
+    return {"ok": True}
 
 
 # ----------------------------------------------------------------------------- conversation
@@ -278,10 +330,12 @@ class TurnIn(BaseModel):
 
 class AskIn(BaseModel):
     turns: list[TurnIn] = Field(min_length=1, max_length=12)
+    client_id: str | None = Field(default=None, max_length=60)   # fiche ouverte à l'écran
 
 
 async def _usage(conn) -> int:
-    r = await fetch_one(conn, "SELECT count(*)::int AS n FROM assistant_log WHERE created_at >= date_trunc('month', now()) AND outcome = 'ok'")
+    free = " AND ai" if await lots.ready40(conn) else ""   # les réponses sans IA ne comptent pas
+    r = await fetch_one(conn, f"SELECT count(*)::int AS n FROM assistant_log WHERE created_at >= date_trunc('month', now()) AND outcome = 'ok'{free}")
     return r["n"]
 
 
@@ -321,16 +375,21 @@ async def _model(messages: list[dict], system: str) -> dict:
 @router.post("/ask", dependencies=[Depends(limit("assistant_ask", 30, 600))])
 async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     s, t = get_settings(), await _tenant(auth)
-    if not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
-        raise api_error(409, "assistant_off", "L'assistant n'est pas activé. Les questions toutes prêtes restent disponibles.")
     if body.turns[-1].role != "user" or body.turns[0].role != "user":
         raise api_error(422, "validation", "Posez une question.")
     question = body.turns[-1].text
+    if not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
+        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id)
+        await _remember(auth, question, out, ai=False)
+        return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         if await _usage(conn) >= s.ai_monthly_questions:
             raise api_error(429, "assistant_limit", "Vous avez utilisé toutes vos questions du mois. Les questions toutes prêtes restent disponibles.")
     now = datetime.now(ZoneInfo(t["timezone"]))
     system = SYSTEM.format(name=t["name"], user=auth.full_name.split()[0], now=f"{fr_datetime(now, t['timezone'])}, soit {now.date().isoformat()}", tz=t["timezone"])
+    if body.client_id:
+        c = await _client(auth, body.client_id)
+        system += f"\nLa personne a ouvert la fiche du client {_short(c['first_name'], c['last_name'])} (client_id {body.client_id}). « ce client », « lui » ou « elle » le désignent."
     messages: list[dict] = [{"role": x.role, "content": x.text} for x in body.turns]
     used: list[str] = []
     actions: list[dict] = []
@@ -362,12 +421,11 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     except (httpx.HTTPError, RuntimeError, KeyError, ValueError) as exc:
         outcome = "error"
         log.warning("assistant indisponible : %s", type(exc).__name__)
-    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        await execute(conn, "INSERT INTO assistant_log (tenant_id, user_id, question, tools, tokens_in, tokens_out, outcome) VALUES (:t, :u, :q, :x, :i, :o, :r)",
-                      t=auth.tenant_id, u=auth.user_id, q=question[:1000], x=used, i=tokens[0], o=tokens[1], r=outcome)
+    answer = {"text": text or "Voici ce que j'ai préparé.", "rows": [], "actions": actions}
+    await _remember(auth, question, answer if outcome == "ok" else None, ai=True, tools=used, tokens=(tokens[0], tokens[1]), outcome=outcome)
     if outcome == "error":
         raise api_error(502, "assistant_unavailable", "L'assistant ne répond pas pour le moment. Vos données et votre agenda ne sont pas touchés.")
-    return {"text": text or "Voici ce que j'ai préparé.", "actions": actions, "tools": sorted(set(used))}
+    return {**answer, "tools": sorted(set(used))}
 
 
 # ----------------------------------------------------------------------------- confirmation

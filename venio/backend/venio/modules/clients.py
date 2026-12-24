@@ -13,13 +13,14 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import DBAPIError
 
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..ratelimit import limit
 from ..telephony.phone import normalize
 
 router = APIRouter(prefix="/api/clients", tags=["clients"])
@@ -138,13 +139,24 @@ def _search(q: str | None) -> tuple[str, dict[str, Any]]:
 @router.get("")
 async def list_clients(q: str | None = Query(default=None, max_length=80), segment: Segment = "tous",
                        limit: int = Query(default=300, ge=1, le=300), offset: int = Query(default=0, ge=0, le=100_000), totaux: bool = False,
-                       auth: Auth = Depends(member)) -> dict:
+                       auth: Auth = Depends(member), prestation: UUID | None = None, campagne: UUID | None = None,
+                       sans_visite: int | None = Query(default=None, ge=7, le=1100)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
         if not await ready(conn):
             return await _legacy_list(conn, q)
         where, params = _search(q)
         if segment != "tous":
             where += f" AND ({SEGMENTS[segment]})"
+        if prestation:   # venu, ou attendu, pour cette prestation
+            where += (" AND EXISTS (SELECT 1 FROM contact c JOIN case_file cf ON cf.contact_id = c.id JOIN booking b ON b.case_file_id = cf.id"
+                      " WHERE c.client_id = fiche.id AND b.service_id = :prestation AND b.status IN ('confirmed', 'completed'))")
+            params["prestation"] = prestation
+        if campagne:
+            where += " AND EXISTS (SELECT 1 FROM campaign_recipient cr WHERE cr.client_id = fiche.id AND cr.campaign_id = :campagne)"
+            params["campagne"] = campagne
+        if isinstance(sans_visite, int):   # durée demandée à l'assistant ; appelé en Python, le défaut est un objet Query
+            where += " AND visits > 0 AND next_visit IS NULL AND last_visit < now() - make_interval(days => :absence)"
+            params["absence"] = sans_visite
         rows = await fetch_all(
             conn, f"{STATS} SELECT *, count(*) OVER ()::int AS total FROM fiche WHERE true{where}"
                   " ORDER BY favorite DESC, last_seen DESC, id LIMIT :n OFFSET :o", n=limit, o=offset, **params)
@@ -156,6 +168,16 @@ async def list_clients(q: str | None = Query(default=None, max_length=80), segme
     total = rows[0]["total"] if rows else 0
     return {"clients": [{"key": str(r["id"]), **{k: _iso(v) for k, v in r.items() if k not in ("total", "created_at")}} for r in rows],
             "total": total, "counts": counts}
+
+
+@router.get("/filters")
+async def filters(auth: Auth = Depends(member)) -> dict:
+    """Prestations et campagnes proposées pour filtrer la liste."""
+    from . import lots
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        services = await fetch_all(conn, "SELECT id, name FROM service ORDER BY is_active DESC, created_at")
+        sent = await fetch_all(conn, "SELECT id, name, created_at FROM campaign WHERE recipients > 0 ORDER BY created_at DESC LIMIT 30") if await lots.ready(conn) else []
+    return {"services": [_row(s) for s in services], "campaigns": [_row(c) for c in sent]}
 
 
 # ----------------------------------------------------------------------------- doublons possibles
@@ -324,6 +346,7 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
                                        " FROM client_merge m WHERE m.kept_id = :c ORDER BY m.merged_at DESC LIMIT 20", c=head["id"])
         pairs = await _pairs(conn, head["id"])
         events = await _timeline(conn, ids, phones, emails, bookings)
+        files = await _files(conn, ids)
     return {
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
         "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" for b in bookings),
@@ -331,8 +354,65 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
         "has_note": bool(head["note"]),
         "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped),
-        "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs,
+        "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files,
     }
+
+
+# ----------------------------------------------------------------------------- photos et documents
+
+MAX_FILES, MAX_SPACE = 40, 200 * 1024 * 1024   # par client, et pour toute l'entreprise (fichiers ajoutés par l'équipe)
+
+
+async def _files(conn, ids: list[UUID]) -> list[dict] | None:
+    """Fichiers envoyés par le client dans ses demandes, et ceux ajoutés par l'équipe."""
+    from . import lots
+    own = await lots.ready40(conn)
+    rows = await _safe(conn, "SELECT f.id, f.original_name AS name, f.mime_type AS mime, f.size_bytes AS size, f.created_at, f.case_file_id" + (", f.contact_id IS NOT NULL" if own else ", false") + " AS added"
+                             " FROM file_object f LEFT JOIN case_file cf ON cf.id = f.case_file_id WHERE cf.contact_id = ANY(:ids)" + (" OR f.contact_id = ANY(:ids)" if own else "")
+                             + " ORDER BY f.created_at DESC LIMIT 200", ids=ids)
+    return [_row(r) for r in rows]
+
+
+@router.post("/{client_id}/files", status_code=201, dependencies=[Depends(limit("client_file", 60, 600))])
+async def add_file(client_id: UUID, file: UploadFile = File(...), auth: Auth = Depends(member)) -> dict:
+    """Photo (JPEG, PNG, WebP, réenregistrée sans sa position GPS) ou PDF, visible par l'équipe seulement."""
+    from .. import storage
+    from . import lots
+    data = await file.read(storage.MAX_BYTES + 1)
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need40(conn)
+        await _load(conn, str(client_id))
+        contact = await fetch_one(conn, "SELECT id FROM contact WHERE client_id = :c AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", c=client_id)
+        used = await fetch_one(conn, "SELECT count(*) FILTER (WHERE c.client_id = :c)::int AS n, coalesce(sum(f.size_bytes), 0)::bigint AS size FROM file_object f JOIN contact c ON c.id = f.contact_id", c=client_id)
+        if not contact:
+            raise api_error(404, "not_found", "Client introuvable.")
+        if used["n"] >= MAX_FILES:
+            raise api_error(409, "limit_reached", f"{MAX_FILES} fichiers au plus par client. Supprimez-en pour en ajouter.")
+        if used["size"] + len(data) > MAX_SPACE:
+            raise api_error(409, "storage_full", "L'espace pour vos fichiers est plein. Supprimez-en quelques-uns.")
+        try:
+            key = await asyncio.to_thread(storage.save, str(auth.tenant_id), data, file.content_type or "")
+        except storage.StorageError as exc:
+            raise api_error(422, "invalid_file", str(exc)) from None
+        row = await fetch_one(conn, "INSERT INTO file_object (tenant_id, contact_id, added_by, storage_key, original_name, mime_type, size_bytes) VALUES (:t, :c, :u, :k, :n, :m, :z) RETURNING id",
+                              t=auth.tenant_id, c=contact["id"], u=auth.user_id, k=key, n=(file.filename or "fichier")[:120], m=file.content_type, z=len(data))
+        await _audit(conn, auth, "client.file.add", client_id)
+    return {"id": str(row["id"])}
+
+
+@router.delete("/{client_id}/files/{file_id}")
+async def remove_file(client_id: UUID, file_id: UUID, auth: Auth = Depends(member)) -> dict:
+    """Seulement un fichier ajouté par l'équipe : ceux envoyés par le client restent dans sa demande."""
+    from .privacy import _delete_files
+    from . import lots
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need40(conn)
+        row = await fetch_one(conn, "DELETE FROM file_object f USING contact c WHERE c.id = f.contact_id AND c.client_id = :c AND f.id = :f RETURNING f.storage_key", c=client_id, f=file_id)
+        if not row:
+            raise api_error(404, "not_found", "Fichier introuvable.")
+        await _audit(conn, auth, "client.file.delete", client_id)
+    await asyncio.to_thread(_delete_files, [row["storage_key"]])
+    return {"ok": True}
 
 
 async def _load(conn, key: str) -> dict:
@@ -527,6 +607,9 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         from . import lots
         if await lots.ready(conn):   # le refus de publicité est gardé : l'effacer reviendrait à pouvoir réécrire à la personne
             await execute(conn, "DELETE FROM marketing_choice WHERE granted AND address = ANY(:a)", a=[*phones, *emails])
+        if await lots.ready40(conn):   # réponses de l'assistant qui citent cette personne
+            await execute(conn, "UPDATE assistant_log SET question = NULL, answer = NULL WHERE answer::text LIKE :k OR answer::text ILIKE :n OR question ILIKE :n",
+                          k=f"%{client_id}%", n=_like(head["first_name"]))
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})

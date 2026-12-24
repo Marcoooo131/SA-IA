@@ -128,7 +128,7 @@ export function AgendaView() {
         : [{ id: day, day, resource: shown[0] && !ext ? shown[0] : null, title: longDay(day) }];
       return ext && shown.length > 1 ? [...cols, { id: "ext", day, resource: null, external: true, title: me.tenant.complement?.provider ?? "Import" }] : cols;
     }
-    return days.map((d) => ({ id: d, day: d, resource: who ? people.find((r) => r.id === who) ?? null : null, title: `${shortDay(d)} ${Number(d.slice(8))}`, sub: a.holidays.includes(d) ? "férié" : undefined }));
+    return days.map((d) => ({ id: d, day: d, resource: who ? people.find((r) => r.id === who) ?? null : null, title: `${shortDay(d)} ${Number(d.slice(8))}`, sub: people.some((r) => (!who || r.id === who) && r.special?.some((s) => s.day === d)) ? "horaires exceptionnels" : a.holidays.includes(d) ? "férié" : undefined }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a, view, day, days, who, tz]);
   const gridColumns = columns.map((c) => (view === "semaine" && c.resource ? { ...c, resource: { ...c.resource, color: null } } : c));
@@ -170,7 +170,7 @@ export function AgendaView() {
             const s = a ? stats(a, [d], tz, who) : null;
             return (
               <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={d === day} aria-label={`${longDay(d)}${s ? `, ${s.count} rendez-vous` : ""}`}
-                className={cx("flex flex-col items-center rounded-control pb-1.5 pt-1 text-xs", d === day ? "bg-ink text-white" : "text-ink-muted active:bg-sunken", s && s.open === 0 && s.count === 0 && d !== day && "opacity-50")}>
+                className={cx("flex flex-col items-center rounded-control pb-1.5 pt-1 text-xs", d === day ? "bg-ink text-white" : "text-ink-muted active:bg-sunken", s && s.open === 0 && s.count === 0 && d !== day && "opacity-75")}>
                 <span>{shortDay(d)}</span><span className={cx("tabular text-lg font-semibold", d !== day && (d === today ? "text-signal-strong" : "text-ink"))}>{Number(d.slice(8))}</span>
                 <span aria-hidden className={cx("mt-0.5 h-1 w-7 overflow-hidden rounded-full", d === day ? "bg-white/25" : "bg-sunken")}><span className="block h-full rounded-full bg-signal" style={{ width: `${s?.fill ?? 0}%` }} /></span>
               </button>

@@ -5,7 +5,7 @@ espaces dont la personne est propriétaire ou responsable, en les lisant un par 
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,7 +21,7 @@ from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
-from . import account_mail, clients, lots, promotions
+from . import account_mail, clients, hours, lots, promotions
 from .provisioning import create_tenant
 
 router = APIRouter(prefix="/api/organisation", tags=["établissements"])
@@ -107,17 +107,15 @@ async def remove(user_id: UUID, auth: Auth = Depends(owner)) -> dict:
 
 # ----------------------------------------------------------------------------- activité par personne
 
-def open_minutes(rules: list[dict], off: list[tuple[datetime, datetime]], start: date, end: date, tz: str, country: str | None) -> int:
+def open_minutes(rules: list[dict], off: list[tuple[datetime, datetime]], start: date, end: date, tz: str, country: str | None,
+                 special: dict[date, list[tuple[time, time]]] | None = None) -> int:
     """Minutes ouvertes selon les horaires, moins les absences et fermetures (chevauchements comptés une fois)."""
     zone, total = ZoneInfo(tz), 0
     for i in range((end - start).days):
         day = start + timedelta(days=i)
-        if is_holiday(country, day):
-            continue
-        for r in rules:
-            if r["weekday"] != day.isoweekday():
-                continue
-            a, b = datetime.combine(day, r["start_time"], zone), datetime.combine(day, r["end_time"], zone)
+        windows = (special or {}).get(day) or ([] if is_holiday(country, day) else [(r["start_time"], r["end_time"]) for r in rules if r["weekday"] == day.isoweekday()])
+        for opens, closes in windows:
+            a, b = datetime.combine(day, opens, zone), datetime.combine(day, closes, zone)
             free, cursor = 0.0, a
             for x, y in sorted(off):
                 if y <= cursor or x >= b:
@@ -143,6 +141,7 @@ async def team_activity(jours: int = Query(default=30, ge=7, le=180), auth: Auth
         rows = await fetch_all(conn, f"SELECT b.resource_id, b.status, b.starts_at, b.ends_at, {await _price_sql(conn)} FROM booking b JOIN service s ON s.id = b.service_id"
                                      " WHERE b.starts_at >= :a AND b.starts_at < :b AND b.status NOT IN ('held', 'expired')", a=a, b=b)
         rules = await fetch_all(conn, "SELECT resource_id, weekday, start_time, end_time FROM availability_rule")
+        extra = await hours.special(conn, [p["id"] for p in people], start, end)
         link = " AND calendar_link_id IS NULL" if await lots.ready(conn) else ""
         off = await fetch_all(conn, f"SELECT resource_id, lower(time_range) AS s, upper(time_range) AS e FROM time_off WHERE time_range && tstzrange(:a, :b){link}", a=a, b=b)
     out = []
@@ -151,7 +150,7 @@ async def team_activity(jours: int = Query(default=30, ge=7, le=180), auth: Auth
         mine = [promotions.fold(dict(r)) for r in rows if r["resource_id"] == p["id"]]
         kept = [r for r in mine if r["status"] in ("confirmed", "completed")]
         done = [r for r in kept if r["starts_at"] < now]
-        opened = open_minutes([r for r in rules if r["resource_id"] == p["id"]], [(o["s"], o["e"]) for o in off if o["resource_id"] in (p["id"], None)], start, end, t["timezone"], t["holidays_country"])
+        opened = open_minutes([r for r in rules if r["resource_id"] == p["id"]], [(o["s"], o["e"]) for o in off if o["resource_id"] in (p["id"], None)], start, end, t["timezone"], t["holidays_country"], extra.get(p["id"]))
         booked = sum(int((r["ends_at"] - r["starts_at"]).total_seconds() // 60) for r in kept)
         out.append({"id": str(p["id"]), "name": p["name"], "job_title": p["job_title"], "color": p["color"], "bookings": len(kept), "cancelled": sum(r["status"] == "cancelled" for r in mine),
                     "no_shows": sum(r["status"] == "no_show" for r in mine), "booked_min": booked, "open_min": opened, "fill": round(min(1.0, booked / opened), 3) if opened else None,

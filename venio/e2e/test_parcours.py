@@ -1,0 +1,242 @@
+"""Les parcours essentiels, dans un vrai navigateur, sur téléphone et sur ordinateur.
+
+Le site (port 3000) et l'API de test (e2e/server.py, port 8000) doivent tourner. Chaque test échoue aussi à la moindre erreur JavaScript.
+"""
+import os
+import re
+import secrets
+from urllib.parse import urljoin, urlparse
+
+import psycopg
+import pytest
+from playwright.sync_api import Page, expect, sync_playwright
+from server import url
+
+SITE = os.environ.get("VENIO_E2E_URL", "http://localhost:3000")
+PASSWORD = "motdepasse-solide"
+PHONE, DESK = {"width": 390, "height": 844}, {"width": 1280, "height": 860}
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def open_page(browser, request):
+    """Un visiteur neuf. À la fin, aucune erreur JavaScript n'est tolérée ; une capture est gardée si le test échoue."""
+    pages, errors = [], []
+
+    def make(size=PHONE) -> Page:
+        c = browser.new_context(viewport=size, locale="fr-FR", timezone_id="Europe/Paris", reduced_motion="reduce")
+        c.add_init_script("try{localStorage.setItem('veanio-visite','1')}catch(e){}")   # visite guidée déjà vue
+        p = c.new_page()
+        p.set_default_timeout(15_000)
+        p.on("pageerror", lambda e: errors.append(f"{p.url} : {e}"))
+        pages.append(p)
+        return p
+    yield make
+    os.makedirs("test-results", exist_ok=True)
+    for i, p in enumerate(pages):
+        p.screenshot(path=f"test-results/{request.node.name}-{i}.png")
+        p.context.close()
+    assert not errors, errors
+
+
+def sql(query: str, *args):
+    with psycopg.connect(url(), autocommit=True) as db:
+        cur = db.execute(query, args)
+        return cur.fetchall() if cur.description else None
+
+
+def sign_up(page: Page, trade: str = "Salon de coiffure") -> dict:
+    """Inscription par l'écran, comme un vrai professionnel."""
+    who = {"company": f"Salon {secrets.token_hex(3)}", "email": f"{secrets.token_hex(5)}@venio-tests.fr"}
+    page.goto(f"{SITE}/inscription")
+    page.get_by_role("button", name=trade).first.click()
+    page.get_by_label("Nom de l'entreprise").fill(who["company"])
+    page.get_by_label("Votre nom").fill("Camille Dupont")
+    page.get_by_role("button", name="Continuer").click()
+    page.get_by_label("Email professionnel").fill(who["email"])
+    page.get_by_label("Mot de passe", exact=True).fill(PASSWORD)
+    page.locator("input[type=checkbox]").first.check()
+    page.get_by_role("button", name="Créer").click()
+    page.wait_for_url("**/app**")
+    who["slug"] = page.request.get(f"{SITE}/api/auth/me").json()["tenant"]["slug"]
+    return who
+
+
+def log_in(page: Page, email: str, password: str = PASSWORD) -> None:
+    page.goto(f"{SITE}/connexion")
+    page.get_by_label("Email").fill(email)
+    page.get_by_label("Mot de passe", exact=True).fill(password)
+    page.get_by_role("button", name="Se connecter").click()
+
+
+def reserve(page: Page, name: str = "Inès") -> None:
+    """Le client répond aux questions, choisit un jour et une heure, puis confirme."""
+    page.locator('[data-sec="prestations"] button').first.click()
+    days = page.locator("#reserver [role=tablist] button")
+    for _ in range(10):
+        page.wait_for_timeout(700)
+        if days.count():
+            break
+        skip, choice = page.get_by_text("Passer cette question"), page.locator("#reserver .grid.grid-cols-2.gap-3 > button")
+        if skip.count():
+            skip.click()
+        elif choice.count():
+            choice.first.click()
+    pick_slot(page)
+    page.get_by_label("Prénom").fill(name)
+    page.get_by_label("Email").fill(f"{secrets.token_hex(4)}@exemple.fr")
+    page.get_by_label("Téléphone").fill("06 39 98 00 21")
+    page.locator("#reserver input[type=checkbox]").last.check()
+    page.get_by_role("button", name="Vérifier ma demande").click()
+    page.get_by_role("button", name="Confirmer le rendez-vous").click()
+
+
+def pick_slot(page: Page, box: str = "#reserver", which: int = 0) -> None:
+    days, hours = page.locator(f"{box} [role=tablist] button:not([disabled])"), page.locator(f"{box} .grid.grid-cols-3 > button")
+    expect(days.first).to_be_visible()
+    days.nth(min(3, days.count() - 1)).click()
+    expect(hours.first).to_be_visible()
+    hours.nth(which).click()
+
+
+def test_sign_up_book_move_and_cancel(open_page):
+    pro, visitor = open_page(DESK), open_page()
+    me = sign_up(pro)
+    visitor.goto(f"{SITE}/r/{me['slug']}")
+    reserve(visitor)
+    expect(visitor.get_by_role("heading", name=re.compile("confirmé", re.I)).first).to_be_visible()
+
+    # Le professionnel le retrouve dans ses demandes et dans ses clients.
+    pro.goto(f"{SITE}/app/dossiers")
+    expect(pro.locator("main").get_by_text("Inès").first).to_be_visible()
+    pro.goto(f"{SITE}/app/clients")
+    expect(pro.get_by_role("button", name="Inès").first).to_be_visible()
+
+    # Le client déplace puis annule avec son lien personnel.
+    visitor.goto(urljoin(SITE, visitor.get_by_role("link", name="Reporter ou annuler").get_attribute("href")))
+    query = "SELECT b.starts_at FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s AND b.status = 'confirmed'"
+    before = sql(query, me["slug"])[0][0]
+    visitor.get_by_role("button", name="Déplacer", exact=True).click()
+    pick_slot(visitor, "main", 1)
+    expect(visitor.get_by_role("button", name="Déplacer", exact=True)).to_be_visible()
+    after = sql(query, me["slug"])
+    assert len(after) == 1 and after[0][0] != before
+    visitor.get_by_role("button", name="Annuler", exact=True).click()
+    visitor.get_by_role("button", name="Oui, annuler").click()
+    expect(visitor.get_by_text(re.compile("annulé", re.I)).first).to_be_visible()
+    assert not sql(query, me["slug"])
+
+
+def test_missed_call_becomes_a_booking(open_page):
+    p = open_page(DESK)
+    p.goto(f"{SITE}/demo#vrai")
+    p.get_by_role("button", name="Lancer la démonstration").click()
+    p.get_by_role("button", name="Simuler un appel manqué").click()
+    expect(p.get_by_text("SMS simulé : rien n'a été envoyé.")).to_be_visible()
+    p.get_by_role("button", name="Ouvrir le lien").click()
+    expect(p.frame_locator("iframe[title*='réservation']").get_by_role("button").first).to_be_visible()
+    expect(p.locator("li", has_text="Lien ouvert : fait")).to_be_visible()
+
+
+def test_wrong_password_then_right_one(open_page):
+    me = sign_up(open_page())
+    p = open_page()
+    log_in(p, me["email"], "mauvais-mot-de-passe")
+    expect(p.get_by_role("alert").first).to_be_visible()
+    assert "/connexion" in p.url
+    log_in(p, me["email"])
+    p.wait_for_url("**/app**")
+
+
+def test_employee_sees_only_his_agenda(open_page):
+    boss = open_page(DESK)
+    sign_up(boss)
+    mail = f"sarah-{secrets.token_hex(3)}@venio-tests.fr"
+    r = boss.request.post(f"{SITE}/api/team", data={"name": "Sarah Lemoine", "job_title": "Coiffeuse", "email": mail}, headers={"Origin": SITE})
+    assert r.status == 201, r.text()
+    sql("UPDATE app_user SET password_hash = (SELECT password_hash FROM app_user WHERE password_hash IS NOT NULL AND email <> %s ORDER BY created_at DESC LIMIT 1) WHERE email = %s", mail, mail)
+    sarah = open_page(DESK)
+    log_in(sarah, mail)
+    sarah.wait_for_url("**/app**")
+    menu = sarah.locator("nav").first
+    expect(menu.get_by_text("Agenda").first).to_be_visible()
+    for hidden in ("Clients", "Campagnes", "Paramètres", "Assistant"):
+        expect(sarah.get_by_role("link", name=hidden, exact=True)).to_have_count(0)
+    assert sarah.request.get(f"{SITE}/api/clients").status == 403
+
+
+def test_assistant_waits_for_the_confirmation(open_page):
+    p = open_page()
+    me = sign_up(p)
+    r = p.request.post(f"{SITE}/api/clients", data={"first_name": "Nora", "last_name": "Benali", "phone": "06 39 98 00 22", "email": "nora@exemple.fr"}, headers={"Origin": SITE})
+    assert r.ok, r.text()
+    count = lambda: sql("SELECT count(*) FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s", me["slug"])[0][0]   # noqa: E731
+    p.goto(f"{SITE}/app/agenda")
+    p.get_by_role("button", name="Demander à l'assistant").click()
+    p.get_by_label("Votre demande").fill("Mets Nora mercredi à 14h")
+    p.get_by_role("button", name="Envoyer", exact=True).click()
+    expect(p.get_by_text("À confirmer")).to_be_visible()
+    assert count() == 0
+    p.get_by_role("button", name="Confirmer", exact=True).click()
+    expect(p.get_by_text("Fait", exact=True)).to_be_visible()
+    assert count() == 1
+
+
+def test_open_one_sunday(open_page):
+    from datetime import date, timedelta
+    p = open_page()
+    me = sign_up(p)
+    sunday = date.today() + timedelta(days=(6 - date.today().weekday()) % 7 + 7)
+    p.goto(f"{SITE}/app/parametres?onglet=horaires")
+    p.get_by_role("button", name="Ajouter", exact=True).first.click()
+    p.get_by_label("Jour", exact=True).fill(sunday.isoformat())
+    p.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(p.get_by_text("9 h à 12 h, toute l'équipe")).to_be_visible()
+    assert sql("SELECT count(*) FROM special_hours s JOIN tenant t ON t.id = s.tenant_id WHERE t.slug = %s AND s.day = %s", me["slug"], sunday)[0][0] == 1
+
+
+@pytest.mark.parametrize("trade", ["Coiffure", "Coach sportif", "Bien-être", "Coaching"])
+def test_play_the_day(open_page, trade):
+    p = open_page()
+    p.goto(f"{SITE}/demo")
+    p.get_by_role("group", name="Choisissez un métier").get_by_role("button", name=trade, exact=True).click()
+    forward = p.get_by_role("button", name=re.compile("^Aller à"))
+    for step in ("Voir ma journée", "Laisser sonner", "Rappeler", "slot", "note", "Confirmer", "write", "Scanner la carte"):
+        expect(forward).to_have_count(0)   # rien n'avance sans un geste
+        if step == "slot":
+            p.locator("[aria-live=polite] .grid-cols-3 > button").first.click()
+        elif step == "note":
+            p.get_by_text("Ajoutez une note").locator("xpath=following-sibling::div").get_by_role("button").first.click()
+        elif step == "write":
+            p.locator("[aria-live=polite] input[type=checkbox]").first.check()
+            p.get_by_role("button", name="Préparer le message").click()
+        else:
+            p.get_by_role("button", name=step, exact=True).click()
+        forward.click()
+    expect(p.get_by_text("appel manqué, devenu un rendez-vous")).to_be_visible()
+    expect(p.get_by_role("link", name="Essayer 14 jours gratuitement")).to_have_attribute("href", re.compile("metier="))
+
+
+def test_site_pages_and_links(open_page):
+    """Tous les liens internes du site répondent, et aucune page principale ne déborde sur un petit téléphone."""
+    p = open_page({"width": 360, "height": 740})
+    todo, seen = ["/"], set()
+    for path in ("/", "/fonctionnalites", "/demo", "/tarifs", "/secteurs", "/faq", "/guide", "/contact"):
+        assert p.goto(SITE + path, wait_until="load").ok, path
+        p.wait_for_timeout(400)
+        assert p.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+        todo += p.eval_on_selector_all("a[href]", "l => l.map(a => a.getAttribute('href'))")
+    for href in todo:
+        u = urlparse(urljoin(SITE, href))
+        if f"{u.scheme}://{u.netloc}" == SITE and u.path not in seen:
+            seen.add(u.path)
+            r = p.request.get(f"{SITE}{u.path}" + (f"?{u.query}" if u.query else ""))
+            assert r.status < 400, f"{u.path} : {r.status}"
+    assert len(seen) > 40

@@ -162,12 +162,15 @@ async def test_cleaning_and_babysitting_templates(client_factory):
 
 async def test_creche_and_pet_sitting_templates(client_factory):
     for vertical, first, n, days, meeting in (("creche", "Visite de la crèche (45 min)", 4, {1, 2, 3, 4, 5}, "at_location"),
-                                              ("pet_sitting", "Visite à domicile (30 min)", 5, {1, 2, 3, 4, 5, 6, 7}, "on_site")):
+                                              ("pet_sitting", "Visite à domicile (30 min)", 5, {1, 2, 3, 4, 5, 6, 7}, "on_site"),
+                                              ("bien_etre", "Massage dos et nuque (30 min)", 6, {1, 2, 3, 4, 5, 6}, "at_location"),
+                                              ("coaching", "Appel découverte (30 min)", 4, {1, 2, 3, 4, 5}, None),
+                                              ("sport", "Séance d'essai (45 min)", 5, {1, 2, 3, 4, 5, 6}, None)):
         pro, visitor = client_factory(), client_factory()
         t = await signup(pro, vertical)
         hours = (await pro.get("/api/settings/resources")).json()[0]["rules"]
         assert {r["weekday"] for r in hours} == days
         services = (await pro.get("/api/settings/services")).json()
-        assert len(services) == n and all(s["meeting_type"] == meeting for s in services)
+        assert len(services) == n and (meeting is None or all(s["meeting_type"] == meeting for s in services))
         s = (await visitor.post(f"/api/public/{t['slug']}/sessions", json={})).json()
         assert s["definition"]["steps"][0]["options"][0]["label"] == first

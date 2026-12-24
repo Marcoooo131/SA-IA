@@ -23,7 +23,7 @@ from ..db import execute, fetch_all, fetch_one, is_sqlstate, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
-from . import notifications, promotions, staffing
+from . import hours, notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
 from .complement import external_rows
@@ -154,11 +154,13 @@ async def agenda(start: date = Query(alias="from"), end: date = Query(alias="to"
         off = await fetch_all(conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason FROM time_off"
                                     " WHERE time_range && tstzrange(:a, :b) AND (resource_id IS NULL OR resource_id = ANY(:ids))"
                                     " ORDER BY lower(time_range)", a=a, b=b, ids=ids)
+        extra = await hours.special(conn, ids, start, end)
     days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     return {
         "bookings": bookings,
         "resources": [{**_out(r), "rules": [{"weekday": x["weekday"], "start": f"{x['start_time']:%H:%M}", "end": f"{x['end_time']:%H:%M}"}
-                                            for x in rules if x["resource_id"] == r["id"]]} for r in resources],
+                                            for x in rules if x["resource_id"] == r["id"]],
+                       "special": [{"day": d.isoformat(), "start": f"{a:%H:%M}", "end": f"{b:%H:%M}"} for d, w in extra.get(r["id"], {}).items() for a, b in w]} for r in resources],
         "time_off": [_out(o) for o in off],
         "holidays": [d.isoformat() for d in days if is_holiday(tenant["holidays_country"], d)],
     }
@@ -258,6 +260,11 @@ async def _outside(conn, tenant: dict, resource_id: UUID, start: datetime, end: 
         return Refused("time_off", f"Cette période est bloquée{' (' + off['reason'] + ')' if off['reason'] else ''}.", True)
     tz = ZoneInfo(tenant["timezone"])
     s, e = start.astimezone(tz), end.astimezone(tz)
+    special = (await hours.special(conn, [resource_id], s.date(), s.date())).get(resource_id, {}).get(s.date())
+    if special and s.date() == e.date() and any(x <= s.time() and e.time() <= y for x, y in special):
+        return None
+    if special:
+        return Refused("outside_hours", "Ce créneau est en dehors des horaires exceptionnels de ce jour.", True)
     if is_holiday(tenant["holidays_country"], s.date()):
         return Refused("holiday", "Ce jour est férié.", True)
     rules = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = :r AND weekday = :w",

@@ -32,7 +32,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: "creneaux", title: "Créneaux réellement libres",
-    what: "Les créneaux tiennent compte des horaires de chaque collaborateur, des pauses, des jours fériés, des absences, du délai minimum et du temps de trajet entre deux rendez-vous. Deux clients ne peuvent jamais réserver le même créneau.",
+    what: "Les créneaux tiennent compte des horaires de chaque collaborateur, de vos ouvertures exceptionnelles, des pauses, des jours fériés, des absences, du délai minimum et du temps de trajet entre deux rendez-vous. Deux clients ne peuvent jamais réserver le même créneau.",
     benefit: "Plus d'allers-retours pour trouver une date, plus de double réservation.",
     example: "Une visite de 1 h suivie de 30 min de trajet bloque 1 h 30 dans l'agenda du technicien.",
     capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau sur mobile (données de démonstration)", mobile: true },
@@ -60,10 +60,38 @@ const FEATURES: Feature[] = [
   },
   {
     id: "clients", tag: "Nouveau", title: "Fiches clients et liste d'attente",
-    what: "Une fiche par client, avec tout ce qui s'est passé : rendez-vous, appels manqués, SMS, e-mails, messages, avis et vos notes privées. Vous corrigez ses coordonnées, vous réunissez deux fiches en double et vous retrouvez d'un geste les clients à rappeler ou qui ne sont pas revenus. Quand aucun créneau ne convient, le client s'inscrit sur la liste d'attente et il est prévenu automatiquement dès qu'une place se libère.",
+    what: "Une fiche par client, avec tout ce qui s'est passé : rendez-vous, appels manqués, SMS, e-mails, messages, avis et vos notes privées. Vous y rangez des photos et des documents, vous corrigez ses coordonnées, vous réunissez deux fiches en double et vous retrouvez d'un geste les clients à rappeler ou qui ne sont pas revenus. Quand aucun créneau ne convient, le client s'inscrit sur la liste d'attente et il est prévenu automatiquement dès qu'une place se libère.",
     benefit: "Vous personnalisez l'accueil et vous remplissez les créneaux annulés sans passer un coup de fil.",
     example: "Un rendez-vous du samedi est annulé : Inès, inscrite pour « le samedi matin », reçoit l'alerte et réserve la place en cinq minutes.",
     capture: { src: "app-clients.jpg", alt: "Fiches clients avec notes privées et historique (données de démonstration)" },
+  },
+  {
+    id: "messages", tag: "Nouveau", title: "Une seule boîte pour tout ce qui attend",
+    what: "Appels manqués et messages envoyés depuis votre page arrivent au même endroit, classés par « À traiter », « Pour moi » et « Terminées ». Vous répondez sur place, vous appelez d'un geste, vous laissez une note à l'équipe ou vous confiez la conversation à un collègue. Vos textes habituels sont enregistrés en modèles.",
+    benefit: "Plus personne n'est oublié parce que son message était ailleurs.",
+    example: "Nora pose une question depuis votre page, Mathilde appelle pendant un rendez-vous et répond « plutôt après 18 h » : les deux vous attendent dans la même liste, avec leur historique.",
+    capture: { src: "app-messages.jpg", alt: "Conversation avec une cliente après un appel manqué (données de démonstration)" },
+  },
+  {
+    id: "assistant", tag: "Nouveau", title: "L'assistant, compris dans l'abonnement",
+    what: "Écrivez comme vous parlez : « Qui n'est pas revenu depuis deux mois ? », « Mets Nora jeudi à 14 h ». Il répond à partir de votre agenda et de vos fiches, ou prépare le rendez-vous et le message. Il s'ouvre depuis n'importe quel écran et sait quelle fiche vous regardez.",
+    benefit: "Il prépare, vous décidez : rien n'est réservé, déplacé ni envoyé sans votre confirmation.",
+    example: "Depuis la fiche de Nora, « Quel créneau lui proposer ? » affiche les prochaines places libres pour sa prestation habituelle. Il reconnaît les demandes courantes de votre métier, ce n'est pas un robot de discussion générale.",
+    capture: { src: "app-assistant.jpg", alt: "L'assistant prépare un rendez-vous et attend la confirmation (données de démonstration)" },
+  },
+  {
+    id: "campagnes", tag: "Bientôt", title: "Campagnes pour faire revenir vos clients",
+    what: "Veanio repère les clients qui ne sont pas revenus, ceux venus une seule fois et vos fidèles. Vous relisez le texte, vous voyez combien de personnes le recevront et ce que cela coûte, et vous choisissez le jour et l'heure. Seuls les clients qui ont accepté sont contactés, et chacun peut dire stop.",
+    benefit: "Vous saurez combien de rendez-vous chaque campagne a ramenés.",
+    example: "Les groupes et les textes se préparent dès maintenant. L'envoi ouvrira une fois nos conditions relues par un avocat, pour que vos messages respectent la loi.",
+    capture: { src: "app-campagnes.jpg", alt: "Groupes de clients proposés pour une campagne (données de démonstration)" },
+  },
+  {
+    id: "etablissements", tag: "Nouveau", title: "Plusieurs lieux, une seule connexion",
+    what: "Ajoutez un deuxième salon ou un autre atelier : chacun garde sa page, son équipe, ses horaires et ses clients. Vous passez de l'un à l'autre sans vous reconnecter, et vous comparez leur activité. Les droits se règlent par personne : accueil, responsable ou propriétaire.",
+    benefit: "Vous suivez chaque lieu sans mélanger les agendas ni les fichiers clients.",
+    example: "Camille ouvre à Saint-Malo : les prestations du métier sont déjà prêtes, elle invite Yasmine comme responsable et voit les deux salons côte à côte. Chaque lieu a son propre abonnement.",
+    capture: { src: "app-etablissements.jpg", alt: "Deux établissements comparés dans le même espace (données de démonstration)" },
   },
   {
     id: "acomptes", tag: "Nouveau", title: "Acomptes en ligne",
@@ -98,7 +126,7 @@ export default function FeaturesPage() {
         <section key={f.id} id={f.id} className={cx("scroll-mt-20", i % 2 === 0 && "border-y border-line bg-surface")}>
           <div className={cx("mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 lg:grid-cols-2", i % 2 === 1 && "lg:[&>*:first-child]:order-2")}>
             <div>
-              {f.tag && <p className="mb-3"><Badge tone="accent">{f.tag}</Badge></p>}
+              {f.tag && <p className="mb-3"><Badge tone={f.tag === "Bientôt" ? "neutral" : "accent"}>{f.tag}</Badge></p>}
               <h2 className="font-display text-4xl font-semibold text-ink">{f.title}</h2>
               <p className="mt-5 text-ink-muted">{f.what}</p>
               <p className="mt-5 border-l-2 border-signal pl-4 font-medium text-ink">{f.benefit}</p>

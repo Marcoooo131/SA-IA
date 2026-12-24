@@ -52,6 +52,354 @@
   ]
  ],
  "templates": {
+  "bien_etre": {
+   "code": "bien_etre",
+   "flow": {
+    "intro": "Bonjour ! Choisissez votre moment, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "massage_60"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "pour_qui",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle séance souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "pour_qui",
+      "max_files": 5,
+      "next": "ambiance",
+      "options": [
+       {
+        "icon": "smile",
+        "label": "Moi",
+        "value": "moi"
+       },
+       {
+        "icon": "heart",
+        "label": "Un cadeau",
+        "value": "cadeau"
+       },
+       {
+        "icon": "users",
+        "label": "Nous deux",
+        "value": "deux"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "C'est pour…",
+      "type": "single_choice"
+     },
+     {
+      "id": "ambiance",
+      "max_files": 5,
+      "next": "premiere_visite",
+      "options": [
+       {
+        "icon": "leaf",
+        "label": "Douce",
+        "value": "douce"
+       },
+       {
+        "icon": "hand",
+        "label": "Moyenne",
+        "value": "moyenne"
+       },
+       {
+        "icon": "zap",
+        "label": "Appuyée",
+        "value": "appuyee"
+       }
+      ],
+      "required": false,
+      "routes": [],
+      "title": "Quelle pression préférez-vous ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "premiere_visite",
+      "max_files": 5,
+      "next": "precisions",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Est-ce votre première séance ici ?",
+      "type": "yes_no"
+     },
+     {
+      "help": "N'écrivez pas d'information de santé ici : nous en parlerons ensemble sur place.",
+      "id": "precisions",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Musique, parfum d'huile, arrivée un peu en avance…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "09:30",
+     "19:30"
+    ],
+    [
+     2,
+     "09:30",
+     "19:30"
+    ],
+    [
+     3,
+     "09:30",
+     "19:30"
+    ],
+    [
+     4,
+     "09:30",
+     "19:30"
+    ],
+    [
+     5,
+     "09:30",
+     "19:30"
+    ],
+    [
+     6,
+     "09:30",
+     "19:30"
+    ]
+   ],
+   "label": "Bien-être et massage",
+   "services": [
+    {
+     "description": "Une pause courte, dos et nuque.",
+     "duration_min": 30,
+     "key": "massage_30",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Massage dos et nuque (30 min)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Corps entier, à l'huile ou au sec.",
+     "duration_min": 60,
+     "key": "massage_60",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Massage relaxant (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Le temps long, corps entier.",
+     "duration_min": 90,
+     "key": "massage_90",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Massage relaxant (1 h 30)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Séance de détente par les pieds.",
+     "duration_min": 60,
+     "key": "reflexologie",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Réflexologie plantaire (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Nettoyage, massage et masque.",
+     "duration_min": 60,
+     "key": "soin_visage",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Soin du visage (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "À deux, dans la même pièce.",
+     "duration_min": 60,
+     "key": "duo",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Massage en duo (1 heure)",
+     "slot_interval_min": 15
+    }
+   ]
+  },
+  "coaching": {
+   "code": "coaching",
+   "flow": {
+    "intro": "Bonjour ! Quelques questions pour préparer notre échange, puis vous choisissez votre créneau.",
+    "service_rules": [
+     {
+      "service": "decouverte"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "sujet",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quel rendez-vous souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "sujet",
+      "max_files": 5,
+      "next": "deja",
+      "options": [
+       {
+        "icon": "route",
+        "label": "Carrière, reconversion",
+        "value": "carriere"
+       },
+       {
+        "icon": "users",
+        "label": "Équipe, management",
+        "value": "equipe"
+       },
+       {
+        "icon": "store",
+        "label": "Mon entreprise",
+        "value": "entreprise"
+       },
+       {
+        "icon": "calendar-days",
+        "label": "Organisation, équilibre",
+        "value": "organisation"
+       },
+       {
+        "icon": "message-circle",
+        "label": "Autre sujet",
+        "value": "autre"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Sur quoi souhaitez-vous avancer ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "deja",
+      "max_files": 5,
+      "next": "objectif",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Avez-vous déjà été accompagné par un coach ?",
+      "type": "yes_no"
+     },
+     {
+      "help": "Quelques mots suffisent. Gardez ce qui est intime pour notre échange.",
+      "id": "objectif",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Avoir choisi ma voie, déléguer davantage…",
+      "required": false,
+      "routes": [],
+      "title": "Qu'aimeriez-vous avoir changé dans trois mois ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "09:00",
+     "19:00"
+    ],
+    [
+     2,
+     "09:00",
+     "19:00"
+    ],
+    [
+     3,
+     "09:00",
+     "19:00"
+    ],
+    [
+     4,
+     "09:00",
+     "19:00"
+    ],
+    [
+     5,
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "label": "Coaching et accompagnement",
+   "services": [
+    {
+     "description": "Faire connaissance et voir si l'accompagnement vous convient.",
+     "duration_min": 30,
+     "key": "decouverte",
+     "max_horizon_days": 45,
+     "meeting_type": "phone",
+     "min_notice_min": 240,
+     "name": "Appel découverte (30 min)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 15,
+     "description": "Séance individuelle à distance.",
+     "duration_min": 60,
+     "key": "seance_visio",
+     "max_horizon_days": 90,
+     "meeting_type": "video",
+     "min_notice_min": 720,
+     "name": "Séance en visio (1 heure)",
+     "slot_interval_min": 30
+    },
+    {
+     "buffer_after_min": 15,
+     "description": "Séance individuelle, en face à face.",
+     "duration_min": 60,
+     "key": "seance_cabinet",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 720,
+     "name": "Séance au cabinet (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "buffer_after_min": 15,
+     "description": "Faire le point et fixer la suite.",
+     "duration_min": 90,
+     "key": "bilan",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 720,
+     "name": "Séance de bilan (1 h 30)",
+     "slot_interval_min": 15
+    }
+   ]
+  },
   "coiffure": {
    "code": "coiffure",
    "flow": {
@@ -2844,6 +3192,185 @@
      "meeting_type": "phone",
      "min_notice_min": 120,
      "name": "Appel découverte"
+    }
+   ]
+  },
+  "sport": {
+   "code": "sport",
+   "flow": {
+    "intro": "Bonjour ! Choisissez votre séance, puis le créneau qui vous convient.",
+    "service_rules": [
+     {
+      "service": "essai"
+     }
+    ],
+    "steps": [
+     {
+      "help": "Durée et prix indiqués par le salon.",
+      "id": "prestation",
+      "max_files": 5,
+      "next": "objectif",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Quelle séance souhaitez-vous ?",
+      "type": "service"
+     },
+     {
+      "id": "objectif",
+      "max_files": 5,
+      "next": "niveau",
+      "options": [
+       {
+        "icon": "leaf",
+        "label": "Reprendre en douceur",
+        "value": "reprise"
+       },
+       {
+        "icon": "heart",
+        "label": "Garder la forme",
+        "value": "forme"
+       },
+       {
+        "icon": "dumbbell",
+        "label": "Prendre en force",
+        "value": "force"
+       },
+       {
+        "icon": "route",
+        "label": "Préparer une course",
+        "value": "course"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Quel est votre objectif ?",
+      "type": "single_choice"
+     },
+     {
+      "id": "niveau",
+      "max_files": 5,
+      "next": "precisions",
+      "options": [
+       {
+        "icon": "sofa",
+        "label": "Rarement",
+        "value": "peu"
+       },
+       {
+        "icon": "calendar",
+        "label": "Une fois par semaine",
+        "value": "un_peu"
+       },
+       {
+        "icon": "zap",
+        "label": "Deux fois ou plus",
+        "value": "souvent"
+       }
+      ],
+      "required": true,
+      "routes": [],
+      "title": "Aujourd'hui, vous bougez…",
+      "type": "single_choice"
+     },
+     {
+      "help": "N'écrivez pas d'information de santé ici : nous en parlerons ensemble avant la séance.",
+      "id": "precisions",
+      "max_files": 5,
+      "options": [],
+      "placeholder": "Matériel sur place, date d'une course, horaires préférés…",
+      "required": false,
+      "routes": [],
+      "title": "Souhaitez-vous ajouter une précision ?",
+      "type": "long_text"
+     }
+    ],
+    "version": 1
+   },
+   "hours": [
+    [
+     1,
+     "07:00",
+     "20:30"
+    ],
+    [
+     2,
+     "07:00",
+     "20:30"
+    ],
+    [
+     3,
+     "07:00",
+     "20:30"
+    ],
+    [
+     4,
+     "07:00",
+     "20:30"
+    ],
+    [
+     5,
+     "07:00",
+     "20:30"
+    ],
+    [
+     6,
+     "08:00",
+     "13:00"
+    ]
+   ],
+   "label": "Coach sportif et cours particuliers",
+   "services": [
+    {
+     "description": "Faire connaissance et fixer un objectif.",
+     "duration_min": 45,
+     "key": "essai",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Séance d'essai (45 min)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Échauffement, travail ciblé, retour au calme.",
+     "duration_min": 60,
+     "key": "seance_salle",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Séance individuelle en salle (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "buffer_after_min": 30,
+     "description": "Le matériel est apporté.",
+     "duration_min": 60,
+     "key": "seance_domicile",
+     "max_horizon_days": 60,
+     "meeting_type": "on_site",
+     "min_notice_min": 720,
+     "name": "Séance à domicile (1 heure)",
+     "slot_interval_min": 30
+    },
+    {
+     "description": "À deux, même créneau, même objectif.",
+     "duration_min": 60,
+     "key": "duo",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Séance en duo (1 heure)",
+     "slot_interval_min": 15
+    },
+    {
+     "description": "Cours adapté à votre niveau.",
+     "duration_min": 60,
+     "key": "yoga_pilates",
+     "max_horizon_days": 60,
+     "meeting_type": "at_location",
+     "min_notice_min": 60,
+     "name": "Yoga ou Pilates, cours particulier (1 heure)",
+     "slot_interval_min": 15
     }
    ]
   }

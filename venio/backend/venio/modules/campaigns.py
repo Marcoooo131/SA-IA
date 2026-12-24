@@ -151,11 +151,23 @@ class CampaignIn(BaseModel):
     service_id: UUID | None = None
     subject: str = Field(default="", max_length=120)
     body: str = Field(min_length=1, max_length=1200)
+    when: datetime | None = None   # None : maintenant
 
     @field_validator("body")
     @classmethod
     def _variables(cls, v: str) -> str:
         return message_templates._check(v)
+
+
+def departure(body: CampaignIn, t: dict) -> datetime:
+    """Heure de départ : maintenant ou à la date choisie, repoussée au prochain moment permis pour un SMS."""
+    now = datetime.now(timezone.utc)
+    at = now
+    if body.when:
+        if body.when.tzinfo is None or not now - timedelta(minutes=5) <= body.when <= now + timedelta(days=60):
+            raise api_error(422, "invalid_date", "Choisissez une date dans les 60 prochains jours.")
+        at = max(now, body.when.astimezone(timezone.utc))
+    return next_window(at, t["timezone"], t["holidays_country"]) if body.channel == "sms" else at
 
 
 async def _tenant(conn, auth: Auth) -> dict:
@@ -195,7 +207,8 @@ async def preview(body: CampaignIn, auth: Auth = Depends(admin)) -> dict:
     return {"recipients": len(a["ok"]), "excluded": a["excluded"], "capped": a["capped"], "text": _compose(body.body, first, t, body.channel), "to": first["first_name"],
             "names": [clients.fullname(r) for r in a["ok"][:8]], "segments": segments(_compose(body.body, first, t, "sms"))["segments"] if body.channel == "sms" else None,
             "credits": sum(segments(x)["segments"] for x in texts) if texts else 0,
-            "when": next_window(datetime.now(timezone.utc), t["timezone"], t["holidays_country"]).isoformat() if body.channel == "sms" else None}
+            "when": departure(body, t).isoformat() if body.channel == "sms" or body.when else None}
+
 
 
 class SendIn(CampaignIn):
@@ -214,8 +227,7 @@ async def send(body: SendIn, auth: Auth = Depends(admin)) -> dict:
         t, a = await _tenant(conn, auth), await _audience(conn, body.channel, body.segment, body.service_id)
         if len(a["ok"]) != body.expected:
             raise api_error(409, "audience_changed", f"Le groupe a changé : {len(a['ok'])} destinataire(s) maintenant. Vérifiez l'aperçu puis confirmez.")
-        now = datetime.now(timezone.utc)
-        when = next_window(now, t["timezone"], t["holidays_country"]) if body.channel == "sms" else now
+        when = departure(body, t)
         label = GROUPS[body.segment][0]
         c = await fetch_one(conn, "INSERT INTO campaign (tenant_id, name, channel, segment, service_id, subject, body, status, scheduled_for, recipients, created_by, sent_at)"
                                   " VALUES (:t, :n, :c, :s, :sv, :su, :b, 'sent', :w, :r, :u, now()) RETURNING id",
@@ -287,4 +299,7 @@ async def set_choice(conn, tenant_id, channel: str, address: str, granted: bool,
     await execute(conn, "INSERT INTO marketing_choice (tenant_id, channel, address, granted, source) VALUES (:t, :c, :a, :g, :s)"
                         " ON CONFLICT (tenant_id, channel, address) DO UPDATE SET granted = :g, source = :s, at = now()", t=tenant_id, c=channel, a=address, g=granted, s=source)
     if not granted:
-        await execute(conn, "UPDATE notification SET status = 'cancelled' WHERE status = 'scheduled' AND template_key = 'campaign' AND channel = :c AND lower(to_address) = :a", c=channel, a=address)
+        from ..telephony.service import refund_credits
+        for n in await fetch_all(conn, "UPDATE notification SET status = 'cancelled' WHERE status = 'scheduled' AND template_key = 'campaign' AND channel = :c AND lower(to_address) = :a RETURNING *",
+                                 c=channel, a=address):
+            await refund_credits(conn, n)   # sans effet pour un e-mail

@@ -1,7 +1,7 @@
 "use client";
 // Cadre de l'espace pro. Ordinateur : menu à gauche, recherche et notifications en haut.
 // Téléphone : barre d'onglets sous le pouce, le reste dans le panneau Menu.
-import { Bell, ChevronsUpDown, Compass, ExternalLink, LayoutGrid, LifeBuoy, LogOut, RotateCcw, Search, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { Bell, ChevronsUpDown, Compass, ExternalLink, LayoutGrid, LifeBuoy, LogOut, type LucideIcon, RotateCcw, Search, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,6 +10,8 @@ import { PageTransition, ThreadLoader, useGlide } from "@/components/motion";
 import { ActivityList } from "@/components/shell/ActivityList";
 import { Command } from "@/components/shell/Command";
 import { Tour } from "@/components/shell/Tour";
+import { AssistantSheet } from "@/components/ai/AssistantSheet";
+import type { AssistantClient } from "@/components/ai/conversation";
 import { ACCOUNT, NAV as ALL_NAV, isOn, navFor, tabsFor } from "@/components/shell/nav";
 import { useActivity, type Activity } from "@/components/shell/useActivity";
 import { Alert, Avatar, Button, Logo, LogoMark, Skeleton, ToastProvider, cx } from "@/components/ui";
@@ -32,7 +34,7 @@ export type Me = {
 export const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
 /** Fil d'activité et visite guidée, partagés avec l'accueil. */
-export const ShellContext = createContext<{ activity: Activity[] | null; seen: number; openActivity: () => void }>({ activity: null, seen: 0, openActivity: () => {} });
+export const ShellContext = createContext<{ activity: Activity[] | null; seen: number; openActivity: () => void; openAssistant: (c?: AssistantClient) => void }>({ activity: null, seen: 0, openActivity: () => {}, openAssistant: () => {} });
 
 const ORDER = [...ALL_NAV.flatMap((g) => g.items), ...ACCOUNT].map((n) => n.href);
 const EMPLOYEE_PATHS = ["/app/agenda", "/app/mon-espace", "/app/profil"];
@@ -45,6 +47,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [panel, setPanel] = useState<"activity" | "menu" | "search" | "tour" | null>(null);
+  const [assistant, setAssistant] = useState<{ client: AssistantClient | null } | null>(null);
+  const openAssistant = useCallback((c?: AssistantClient) => setAssistant({ client: c ?? null }), []);
   const router = useRouter();
   const path = usePathname().replace(/\/$/, "") || "/app";
   useEffect(() => { setPanel((p) => (p === "tour" ? p : null)); }, [path]);
@@ -101,11 +105,11 @@ function Shell({ children }: { children: ReactNode }) {
   const wide = path.startsWith("/app/agenda");
   return (
     <MeContext.Provider value={me}>
-      <ShellContext.Provider value={{ activity: feed.items, seen: feed.seen, openActivity }}>
+      <ShellContext.Provider value={{ activity: feed.items, seen: feed.seen, openActivity, openAssistant }}>
         <div className="min-h-dvh md:grid md:grid-cols-[244px_minmax(0,1fr)]">
           <SideNav me={me} path={path} locked={locked} logout={logout} onTour={() => { router.push("/app"); setPanel("tour"); }} />
           <div className="min-w-0">
-            <TopBar me={me} unseen={feed.unseen} onSearch={() => setPanel("search")} onBell={openActivity} />
+            <TopBar me={me} unseen={feed.unseen} onSearch={() => setPanel("search")} onBell={openActivity} onAssistant={!DEMO && !employee && !locked && path !== "/app/assistant" ? () => openAssistant() : undefined} />
             <main className="px-4 pb-[calc(var(--tabbar,0px)+1.5rem)] pt-4 md:px-10 md:pb-12 md:pt-2">
               <div className={cx("mx-auto", wide ? "max-w-7xl" : "max-w-6xl")}>
                 <EmailBanner me={me} />
@@ -118,6 +122,7 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         {panel === "activity" && <Sheet title="Activité" subtitle="30 derniers jours" onClose={closeActivity}>{feed.items ? <ActivityList items={feed.items} seen={feed.seen} onPick={closeActivity} /> : <Skeleton className="h-64" />}</Sheet>}
         {panel === "menu" && <MenuSheet me={me} path={path} locked={locked} logout={logout} onClose={() => setPanel(null)} onTour={() => { router.push("/app"); setPanel("tour"); }} />}
+        {assistant && <AssistantSheet path={path} client={assistant.client} onClose={() => setAssistant(null)} />}
         {panel === "search" && <Command me={me} locked={locked} onClose={() => setPanel(null)} />}
         {panel === "tour" && path === "/app" && <Tour onDone={endTour} />}
       </ShellContext.Provider>
@@ -205,7 +210,7 @@ async function resetDemo(after: () => void) {
   if (confirm("Effacer toutes les données de démonstration de ce navigateur ?")) { const { resetDemo: reset } = await import("@/lib/demo/server"); reset(); after(); }
 }
 
-function TopBar({ me, unseen, onSearch, onBell }: { me: Me; unseen: number; onSearch: () => void; onBell: () => void }) {
+function TopBar({ me, unseen, onSearch, onBell, onAssistant }: { me: Me; unseen: number; onSearch: () => void; onBell: () => void; onAssistant?: () => void }) {
   const round = "press relative grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-sunken";
   return (
     <header data-chrome className="glass sticky top-0 z-30 flex h-16 items-center gap-2 px-4 md:px-10">
@@ -215,6 +220,7 @@ function TopBar({ me, unseen, onSearch, onBell }: { me: Me; unseen: number; onSe
         <Search aria-hidden className="h-4 w-4" />Rechercher<kbd className="ml-auto rounded-md bg-sunken px-1.5 py-0.5 font-sans text-xs text-ink-muted">Ctrl K</kbd></button>
       <span className="hidden flex-1 md:block" />
       <button type="button" data-tour="recherche" aria-label="Rechercher" onClick={onSearch} className={cx(round, "md:hidden")}><Search aria-hidden className="h-5 w-5" strokeWidth={1.9} /></button>
+      {onAssistant && <button type="button" aria-label="Demander à l'assistant" title="Demander à l'assistant" onClick={onAssistant} className={round}><Sparkles aria-hidden className="h-5 w-5" strokeWidth={1.9} /></button>}
       <button type="button" data-tour="cloche" aria-label={unseen ? `Activité, ${unseen} nouveauté(s)` : "Activité"} onClick={onBell} className={round}>
         <Bell key={unseen} aria-hidden className={cx("h-5 w-5", unseen > 0 && "bell-ring")} strokeWidth={1.9} />
         {unseen > 0 && <span className="pop absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-signal px-1 text-[11px] font-bold text-ink ring-2 ring-paper">{unseen > 9 ? "9+" : unseen}</span>}

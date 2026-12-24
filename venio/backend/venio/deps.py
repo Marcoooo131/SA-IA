@@ -77,7 +77,7 @@ async def current_auth(request: Request) -> Auth:
 def require_role(minimum: str):
     async def dependency(auth: Auth = Depends(current_auth)) -> Auth:
         if ROLE_LEVEL[auth.role] < ROLE_LEVEL[minimum]:
-            raise api_error(403, "forbidden", "Action réservée aux administrateurs de l'espace.")
+            raise api_error(403, "forbidden", "Action réservée au responsable de l'entreprise.")
         return auth
 
     return dependency

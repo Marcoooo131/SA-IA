@@ -27,6 +27,18 @@ def storage_root() -> Path:
     return root
 
 
+FORMATS = ("JPEG", "PNG", "WEBP")
+MAX_PIXELS = 50_000_000   # au-delà, un petit fichier piégé remplirait la mémoire du serveur une fois décompressé
+
+
+def open_image(data: bytes) -> Image.Image:
+    """Ouvre une photo sans la décompresser : seuls trois formats sont lus, et la taille est contrôlée avant."""
+    img = Image.open(io.BytesIO(data), formats=FORMATS)
+    if img.width * img.height > MAX_PIXELS:
+        raise StorageError("Photo trop grande : réduisez-la avant de l'envoyer.")
+    return img
+
+
 def sanitize(data: bytes, mime: str) -> bytes:
     """Ré-encode les images pour supprimer les métadonnées (EXIF, position GPS)."""
     if mime == "application/pdf":
@@ -34,7 +46,7 @@ def sanitize(data: bytes, mime: str) -> bytes:
             raise StorageError("Fichier PDF invalide.")
         return data
     try:
-        img = Image.open(io.BytesIO(data))
+        img = open_image(data)
         img = ImageOps.exif_transpose(img)
         img.thumbnail((2560, 2560))
         out = io.BytesIO()

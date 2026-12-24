@@ -234,7 +234,8 @@ async def test_quick_questions_work_without_ai(client_factory, db):
         r = await pro.post("/api/assistant/quick", json={"key": key})
         assert r.status_code == 200 and r.json()["text"], key
     assert "Rita" in (await pro.post("/api/assistant/quick", json={"key": "relances"})).json()["rows"][0]["title"]
-    assert (await pro.post("/api/assistant/ask", json=said("Bonjour"))).status_code == 409   # éteint sans clé
+    out = (await pro.post("/api/assistant/ask", json=said("Bonjour"))).json()   # sans clé : réponse gratuite, sans aucun appel extérieur
+    assert out["suggestions"] and not out["actions"]
 
 
 async def test_assistant_prepares_but_never_executes_alone(client_factory, db, monkeypatch):

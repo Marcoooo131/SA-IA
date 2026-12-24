@@ -1,9 +1,9 @@
 "use client";
 // Fiche d'un client : qui il est, comment le joindre, et tout ce qui s'est passé avec lui.
-import { CalendarCheck, CalendarPlus, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Star, X, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { useMe } from "@/components/AppShell";
+import { useCallback, useContext, useEffect, useState } from "react";
+import { ShellContext, useMe } from "@/components/AppShell";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Pills } from "@/components/motion";
 import { Alert, Badge, Button, Checkbox, ConfirmDialog, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
@@ -12,6 +12,7 @@ import { type ClientDetail, type ClientEvent, type Identity, fullName, showDay, 
 import { euros } from "@/lib/format";
 import { DEMO, caseFilePath } from "@/lib/routes";
 import { DuplicatePair } from "./Duplicates";
+import { ClientFiles } from "./Files";
 
 const ICON: Record<ClientEvent["kind"], LucideIcon> = { booking: CalendarCheck, call: PhoneMissed, sms: Smartphone, email: Mail, message: MessageSquareText, loyalty: Gift, review: Star, note: NotebookPen };
 const LOOK = { good: "bg-success-soft text-success", bad: "bg-danger-soft text-danger", warn: "bg-warning-soft text-warning", neutral: "bg-sunken text-ink-muted" };
@@ -20,7 +21,7 @@ type Group = keyof typeof GROUPS;
 const action = "press flex min-h-16 flex-col items-center justify-center gap-1 rounded-control border border-line text-xs font-medium text-ink hover:border-ink/40";
 
 export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; onClose: () => void; onChanged: () => void; onOpen: (key: string) => void }) {
-  const me = useMe(), toast = useToast();
+  const me = useMe(), toast = useToast(), { openAssistant } = useContext(ShellContext);
   const [c, setC] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -64,6 +65,8 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               <Link className={action} href={`/app/agenda?nouveau=1&client=${encodeURIComponent(id)}`}><CalendarPlus aria-hidden className="h-5 w-5" />RDV</Link>
             </div>
 
+            {full && !DEMO && <button type="button" onClick={() => openAssistant({ id, name: fullName(c) })} className="press-soft flex min-h-12 w-full items-center gap-3 rounded-control bg-signal-soft px-4 text-left text-sm font-medium"><Sparkles aria-hidden className="h-5 w-5 shrink-0 text-signal-strong" /><span className="flex-1">Demander à l&apos;assistant</span><ChevronRight aria-hidden className="h-4 w-4 text-ink-muted" /></button>}
+
             {c.duplicates?.map((p) => <DuplicatePair key={p.clients.map((x) => x.id).join()} pair={p} current={id} onDone={(key) => { onChanged(); if (key && key !== id) onOpen(key); else load(); }} />)}
 
             {editing ? <EditForm c={c} busy={busy === "edit"} onCancel={() => setEditing(false)} onSave={async (b) => { if (await patch(b, "Fiche corrigée", "edit")) setEditing(false); }} /> : (
@@ -94,6 +97,8 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               <Textarea id="client-note" rows={3} maxLength={4000} value={note ?? c.note} onChange={(e) => setNote(e.target.value)} placeholder="Préférences, couleur utilisée, code de l'immeuble… Jamais visible par le client." />
               {note !== null && note !== c.note && <div className="flex gap-2"><Button size="sm" loading={busy === "note"} onClick={saveNote}>Enregistrer la note</Button><Button size="sm" variant="ghost" onClick={() => setNote(null)}>Annuler</Button></div>}
             </section>
+
+            {full && !DEMO && c.files && <ClientFiles id={id} files={c.files} onChanged={load} />}
 
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">Historique</h3>

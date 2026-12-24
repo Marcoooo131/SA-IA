@@ -9,7 +9,7 @@ export type Booking = {
   first_name: string | null; last_name: string | null; phone: string | null; note?: string | null; location?: { line?: string; postal_code?: string; city?: string } | null;
   client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean; can_act?: boolean; staff_requested?: boolean;
 };
-export type Resource = { id: string; name: string; color: string | null; is_active: boolean; rules: { weekday: number; start: string; end: string }[] };
+export type Resource = { id: string; name: string; color: string | null; is_active: boolean; rules: { weekday: number; start: string; end: string }[]; special?: { day: string; start: string; end: string }[] };
 export type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null };
 export type Agenda = { bookings: Booking[]; resources: Resource[]; time_off: TimeOff[]; holidays: string[] };
 export type Detail = Booking & {
@@ -81,6 +81,8 @@ export function clip(startsAt: string, endsAt: string, day: string, tz: string):
   return e > s ? [s, e] : null;
 }
 export function openSpans(r: Resource, day: string, holidays: string[]): Span[] {
+  const special = (r.special ?? []).filter((x) => x.day === day);   // horaires exceptionnels : ils remplacent ceux du jour, même férié
+  if (special.length) return special.map((x) => [fromHm(x.start), fromHm(x.end)] as Span);
   if (holidays.includes(day)) return [];
   const w = weekday(day);
   return r.rules.filter((x) => x.weekday === w).map((x) => [fromHm(x.start), fromHm(x.end)] as Span);

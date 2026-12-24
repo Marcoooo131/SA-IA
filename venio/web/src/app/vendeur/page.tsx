@@ -35,7 +35,7 @@ const STAGE_OF: Record<string, Stage | null> = { a_visiter: "new", rappeler: "ca
 const STAGE: Record<Stage, [string, string]> = { new: ["À contacter", "new"], call: ["Appelé", "call"], demo: ["Démo prévue", "demo"], won: ["Signé ✓", "won"] };
 const STATE: Record<Client["state"], [string, string]> = { essai: ["Essai gratuit", "demo"], abonne: ["Abonné", "won"], resilie: ["Résilié", "new"] };
 const VERT: Record<string, string> = { renovation: "Rénovation", demenagement: "Déménagement", garage: "Garage", immobilier: "Immobilier", coiffure: "Coiffure",
-  ongles: "Ongles", menage: "Ménage", garde_enfants: "Baby-sitting", creche: "Crèche", pet_sitting: "Pet sitting", generique: "Autre activité" };
+  ongles: "Ongles", menage: "Ménage", garde_enfants: "Baby-sitting", creche: "Crèche", pet_sitting: "Pet sitting", bien_etre: "Bien-être", coaching: "Coaching", sport: "Sport", generique: "Autre activité" };
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—");
 const plan = (k: string | null) => (k === "engagement_12m" ? "Engagement 1 an" : k === "sans_engagement" ? "Sans engagement" : "Formule à venir");
 

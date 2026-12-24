@@ -1,4 +1,4 @@
-# Venio : tests backend sur PostgreSQL 16 réel, typage et build du frontend, build des images Docker.
+# Venio : tests backend sur PostgreSQL 16 réel, typage et build du frontend, parcours dans un vrai navigateur, build des images Docker.
 name: Venio — tests
 
 on:
@@ -58,6 +58,54 @@ jobs:
         env:
           NEXT_PUBLIC_VENIO_DEMO: "1"
           NEXT_PUBLIC_BASE_PATH: /SA-IA/venio
+
+  # Un vrai navigateur refait les parcours essentiels : inscription, réservation, appel manqué, accès salarié, assistant, démonstration, liens du site.
+  parcours:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      VENIO_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: venio/web/package-lock.json
+      - run: pip install --require-hashes -r venio/backend/requirements.lock
+      - run: pip install -e venio/backend -r venio/e2e/requirements.txt
+      - run: playwright install --with-deps chromium
+      - name: Construire le site
+        working-directory: venio/web
+        run: npm ci && npm run build
+        env:
+          VENIO_API_URL: http://127.0.0.1:8000
+      - name: Lancer l'API de test et le site
+        run: |
+          python venio/e2e/server.py > api.log 2>&1 &
+          (cd venio/web && npm start > ../../site.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:8000/api/health && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done
+          cat api.log site.log; exit 1
+      - run: pytest -q --tb=short
+        working-directory: venio/e2e
+      - name: Journaux
+        if: failure()
+        run: tail -50 api.log site.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: captures-des-parcours
+          path: venio/e2e/test-results
 
   docker:
     runs-on: ubuntu-latest

@@ -71,6 +71,8 @@ async def erase_contacts(conn, ids: list[UUID], phones: list[str]) -> tuple[dict
     keys = [r["storage_key"] for r in await fetch_all(
         conn, f"SELECT storage_key FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})", c=ids)]
     await execute(conn, f"DELETE FROM file_object WHERE case_file_id IN ({cases}) OR intake_session_id IN ({sessions})", c=ids)
+    if await lots.ready40(conn):
+        keys += [r["storage_key"] for r in await fetch_all(conn, "DELETE FROM file_object WHERE contact_id = ANY(:c) RETURNING storage_key", c=ids)]
     bookings = await fetch_one(conn, f"WITH d AS (DELETE FROM booking WHERE case_file_id IN ({cases}) RETURNING 1) SELECT count(*)::int AS n FROM d", c=ids)
     await execute(conn, f"DELETE FROM intake_session WHERE id IN ({sessions})", c=ids)
     await execute(conn, "DELETE FROM external_booking WHERE contact_id = ANY(:c)", c=ids)
@@ -120,6 +122,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["promotion", "support_ticket", "support_message"] if await support.ready(conn) else []
         extra += ["client"] if await clients.ready(conn) else []
         extra += ["exchange", "message_template", "marketing_choice", "campaign", "campaign_recipient"] if await lots.ready(conn) else []
+        extra += ["special_hours"] if await lots.ready40(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)
