@@ -25,6 +25,11 @@ REASONS: dict[str, str] = {
     "call_answered": "Appel pris en charge",
     "call_uncertain": "Statut de l'appel incertain : pas d'envoi par prudence",
     "masked": "Numéro masqué",
+    "invalid": "Numéro illisible ou numéro court",
+    "rejected_off": "Appel refusé : réponse désactivée pour les appels que vous refusez",
+    "phone_contact": "Contact de votre téléphone : réponse désactivée",
+    "unknown_number": "Numéro inconnu : réponse désactivée",
+    "too_late": "Appel trop ancien pour y répondre par SMS",
     "telemarketing": "Numéro de démarchage (préfixe réservé par l'ARCEP)",
     "too_short": "Appel raccroché aussitôt",
     "upcoming_booking": "Client avec un rendez-vous à venir",
@@ -63,6 +68,11 @@ class MissedCallConfig(BaseModel):
     # Filtrage des appels (niveau 1, document 08) : sonnerie minimale et traitement des clients déjà connus.
     min_ring_seconds: int = Field(default=4, ge=0, le=20)
     known_contacts: Literal["skip", "send"] = "skip"
+    # Réponse depuis l'application Android : qui reçoit un SMS, et combien au plus par jour.
+    phone_contacts: Literal["skip", "send"] = "skip"     # numéro du répertoire du téléphone, sans fiche client
+    unknown_numbers: Literal["skip", "send"] = "send"
+    rejected_calls: Literal["skip", "send"] = "skip"     # appels refusés volontairement par le professionnel
+    max_per_day: int = Field(default=200, ge=1, le=200)
 
     @field_validator("send_days")
     @classmethod
@@ -76,8 +86,8 @@ class MissedCallConfig(BaseModel):
     def _window(self) -> "MissedCallConfig":
         if self.tone != "personnalise" and self.tone not in TEMPLATES:
             raise ValueError("Ton de message inconnu.")
-        if self.tone == "personnalise" and not (self.custom_text and "{lien}" in self.custom_text):
-            raise ValueError("Le message personnalisé doit contenir {lien}.")
+        if self.tone == "personnalise" and not (self.custom_text or "").strip():
+            raise ValueError("Écrivez votre message.")
         if self.send_start < EARLIEST or self.send_end > LATEST or self.send_start >= self.send_end:
             raise ValueError("Les envois sont possibles entre 8 h et 21 h 30, et l'heure de début doit précéder l'heure de fin.")
         return self
@@ -132,6 +142,11 @@ class Facts:
     ring_seconds: float | None = None # durée entre l'arrivée de l'appel et sa fin
     upcoming_booking: bool = False    # le numéro correspond à un client qui a un rendez-vous à venir
     known_contact: bool = False       # le numéro correspond à un client déjà enregistré
+    invalid_number: bool = False      # numéro transmis mais inutilisable (service court, illisible)
+    rejected: bool = False            # appel refusé par le professionnel (connu seulement depuis l'application)
+    phone_contact: bool | None = None # numéro du répertoire du téléphone ; None : on ne sait pas
+    needs_link: bool = True           # le message contient le lien de réservation
+    too_late: bool = False            # le téléphone n'a pu prévenir Veanio que longtemps après l'appel
 
 
 @dataclass(frozen=True)
@@ -151,8 +166,10 @@ def decide(f: Facts, is_holiday: Callable[[date], bool]) -> Decision:
         return Decision("skip", "call_answered")
     if f.outcome not in ("missed", "abandoned"):
         return Decision("skip", "call_uncertain")
+    if f.rejected and cfg.rejected_calls == "skip":
+        return Decision("skip", "rejected_off")
     if not f.from_number:
-        return Decision("skip", "masked")
+        return Decision("skip", "invalid" if f.invalid_number else "masked")
     if f.telemarketing:
         return Decision("skip", "telemarketing")
     if not f.is_mobile:
@@ -163,7 +180,9 @@ def decide(f: Facts, is_holiday: Callable[[date], bool]) -> Decision:
         return Decision("skip", "opted_out")
     if f.ring_seconds is not None and f.ring_seconds < cfg.min_ring_seconds:
         return Decision("skip", "too_short")
-    if f.upcoming_booking:
+    if f.too_late:
+        return Decision("skip", "too_late")
+    if f.upcoming_booking and f.needs_link:
         return Decision("skip", "upcoming_booking")
     if f.sent_in_burst_window > 0:
         return Decision("skip", "burst")
@@ -171,11 +190,18 @@ def decide(f: Facts, is_holiday: Callable[[date], bool]) -> Decision:
         return Decision("skip", "cap")
     if f.called_back:
         return Decision("skip", "called_back")
-    if f.recent_request:
+    if f.recent_request and f.needs_link:
         return Decision("skip", "recent_request")
-    if f.known_contact and cfg.known_contacts == "skip":
-        return Decision("skip", "known_contact")
-    if not f.has_page:
+    # Une seule catégorie par numéro : la fiche client l'emporte sur le répertoire du téléphone.
+    if f.known_contact:
+        if cfg.known_contacts == "skip":
+            return Decision("skip", "known_contact")
+    elif f.phone_contact:
+        if cfg.phone_contacts == "skip":
+            return Decision("skip", "phone_contact")
+    elif cfg.unknown_numbers == "skip":
+        return Decision("skip", "unknown_number")
+    if not f.has_page and f.needs_link:
         return Decision("skip", "no_page")
     if not f.ignore_hours and not in_window(f.local_now, cfg, is_holiday):
         nxt = next_window_start(f.local_now, cfg, is_holiday)
@@ -183,7 +209,7 @@ def decide(f: Facts, is_holiday: Callable[[date], bool]) -> Decision:
         if cfg.out_of_hours == "skip" or too_late:
             return Decision("skip", "outside_hours_late")
         return Decision("defer", "outside_hours", nxt)
-    if f.sent_today >= f.daily_limit:
+    if f.sent_today >= min(f.daily_limit, cfg.max_per_day):
         return Decision("skip", "daily_safety")
     if f.credits_left is not None and f.credits_left < f.credits_needed:
         return Decision("skip", "quota")

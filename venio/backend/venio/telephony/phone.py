@@ -34,6 +34,11 @@ def normalize(raw: str | None, default_country: str = "FR") -> str | None:
     return digits
 
 
+def is_masked(raw: str | None) -> bool:
+    """L'appelant cache son numéro (à distinguer d'un numéro court ou illisible)."""
+    return raw is None or raw.strip().lower() in MASKED_VALUES
+
+
 def is_fr_mobile(e164: str | None) -> bool:
     return bool(e164 and _FR_MOBILE.match(e164))
 

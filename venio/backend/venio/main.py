@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
+from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, phone_app, promotions, support, social, pilotage
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -95,6 +95,7 @@ def create_app() -> FastAPI:
 
     # Le lien court et le webhook de téléphonie passent avant /api/public/{slug} (même préfixe).
     app.include_router(complement.public_router)
+    app.include_router(phone_app.device_router)   # avant le webhook générique /api/telephony/{provider}/{token}
     app.include_router(missed_calls.public_router)
     app.include_router(billing.public_router)
     app.include_router(billing.onboarding_router)
@@ -121,7 +122,7 @@ def create_app() -> FastAPI:
     app.include_router(campaigns.public_router)
     app.include_router(calendars.public_router)
     app.include_router(organisation.team_router)
-    for module in (hours, second_factor, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
+    for module in (hours, second_factor, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, phone_app, billing, demo, privacy, contact_requests, directory, leads, prospection, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, activity, crm, resellers):
         app.include_router(module.router)
     return app
 

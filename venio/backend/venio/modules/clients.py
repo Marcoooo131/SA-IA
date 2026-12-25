@@ -261,9 +261,10 @@ async def mark_distinct(body: PairIn, auth: Auth = Depends(member)) -> dict:
 TEMPLATES = {
     "client_confirmation": "Confirmation du rendez-vous", "client_reminder": "Rappel du rendez-vous", "client_reminder_sms": "Rappel du rendez-vous",
     "client_review_request": "Demande d'avis", "client_cancellation": "Annulation du rendez-vous", "client_rescheduled": "Rendez-vous déplacé",
-    "missed_call_sms": "Lien de réservation après un appel manqué", "loyalty_winback": "Relance fidélité", "loyalty_card": "Carte de fidélité", "reply": "Votre réponse", "campaign": "Campagne",
+    "missed_call_sms": "Réponse à un appel manqué", "loyalty_winback": "Relance fidélité", "loyalty_card": "Carte de fidélité", "reply": "Votre réponse", "campaign": "Campagne",
 }
 SEND_STATE = {"sent": "envoyé", "logged": "enregistré, non envoyé", "failed": "échec de l'envoi", "scheduled": "prévu", "sending": "en cours", "skipped": "non envoyé"}
+PHONE_STATE = "préparé sur votre téléphone, envoi non confirmé"
 KIND = {"sav": "SAV", "question": "Question", "autre": "Demande"}
 
 
@@ -287,15 +288,17 @@ async def _timeline(conn, ids: list[UUID], phones: list[str], emails: list[str],
     for b in bookings:
         add("booking", b["starts_at"], labels.get(b["status"], "Rendez-vous"), b["service"], f"/app/dossiers/{b['case_file_id']}" if b["case_file_id"] else None,
             "bad" if b["status"] in ("cancelled", "no_show") else "good" if b["status"] == "completed" else "neutral")
-    for r in await _safe(conn, "SELECT id, created_at, decision, booked_at, handled_at FROM missed_call_recovery WHERE from_number = ANY(:p)"
-                               " ORDER BY created_at DESC LIMIT 50", p=phones):
-        text = "a réservé ensuite" if r["booked_at"] else "traité" if r["handled_at"] else "SMS envoyé" if r["decision"] == "sent" else "à rappeler"
-        add("call", r["created_at"], "Appel manqué", text, f"/app/messages?id=a-{r['id']}", "good" if r["booked_at"] else "neutral" if r["handled_at"] or r["decision"] == "sent" else "warn")
-    for r in await _safe(conn, "SELECT channel, template_key, status, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
+    for r in await _safe(conn, "SELECT r.id, c.started_at AS created_at, r.decision, r.booked_at, r.handled_at, n.status AS sms FROM missed_call_recovery r"
+                               " JOIN call c ON c.id = r.call_id LEFT JOIN notification n ON n.id = r.notification_id WHERE r.from_number = ANY(:p)"
+                               " ORDER BY c.started_at DESC LIMIT 50", p=phones):
+        sms = {"failed": "SMS non parti, à rappeler", "sending": "SMS en cours d'envoi"}.get(r["sms"], "SMS envoyé")
+        text = "a réservé ensuite" if r["booked_at"] else "traité" if r["handled_at"] else sms if r["decision"] == "sent" else "à rappeler"
+        add("call", r["created_at"], "Appel manqué", text, f"/app/messages?id=a-{r['id']}", "good" if r["booked_at"] else "neutral" if r["handled_at"] or (r["decision"] == "sent" and r["sms"] != "failed") else "warn")
+    for r in await _safe(conn, "SELECT channel, template_key, status, provider, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
                                " WHERE status <> 'cancelled' AND (contact_id = ANY(:ids) OR (channel = 'sms' AND to_address = ANY(:p)))"
                                " ORDER BY at DESC LIMIT 60", ids=ids, p=phones):
         add("sms" if r["channel"] == "sms" else "email", r["at"], TEMPLATES.get(r["template_key"], "Message"),
-            f"{'SMS' if r['channel'] == 'sms' else 'E-mail'} {SEND_STATE.get(r['status'], r['status'])}"
+            f"{'SMS' if r['channel'] == 'sms' else 'E-mail'} {PHONE_STATE if r['provider'] == 'app' and r['status'] == 'logged' else SEND_STATE.get(r['status'], r['status'])}"
             + (f" ({r['last_error']})" if r["status"] == "skipped" and r["last_error"] else ""), None, "bad" if r["status"] == "failed" else "neutral")
     for r in await _safe(conn, "SELECT id, created_at, kind, message, status FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)"
                                " ORDER BY created_at DESC LIMIT 30", p=phones, e=emails):

@@ -38,6 +38,7 @@ ACTION_LABELS = {
     "campaign.send": "Campagne envoyée",
     "assistant.action": "Action confirmée depuis l'assistant",
     "team.role": "Droits d'une personne modifiés",
+    "phone.connect": "Réponse automatique activée sur un téléphone",
     "employee.erase": "Données RH d'une personne effacées",
     "employee.export": "Export du récapitulatif des employés",
     "google.connect": "Connexion de la fiche Google",
@@ -123,6 +124,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["client"] if await clients.ready(conn) else []
         extra += ["exchange", "message_template", "marketing_choice", "campaign", "campaign_recipient"] if await lots.ready(conn) else []
         extra += ["special_hours"] if await lots.ready40(conn) else []
+        extra += ["phone_device"] if await lots.ready43(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

@@ -10,6 +10,7 @@ import hmac
 import logging
 import secrets
 import string
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -22,13 +23,22 @@ from ..db import execute, fetch_all, fetch_one, j
 from ..scheduling.holidays import is_holiday
 from . import phone, sms
 from .adapters import CallEvent, CallEventType
-from .rules import Decision, Facts, MissedCallConfig, decide
+from .rules import Decision, Facts, MissedCallConfig, decide, next_window_start
 
 log = logging.getLogger("venio.missed_calls")
 DAILY_SAFETY_LIMIT = 200                 # SMS par entreprise et par jour, contre les abus (SMS pumping)
 PHONE_PROVIDER = "phone"                 # ligne suivie par l'application MacroDroid sur le téléphone de l'entreprise
+APP_PROVIDER = "app"                     # ligne suivie par l'application Android Veanio (modules/phone_app.py)
+LATE = timedelta(hours=2)                # au-delà, répondre à un appel n'a plus de sens (téléphone longtemps sans réseau)
 SIMULATOR_DELAY_S = 3                    # délai de validation raccourci pour les lignes de test (affiché comme tel)
 _ALPHABET = string.ascii_letters + string.digits
+
+
+@dataclass(frozen=True)
+class PhoneReport:
+    """Ce que seul le téléphone du professionnel sait de l'appel."""
+    is_contact: bool | None = None       # numéro présent dans le répertoire ; None : autorisation non donnée
+    talked_since: bool = False           # le professionnel a eu cette personne au téléphone depuis l'appel manqué
 
 
 def utcnow() -> datetime:
@@ -132,6 +142,8 @@ async def _schedule_evaluation(conn, tenant_id, call, cfg: MissedCallConfig, lin
     )
     if not rec:
         return  # une seule évaluation par appel, même si plusieurs scénarios ou événements le signalent
+    if line["provider"] == APP_PROVIDER:
+        return  # la décision est prise pendant que le téléphone attend la réponse : c'est lui qui envoie le SMS
     delay = delay_override_s if delay_override_s is not None else (
         SIMULATOR_DELAY_S if line["provider"] == "simulator" else cfg.validation_delay_s)
     base = call["ended_at"] or utcnow()
@@ -169,13 +181,26 @@ async def _excluded_numbers(conn, line: dict[str, Any], tenant: dict[str, Any]) 
     return {n for n in own if n}
 
 
-async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
-    """Applique les règles à un appel manqué, après la période de validation. Renvoie la décision."""
+async def _caller_name(conn, number: str) -> dict[str, str | None]:
+    """Prénom et nom de la fiche client qui porte ce numéro (la plus ancienne s'il y en a plusieurs)."""
+    from ..modules import clients
+    if not await clients.ready(conn):
+        return {}
+    row = await fetch_one(conn, "SELECT first_name, last_name FROM client WHERE phone_key(phone) = phone_key(:p) ORDER BY created_at LIMIT 1", p=number)
+    return {"prenom": row["first_name"], "nom": row["last_name"]} if row else {}
+
+
+async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport | None = None) -> str:
+    """Applique les règles à un appel manqué, après la période de validation. Renvoie la décision.
+
+    ``report`` : l'application Android attend la réponse et enverra le SMS elle-même."""
     rec = await fetch_one(conn, "SELECT * FROM missed_call_recovery WHERE id = :r FOR UPDATE", r=recovery_id)
     if not rec or rec["decision"] != "pending":
         return "ignored"
     call = await fetch_one(conn, "SELECT * FROM call WHERE id = :c", c=rec["call_id"])
     line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE id = :l", l=call["line_id"])
+    if line["provider"] == APP_PROVIDER and report is None:
+        return "ignored"   # sans le téléphone, personne ne peut envoyer ce SMS
     tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, holidays_country, status, public_profile, is_demo,"
                                    " sales_demo FROM tenant")
     # Salon de démonstration des vendeurs : le prospect qui appelle reçoit le SMS à toute heure, sans crédit décompté,
@@ -192,16 +217,20 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     month_start = now.astimezone(tz).date().replace(day=1)
     ended = call["ended_at"] or call["started_at"]
 
+    from ..modules import lots
+    # Un SMS que le téléphone n'a pas réussi à envoyer n'a dérangé personne : il ne bloque pas le suivant.
+    really = " AND phone_status IS DISTINCT FROM 'failed'" if await lots.ready43(conn) else ""
+
     async def count_sent(since) -> int:
         row = await fetch_one(
             conn,
             "SELECT count(*) AS n FROM missed_call_recovery WHERE from_number = :n AND decision = 'sent'"
-            " AND decided_at > :s AND id <> :r", n=number, s=since, r=recovery_id)
+            f" AND decided_at > :s AND id <> :r{really}", n=number, s=since, r=recovery_id)
         return row["n"]
 
     exclusions = {r["number"]: r["kind"] for r in await fetch_all(
         conn, "SELECT number, kind FROM phone_exclusion WHERE number = :n", n=number)} if number else {}
-    called_back = bool(number and not sales_demo and await fetch_one(
+    called_back = bool(report and report.talked_since) or bool(number and not sales_demo and await fetch_one(
         conn, "SELECT 1 FROM call WHERE from_number = :n AND outcome = 'answered' AND started_at > :s LIMIT 1",
         n=number, s=call["started_at"]))
     recent_request = False
@@ -227,17 +256,33 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
     # Durée de sonnerie : seulement quand on voit l'appel du début à la fin. Avec un renvoi sur non-réponse, le
     # téléphone de l'entreprise a déjà sonné avant le renvoi ; la partie vue par Veanio peut être très courte.
     # Le téléphone de l'entreprise (MacroDroid) ne signale que la fin de l'appel manqué : durée inconnue.
-    on_phone = line["provider"] == PHONE_PROVIDER
-    ring_seconds = None
+    # L'application Veanio la mesure quand elle a vu sonner le téléphone.
+    on_app = line["provider"] == APP_PROVIDER
+    on_phone = on_app or line["provider"] == PHONE_PROVIDER
+    ring_seconds = call.get("ring_seconds") if on_app else None
     if line["mode"] not in ("forward_no_answer", "phone") and call["ended_at"] and call["started_at"]:
         ring_seconds = (call["ended_at"] - call["started_at"]).total_seconds()
     from ..modules.booking_core import load_default_flow
     has_page = tenant["status"] == "active" and (await load_default_flow(conn)) is not None
-    text = sms.render(cfg.template_text(), tenant["name"], link_url("XXXXXXXX"), cfg.stop_mention)
+    template = cfg.template_text()
+    if not on_app and "{lien}" not in template:
+        # MacroDroid reconnaît un SMS à envoyer à son lien, et le renvoi d'appel annonce un lien à l'appelant.
+        template = f"{template.rstrip()} {{lien}}"
+    needs_link = "{lien}" in template
+    values = {**(await _caller_name(conn, number) if number and known_contact else {}), **sms.call_moment(call["started_at"].astimezone(tz))}
+    text = sms.render(template, tenant["name"], link_url("XXXXXXXX"), cfg.stop_mention, values)
     credits_needed = sms.segments(text)["segments"]
     sent_today = (await fetch_one(
-        conn, "SELECT count(*) AS n FROM missed_call_recovery WHERE decision = 'sent' AND decided_at > :s",
+        conn, f"SELECT count(*) AS n FROM missed_call_recovery WHERE decision = 'sent' AND decided_at > :s{really}",
         s=now - timedelta(hours=24)))["n"]
+    country = tenant["holidays_country"]
+
+    def closed(day: date) -> bool:
+        return bool(country) and is_holiday(country, day)
+
+    # Téléphone longtemps sans réseau : on compte à partir du moment où le SMS aurait pu partir (réouverture comprise).
+    due = next_window_start(ended.astimezone(tz), cfg, closed) if on_app else None
+    late = bool(due and now >= due and (now - due > LATE or due - ended > timedelta(hours=cfg.max_defer_hours)))
 
     facts = Facts(
         enabled=enabled, line_active=line["status"] == "active", outcome=call["outcome"], from_number=number,
@@ -256,14 +301,21 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         ignore_hours=bool(tenant["is_demo"] or sales_demo),
         telemarketing=phone.is_telemarketing(number), ring_seconds=ring_seconds,
         upcoming_booking=upcoming_booking, known_contact=known_contact,
+        invalid_number=not number and not phone.is_masked(call["from_raw"]), rejected=call.get("kind") == "rejected",
+        phone_contact=report.is_contact if report else None, needs_link=needs_link, too_late=late,
     )
-    country = tenant["holidays_country"]
-    d = decide(facts, lambda day: bool(country) and is_holiday(country, day))
+    d = decide(facts, closed)
 
     from ..billing.service import public_blocked
     if d.action != "skip" and not tenant["is_demo"] and await public_blocked(conn):
         d = Decision("skip", "subscription_inactive")  # pas d'abonnement payé : aucun SMS
-    if on_phone and d.reason in ("outside_hours", "outside_hours_late"):
+    if on_app and d.action == "send" and cfg.out_of_hours == "skip" and due and due > ended and not facts.ignore_hours:
+        d = Decision("skip", "outside_hours_late")   # appel reçu hors horaires, signalé seulement après la réouverture
+    if d.action == "defer" and on_app:
+        # L'application redemandera à la réouverture : les règles seront réappliquées à ce moment-là.
+        await execute(conn, "UPDATE missed_call_recovery SET deferred_until = :w WHERE id = :r", w=d.run_at_local.astimezone(timezone.utc), r=recovery_id)
+        return "deferred"
+    if on_phone and not on_app and d.reason in ("outside_hours", "outside_hours_late"):
         # Le téléphone envoie le SMS juste après l'appel : un envoi différé est impossible.
         d = Decision("skip", "outside_hours_phone")
     if d.action == "defer":
@@ -278,10 +330,24 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID) -> str:
         return "not_sent"
 
     code = new_link_code()
-    body = sms.render(cfg.template_text(), tenant["name"], link_url(code), cfg.stop_mention)
+    body = sms.render(template, tenant["name"], link_url(code), cfg.stop_mention, values)
     seg = sms.segments(body)["segments"]
     await execute(conn, "INSERT INTO recovery_link (code, tenant_id, recovery_id) VALUES (:c, :t, :r)",
                   c=code, t=tenant["id"], r=recovery_id)
+    if on_app:
+        # Confié au téléphone, pas encore parti : seul le compte rendu du téléphone le dira « envoyé ».
+        notif = await fetch_one(
+            conn,
+            "INSERT INTO notification (tenant_id, channel, template_key, to_address, scheduled_for, body, segments,"
+            " extra_segments, status, provider)"
+            " VALUES (:t, 'sms', 'missed_call_sms', :to, now(), :b, :s, 0, 'sending', :p) RETURNING id",
+            t=tenant["id"], to=number, b=body, s=seg, p=APP_PROVIDER)
+        await execute(
+            conn,
+            "UPDATE missed_call_recovery SET decision = 'sent', reason = 'sent', decided_at = now(), link_code = :c,"
+            " notification_id = :n, credits = 0, phone_status = 'to_send', phone_status_at = now() WHERE id = :r",
+            c=code, n=notif["id"], r=recovery_id)
+        return "sent"
     if on_phone:
         # Le texte est renvoyé au téléphone, qui l'envoie lui-même : rien à programmer, aucun crédit décompté.
         notif = await fetch_one(
