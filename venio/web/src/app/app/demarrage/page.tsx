@@ -9,14 +9,14 @@ import { WeekEditor, type Rule } from "@/components/hr/parts";
 import { ThreadLoader } from "@/components/motion";
 import { PriceInput } from "@/components/SettingsFields";
 import { PRESETS, describeWeek, sameWeek } from "@/components/setup/hours";
-import { Alert, Button, Checkbox, Input, Logo, buttonClass, cx, useToast } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, Input, Logo, buttonClass, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { startCalm } from "@/lib/depart";
 import { durationLabel } from "@/lib/format";
 import { calm } from "@/lib/motion";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
-type State = { flow: string | null; seen: string[]; test_number: string | null };
+type State = { flow: string | null; seen: string[]; test_number: string | null; test_sms?: boolean };
 type Service = { id: string; name: string; duration_min: number; price_cents: number | null; is_active: boolean; [k: string]: unknown };
 type Resource = { id: string; name: string; is_active: boolean; rules: Rule[] };
 
@@ -78,7 +78,7 @@ export default function SetupPage() {
         <p className="mt-2 text-ink-muted">{intro}</p>
         <div className="mt-6 flex flex-1 flex-col">
           {step === "page" && <PageStep {...props} />}
-          {step === "appels" && <CallStep {...props} number={state.test_number} />}
+          {step === "appels" && <CallStep {...props} number={state.test_number} canSend={!!state.test_sms} onSent={() => setState((s) => s && { ...s, test_sms: false })} />}
           {step === "prestations" && <ServicesStep {...props} />}
           {step === "horaires" && <HoursStep {...props} />}
           {step === "partage" && <ShareStep {...props} onShared={() => mark({ seen: "partage" })} onEnd={() => leave(true)} />}
@@ -106,7 +106,17 @@ function PageStep({ onDone, me }: Props) {
   );
 }
 
-function CallStep({ onDone, me, number }: Props & { number: string | null }) {
+function CallStep({ onDone, me, number, canSend, onSent }: Props & { number: string | null; canSend: boolean; onSent: () => void }) {
+  const [mobile, setMobile] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError("");
+    try { setSentTo((await api<{ to: string }>("/onboarding/sms", { method: "POST", body: { phone: mobile } })).to); onSent(); } catch (x) { setError(errorMessage(x)); }
+    setBusy(false);
+  };
+  const ask = canSend && !sentTo;
   const [text, setText] = useState<string | null>(null);
   useEffect(() => { api<{ preview: { text: string } }>("/missed-calls/settings").then((r) => setText(r.preview.text)).catch(() => setText("")); }, []);
   return (
@@ -116,7 +126,13 @@ function CallStep({ onDone, me, number }: Props & { number: string | null }) {
         <p className="mt-3 min-h-24 max-w-[34ch] whitespace-pre-line break-words rounded-[1.25rem] rounded-bl-md bg-white px-4 py-3 text-ink">{text === null ? "…" : text || "Le message n'a pas pu être chargé. Vous le retrouverez dans Paramètres, Appels manqués."}</p>
         <p className="mt-3 text-sm text-white/75">Exemple : rien n&apos;est envoyé.</p>
       </figure>
-      {number ? (
+      {sentTo ? <Alert kind="success" title="Regardez votre téléphone" className="mt-4">Le SMS part vers le {sentTo}. Ouvrez son lien : c&apos;est votre page, comme la verra votre client.</Alert> : null}
+      {ask ? (
+        <form id="sms-essai" onSubmit={send} className="mt-4 rounded-card bg-surface p-5 shadow-card">
+          <Field label="Votre mobile" error={error || undefined} hint="Pour cet essai seulement : nous ne gardons pas votre numéro."><Input required invalid={!!error} type="tel" autoComplete="tel" inputMode="tel" placeholder="06 12 34 56 78" value={mobile} onChange={(e) => setMobile(e.target.value)} /></Field>
+        </form>
+      ) : null}
+      {number && !canSend && !sentTo ? (
         <div className="mt-4 rounded-card bg-surface p-5 shadow-card">
           <p className="font-semibold">Recevez-le pour de vrai</p>
           <p className="mt-1 text-sm text-ink-muted">Appelez notre salon de démonstration depuis votre mobile. Personne ne décroche, et vous recevez le SMS juste après.</p>
@@ -128,7 +144,8 @@ function CallStep({ onDone, me, number }: Props & { number: string | null }) {
         <li><strong className="font-semibold text-ink">Sur Android,</strong> l&apos;envoi automatique marche dès l&apos;essai, avec l&apos;application MacroDroid et votre forfait SMS.</li>
         <li><strong className="font-semibold text-ink">Sur tous les téléphones,</strong> il passe par un numéro Veanio, inclus dans l&apos;abonnement.</li>
       </ul>
-      <Foot><Button size="lg" className="w-full" onClick={onDone}>J&apos;ai compris, continuer</Button><Link href="/app/parametres?onglet=appels" className={quiet}>Le régler maintenant</Link></Foot>
+      {ask ? <Foot><Button type="submit" form="sms-essai" size="lg" className="w-full" loading={busy}>Recevoir ce SMS pour de vrai</Button><button type="button" onClick={onDone} className={quiet}>Continuer sans essayer</button></Foot>
+        : <Foot><Button size="lg" className="w-full" onClick={onDone}>J&apos;ai compris, continuer</Button><Link href="/app/parametres?onglet=appels" className={quiet}>Le régler maintenant</Link></Foot>}
     </>
   );
 }
