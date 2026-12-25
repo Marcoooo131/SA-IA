@@ -141,7 +141,7 @@ function CallStep({ onDone, me, number, canSend, onSent }: Props & { number: str
       ) : null}
       <ul className="mt-4 space-y-2 text-sm text-ink-muted">
         <li><strong className="font-semibold text-ink">Vous gardez votre numéro.</strong> Vos clients ne changent rien.</li>
-        <li><strong className="font-semibold text-ink">Sur Android,</strong> l&apos;envoi automatique marche dès l&apos;essai, avec l&apos;application MacroDroid et votre forfait SMS.</li>
+        <li><strong className="font-semibold text-ink">Sur Android,</strong> l&apos;envoi automatique marche dès l&apos;essai, avec l&apos;application Veanio et votre forfait SMS.</li>
         <li><strong className="font-semibold text-ink">Sur tous les téléphones,</strong> il passe par un numéro Veanio, inclus dans l&apos;abonnement.</li>
       </ul>
       {ask ? <Foot><Button type="submit" form="sms-essai" size="lg" className="w-full" loading={busy}>Recevoir ce SMS pour de vrai</Button><button type="button" onClick={onDone} className={quiet}>Continuer sans essayer</button></Foot>

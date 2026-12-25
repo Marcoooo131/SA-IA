@@ -249,7 +249,7 @@ const Point = ({ Icon, title, children }: { Icon: LucideIcon; title: string; chi
 function Consent({ onClose, onAccept }: { onClose: () => void; onAccept: () => void }) {
   return (
     <Sheet title="Avant de commencer" subtitle="Ce que Veanio fera sur ce téléphone" onClose={onClose} footer={<View style={{ gap: 8 }}><Button title="Accepter et continuer" onPress={onAccept} /><View style={{ alignItems: "center", paddingVertical: 8 }}><LinkText title="Pas maintenant" onPress={onClose} /></View></View>}>
-      <Point Icon={PhoneMissed} title="Lire votre journal d'appels">Même application fermée, pour repérer les appels manqués. Seuls le numéro, la date et la durée de sonnerie de ces appels sont transmis à Veanio.</Point>
+      <Point Icon={PhoneMissed} title="Lire votre journal d'appels">Même application fermée, pour repérer les appels manqués. Seuls ceux-là sont transmis à Veanio : numéro, date, durée de sonnerie, et si la personne est dans votre répertoire.</Point>
       <Point Icon={MessageSquareText} title="Envoyer des SMS à votre place">Votre message part de votre numéro, avec votre forfait. Veanio ne lit jamais vos SMS.</Point>
       <Point Icon={Smartphone} title="Suivre l'état du téléphone">Pour savoir quand il sonne et choisir la bonne carte SIM. Vos conversations ne sont ni écoutées, ni enregistrées.</Point>
       <Point Icon={ShieldCheck} title="Vous gardez la main">Un appui suffit pour tout arrêter. L&apos;historique est conservé 12 mois dans votre espace, et vous pouvez effacer un client à tout moment.</Point>
