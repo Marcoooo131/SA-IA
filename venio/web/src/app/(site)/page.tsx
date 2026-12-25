@@ -78,11 +78,11 @@ export default function Home() {
               prend le rendez-vous, le confirme et le rappelle la veille.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Cta href="/inscription" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
+              <Cta href="/inscription" className="max-sm:w-full">Essai gratuit</Cta>
               <LineButton href="/demo" night className="max-sm:w-full">Voir la démo</LineButton>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
-              {["Sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
+              {["14\u00a0jours sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="h-1 w-1 rounded-full bg-signal" />{t}</li>
               ))}
             </ul>
@@ -167,7 +167,7 @@ export default function Home() {
           <h2 className="caps max-w-4xl text-[2.25rem] md:text-6xl">Un appel manqué ne doit plus devenir un client perdu.</h2>
           <p className="mt-5 max-w-xl text-lg text-white/80">Essayez sans carte bancaire. La démonstration, elle, rejoue tout le parcours avec des données fictives.</p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Cta href="/inscription" className="max-sm:w-full">Essai gratuit 14 jours</Cta>
+            <Cta href="/inscription" className="max-sm:w-full">Essai gratuit</Cta>
             <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline decoration-white/40 underline-offset-4 hover:decoration-white">Lancer la démonstration</Link>
             <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline decoration-white/40 underline-offset-4 hover:decoration-white">Nous contacter</Link>
           </div>

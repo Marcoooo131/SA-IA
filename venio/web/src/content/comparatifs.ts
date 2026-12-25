@@ -81,7 +81,7 @@ export const COMPARATIFS: Comparatif[] = typo([
       "Vous avez besoin d'intégrations avancées avec des outils de vente.",
     ],
     faq: [
-      { q: "Veanio a-t-il une formule gratuite comme Calendly ?", a: "Non, mais l'essai de 14 jours est complet et sans carte bancaire. Ensuite, une seule offre à 39 € par mois, sans engagement." },
+      { q: "Veanio a-t-il une formule gratuite comme Calendly ?", a: "Non, mais l'essai dure 14 jours, sans carte bancaire. Seul le numéro Veanio pour les appels manqués est réservé à l'abonnement. Ensuite, une seule offre à 39 € par mois, sans engagement." },
       { q: "Veanio se synchronise-t-il avec Google Agenda ?", a: "Oui, par lien d'agenda. Les créneaux occupés de votre agenda Google, Apple ou Outlook se bloquent dans Veanio (seuls les horaires sont lus, jamais le contenu), et vous pouvez afficher vos rendez-vous Veanio dans votre agenda habituel." },
       { q: "Ces informations sur Calendly sont-elles à jour ?", a: "Elles reprennent les informations publiques consultées en décembre 2026. Les offres évoluent : vérifiez toujours auprès de chaque éditeur." },
     ],

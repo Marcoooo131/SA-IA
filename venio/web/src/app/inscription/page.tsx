@@ -1,23 +1,28 @@
 "use client";
-import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
+import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, ScissorsLineDashed, Search, Sparkles, SprayCan, Truck, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Select, cx } from "@/components/ui";
 import { DrawnCheck } from "@/components/motion";
 import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 import { calm } from "@/lib/motion";
-import { passage } from "@/lib/passage";
+import { passage, type Passage } from "@/lib/passage";
 import { SOURCES } from "@/lib/pilot";
 import { PassageCounter } from "@/components/site/PassageCounter";
 
-const VERTICALS = [
-  { code: "renovation", label: "Rénovation de l'habitat", Icon: Hammer, hint: "Salle de bain, cuisine, menuiseries, isolation…" },
+// `code` : le modèle métier créé. `key` : le métier affiché, quand plusieurs métiers partagent le même modèle.
+type Trade = { code: string; key?: string; label: string; Icon: typeof Baby; hint: string; words?: string };
+const VERTICALS: Trade[] = [
+  { code: "renovation", label: "Rénovation de l'habitat", Icon: Hammer, hint: "Salle de bain, cuisine, menuiseries, isolation…", words: "artisan maçon carreleur peintre cuisiniste menuisier plaquiste couvreur" },
+  { code: "renovation", key: "plombier", label: "Plombier, chauffagiste", Icon: Wrench, hint: "Dépannage, salle de bain, chauffage. Part du modèle « Rénovation de l'habitat »", words: "plomberie chauffage fuite" },
+  { code: "renovation", key: "electricien", label: "Électricien", Icon: Zap, hint: "Panne, tableau, mise aux normes. Part du modèle « Rénovation de l'habitat »", words: "electricite" },
   { code: "demenagement", label: "Déménagement", Icon: Truck, hint: "Visite ou visio d'estimation du volume" },
   { code: "garage", label: "Garage et atelier automobile", Icon: Car, hint: "Entretien, diagnostic de panne, pneus, carrosserie" },
   { code: "immobilier", label: "Agence immobilière", Icon: KeyRound, hint: "Estimation, mise en location, rendez-vous en agence" },
   { code: "coiffure", label: "Salon de coiffure", Icon: Scissors, hint: "Coupes, couleurs, mèches : vos clients choisissent la prestation, la durée et le prix" },
+  { code: "coiffure", key: "barbier", label: "Barbier", Icon: ScissorsLineDashed, hint: "Coupe homme, barbe, dégradé. Part du modèle « Salon de coiffure »", words: "barber barbershop" },
   { code: "ongles", label: "Prothésiste ongulaire", Icon: Gem, hint: "Pose gel, remplissage, semi-permanent, dépose" },
   { code: "menage", label: "Ménage à domicile", Icon: SprayCan, hint: "Femme de ménage, aide ménagère : ménage, repassage, fin de bail, au domicile du client" },
   { code: "garde_enfants", label: "Baby-sitting", Icon: Baby, hint: "Garde d'enfants, sortie d'école, soirées : les parents réservent en ligne" },
@@ -28,17 +33,23 @@ const VERTICALS = [
   { code: "coaching", label: "Coaching", Icon: Compass, hint: "Appel découverte, séances en visio ou au cabinet, bilan" },
   { code: "generique", label: "Autre activité", Icon: Sparkles, hint: "Un parcours simple, adaptable à tout métier" },
 ];
+const keyOf = (v: Trade) => v.key ?? v.code;
+const plain = (t: string) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function Signup() {
   const router = useRouter();
-  const [vertical, setVertical] = useState("renovation");
+  const [trade, setTrade] = useState("renovation");
+  const [query, setQuery] = useState("");
+  // Où les inscriptions s'arrêtent : chaque étape comptée une fois par page ouverte, sans savoir qui.
+  const counted = useRef(new Set<Passage>());
+  const count = (e: Passage) => { if (!counted.current.has(e)) { counted.current.add(e); passage(e, "/inscription"); } };
   const [form, setForm] = useState({ company_name: "", full_name: "", email: "", password: "" });
   const [source, setSource] = useState("");   // facultatif, prérempli par le lien (?src=tiktok)
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [step, setStep] = useState(0);
   const [way, setWay] = useState<"next" | "back">("next");
   const [picked, setPicked] = useState(false);
-  const go = (n: number) => { setWay(n < step ? "back" : "next"); if (n > 0) setPicked(true); setError(""); setStep(n); window.scrollTo({ top: 0 }); };
+  const go = (n: number) => { setWay(n < step ? "back" : "next"); if (n > 0) setPicked(true); setError(""); setStep(n); if (n > 0) count("metier"); if (n === 2) count("acces"); window.scrollTo({ top: 0 }); };
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // Code vendeur (facultatif) : prérempli depuis le lien du commercial (?code=), vérifié à la saisie.
@@ -53,7 +64,7 @@ export default function Signup() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const m = q.get("metier");
-    if (m && VERTICALS.some((v) => v.code === m)) { setVertical(m); setPicked(true); setStep(1); }
+    if (m && VERTICALS.some((v) => keyOf(v) === m)) { setTrade(m); setPicked(true); setStep(1); count("metier"); }
     const src = q.get("src");
     if (src && SOURCES.some(([k]) => k === src)) setSource(src);
     const c = q.get("code") ?? q.get("parrain");
@@ -65,19 +76,21 @@ export default function Signup() {
     setError("");
     setLoading(true);
     try {
-      await api("/auth/signup", { method: "POST", body: { ...form, vertical, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null } });
+      await api("/auth/signup", { method: "POST", body: { ...form, vertical: chosen.code, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null } });
       passage("inscription", "/inscription");
-      router.push("/app?bienvenue=1");
+      router.push("/app/demarrage");
     } catch (err) {
       setError(errorMessage(err));
       setLoading(false);
     }
   }
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => { count("saisie"); setForm({ ...form, [k]: e.target.value }); };
 
   // Trois étapes courtes ; choisir son métier fait avancer tout seul.
   const next = (e: React.FormEvent) => { e.preventDefault(); if (step < 2) go(step + 1); else void submit(e); };
-  const chosen = VERTICALS.find((v) => v.code === vertical)!;
+  const chosen = VERTICALS.find((v) => keyOf(v) === trade)!;
+  const wanted = plain(query.trim()), hits = VERTICALS.filter((v) => plain(`${v.label} ${v.hint} ${v.words ?? ""}`).includes(wanted));
+  const shown = hits.length ? hits : VERTICALS.filter((v) => v.code === "generique");
   return (
     <AuthShell wide title={["Quel est votre métier\u00a0?", "Votre entreprise", "Votre accès"][step]} progress={loading ? 1 : [0.12, 0.45, 0.8][step]}
       intro={["Il prépare vos prestations et les questions posées à vos clients. Tout reste modifiable.", "C'est ce que vos clients verront.", "Dernière étape, votre page est créée aussitôt."][step]}>
@@ -89,9 +102,12 @@ export default function Signup() {
         {step === 0 && (
           <fieldset>
             <legend className="sr-only">Votre activité</legend>
-            <div className="grid gap-2">{VERTICALS.map((v) => (
-              <button type="button" key={v.code} onClick={() => { setVertical(v.code); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && vertical === v.code}
-                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift", picked && vertical === v.code && "ring-2 ring-ink")}>
+            <label className="relative mb-3 block"><Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-muted" />
+              <Input type="search" aria-label="Chercher votre métier" placeholder="Chercher : plombier, barbier…" className="pl-11" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
+            {!hits.length && <p role="status" className="mb-3 text-sm text-ink-muted">Pas encore de modèle pour ce métier. « Autre activité » convient à tous et se règle ensuite.</p>}
+            <div className="grid gap-2">{shown.map((v) => (
+              <button type="button" key={keyOf(v)} onClick={() => { setTrade(keyOf(v)); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && trade === keyOf(v)}
+                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
                 <span className="min-w-0 flex-1"><span className="block font-medium">{v.label}</span><span className="text-sm text-ink-muted">{v.hint}</span></span>
               </button>))}</div>

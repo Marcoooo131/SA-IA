@@ -188,7 +188,7 @@ export function InteractiveDemo() {
           {phase === "booked" && (
             <div className="mt-5 flex flex-wrap gap-3">
               <a href="/app/appels" target="_blank" rel="noreferrer" className={buttonClass("primary")}>Explorer l&apos;espace de démonstration<ExternalLink aria-hidden className="h-4 w-4" /></a>
-              <a href="/inscription" className={buttonClass("secondary")}>Créer mon espace réel</a>
+              <a href="/inscription" className={buttonClass("secondary")}>Essai gratuit</a>
             </div>
           )}
           {number && <p className="mt-4 text-xs text-ink-subtle">Numéro utilisé : {number}, de la plage réservée par l&apos;ARCEP aux œuvres de fiction.</p>}

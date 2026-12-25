@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     inbound_secret: str = ""
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
+    # Après l'inscription, proposer d'appeler le numéro du salon de démonstration pour recevoir le vrai SMS (appel et SMS à la charge de Veanio).
+    trial_call_open: bool = False
     # Campagnes vers les clients des entreprises : réservées à l'équipe Veanio tant que les règles n'ont pas été relues.
     campaigns_open: bool = False
     # Assistant : sans clé, seules les questions toutes prêtes répondent (aucun appel extérieur, aucun coût).

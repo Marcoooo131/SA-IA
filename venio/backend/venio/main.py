@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
+from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, missed_calls, public, settings_api, privacy, leads, prospection, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage
 from .modules.notifications import worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -117,6 +117,7 @@ def create_app() -> FastAPI:
     app.include_router(support.crm_router)
     app.include_router(alerts.router)
     app.include_router(audience.public_router)
+    app.include_router(trial_mail.public_router)
     app.include_router(campaigns.public_router)
     app.include_router(calendars.public_router)
     app.include_router(organisation.team_router)

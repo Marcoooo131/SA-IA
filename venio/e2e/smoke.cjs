@@ -21,8 +21,8 @@ require('fs').mkdirSync(`${SP}/shots`, { recursive: true });
   await p.fill('input[type=email]', `karim${Date.now()}@renov-test.fr`);
   await p.fill('input[type=password]', 'motdepasse-solide');
   await p.click('button[type=submit]');
-  await p.waitForURL('**/app?bienvenue=1');
-  await p.waitForSelector('text=Votre page est en ligne');
+  await p.waitForURL('**/app/demarrage');
+  await p.waitForSelector('text=Votre page est prête');
   await p.screenshot({ path: `${SP}/shots/02-dashboard-empty.png` });
   // Paramètres : accroche + zone
   await p.click('nav >> text=Paramètres');

@@ -56,7 +56,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         <ul className="mt-7 flex-1 space-y-3">
           {included(p.entitlements).map((t) => <li key={t} className="flex gap-2.5 text-ink"><Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-success" />{t}</li>)}
         </ul>
-        <Cta href={`/inscription?periode=${interval}`} tone="ink" className="mt-8 w-full">Commencer l&apos;essai gratuit</Cta>
+        <Cta href={`/inscription?periode=${interval}`} tone="ink" className="mt-8 w-full">Essai gratuit</Cta>
         <p className="mt-3 text-center text-sm text-ink-muted">{data.trial_days} jours d&apos;essai, sans carte bancaire.</p>
       </div>
 

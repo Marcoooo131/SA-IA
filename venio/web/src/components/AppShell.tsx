@@ -16,6 +16,7 @@ import { ACCOUNT, NAV as ALL_NAV, isOn, navFor, tabsFor } from "@/components/she
 import { useActivity, type Activity } from "@/components/shell/useActivity";
 import { Alert, Avatar, Button, Logo, LogoMark, Skeleton, ToastProvider, cx } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { isFirstVisit } from "@/lib/depart";
 import { buzz } from "@/lib/motion";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 
@@ -88,7 +89,7 @@ function Shell({ children }: { children: ReactNode }) {
   const ready = !!me && !locked && !employee;
   useEffect(() => {
     if (!ready || path !== "/app" || document.documentElement.dataset.app) return;
-    try { if (localStorage.getItem(TOUR_KEY)) return; } catch { return; }
+    try { if (isFirstVisit() || localStorage.getItem(TOUR_KEY)) return; } catch { return; }
     const t = setTimeout(() => setPanel((p) => p ?? "tour"), 1600);
     return () => clearTimeout(t);
   }, [ready, path]);
@@ -103,6 +104,8 @@ function Shell({ children }: { children: ReactNode }) {
     if (DEMO) router.replace("/connexion"); else window.location.assign("/connexion");
   };
   const wide = path.startsWith("/app/agenda");
+  // Installation après l'inscription : une action par écran, sans menu autour.
+  if (path === "/app/demarrage") return <MeContext.Provider value={me}>{children}</MeContext.Provider>;
   return (
     <MeContext.Provider value={me}>
       <ShellContext.Provider value={{ activity: feed.items, seen: feed.seen, openActivity, openAssistant }}>
@@ -276,7 +279,8 @@ function MenuSheet({ me, path, locked, logout, onClose, onTour }: { me: Me; path
 /** Adresse email non confirmée : rappel discret, avec renvoi du lien (jamais pour un espace de démonstration). */
 function EmailBanner({ me }: { me: Me }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  if (me.user.email_verified !== false || me.tenant.is_demo) return null;
+  const path = usePathname().replace(/\/$/, "");
+  if (me.user.email_verified !== false || me.tenant.is_demo || (path === "/app" && isFirstVisit())) return null;
   const resend = async () => {
     setState("sending");
     try { await api("/auth/email/resend", { method: "POST" }); setState("sent"); } catch { setState("error"); }
@@ -302,7 +306,7 @@ function AccessBanner({ me }: { me: Me }) {
   if (a.state === "trial" && a.days_left !== null && a.days_left <= 5) {
     kind = "info"; text = <>Votre essai gratuit se termine dans {a.days_left} jour(s). Choisissez une offre pour que votre page continue d&apos;accepter des réservations. {link}</>;
   } else if (a.state === "trial_expired") {
-    kind = "error"; text = <>Votre essai gratuit est terminé : choisissez une offre pour retrouver tout votre espace. Vos données sont conservées. {link}</>;
+    kind = "error"; text = <>Votre essai gratuit est terminé : choisissez une offre pour retrouver tout votre espace. Vos données sont conservées, et vous pouvez les exporter depuis votre profil. {link}</>;
   } else if (a.state === "past_due") {
     kind = "warning"; text = <>Le dernier paiement a échoué. Mettez à jour votre carte pour éviter la suspension des réservations. {link}</>;
   } else if (a.state === "restricted" || a.state === "canceled") {

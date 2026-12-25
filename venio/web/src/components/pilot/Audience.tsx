@@ -5,7 +5,8 @@ import { Alert, Card, CardHeader, Select, Table, Td, Th } from "@/components/ui"
 import { PageSkeleton } from "@/components/motion";
 import { api, errorMessage } from "@/lib/api";
 
-type Data = { ready: boolean; days: number; steps: { key: string; label: string; count: number; before: number }[]; sources: { key: string; label: string; visits: number; signups: number }[]; pages: { page: string; count: number }[]; daily: { day: string; count: number }[] };
+type Line = { key: string; label: string; count: number };
+type Data = { ready: boolean; days: number; steps: { key: string; label: string; count: number; before: number }[]; sources: { key: string; label: string; visits: number; signups: number }[]; pages: { page: string; count: number }[]; path?: Line[]; clicks?: { page: string; count: number }[]; accounts?: { steps: Line[]; booked_7d: number } | null; daily: { day: string; count: number }[] };
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
 export function Audience() {
@@ -30,11 +31,31 @@ export function Audience() {
             </div>
             <figcaption className="mt-1 flex justify-between text-xs text-ink-muted"><span>{day(d.daily[0].day)}</span><span>Visites par jour, {top} au plus</span><span>{day(d.daily.at(-1)!.day)}</span></figcaption>
           </figure>
+          {d.path && <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+            <Funnel title="Du site au compte" lines={d.path} note="Des passages, pas des personnes. Le métier déjà choisi sur une page compte aussi." />
+            {d.accounts ? <Funnel title="Du compte au paiement" lines={d.accounts.steps} note={d.accounts.steps[0].count ? `Comptes créés sur la période, hors démonstrations. Premier rendez-vous en ligne en moins de 7 jours : ${d.accounts.booked_7d} sur ${d.accounts.steps[0].count}.` : "Aucun compte créé sur la période."} />
+              : <p className="self-start text-sm text-ink-muted">Le suivi après l&apos;inscription apparaîtra après le passage du SQL 0041.</p>}
+          </div>}
           <div className="grid gap-6 lg:grid-cols-2">
             <Table><thead><tr><Th>Origine</Th><Th className="text-right">Visites</Th><Th className="text-right">Inscriptions</Th></tr></thead><tbody>{d.sources.map((s) => <tr key={s.key}><Td>{s.label}</Td><Td className="text-right">{s.visits}</Td><Td className="text-right font-medium">{s.signups}</Td></tr>)}</tbody></Table>
             <Table><thead><tr><Th>Page</Th><Th className="text-right">Vues</Th></tr></thead><tbody>{d.pages.map((p) => <tr key={p.page}><Td className="break-all">{p.page === "/" ? "Accueil" : p.page}</Td><Td className="text-right">{p.count}</Td></tr>)}</tbody></Table>
+            {!!d.clicks?.length && <Table><thead><tr><Th>Clic vers l&apos;inscription depuis</Th><Th className="text-right">Clics</Th></tr></thead><tbody>{d.clicks.map((p) => <tr key={p.page}><Td className="break-all">{p.page === "/" ? "Accueil" : p.page}</Td><Td className="text-right">{p.count}</Td></tr>)}</tbody></Table>}
           </div>
         </div>)}
     </Card>
+  );
+}
+
+/** Une ligne par étape, à l'échelle de la première : on voit où ça s'arrête. */
+function Funnel({ title, lines, note }: { title: string; lines: Line[]; note: string }) {
+  const base = Math.max(1, ...lines.map((l) => l.count));
+  return (
+    <section>
+      <h3 className="font-semibold">{title}</h3>
+      <ol className="mt-3 space-y-3">{lines.map((l) => (
+        <li key={l.key}><div className="flex items-baseline justify-between gap-3 text-sm"><span>{l.label}</span><span className="tabular font-semibold">{l.count.toLocaleString("fr-FR")}</span></div>
+          <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-sunken"><span className="block h-full rounded-full bg-ink" style={{ width: `${(l.count / base) * 100}%` }} /></div></li>))}</ol>
+      <p className="mt-3 text-xs text-ink-muted">{note}</p>
+    </section>
   );
 }

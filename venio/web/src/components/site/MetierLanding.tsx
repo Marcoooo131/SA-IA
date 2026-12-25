@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Capture, PageHero, Section } from "@/components/site/SiteChrome";
 import { buttonClass } from "@/components/ui/actions";
-import { METIERS, type Metier } from "@/content/metiers";
+import { METIERS, signupHref, type Metier } from "@/content/metiers";
 import { RelatedGuides } from "@/components/site/RelatedGuides";
 import { breadcrumbs, graph, webPage } from "@/lib/schema";
 import { SITE } from "@/lib/site";
@@ -58,10 +58,10 @@ export function MetierLanding({ m }: { m: Metier }) {
           <h1 className="font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{m.h1}</h1>
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">{m.intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Cta href="/inscription" tone="ink">Essai gratuit 14 jours</Cta>
+            <Cta href={signupHref(m)} tone="ink">Essai gratuit</Cta>
             <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
           </div>
-          <p className="mt-3 text-sm text-ink-subtle"><Link href="/tarifs" className="underline underline-offset-2 hover:text-ink">{PRICE.month}</Link> ensuite, sans engagement. Sans carte bancaire pour l&apos;essai.</p>
+          <p className="mt-3 text-sm text-ink-subtle"><Link href="/tarifs" className="underline underline-offset-2 hover:text-ink">{PRICE.month}</Link> ensuite, sans engagement. 14 jours d&apos;essai, sans carte bancaire.</p>
         </div>
         <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
           <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} priority />
@@ -116,7 +116,7 @@ export function MetierLanding({ m }: { m: Metier }) {
             <li key={t} className="flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4 text-signal-strong" />{t}</li>
           ))}
         </ul>
-        <Cta href="/inscription" tone="ink" className="mt-8">Créer ma page de réservation</Cta>
+        <Cta href={signupHref(m)} tone="ink" className="mt-8">Essai gratuit</Cta>
         {([["Ce que fait Veanio", others.filter((o) => o.usage)], ["Veanio par métier", others.filter((o) => !o.usage)]] as const).map(([title, list]) => (
           <nav key={title} aria-label={title} className="mt-12 text-sm text-ink-muted">
             <p className="mb-2 font-semibold text-ink">{title}</p>

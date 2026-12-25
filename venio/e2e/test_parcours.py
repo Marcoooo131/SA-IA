@@ -221,7 +221,7 @@ def test_play_the_day(open_page, trade):
             p.get_by_role("button", name=step, exact=True).click()
         forward.click()
     expect(p.get_by_text("appel manqué, devenu un rendez-vous")).to_be_visible()
-    expect(p.get_by_role("link", name="Essayer 14 jours gratuitement")).to_have_attribute("href", re.compile("metier="))
+    expect(p.get_by_role("link", name="Essai gratuit", exact=True).last).to_have_attribute("href", re.compile("metier="))
 
 
 def test_site_pages_and_links(open_page):
@@ -262,3 +262,33 @@ def test_hold_to_confirm(open_page):
     box.focus()
     p.keyboard.press("Enter")
     expect(gone).to_be_visible()
+
+
+def test_guided_setup_one_action_at_a_time(open_page):
+    """Après l'inscription : cinq écrans, chacun avec sa seule action, et des réglages vraiment enregistrés."""
+    p = open_page()
+    p.goto(f"{SITE}/logiciel-rendez-vous-plombier")
+    p.locator("main").get_by_role("link", name="Essai gratuit", exact=True).first.click()   # le métier suit jusqu'à l'inscription
+    expect(p.get_by_text("Plombier, chauffagiste")).to_be_visible()
+    me = sign_up(p, "Salon de coiffure")
+    expect(p.get_by_role("heading", name="Votre page est prête")).to_be_visible()
+    expect(p.get_by_role("dialog")).to_have_count(0)
+    p.get_by_role("button", name="Voir ce que reçoit mon client").click()
+    expect(p.get_by_text(me["company"]).first).to_be_visible()
+    p.get_by_role("button", name="J'ai compris, continuer").click()
+    first = p.locator("main li").first
+    first.get_by_label("durée en minutes").fill("50")
+    p.locator("main li").nth(1).locator("input[type=checkbox]").uncheck()
+    p.get_by_role("button", name="Ce sont mes prestations").click()
+    p.get_by_role("radio", name=re.compile("Lundi au dimanche")).click()
+    p.get_by_role("button", name="Garder ces horaires").click()
+    expect(p.get_by_role("heading", name="Envoyez votre lien")).to_be_visible()
+    q = "FROM service s JOIN tenant t ON t.id = s.tenant_id WHERE t.slug = %s"
+    assert sql(f"SELECT count(*) {q} AND s.duration_min = 50 AND s.is_active", me["slug"])[0][0] == 1
+    assert sql(f"SELECT count(*) {q} AND NOT s.is_active", me["slug"])[0][0] == 1
+    assert sql("SELECT count(*) FROM availability_rule r JOIN tenant t ON t.id = r.tenant_id WHERE t.slug = %s", me["slug"])[0][0] == 7
+    p.get_by_role("button", name=re.compile("^Terminer")).click()
+    p.wait_for_url("**/app")
+    p.wait_for_timeout(2500)
+    expect(p.get_by_role("dialog")).to_have_count(0)   # ni visite guidée ni bandeau par-dessus
+    expect(p.get_by_text("Prochaine étape")).to_be_visible()
