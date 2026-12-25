@@ -382,7 +382,7 @@ DELIVERY = {"sent": "sent", "logged": "not_delivered", "failed": "failed", "sche
 async def list_calls(auth: Auth = Depends(current_auth), limit_: int = 100) -> list[dict]:
     from . import clients
     async with tx(tenant_id=auth.tenant_id) as conn:
-        app = ("c.kind, r.phone_status, r.phone_error, r.deferred_until" if await lots.ready43(conn) else
+        app = ("c.kind, r.phone_status, r.phone_error, r.deferred_until" if await lots.ready44(conn) else
                "NULL::text AS kind, NULL::text AS phone_status, NULL::text AS phone_error, NULL::timestamptz AS deferred_until")
         # La fiche est retrouvée par le numéro : un client créé après l'appel retrouve ses appels passés.
         who, card = (("k.id AS client_key, nullif(trim(concat_ws(' ', k.first_name, k.last_name)), '') AS client_name",

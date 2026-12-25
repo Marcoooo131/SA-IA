@@ -124,7 +124,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["client"] if await clients.ready(conn) else []
         extra += ["exchange", "message_template", "marketing_choice", "campaign", "campaign_recipient"] if await lots.ready(conn) else []
         extra += ["special_hours"] if await lots.ready40(conn) else []
-        extra += ["phone_device"] if await lots.ready43(conn) else []
+        extra += ["phone_device"] if await lots.ready44(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

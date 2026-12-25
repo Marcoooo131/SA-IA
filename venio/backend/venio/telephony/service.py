@@ -219,7 +219,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
 
     from ..modules import lots
     # Un SMS que le téléphone n'a pas réussi à envoyer n'a dérangé personne : il ne bloque pas le suivant.
-    really = " AND phone_status IS DISTINCT FROM 'failed'" if await lots.ready43(conn) else ""
+    really = " AND phone_status IS DISTINCT FROM 'failed'" if await lots.ready44(conn) else ""
 
     async def count_sent(since) -> int:
         row = await fetch_one(

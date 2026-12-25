@@ -59,6 +59,6 @@ reçue par le professionnel se note donc à la main (Historique, « Ne plus lui 
 
 ## Mise en production
 
-1. Migration `0043_telephone_veanio.sql` (sans elle, l'écran affiche « Bientôt disponible » et le reste fonctionne).
+1. Migration `0044_telephone_veanio.sql` (sans elle, l'écran affiche « Bientôt disponible » et le reste fonctionne).
 2. Serveur, puis site.
 3. APK : construit, signé et publié tout seul à la fusion (`veanio-android.yml`).

@@ -61,7 +61,7 @@ def _device_out(d: dict[str, Any] | None, install_id: str | None) -> dict[str, A
 async def phone_status(install_id: str | None = None, auth: Auth = Depends(current_auth)) -> dict:
     """Quel téléphone répond aux appels manqués, et ce qui le remplace déjà (renvoi d'appel, MacroDroid)."""
     async with tx(tenant_id=auth.tenant_id) as conn:
-        available = await lots.ready43(conn)
+        available = await lots.ready44(conn)
         device = await _device(conn) if available else None
         other = await fetch_one(conn, "SELECT provider FROM telephony_line WHERE provider NOT IN ('simulator', :p) AND status = 'active'"
                                       " ORDER BY created_at LIMIT 1", p=APP_PROVIDER)
@@ -87,7 +87,7 @@ async def connect(body: ConnectIn, auth: Auth = Depends(admin)) -> dict:
         raise api_error(409, "app_outdated", "Mettez l'application Veanio à jour pour activer la réponse automatique.")
     token = new_token()
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        await lots.need43(conn)
+        await lots.need44(conn)
         tenant = await fetch_one(conn, "SELECT is_demo, sales_demo FROM tenant WHERE id = :t FOR UPDATE", t=auth.tenant_id)
         if tenant["is_demo"] or tenant["sales_demo"]:
             raise api_error(409, "demo", "L'espace de démonstration n'envoie jamais de vrai SMS.")

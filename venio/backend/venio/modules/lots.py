@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7) à 0043 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041 et 0042 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -7,11 +7,11 @@ from ..db import fetch_one
 from ..errors import api_error
 
 CHECKS = {
+    "0044": "to_regclass('phone_device') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'missed_call_recovery'::regclass AND attname = 'deferred_until' AND NOT attisdropped)",   # téléphone relié
     "0039": "to_regclass('user_totp') IS NOT NULL AND to_regclass('client_merge') IS NOT NULL",
     "0040": "to_regclass('special_hours') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'membership'::regclass AND attname = 'home' AND NOT attisdropped)",
     "0041": "to_regclass('trial_mail') IS NOT NULL AND to_regprocedure('signup_funnel(timestamptz)') IS NOT NULL AND to_regprocedure('trial_call_number()') IS NOT NULL",
     "0042": "to_regclass('trial_sms') IS NOT NULL AND to_regprocedure('trial_sms_claim(text,integer)') IS NOT NULL AND to_regprocedure('trial_sms_accounts(timestamptz)') IS NOT NULL",
-    "0043": "to_regclass('phone_device') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'missed_call_recovery'::regclass AND attname = 'deferred_until' AND NOT attisdropped)",
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -22,6 +22,10 @@ async def _passed(conn, name: str) -> bool:
         row = await fetch_one(conn, f"SELECT {CHECKS[name]} AS ok")
         s.update(ok=bool(row["ok"]), checked=time.monotonic())
     return s["ok"]
+
+
+async def ready44(conn) -> bool:
+    return await _passed(conn, "0044")
 
 
 async def ready(conn) -> bool:
@@ -40,12 +44,13 @@ async def ready42(conn) -> bool:
     return await _passed(conn, "0042")
 
 
-async def ready43(conn) -> bool:
-    return await _passed(conn, "0043")
-
-
 def _late():
     return api_error(503, "migration_missing", "Cette fonction sera disponible dans quelques minutes (mise à jour en cours).")
+
+
+async def need44(conn) -> None:
+    if not await ready44(conn):
+        raise _late()
 
 
 async def need(conn) -> None:
@@ -55,9 +60,4 @@ async def need(conn) -> None:
 
 async def need40(conn) -> None:
     if not await ready40(conn):
-        raise _late()
-
-
-async def need43(conn) -> None:
-    if not await ready43(conn):
         raise _late()

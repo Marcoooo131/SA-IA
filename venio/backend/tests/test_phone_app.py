@@ -333,7 +333,7 @@ async def test_code_works_before_the_migration(client_factory, monkeypatch):
 
     async def late(conn):
         return False
-    monkeypatch.setattr(lots, "ready43", late)
+    monkeypatch.setattr(lots, "ready44", late)
     assert (await pro.get("/api/missed-calls/calls")).json() == []
     assert (await pro.get("/api/missed-calls/phone")).json()["available"] is False
     assert (await pro.post("/api/missed-calls/phone/connect", json=connect_body())).status_code == 503

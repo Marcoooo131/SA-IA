@@ -171,7 +171,7 @@ function Message({ cfg, set, templates, standard, first, company, onTest }: { cf
       <View style={{ borderRadius: 21, backgroundColor: C.sunken, padding: 13, gap: 13 }}>
         <Pills items={[["unknown", "Numéro inconnu"], ["known", "Client connu"]]} value={who} onChange={setWho} />
         <View style={{ gap: 5 }}><Text style={{ fontSize: 13, color: C.muted, textAlign: "center" }}>{company}, depuis votre numéro</Text>
-          <Animated.View key={who} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-start", maxWidth: "94%", backgroundColor: C.surface, borderRadius: 18, borderBottomLeftRadius: 5, paddingVertical: 11, paddingHorizontal: 13, boxShadow: SHADOW }}><Text testID="apercu" style={{ fontSize: 16, lineHeight: 23, color: C.ink }}>{who === "known" ? prev.text : prev.text_unknown}</Text></Animated.View></View>
+          <Animated.View key={who} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-start", maxWidth: "94%", backgroundColor: C.surface, borderRadius: 18, borderBottomLeftRadius: 5, paddingVertical: 13, paddingHorizontal: 13, boxShadow: SHADOW }}><Text testID="apercu" style={{ fontSize: 16, lineHeight: 23, color: C.ink }}>{who === "known" ? prev.text : prev.text_unknown}</Text></Animated.View></View>
       </View>
       <TextInput value={text} onChangeText={write} onSelectionChange={(e) => { at.current = e.nativeEvent.selection.end; }} multiline maxLength={480} accessibilityLabel="Votre message" placeholder="Bonjour, …" placeholderTextColor={C.subtle} style={[s.input, { height: undefined, minHeight: 134, paddingTop: 13, paddingBottom: 13, lineHeight: 23, textAlignVertical: "top" }]} />
       {!!wrong && <ErrorText>{`« {${wrong}} » n'est pas reconnu. Utilisez les boutons ci-dessous.`}</ErrorText>}
