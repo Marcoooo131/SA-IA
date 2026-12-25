@@ -453,20 +453,30 @@ def main(apk: str) -> int:
         assert c["phone_status"] in ("sent", "delivered") and sms_sent().count(e164("0612000011")) == 1, c
 
     try:
+        shell("settings put secure show_ime_with_hard_keyboard 1")      # clavier à l'écran, comme sur un vrai téléphone
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 90); time.sleep(3)
         tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); tap("Historique", exact=True); time.sleep(3); shot("30-historique")
         scroll(); tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
-        shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
+        shell("input swipe 540 700 540 1900 300"); time.sleep(1)
+        tap("06 12 00 00 11", exact=True); tap("Créer la fiche client"); time.sleep(2); shell("input text Nadia"); time.sleep(1); shot("31-clavier-fiche"); tap("Enregistrer le client"); time.sleep(3); shot("31-fiche-creee")
+        tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
         shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
 
         @scenario("Bouton « Tester le SMS » : vrai résultat du réseau")
         def _():
-            scroll(); tap("Tester le SMS"); tap("06 12 34 56 78", exact=True); shell("input text 0612000014"); time.sleep(1)
-            shell("input keyevent KEYCODE_BACK") if "mInputShown=true" in shell("dumpsys input_method") else None
+            scroll(); tap("Tester le SMS"); tap("06 12 34 56 78", exact=True); shell("input text 0612000014"); time.sleep(2); shot("35-clavier")
             tap("Envoyer un vrai SMS"); wait("Envoyé par votre opérateur", 60); shot("35-essai")
             assert "0612000014" in "".join(sms_sent())
     except Exception:  # noqa: BLE001
         traceback.print_exc(); shot("echec-captures")
+
+    try:
+        shell("input keyevent KEYCODE_BACK"); time.sleep(1); shell("input swipe 540 700 540 1900 300"); time.sleep(1)
+        x, y = next(pos for text, pos, a in nodes() if "EditText" in a.get("class", "")); shell(f"input tap {x} {y}"); time.sleep(2); shot("36-clavier-message")
+        shell("setprop debug.hwui.use_partial_updates false"); shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
+        tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); time.sleep(2); shot("37-fond")
+    except Exception:  # noqa: BLE001
+        traceback.print_exc(); shot("echec-clavier")
 
     ok = all(r[1] for r in RESULTS)
     table = ["| Scénario | Résultat | Détail |", "|---|---|---|"] + [f"| {t} | {'réussi' if good else 'ÉCHEC'} | {note.splitlines()[0] if note else ''} |" for t, good, note in RESULTS]
