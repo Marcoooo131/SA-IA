@@ -35,7 +35,7 @@ export function useActivity(on: boolean) {
 export function ActivityRow({ a, fresh, onPress }: { a: Activity; fresh?: boolean; onPress: () => void }) {
   const [Icon, bg, fg] = LOOK[a.kind] ?? LOOK.message;
   return (
-    <Touch onPress={onPress} haptic="tap" depth={0.98} style={{ flexDirection: "row", gap: 12, paddingVertical: 11 }}>
+    <Touch onPress={onPress} haptic="tap" depth={0.98} style={{ flexDirection: "row", gap: 13, paddingVertical: 13 }}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}><Icon size={19} color={fg} strokeWidth={1.9} /></View>
       <View style={{ flex: 1 }}><View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "600", color: C.ink }}>{a.title}</Text><Text style={{ fontSize: 12, color: C.subtle }}>{ago(a.at)}</Text>{fresh && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.signal }} />}</View>
         <Text numberOfLines={2} style={{ fontSize: 14, color: C.muted, lineHeight: 19 }}>{a.text}</Text></View>

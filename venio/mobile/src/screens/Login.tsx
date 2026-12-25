@@ -32,9 +32,9 @@ export function Login({ onLogged, onCards }: { onLogged: () => void; onCards: ()
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14 }}>
-        <Rise><View style={{ marginBottom: 10 }}><LogoMark size={56} /></View><Text style={{ fontFamily: TITLE, fontSize: 38, lineHeight: 46, color: C.ink }}>Bon retour</Text><Text style={{ color: C.muted, fontSize: 16, marginTop: 4 }}>Connectez-vous à votre espace Veanio.</Text></Rise>
-        <Rise i={1}><Animated.View style={[{ gap: 12, marginTop: 6 }, style]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 21, gap: 13 }}>
+        <Rise><View style={{ marginBottom: 8 }}><LogoMark size={56} /></View><Text style={{ fontFamily: TITLE, fontSize: 38, lineHeight: 46, color: C.ink }}>Bon retour</Text><Text style={{ color: C.muted, fontSize: 16, marginTop: 5 }}>Connectez-vous à votre espace Veanio.</Text></Rise>
+        <Rise i={1}><Animated.View style={[{ gap: 13, marginTop: 5 }, style]}>
           <TextInput style={s.input} placeholder="Email" accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => pass.current?.focus()} value={email} onChangeText={setEmail} placeholderTextColor={C.subtle} />
           <View style={{ justifyContent: "center" }}><TextInput ref={pass} style={[s.input, { paddingRight: 52 }]} placeholder="Mot de passe" accessibilityLabel="Mot de passe" secureTextEntry={!show} autoCapitalize="none" autoComplete="password" returnKeyType="go" value={password} onChangeText={setPassword} onSubmitEditing={submit} placeholderTextColor={C.subtle} />
             <View style={{ position: "absolute", right: 4 }}><Touch accessibilityLabel={show ? "Masquer le mot de passe" : "Afficher le mot de passe"} onPress={() => setShow(!show)} style={s.round}>{show ? <EyeOff size={20} color={C.muted} /> : <Eye size={20} color={C.muted} />}</Touch></View></View>

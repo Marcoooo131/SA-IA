@@ -109,11 +109,11 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <ShellContext.Provider value={{ activity: feed.items, seen: feed.seen, openActivity, openAssistant }}>
-        <div className="min-h-dvh md:grid md:grid-cols-[244px_minmax(0,1fr)]">
+        <div className="min-h-dvh md:grid md:grid-cols-[233px_minmax(0,1fr)]">
           <SideNav me={me} path={path} locked={locked} logout={logout} onTour={() => { router.push("/app"); setPanel("tour"); }} />
           <div className="min-w-0">
             <TopBar me={me} unseen={feed.unseen} onSearch={() => setPanel("search")} onBell={openActivity} onAssistant={!DEMO && !employee && !locked && path !== "/app/assistant" ? () => openAssistant() : undefined} />
-            <main className="px-4 pb-[calc(var(--tabbar,0px)+1.5rem)] pt-4 md:px-10 md:pb-12 md:pt-2">
+            <main className="px-4 pb-[calc(var(--tabbar,0px)+21px)] pt-4 md:px-10 md:pb-12 md:pt-2">
               <div className={cx("mx-auto", wide ? "max-w-7xl" : "max-w-6xl")}>
                 <EmailBanner me={me} />
                 {!employee && <AccessBanner me={me} />}
@@ -184,7 +184,7 @@ function SideNav({ me, path, locked, logout, onTour }: { me: Me; path: string; l
             {g.title && <p className="px-3 pb-1 text-xs text-ink-muted">{g.title}</p>}
             {g.items.map(({ href, label, Icon }) => {
               const on = isOn(href, path);
-              return <Link key={href} href={href} aria-current={on ? "page" : undefined} data-on={on || undefined} className={cx("press-soft icon-live relative flex items-center gap-3 rounded-control px-3 py-[7px] text-sm font-medium transition-colors", on ? "text-ink" : "text-ink-muted hover:text-ink")}><Icon aria-hidden className={cx("h-[18px] w-[18px] shrink-0", on && "text-signal-strong")} strokeWidth={1.75} />{label}</Link>;
+              return <Link key={href} href={href} aria-current={on ? "page" : undefined} data-on={on || undefined} className={cx("press-soft icon-live relative flex items-center gap-3 rounded-control px-3 py-1.5 text-sm font-medium transition-colors", on ? "text-ink" : "text-ink-muted hover:text-ink")}><Icon aria-hidden className={cx("h-[18px] w-[18px] shrink-0", on && "text-signal-strong")} strokeWidth={1.75} />{label}</Link>;
             })}
           </div>))}
       </nav>

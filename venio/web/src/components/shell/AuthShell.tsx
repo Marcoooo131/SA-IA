@@ -9,7 +9,7 @@ import { Input, Logo } from "@/components/ui";
 /** `progress` de 0 à 1 : le point orange va du signal au rendez-vous. */
 export function AuthShell({ title, intro, children, progress = 0.5, wide }: { title: ReactNode; intro?: ReactNode; children: ReactNode; progress?: number; wide?: boolean }) {
   return (
-    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(380px,0.82fr)_1fr]">
+    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
       <aside className="night-panel relative hidden overflow-hidden p-12 lg:flex lg:flex-col">
         <Link href="/" className="press self-start"><Logo inverted className="text-lg" /></Link>
         <svg viewBox="0 0 400 300" fill="none" aria-hidden className="my-auto w-full max-w-lg">

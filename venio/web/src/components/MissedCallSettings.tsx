@@ -89,7 +89,7 @@ export function MissedCallSettings() {
 
       <Lines lines={lines} reload={load} />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px] lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] lg:items-start">
         <Card>
           <CardHeader title="Message envoyé" description="Court, identifié, utile : il répond à l'appel du prospect." />
           <div className="grid gap-4 sm:grid-cols-2">

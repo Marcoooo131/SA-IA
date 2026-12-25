@@ -48,6 +48,19 @@
 }
 
 /*
+ * Espacements : la suite 2, 3, 5, 8, 13, 21, 34, 55, 89, 144 (chaque nombre est la somme des deux d'avant).
+ * 8 entre deux petits éléments, 13 entre des groupes, 34 entre les grandes zones ; colonnes en 13 et 21.
+ * Seuls les marges, retraits et écarts changent : les tailles (w-, h-, size-) gardent leur grille de 4,
+ * pour que les boutons restent à 44 px au doigt. Les noms de classe ne changent pas : p-4 vaut 13 px.
+ */
+@theme inline {
+  --padding-0_5: 2px; --padding-1: 5px; --padding-1_5: 5px; --padding-2: 8px; --padding-2_5: 8px; --padding-3: 13px; --padding-3_5: 13px; --padding-4: 13px; --padding-5: 21px; --padding-6: 21px; --padding-7: 34px; --padding-8: 34px; --padding-9: 34px; --padding-10: 34px; --padding-11: 55px; --padding-12: 55px; --padding-14: 55px; --padding-16: 55px; --padding-20: 89px; --padding-24: 89px; --padding-28: 89px; --padding-32: 144px; --padding-36: 144px; --padding-40: 144px;
+  --margin-0_5: 2px; --margin-1: 5px; --margin-1_5: 5px; --margin-2: 8px; --margin-2_5: 8px; --margin-3: 13px; --margin-3_5: 13px; --margin-4: 13px; --margin-5: 21px; --margin-6: 21px; --margin-7: 34px; --margin-8: 34px; --margin-9: 34px; --margin-10: 34px; --margin-11: 55px; --margin-12: 55px; --margin-14: 55px; --margin-16: 55px; --margin-20: 89px; --margin-24: 89px; --margin-28: 89px; --margin-32: 144px; --margin-36: 144px; --margin-40: 144px;
+  --gap-0_5: 2px; --gap-1: 5px; --gap-1_5: 5px; --gap-2: 8px; --gap-2_5: 8px; --gap-3: 13px; --gap-3_5: 13px; --gap-4: 13px; --gap-5: 21px; --gap-6: 21px; --gap-7: 34px; --gap-8: 34px; --gap-9: 34px; --gap-10: 34px; --gap-11: 55px; --gap-12: 55px; --gap-14: 55px; --gap-16: 55px; --gap-20: 89px; --gap-24: 89px; --gap-28: 89px; --gap-32: 144px; --gap-36: 144px; --gap-40: 144px;
+  --space-0_5: 2px; --space-1: 5px; --space-1_5: 5px; --space-2: 8px; --space-2_5: 8px; --space-3: 13px; --space-3_5: 13px; --space-4: 13px; --space-5: 21px; --space-6: 21px; --space-7: 34px; --space-8: 34px; --space-9: 34px; --space-10: 34px; --space-11: 55px; --space-12: 55px; --space-14: 55px; --space-16: 55px; --space-20: 89px; --space-24: 89px; --space-28: 89px; --space-32: 144px; --space-36: 144px; --space-40: 144px;
+}
+
+/*
  * Couleurs de l'entreprise cliente sur ses pages publiques (surchargées en ligne par PublicPage).
  * --brand-fg est calculé pour garantir 4,5:1 avec --brand (voir src/lib/color.ts).
  */
@@ -208,7 +221,7 @@ body {
 }
 .agenda-sheet::backdrop { background: rgb(10 18 38 / 0.45); }
 @media (min-width: 768px) {
-  .agenda-sheet { inset: 0 0 0 auto; width: 460px; height: calc(100dvh - 1.5rem); max-height: none; margin: 0.75rem; border-radius: var(--radius-frame); }
+  .agenda-sheet { inset: 0 0 0 auto; width: 460px; height: calc(100dvh - 1.5rem); max-height: none; margin: 13px; border-radius: var(--radius-frame); }
 }
 /* Période fermée (discrète) et période bloquée (hachurée, touchable). */
 .agenda-closed { background: color-mix(in srgb, var(--color-sunken) 70%, transparent); }

@@ -93,7 +93,7 @@ function ProfileTab() {
             Voir ma page<ExternalLink aria-hidden className="h-3.5 w-3.5" />
           </a>
         </div>
-        <div className="grid gap-5 md:grid-cols-[200px_1fr]">
+        <div className="grid gap-5 md:grid-cols-[233px_1fr]">
           <ImageField label="Logo" hint="Carré de préférence, PNG ou JPEG." value={p.branding.logo_url} maxW={320} maxH={320}
             onChange={(v) => setP({ ...p, branding: { ...p.branding, logo_url: v } })} square />
           <div className="space-y-4">
@@ -230,7 +230,7 @@ function ServicesTab() {
               <Checkbox checked={s.price_from} onChange={(e) => set(s.id, { price_from: e.target.checked })} label="Prix « à partir de » (varie selon la longueur, les options…)" />
             </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-[1fr_16rem]"><Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
+          <div className="grid gap-3 md:grid-cols-[1fr_233px]"><Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
             <Field label="Rubrique" hint="Ex. Coupes, Couleurs. Regroupe vos prestations." optional><Input list="rubriques" maxLength={60} value={s.category ?? ""} onChange={(e) => set(s.id, { category: e.target.value || null })} /></Field></div>
           <details className="rounded-control border border-line p-3">
             <summary className="cursor-pointer text-sm font-medium">Réglages avancés</summary>

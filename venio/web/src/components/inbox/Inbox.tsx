@@ -39,7 +39,7 @@ export function Inbox() {
   const who = (id: string | null) => box?.team.find((m) => m.id === id)?.name.split(" ")[0];
   return (
     <div className="space-y-4">
-      <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" /><Input type="search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, numéro, mot du message…" aria-label="Rechercher une conversation" /></div>
+      <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" /><Input type="search" className="pl-[37px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, numéro, mot du message…" aria-label="Rechercher une conversation" /></div>
       <Pills label="Filtrer les conversations" value={view} onChange={setView} items={[["a_traiter", "À traiter", box?.counts.a_traiter], ["a_moi", "Pour moi", box?.counts.a_moi], ["termines", "Terminées", box?.counts.termines], ["tous", "Toutes", box?.counts.tous]] as const} />
       {error && <Alert>{error}</Alert>}
       {!box ? !error && <PageSkeleton rows={4} /> : box.items.length === 0 ? (

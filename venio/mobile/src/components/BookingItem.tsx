@@ -10,7 +10,7 @@ export const nameOf = (b: Booking) => [b.first_name, b.last_name].filter(Boolean
 export function BookingItem({ b, tz, withDate, onPress }: { b: Booking; tz: string; withDate?: boolean; onPress?: () => void }) {
   return (
     <View style={[s.row, { minHeight: 68 }]}>
-      <View style={{ flex: 1 }}><Touch onPress={onPress} disabled={!onPress} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1 }}><Touch onPress={onPress} disabled={!onPress} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
         <View style={{ width: 60 }}>
           {withDate && <Text style={{ fontSize: 12, color: C.muted, fontWeight: "600" }}>{fmtDate(b.starts_at, tz)}</Text>}
           <Text style={{ fontSize: 17, fontWeight: "700", color: C.ink, fontVariant: ["tabular-nums"] }}>{fmtTime(b.starts_at, tz)}</Text>

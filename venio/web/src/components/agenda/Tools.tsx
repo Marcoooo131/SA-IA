@@ -83,7 +83,7 @@ export function SearchSheet({ onPick, onClose }: { onPick: (b: Booking) => void;
   return (
     <Sheet title="Retrouver un rendez-vous" onClose={onClose}>
       <div className="space-y-4">
-        <div className="relative"><Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-ink-subtle" /><Input autoFocus className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou téléphone du client" aria-label="Nom ou téléphone du client" /></div>
+        <div className="relative"><Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-ink-subtle" /><Input autoFocus className="pl-[37px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou téléphone du client" aria-label="Nom ou téléphone du client" /></div>
         {error && <Alert>{error}</Alert>}
         {rows && (rows.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous à ce nom.</p> : (
           <ul className="divide-y divide-line">{rows.map((b) => (

@@ -94,7 +94,7 @@ export default function GooglePage() {
         <CopyText label="Texte prêt pour la candidature (en anglais)" text={PARTNER} />
       </Card>
 
-      <Card padded={false} className="overflow-x-auto">
+      <Card padded={false} className="relative overflow-x-auto">
         <div className="border-b border-line px-5 py-3"><p className="font-medium">Clients prêts pour Google : {ready} sur {d.merchants.length}</p>
           <p className="text-sm text-ink-muted">Google doit retrouver l&apos;établissement sur Maps : adresse, ville et téléphone sont nécessaires.</p></div>
         <table className="w-full min-w-[620px] text-left text-sm">

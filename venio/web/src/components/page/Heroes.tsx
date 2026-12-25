@@ -221,7 +221,7 @@ function Atelier(p: HeroProps) {
   return (
     <header className="pp-hero mx-auto max-w-7xl p-3 md:p-8">
       <div className="relative border-[1.5px] border-[var(--brand-text)] bg-paper/70">
-        <div className="grid md:grid-cols-[1.25fr_1fr]">
+        <div className="grid md:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
           <div className="flex flex-col p-5 md:p-10">
             <LogoImg p={p} className="mb-6 h-16 w-16" />
             <Name p={p} className="text-[var(--brand-text)]" style={{ fontSize: `min(${fitWord(page.name, p.d.font, 80, 7)}, max(3.4rem, ${fitWord(page.name, p.d.font, 48, 7)}))` }} />
@@ -255,7 +255,7 @@ function Devanture(p: HeroProps) {
           <p className="mt-3 text-sm md:text-base">{[tradeLabel(page), where(page)].filter(Boolean).join(", ")}</p>
         </div>
         <div aria-hidden className="pp-awning relative z-10 -mx-2 md:-mx-6" style={{ backgroundImage: stripe }} />
-        <div className="relative -mt-8 bg-[var(--brand)] p-4 pt-12 md:-mt-10 md:grid md:grid-cols-[1.7fr_1fr] md:gap-6 md:p-8 md:pb-0 md:pt-16">
+        <div className="relative -mt-8 bg-[var(--brand)] p-4 pt-12 md:-mt-10 md:grid md:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] md:gap-6 md:p-8 md:pb-0 md:pt-16">
           <div className="pp-mask relative aspect-[4/3] md:mb-8 md:aspect-auto md:min-h-[26rem]" data-mask={p.d.mask === "arche" ? "arche" : "droit"} style={p.d.mask === "arche" ? { borderRadius: "min(18cqw, 12rem) min(18cqw, 12rem) 0 0" } : undefined}>
             <Visual p={p} eager tone="paper" sizes="(min-width: 768px) 60vw, 92vw" />
             <span aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(115deg, rgb(255 255 255 / .28) 0 12%, transparent 12% 20%, rgb(255 255 255 / .16) 20% 24%, transparent 24%)" }} />

@@ -24,7 +24,7 @@ export default function SectorsPage() {
       </PageHero>
       {SECTORS.map(({ id, name, who, questions, appointments, example }, i) => { const Icon = ICONS[id]; return (
         <section key={id} id={id} className={cx("scroll-mt-20", i % 2 === 0 && "border-y border-line bg-surface")}>
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[1fr_1.1fr]">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
             <div>
               <Icon aria-hidden className="h-8 w-8 text-signal-strong" strokeWidth={1.5} />
               <h2 className="mt-4 font-display text-3xl font-semibold text-ink md:text-4xl">{name}</h2>

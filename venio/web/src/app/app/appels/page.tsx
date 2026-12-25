@@ -209,7 +209,7 @@ function DetailModal({ call, tz, onClose, onChanged }: { call: McCall | null; tz
         {c.number_tel && <a href={`tel:${c.number_tel}`} className={buttonClass("primary")}><Phone aria-hidden className="h-4 w-4" />Rappeler</a>}
       </>}>
       {c && (
-        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[160px_1fr]">
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[144px_1fr]">
           <dt className="text-ink-muted">Date</dt><dd className="first-letter:uppercase">{fmtDateTime(c.started_at, tz)} · {c.line_label}</dd>
           <dt className="text-ink-muted">Appel</dt><dd>{c.kind === "rejected" ? "Refusé" : OUTCOME_LABELS[c.outcome]}</dd>
           <dt className="text-ink-muted">SMS</dt>

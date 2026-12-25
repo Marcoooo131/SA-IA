@@ -55,8 +55,8 @@ export function Sheet({ title, subtitle, onClose, children, footer, bare }: { ti
             <button type="button" onClick={() => leave()} aria-label="Fermer" className="press -m-2 rounded-full p-2.5 text-ink-muted hover:bg-sunken hover:text-ink"><X className="h-5 w-5" /></button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
-        {footer && <div className="border-t border-line px-5 py-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-md:pb-[calc(13px+env(safe-area-inset-bottom))]">{children}</div>
+        {footer && <div className="border-t border-line px-5 py-3 max-md:pb-[calc(13px+env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </dialog>
   );

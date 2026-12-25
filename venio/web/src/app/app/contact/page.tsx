@@ -41,7 +41,7 @@ function Home({ open }: { open: (id: string) => void }) {
         <p className="mt-1 text-sm text-ink-muted">Une question, un problème, une idée : écrivez-nous ici. Vous êtes prévenu par e-mail dès que nous répondons.</p>
       </div>
       {!ready && <Alert kind="info">Le contact sera disponible dans quelques minutes : une mise à jour est en cours.</Alert>}
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         {ready && <Card>
           <form className="space-y-4" onSubmit={send}>
             {error && <Alert>{error}</Alert>}

@@ -38,8 +38,8 @@ export function Phone3D({ children, className }: { children: ReactNode; classNam
   return (
     <div className={cx("phone-float mx-auto w-[286px]", className)}>
       <div ref={ref} className="tilt phone-rest relative">
-        <div className="device device-edge relative rounded-[2.6rem] p-[2.5px]">
-          <div className="rounded-[2.45rem] bg-black p-[7px]">
+        <div className="device device-edge relative rounded-[2.6rem] p-[3px]">
+          <div className="rounded-[2.45rem] bg-black p-2">
             <div className="relative h-[560px] overflow-hidden rounded-[2.05rem] bg-[#0b1a3c]">
               {children}
               <span aria-hidden className="absolute left-1/2 top-2.5 z-20 h-3 w-3 -translate-x-1/2 rounded-full bg-black ring-1 ring-white/10" />

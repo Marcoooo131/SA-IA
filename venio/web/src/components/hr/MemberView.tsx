@@ -177,7 +177,7 @@ function RecordTab({ m, team, profile, onChanged, onBack }: { m: Member; team: P
     setBusy(false);
   };
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
       <Card className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Prénom et nom"><Input maxLength={120} value={f.name} onChange={on("name")} /></Field>
