@@ -1,0 +1,96 @@
+# Réponse automatique aux appels manqués : la vraie application, sur un vrai Android (émulateur), avec le vrai serveur.
+# Les appels et les SMS passent par le modem simulé de l'émulateur, relié à aucun opérateur : aucun SMS réel ne part.
+name: Veanio — appels manqués sur Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["venio/mobile/modules/**", "venio/mobile/src/calls.ts", "venio/mobile/src/screens/AutoReply.tsx", "venio/e2e/appels_android.py", "venio/backend/venio/modules/phone_app.py", ".github/workflows/veanio-appels.yml"]
+
+permissions:
+  contents: write   # TEMPORAIRE : captures relues pendant le développement
+concurrency:
+  group: appels-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: venio/mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Construire l'application d'essai (serveur local, puce de l'émulateur)
+        working-directory: venio/mobile
+        env:
+          EXPO_PUBLIC_VEANIO_SITE: http://10.0.2.2:8000
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew --no-daemon :veanio-calls:testDebugUnitTest assembleRelease -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/essai.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: application-essai, path: essai.apk, retention-days: 3 }
+
+  scenarios:
+    needs: application
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      VENIO_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      CAPTURES: captures-android-${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --require-hashes -r venio/backend/requirements.lock && pip install -e venio/backend
+      - uses: actions/download-artifact@v4
+        with: { name: application-essai }
+      - name: Accélération matérielle
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Lancer le serveur Veanio
+        run: |
+          python venio/e2e/server.py > api.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:8000/api/health && exit 0; sleep 1; done
+          cat api.log; exit 1
+      - name: Scénarios
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python venio/e2e/appels_android.py essai.apk
+      - name: Journal du serveur
+        if: always()
+        run: tail -60 api.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "captures-android-${{ matrix.api }}", path: "captures-android-${{ matrix.api }}" }
+      - name: TEMPORAIRE captures sur une branche
+        if: always()
+        run: |
+          D="captures-android-${{ matrix.api }}"; [ -d "$D" ] || exit 0
+          cp api.log "$D/" || true
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan "tmp-$D" && git rm -rfq --cached . && git add -f "$D" && git commit -qm "captures" && git push -f origin "tmp-$D"
