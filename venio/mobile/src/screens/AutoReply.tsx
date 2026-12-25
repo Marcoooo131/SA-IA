@@ -27,6 +27,14 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
   const [busy, setBusy] = useState<"" | "on" | "save">("");
   const [sheet, setSheet] = useState<"" | "consent" | "blocked" | "test">("");
   const [refreshing, setRefreshing] = useState(false);
+  const page = useRef<ScrollView>(null), area = useRef<View>(null), down = useRef(0);
+  // Le message se remonte en haut de la page quand le clavier s'ouvre : on voit tout ce qu'on écrit.
+  const showField = useCallback((field: TextInput | null) => {
+    const move = () => setTimeout(() => area.current?.measureInWindow((_x, top) => field?.measureInWindow((_y, y) => page.current?.scrollTo({ y: down.current + y - top - 8 }))), 120);
+    if (Keyboard.isVisible()) { move(); return; }
+    const once = Keyboard.addListener("keyboardDidShow", () => { once.remove(); move(); });
+    setTimeout(() => once.remove(), 1500);
+  }, []);
 
   const look = useCallback(async () => { const p = await VeanioCalls?.getState(); if (p) setPhone(p); return p ?? null; }, []);
   const loadCalls = useCallback(() => api<Call[]>("/missed-calls/calls?limit_=100").then((r) => setCalls(r.filter((c) => !c.is_test))), []);
@@ -110,13 +118,13 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 21, paddingTop: 8, paddingBottom: dirty ? 110 : 34, gap: 21 }}
+      <View ref={area} collapsable={false} style={{ flex: 1 }}><ScrollView ref={page} onScroll={(e) => { down.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 21, paddingTop: 8, paddingBottom: dirty ? 110 : 34, gap: 21 }}
         refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         <Hero on={on} busy={busy === "on"} mode={phone.mode} urgent={on ? urgent.length : 0} onChange={boss ? toggle : undefined} onFix={() => setTab("verifier")} />
         {!boss && <Text style={{ color: C.muted, lineHeight: 21 }}>Seul le responsable de l&apos;entreprise peut modifier ces réglages.</Text>}
         <Pills items={TABS} value={tab} onChange={setTab} />
         {tab === "reglages" && <View pointerEvents={boss ? "auto" : "none"} style={{ gap: 34, opacity: boss ? 1 : 0.6 }}>
-          <Message cfg={cfg} set={set} templates={saved.templates} standard={saved.phone_default_text} first={saved.preview} company={me.tenant.name} onTest={() => setSheet("test")} />
+          <Message cfg={cfg} set={set} templates={saved.templates} standard={saved.phone_default_text} first={saved.preview} company={me.tenant.name} onTest={() => setSheet("test")} onEdit={showField} />
           <When cfg={cfg} set={set} />
           <Who cfg={cfg} set={set} contacts={phone.permissions.contacts} onContacts={() => fix("contacts")} />
           {phone.sims.length > 1 && <Section title="Carte SIM surveillée"><Pills items={[["", "Toutes"] as [string, string], ...phone.sims.map((x) => [String(x.id), x.label] as [string, string])]} value={phone.sim === null ? "" : String(phone.sim)} onChange={(v) => { VeanioCalls?.setSim(v ? Number(v) : null).then(setPhone); }} /></Section>}
@@ -125,7 +133,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
         </View>}
         {tab === "historique" && <ReplyHistory calls={calls} reload={loadCalls} open={open} />}
         {tab === "verifier" && <ReplyCheck phone={phone} list={list} onFix={fix} onRetry={async () => { setPhone((await VeanioCalls?.checkNow()) ?? phone); toast("Vérification lancée"); }} />}
-      </ScrollView>
+      </ScrollView></View>
       {dirty && tab === "reglages" && <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 21, backgroundColor: C.paper, boxShadow: "0 -14px 28px -18px rgba(20,33,61,0.35)" }}>
         <Button title="Enregistrer les réglages" onPress={save} busy={busy === "save"} disabled={!cfg.send_days.length || !(cfg.custom_text ?? "x").trim()} /></Animated.View>}
       {sheet === "consent" && <Consent onClose={() => setSheet("")} onAccept={accept} />}
@@ -153,10 +161,10 @@ function Hero({ on, busy, mode, urgent, onChange, onFix }: { on: boolean; busy: 
   );
 }
 
-function Message({ cfg, set, templates, standard, first, company, onTest }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void; templates: ReplySettings["templates"]; standard: string; first: Preview; company: string; onTest: () => void }) {
+function Message({ cfg, set, templates, standard, first, company, onTest, onEdit }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void; templates: ReplySettings["templates"]; standard: string; first: Preview; company: string; onTest: () => void; onEdit: (field: TextInput | null) => void }) {
   const text = cfg.tone === "personnalise" ? cfg.custom_text ?? "" : (templates.find((t) => t.tone === cfg.tone)?.text ?? "").replace("{stop}", "");
   const [prev, setPrev] = useState<Preview>(first), [who, setWho] = useState<"known" | "unknown">("unknown");
-  const at = useRef(text.length);
+  const at = useRef(text.length), field = useRef<TextInput>(null);
   const write = (v: string) => set({ tone: "personnalise", custom_text: v });
   // Aperçu calculé par le serveur : exactement ce que recevra la personne, variables remplacées.
   useEffect(() => {
@@ -173,7 +181,7 @@ function Message({ cfg, set, templates, standard, first, company, onTest }: { cf
         <View style={{ gap: 5 }}><Text style={{ fontSize: 13, color: C.muted, textAlign: "center" }}>{company}, depuis votre numéro</Text>
           <Animated.View key={who} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-start", maxWidth: "94%", backgroundColor: C.surface, borderRadius: 18, borderBottomLeftRadius: 5, paddingVertical: 13, paddingHorizontal: 13, boxShadow: SHADOW }}><Text testID="apercu" style={{ fontSize: 16, lineHeight: 23, color: C.ink }}>{who === "known" ? prev.text : prev.text_unknown}</Text></Animated.View></View>
       </View>
-      <TextInput value={text} onChangeText={write} onSelectionChange={(e) => { at.current = e.nativeEvent.selection.end; }} multiline maxLength={480} accessibilityLabel="Votre message" placeholder="Bonjour, …" placeholderTextColor={C.subtle} style={[s.input, { height: undefined, minHeight: 134, paddingTop: 13, paddingBottom: 13, lineHeight: 23, textAlignVertical: "top" }]} />
+      <TextInput ref={field} onFocus={() => onEdit(field.current)} value={text} onChangeText={write} onSelectionChange={(e) => { at.current = e.nativeEvent.selection.end; }} multiline maxLength={480} accessibilityLabel="Votre message" placeholder="Bonjour, …" placeholderTextColor={C.subtle} style={[s.input, { height: undefined, minHeight: 134, paddingTop: 13, paddingBottom: 13, lineHeight: 23, textAlignVertical: "top" }]} />
       {!!wrong && <ErrorText>{`« {${wrong}} » n'est pas reconnu. Utilisez les boutons ci-dessous.`}</ErrorText>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{VARIABLES.map(([k, l]) => <Touch key={k} haptic="tap" accessibilityLabel={`Ajouter : ${l}`} onPress={() => add(k)} style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 13, borderRadius: 21, backgroundColor: C.signalSoft }}><Text style={{ color: C.signalStrong, fontWeight: "600", fontSize: 14 }}>+ {l}</Text></Touch>)}</View>
       <Text style={{ color: C.muted, fontSize: 13, lineHeight: 19 }}>Une information inconnue disparaît du message sans laisser de trace. {text.length} caractères sur 480, envoyés avec votre forfait.</Text>

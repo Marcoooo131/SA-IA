@@ -100,6 +100,18 @@ def scroll(times: int = 1) -> None:
         time.sleep(0.8)
 
 
+def open_reply(picture: str = "") -> None:
+    """Menu, puis « Réponse automatique aux appels manqués », en faisant défiler autant qu'il faut."""
+    tap("Menu", exact=True)
+    for _ in range(6):
+        if find("Réponse automatique aux appels manqués"):
+            break
+        scroll()
+    if picture:
+        shot(picture)
+    tap("Réponse automatique aux appels manqués")
+
+
 def shot(name: str) -> None:
     SHOTS.mkdir(parents=True, exist_ok=True)
     with open(SHOTS / f"{name}.png", "wb") as f:
@@ -223,10 +235,7 @@ def prepare(apk: str) -> None:
 
 
 def activate() -> None:
-    tap("Menu", exact=True)
-    scroll()
-    shot("02-menu")
-    tap("Réponse automatique aux appels manqués")
+    open_reply("02-menu")
     wait("Désactivée", 30)
     shot("03-desactivee")
     x, y = switch()
@@ -434,7 +443,7 @@ def main(apk: str) -> int:
         ring("0612000010"); time.sleep(20)
         assert not [c for c in calls() if c["number_tel"] == e164("0612000010")] and e164("0612000010") not in sms_sent()
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
-        tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); tap("Diagnostic", exact=True); time.sleep(1)
+        open_reply(); tap("Diagnostic", exact=True); time.sleep(1)
         wait("Autorisez l'accès au téléphone")
         shot("21-diagnostic-refus")
         allow("READ_CALL_LOG")
@@ -455,7 +464,7 @@ def main(apk: str) -> int:
     try:
         shell("settings put secure show_ime_with_hard_keyboard 1")      # clavier à l'écran, comme sur un vrai téléphone
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 90); time.sleep(3)
-        tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); tap("Historique", exact=True); time.sleep(3); shot("30-historique")
+        open_reply(); tap("Historique", exact=True); time.sleep(3); shot("30-historique")
         scroll(); tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
         shell("input swipe 540 700 540 1900 300"); time.sleep(1)
         tap("06 12 00 00 11", exact=True); tap("Créer la fiche client"); time.sleep(2); shell("input text Nadia"); time.sleep(1); shot("31-clavier-fiche"); tap("Enregistrer le client"); time.sleep(3); shot("31-fiche-creee")
@@ -475,9 +484,9 @@ def main(apk: str) -> int:
 
     try:
         shell("input keyevent KEYCODE_BACK"); time.sleep(1); shell("input swipe 540 700 540 1900 300"); time.sleep(1)
-        x, y = next(pos for text, pos, a in nodes() if "EditText" in a.get("class", "")); shell(f"input tap {x} {y}"); time.sleep(2); shot("36-clavier-message")
+        x, y = next(pos for text, pos, a in nodes() if "EditText" in a.get("class", "")); shell(f"input tap {x} {y}"); time.sleep(3); shot("36-clavier-message")
         shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
-        tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); time.sleep(2); shot("37-fond")
+        open_reply(); time.sleep(2); shot("37-fond")
     except Exception:  # noqa: BLE001
         traceback.print_exc(); shot("echec-clavier")
 
