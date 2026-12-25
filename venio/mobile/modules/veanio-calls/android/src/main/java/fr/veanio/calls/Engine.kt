@@ -18,6 +18,7 @@ internal object Engine {
   private const val FORGET_MS = 48 * 3_600_000L
   private const val SEND_WITHIN_MS = 2 * 3_600_000L      // au-delà, répondre à un appel n'a plus de sens
   private const val NO_RESULT_MS = 10 * 60_000L
+  private const val FRESH_MS = 10_000L
   const val PING_EVERY_MS = 6 * 3_600_000L
 
   /** Prévient l'écran ouvert, s'il y en a un. */
@@ -40,6 +41,8 @@ internal object Engine {
       val key = CallRules.key(entry.at, entry.number)
       if (store.find(key) != null) continue
       val rejected = entry.kind == CallRules.Kind.REJECTED
+      // Option peut-être activée à l'instant sur le site : on le demande avant d'écarter un appel refusé.
+      if (rejected && !store.flag(Store.REJECTED) && now - store.long(Store.SERVER) > FRESH_MS) sync(context, store)
       val sim = store[Store.SIM]?.toIntOrNull()
       // Écartés sur place : rien n'est envoyé à Veanio pour un appel que le professionnel ne veut pas traiter.
       val ignored = when {
@@ -199,6 +202,13 @@ internal object Engine {
     callNote(store, row, "SMS non parti")
     error(store, why)
     Notifier.failed(context, row.key, row.number, why)
+  }
+
+  /** Réglages du moment, si internet est là ; sinon, ceux de la dernière fois. */
+  private fun sync(context: Context, store: Store) {
+    val token = store.token ?: return
+    val site = store[Store.SITE] ?: return
+    runCatching { ping(context, store, Api(site, token)) }
   }
 
   /** Donne des nouvelles à Veanio et reprend les réglages changés sur le site. */

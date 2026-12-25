@@ -205,7 +205,13 @@ def prepare(apk: str) -> None:
     # Première demande d'autorisation : on l'accorde comme le ferait le professionnel. Les notifications sont accordées d'avance.
     shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-    wait("Se connecter", 90)
+    # Juste après son démarrage, l'émulateur n'a pas toujours son réseau : l'application propose alors de réessayer.
+    end = time.time() + 180
+    while time.time() < end and not find("Se connecter"):
+        if pos := find("Réessayer", exact=True):
+            shell(f"input tap {pos[0]} {pos[1]}")
+        time.sleep(4)
+    wait("Se connecter", 10)
     shot("01-connexion")
     tap("Email", exact=True)
     shell(f"input text {mail}")
@@ -327,8 +333,8 @@ def main(apk: str) -> int:
         refuse("0612000003"); time.sleep(18)
         assert re.search(r"number=0612000003, type=5", journal()), journal()
         assert not [c for c in calls() if c["number_tel"] == e164("0612000003")]
-        settings(rejected_calls="send")
-        shell("input keyevent KEYCODE_WAKEUP"); shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); time.sleep(20)
+        settings(rejected_calls="send")      # changé sur le site, sans rouvrir l'application
+        time.sleep(3)
         refuse("0612000004")
         c = last(e164("0612000004"))
         assert c["kind"] == "rejected" and c["phone_status"] in ("sent", "delivered"), c
@@ -449,9 +455,9 @@ def main(apk: str) -> int:
     try:
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 90); time.sleep(3)
         tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); tap("Historique", exact=True); time.sleep(3); shot("30-historique")
-        tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
-        tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
-        tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
+        scroll(); tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
+        shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
+        shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
 
         @scenario("Bouton « Tester le SMS » : vrai résultat du réseau")
         def _():

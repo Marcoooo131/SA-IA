@@ -188,10 +188,12 @@ function Overlay({ title, top, bottom, children, onClosed, closer, back }: { tit
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
       <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,13,30,0.35)" }, veil]} />
-      <Animated.View accessibilityViewIsModal style={[{ flex: 1, backgroundColor: C.paper, paddingTop: top, paddingBottom: bottom }, page]}>
+      <Animated.View accessibilityViewIsModal style={[{ flex: 1 }, page]}>
+        {/* Fond posé sur une vue simple : sur Android 10, celui de la vue animée ne s'affichait pas toujours. */}
+        <View style={{ flex: 1, backgroundColor: C.paper, paddingTop: top, paddingBottom: bottom }}>
         <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6 }}><Touch accessibilityLabel="Retour" haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
         <View style={{ flex: 1 }}>{children}</View>
-        <GestureDetector gesture={pan}><View style={{ position: "absolute", left: 0, top: top + 56, bottom: 0, width: 22 }} /></GestureDetector>
+        <GestureDetector gesture={pan}><View style={{ position: "absolute", left: 0, top: top + 56, bottom: 0, width: 22 }} /></GestureDetector></View>
       </Animated.View>
     </View>
   );
