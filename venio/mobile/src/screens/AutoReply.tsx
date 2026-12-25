@@ -1,7 +1,7 @@
 // Réponse automatique aux appels manqués : activer, écrire son message, choisir quand et à qui répondre, suivre et vérifier.
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowRight, BookUser, CalendarClock, Clock, MessageSquareText, PhoneMissed, Send, ShieldCheck, Smartphone, UserRoundCheck, UserRoundSearch, type LucideIcon } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { api, ApiError, errorMessage, SITE, type Me } from "../api";
@@ -15,6 +15,8 @@ type Tab = "reglages" | "historique" | "verifier";
 const TABS: [Tab, string][] = [["reglages", "Réglages"], ["historique", "Historique"], ["verifier", "Diagnostic"]];
 const OFF = "#c4bfb3";   // interrupteur éteint sur fond clair
 
+type Field = ComponentRef<typeof TextInput>;
+
 export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: string) => void }) {
   const toast = useToast(), boss = me.role === "owner" || me.role === "admin";
   const [tab, setTab] = useState<Tab>("reglages");
@@ -27,9 +29,9 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
   const [busy, setBusy] = useState<"" | "on" | "save">("");
   const [sheet, setSheet] = useState<"" | "consent" | "blocked" | "test">("");
   const [refreshing, setRefreshing] = useState(false);
-  const page = useRef<ScrollView>(null), area = useRef<View>(null), down = useRef(0);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null), area = useRef<ComponentRef<typeof View>>(null), down = useRef(0);
   // Le message se remonte en haut de la page quand le clavier s'ouvre : on voit tout ce qu'on écrit.
-  const showField = useCallback((field: TextInput | null) => {
+  const showField = useCallback((field: Field | null) => {
     const move = () => setTimeout(() => area.current?.measureInWindow((_x, top) => field?.measureInWindow((_y, y) => page.current?.scrollTo({ y: down.current + y - top - 8 }))), 120);
     if (Keyboard.isVisible()) { move(); return; }
     const once = Keyboard.addListener("keyboardDidShow", () => { once.remove(); move(); });
@@ -161,10 +163,10 @@ function Hero({ on, busy, mode, urgent, onChange, onFix }: { on: boolean; busy: 
   );
 }
 
-function Message({ cfg, set, templates, standard, first, company, onTest, onEdit }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void; templates: ReplySettings["templates"]; standard: string; first: Preview; company: string; onTest: () => void; onEdit: (field: TextInput | null) => void }) {
+function Message({ cfg, set, templates, standard, first, company, onTest, onEdit }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void; templates: ReplySettings["templates"]; standard: string; first: Preview; company: string; onTest: () => void; onEdit: (field: Field | null) => void }) {
   const text = cfg.tone === "personnalise" ? cfg.custom_text ?? "" : (templates.find((t) => t.tone === cfg.tone)?.text ?? "").replace("{stop}", "");
   const [prev, setPrev] = useState<Preview>(first), [who, setWho] = useState<"known" | "unknown">("unknown");
-  const at = useRef(text.length), field = useRef<TextInput>(null);
+  const at = useRef(text.length), field = useRef<Field>(null);
   const write = (v: string) => set({ tone: "personnalise", custom_text: v });
   // Aperçu calculé par le serveur : exactement ce que recevra la personne, variables remplacées.
   useEffect(() => {
