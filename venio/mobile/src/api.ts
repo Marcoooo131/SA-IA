@@ -1,6 +1,7 @@
 // Accès à l'API Veanio (mêmes adresses que le site). La session est un cookie : sur Android, il est
 // conservé par le système et partagé avec les pages de la version complète ouvertes dans l'application.
-export const SITE = "https://veanio.fr";
+// EXPO_PUBLIC_VEANIO_SITE : adresse d'un serveur d'essai, seulement pour les tests sur émulateur (.github/workflows/veanio-appels.yml).
+export const SITE = process.env.EXPO_PUBLIC_VEANIO_SITE || "https://veanio.fr";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code = "") { super(message); }
