@@ -69,9 +69,10 @@ class VeanioCallsModule : Module() {
       state()
     }
 
-    /** Relit le journal et relance ce qui attend, sans attendre le prochain appel. */
+    /** Relit le journal, relance ce qui attend et remet la surveillance en route (après un arrêt forcé, par exemple). */
     AsyncFunction("checkNow") {
-      Schedule.now(context)
+      Store.of(context)[Store.SERVER] = null
+      Schedule.arm(context)
       state()
     }
 
