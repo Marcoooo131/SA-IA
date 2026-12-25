@@ -468,13 +468,14 @@ def main(apk: str) -> int:
             scroll(); tap("Tester le SMS"); tap("06 12 34 56 78", exact=True); shell("input text 0612000014"); time.sleep(2); shot("35-clavier")
             tap("Envoyer un vrai SMS"); wait("Envoyé par votre opérateur", 60); shot("35-essai")
             assert "0612000014" in "".join(sms_sent())
-    except Exception:  # noqa: BLE001
-        traceback.print_exc(); shot("echec-captures")
+    except Exception as e:  # noqa: BLE001
+        # Un parcours interrompu compte comme un échec : sinon « Tester le SMS » manquerait au tableau sans que rien ne le dise.
+        traceback.print_exc(); shot("echec-captures"); RESULTS.append(("Parcours des écrans jusqu'à « Tester le SMS »", False, repr(e)[:200]))
 
     try:
         shell("input keyevent KEYCODE_BACK"); time.sleep(1); shell("input swipe 540 700 540 1900 300"); time.sleep(1)
         x, y = next(pos for text, pos, a in nodes() if "EditText" in a.get("class", "")); shell(f"input tap {x} {y}"); time.sleep(2); shot("36-clavier-message")
-        shell("setprop debug.hwui.use_partial_updates false"); shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
+        shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
         tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); time.sleep(2); shot("37-fond")
     except Exception:  # noqa: BLE001
         traceback.print_exc(); shot("echec-clavier")

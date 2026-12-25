@@ -184,12 +184,12 @@ function Overlay({ title, top, bottom, children, onClosed, closer, back }: { tit
   useEffect(() => { closer.current = leave; }, [closer, leave]);
   const settle = useCallback((far: boolean) => { if (far && !back()) leave(); else x.value = withSpring(0, SETTLE); }, [back, leave, x]);
   const pan = usePanGesture({ activeOffsetX: 10, failOffsetY: [-24, 24], onUpdate: (e) => { x.value = Math.max(0, e.translationX); }, onDeactivate: (e) => { scheduleOnRN(settle, e.translationX > 110 || e.velocityX > 700); } });
-  const page = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] })), veil = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, width], [1, 0], "clamp") }));
+  const page = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] })),
+    // Page posée : le voile, entièrement couvert, s'éteint. Sur Android 10, il ressortait par-dessus le fond de la page et la grisait.
+    veil = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, 1, width], [0, 1, 0], "clamp") }));
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
       <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,13,30,0.35)" }, veil]} />
-      {/* Fond posé sur une vue simple : sur Android 10, celui de la vue animée ne s'affichait pas toujours. */}
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, page]}><View style={{ flex: 1, backgroundColor: C.paper }} /></Animated.View>
       <Animated.View accessibilityViewIsModal style={[{ flex: 1, backgroundColor: C.paper, paddingTop: top, paddingBottom: bottom }, page]}>
         <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6 }}><Touch accessibilityLabel="Retour" haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
         <View style={{ flex: 1 }}>{children}</View>
