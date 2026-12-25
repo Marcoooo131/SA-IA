@@ -6,7 +6,8 @@ On donne des codes postaux et des métiers. En tâche de fond, Veanio :
 2. prépare un message propre à chaque entreprise (métier, ville, ce qui a été vu sur son site) ;
 3. attend qu'une personne de l'équipe le relise et l'envoie : aucun message ne part sans cette validation ;
 4. l'envoie depuis la boîte Gmail de l'équipe, espacé, en semaine et en journée, dans une limite quotidienne ;
-5. affiche les réponses, et propose une seule relance au bout d'une semaine sans réponse.
+5. prévient l'équipe le matin quand des mails attendent (relecture rapide : un appui par mail) ;
+6. affiche les réponses, et propose une seule relance au bout d'une semaine sans réponse.
 
 « STOP », le lien de désinscription ou le bouton « Ne plus contacter » effacent tout et bloquent l'adresse pour de bon.
 """
@@ -26,11 +27,12 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Staff, require_staff
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
-from . import alerts, lots, prospect_box, prospect_sources, prospection
+from . import account_mail, alerts, lots, prospect_box, prospect_sources, prospection
 from .prospection import TRADES
 
 log = logging.getLogger("venio.prospect_mail")
@@ -351,6 +353,22 @@ async def prepare_follow_ups(actor: UUID, now: datetime | None = None) -> int:
     return n
 
 
+async def remind(actor: UUID, now: datetime | None = None) -> bool:
+    """Le matin en semaine : prévient l'équipe, une fois, que des mails attendent sa relecture."""
+    d = (now or datetime.now(timezone.utc)).astimezone(PARIS)
+    if not prospect_box.configured() or d.weekday() >= 5 or not 8 <= d.hour < 11 or is_holiday("FR", d.date()):
+        return False
+    async with tx(user_id=actor) as conn:
+        n = (await fetch_one(conn, "SELECT count(*)::int AS n FROM prospect_message WHERE status = 'a_valider'"))["n"]
+        # Noté avant l'envoi : jamais deux rappels le même jour.
+        box = n and await fetch_one(conn, "UPDATE prospect_mailbox SET reminded_on = :d WHERE id = 1 AND NOT paused AND reminded_on IS DISTINCT FROM :d RETURNING daily_cap", d=d.date())
+    if not box:
+        return False
+    s, today = get_settings(), min(n, box["daily_cap"])
+    return await account_mail.send(s.sales_inbox, f"{today} mail{'s' if today > 1 else ''} à relire ce matin", f"Bonjour,\n\n{today} mail{'s' if today > 1 else ''} de prospection vous attend{'ent' if today > 1 else ''}."
+                                   f" Un appui par mail pour l'envoyer ou le passer :\n\n{s.public_base_url.rstrip('/')}/crm/mails-prospects\n\nL'équipe Veanio")
+
+
 _running = asyncio.Lock()
 
 
@@ -367,6 +385,8 @@ async def tick(minute: int) -> None:
             await send_next(actor)
             if minute % 3 == 0:
                 await fetch_replies(actor)
+            if minute % 5 == 0:
+                await remind(actor)
             if minute % 60 == 0:
                 await prepare_follow_ups(actor)
             await scan_next(actor)
@@ -399,7 +419,6 @@ async def overview(staff: Staff = Depends(viewer)) -> dict:
         counts = {r["status"]: r["n"] for r in await fetch_all(conn, "SELECT status, count(*)::int AS n FROM prospect_message WHERE kind IN ('premier', 'relance') GROUP BY status")}
         unread = (await fetch_one(conn, "SELECT count(DISTINCT prospect_id)::int AS n FROM prospect_message WHERE kind = 'recu' AND NOT automatic AND read_at IS NULL"))["n"]
         today = await _sent_today(conn, now)
-    from ..config import get_settings
     return {"mailbox": {**{k: prospection._iso(v) for k, v in box.items()}, "configured": prospect_box.configured(), "address": get_settings().prospect_mailbox or None,
                         "sent_today": today, "in_hours": in_hours(now)},
             "zones": [_out(z) for z in zones], "unread": unread,

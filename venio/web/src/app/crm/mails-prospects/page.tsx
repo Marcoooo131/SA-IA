@@ -65,7 +65,7 @@ function Home({ open }: { open: (id: string) => void }) {
           <Button size="sm" variant="secondary" icon={box.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />} onClick={() => setBox({ paused: !box.paused })}>{box.paused ? "Reprendre" : "Tout mettre en pause"}</Button></>}
       </div>
       <Tabs label="Mails" value={view} onChange={setView} items={[{ value: "a_valider", label: "À valider", count: o.counts.a_valider }, { value: "reponses", label: "Réponses", count: o.unread }, { value: "envoyes", label: "Envoyés", count: o.counts.envoye + o.counts.en_file }]} />
-      {view === "a_valider" && <ToApprove canEdit={me.can.edit} version={o.counts.a_valider} reload={load} />}
+      {view === "a_valider" && <ToApprove canEdit={me.can.edit} version={o.counts.a_valider} left={Math.max(0, box.daily_cap - box.sent_today - o.counts.en_file)} reload={load} />}
       {view === "reponses" && <Replies open={open} version={o.unread} />}
       {view === "envoyes" && <SentList version={o.counts.envoye + o.counts.en_file + o.counts.echec} canEdit={me.can.edit} reload={load} />}
       <p className="text-xs text-ink-muted">Adresses publiées par les entreprises elles-mêmes, sur leur site ou sur OpenStreetMap (© les contributeurs d&apos;OpenStreetMap, licence ODbL). Une réponse « STOP » efface l&apos;entreprise et bloque son adresse.</p>
@@ -116,14 +116,54 @@ function Zones({ o, canEdit, reload }: { o: Overview; canEdit: boolean; reload: 
   );
 }
 
-function ToApprove({ canEdit, version, reload }: { canEdit: boolean; version: number; reload: () => Promise<void> }) {
+function ToApprove({ canEdit, version, left, reload }: { canEdit: boolean; version: number; left: number; reload: () => Promise<void> }) {
   const toast = useToast();
+  const [quick, setQuick] = useState(true);
+  const [more, setMore] = useState(false);   // continuer au-delà des mails du jour
   const [list, setList] = useState<Msg[] | null>(null);
   useEffect(() => { api<{ messages: Msg[] }>(`${PATH}/messages`).then((r) => setList(r.messages)).catch((e) => toast(errorMessage(e), "error")); }, [version, toast]);
   const done = (id: string) => { setList((l) => l?.filter((m) => m.id !== id) ?? null); reload(); };
   if (!list) return <PageSkeleton rows={2} />;
   if (!list.length) return <EmptyState title="Rien à valider" icon={<Mail className="h-6 w-6" />}>Ajoutez un code postal ci-dessus pour préparer de nouveaux mails.</EmptyState>;
-  return <ul className="space-y-4">{list.map((m, i) => <Draft key={m.id} m={m} first={i === 0} canEdit={canEdit} done={done} />)}</ul>;
+  const todo = more ? list.length : Math.min(list.length, left);
+  return (
+    <div className="space-y-4">
+      {canEdit && <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-ink-muted">{quick ? (todo ? `Encore ${plural(todo, "mail")} à relire${more ? "" : " aujourd'hui"}` : "") : plural(list.length, "mail préparé", "mails préparés")}</span>
+        <button type="button" className="min-h-11 font-medium text-signal-strong underline underline-offset-2" onClick={() => setQuick(!quick)}>{quick ? "Voir la liste" : "Relecture rapide"}</button></div>}
+      {!canEdit || !quick ? <ul className="space-y-4">{list.map((m, i) => <Draft key={m.id} m={m} first={i === 0} canEdit={canEdit} done={done} />)}</ul>
+        : todo ? <Quick key={list[0].id} m={list[0]} done={done} />
+        : <EmptyState title="C'est bon pour aujourd'hui" icon={<Send className="h-6 w-6" />} action={<Button variant="secondary" onClick={() => setMore(true)}>Avancer sur demain</Button>}>Vos mails du jour partent un par un. {plural(list.length, "autre attend", "autres attendent")} pour la suite.</EmptyState>}
+    </div>
+  );
+}
+
+/** Un mail à la fois, en entier : un appui pour l'envoyer ou le passer, le suivant arrive. */
+function Quick({ m, done }: { m: Msg; done: (id: string) => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ subject: m.subject, body: m.body });
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState<"" | "ok" | "skip">("");
+  const act = async (what: "ok" | "skip") => {
+    setBusy(what);
+    try { await api(`${PATH}/messages/${m.id}/${what === "ok" ? "approve" : "skip"}`, { method: "POST", body: what === "ok" ? f : undefined }); done(m.id); } catch (e) { toast(errorMessage(e), "error"); setBusy(""); }
+  };
+  return (
+    <Card padded={false}>
+      <div className="px-5 pt-4">
+        <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">{m.display_name}{m.kind === "relance" && <Badge tone="warning">Relance</Badge>}</p>
+        <p className="text-sm text-ink-muted">{m.trade_label}{m.city && `, ${m.city}`}</p>
+        <p className="flex flex-wrap gap-x-4 text-sm text-ink-muted"><span className="break-all">{m.email}</span>{m.website && <a className={link} href={m.website} target="_blank" rel="noreferrer"><ExternalLink aria-hidden className="h-4 w-4" />Voir son site</a>}</p>
+      </div>
+      {edit ? <div className="grid gap-4 px-5 py-4"><Field label="Objet"><Input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
+        <Field label="Message"><Textarea className="min-h-80" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field></div>
+        : <div className="px-5 py-4 text-sm"><p className="mb-3 font-medium">{f.subject}</p><p className="whitespace-pre-line break-words">{f.body}</p>
+          <button type="button" className="mt-2 min-h-11 font-medium text-signal-strong underline underline-offset-2" onClick={() => setEdit(true)}>Modifier</button></div>}
+      <div className="sticky bottom-0 grid grid-cols-2 gap-3 rounded-b-card border-t border-line bg-surface px-5 py-3">
+        <Button variant="secondary" loading={busy === "skip"} disabled={!!busy} onClick={() => act("skip")}>Passer</Button>
+        <Button loading={busy === "ok"} disabled={!!busy} icon={<Send className="h-4 w-4" />} onClick={() => act("ok")}>Envoyer</Button></div>
+    </Card>
+  );
 }
 
 function Draft({ m, first, canEdit, done }: { m: Msg; first: boolean; canEdit: boolean; done: (id: string) => void }) {

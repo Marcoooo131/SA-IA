@@ -37,7 +37,7 @@ async def ready(client_factory, database, monkeypatch):
         for t in ("prospect_message", "prospect_zone", "prospect_stop", "prospect"):
             await _sql(database, f"DELETE FROM {t}")
     await clean()
-    await _sql(database, "UPDATE prospect_mailbox SET paused = false, daily_cap = 15, uidvalidity = 1, last_uid = 10, error = NULL")
+    await _sql(database, "UPDATE prospect_mailbox SET paused = false, daily_cap = 15, uidvalidity = 1, last_uid = 10, error = NULL, reminded_on = NULL")
     sent, inbox = [], []
 
     async def sirene(params):
@@ -181,6 +181,18 @@ async def test_bounce_and_box_failure(ready, monkeypatch, database):
     await prospect_mail.fetch_replies(uid)
     o = (await c.get("/api/crm/prospect-mails")).json()
     assert o["counts"]["echec"] == 1 and o["unread"] == 0
+
+
+async def test_morning_reminder_once_and_nothing_leaves_alone(ready):
+    from venio.modules import account_mail
+    c, uid, sent, _ = ready
+    early = MONDAY.replace(hour=7, minute=30)   # 8 h 30 à Paris
+    assert await prospect_mail.remind(uid, early) is False   # rien à relire
+    await _explore(c, uid)
+    assert await prospect_mail.remind(uid, early - timedelta(days=1)) is False   # dimanche
+    assert await prospect_mail.remind(uid, early) is True and await prospect_mail.remind(uid, early) is False
+    assert "2 mails à relire" in account_mail.outbox[-1]["subject"] and "/crm/mails-prospects" in account_mail.outbox[-1]["body"]
+    assert await prospect_mail.send_next(uid, MONDAY) is False and sent == []
 
 
 async def test_access(ready, client_factory, database):

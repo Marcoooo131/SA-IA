@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS prospect_mailbox (
   uidvalidity  bigint,
   last_uid     bigint,
   checked_at   timestamptz,
+  reminded_on  date,                              -- dernier rappel du matin envoyé à l'équipe
   error        text CHECK (char_length(error) <= 300)
 );
 INSERT INTO prospect_mailbox (id) VALUES (1) ON CONFLICT DO NOTHING;
