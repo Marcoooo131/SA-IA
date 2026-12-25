@@ -101,7 +101,7 @@ export function Drop({ title, subtitle, onClose, children }: { title: string; su
         <Animated.View accessibilityViewIsModal style={[{ position: "absolute", top: insets.top + 56, left: 10, right: 10, maxHeight: height - insets.top - insets.bottom - 96, borderRadius: 26, backgroundColor: C.surface, overflow: "hidden", transformOrigin: "94% 0%" }, box]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 8 }}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{title}</Text>{!!subtitle && <Text style={s.sub}>{subtitle}</Text>}</View>
             <Touch accessibilityLabel="Fermer" onPress={() => leave()} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 38, height: 38 }]}><X size={18} color={C.ink} /></Touch></View>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 21, gap: 13 }}>{children(leave)}</ScrollView>
+          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 21, gap: 13 }}>{children(leave)}</ScrollView>
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>

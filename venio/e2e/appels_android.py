@@ -459,6 +459,7 @@ def main(apk: str) -> int:
         scroll(); tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
         shell("input swipe 540 700 540 1900 300"); time.sleep(1)
         tap("06 12 00 00 11", exact=True); tap("Créer la fiche client"); time.sleep(2); shell("input text Nadia"); time.sleep(1); shot("31-clavier-fiche"); tap("Enregistrer le client"); time.sleep(3); shot("31-fiche-creee")
+        assert not find("Nouveau client"), "la fiche n'est pas enregistrée du premier coup, clavier ouvert"
         wait("Nadia", 20)
         tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
         shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
