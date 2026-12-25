@@ -28,7 +28,7 @@ export default function Gestes() {
       <div id="gestes" className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       <Tile name="1. Interrupteur écrasé" where="Tous les réglages"><Toggle checked={on} onChange={setOn} label="Exemple d'interrupteur" /></Tile>
       <Tile name="2. Maintenir pour confirmer" where="Toutes les suppressions">{gone ? <Button variant="secondary" onClick={() => setGone(false)}>Supprimé. Recommencer</Button> : <HoldButton onConfirm={() => setGone(true)}>Supprimer la prestation</HoldButton>}</Tile>
-      <Tile name="3. Bouton magnétique" where="Boutons principaux du site, à la souris"><Cta href="/design-system/gestes">Essai gratuit 14 jours</Cta></Tile>
+      <Tile name="3. Bouton magnétique" where="Boutons principaux du site, à la souris"><Cta href="/design-system/gestes">Essai gratuit</Cta></Tile>
       <Tile name="4. Onglet glissant" where="Menus, onglets et choix de métier"><Pills label="Exemple d'onglets" value={tab} onChange={setTab} items={[["accueil", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]]} /></Tile>
       <Tile name="5. Chargement qui passe le relais" where="Tous les écrans de l'espace pro">
         <div className="w-full">{ready ? <ul className="overflow-hidden rounded-card bg-surface shadow-card">{[["Inès", "Coupe et brushing, 9:00"], ["Hugo", "Coupe homme, 11:00"]].map(([n, t]) => <li key={n} className="flex items-center gap-4 border-b border-line px-5 py-4 last:border-b-0"><span className="grid h-10 w-10 place-items-center rounded-full bg-ink font-semibold text-white">{n[0]}</span><span><span className="block font-medium">{n}</span><span className="block text-sm text-ink-muted">{t}</span></span></li>)}</ul> : <PageSkeleton rows={2} />}

@@ -14,7 +14,7 @@ import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtTime, pct } from "@/lib/format";
-import { bookingPath, caseFilePath, publicPagePath, withBase } from "@/lib/routes";
+import { bookingPath, caseFilePath } from "@/lib/routes";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -46,7 +46,6 @@ export default function DashboardPage() {
 
   const home: Home = { stats: d?.home?.stats ?? [], hidden: d?.home?.hidden ?? [], shortcuts: d?.home?.shortcuts ?? [] }, shows = (k: string) => !home.hidden.includes(k);
   const links = [...navFor(me).flatMap((g) => g.items), ...DEEP], shortcuts = home.shortcuts.map((h) => links.find((n) => n.href === h)).filter((n) => !!n);
-  const welcome = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("bienvenue");
   const tz = me.tenant.timezone, planity = !!me.tenant.complement?.enabled;
   const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
   const share = async () => {
@@ -63,12 +62,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {welcome && (
-        <Alert kind="success" title="Votre page est en ligne">
-          <Link href="/app/parametres?onglet=horaires">Vérifiez vos horaires</Link>, faites une réservation test sur <a href={withBase(publicPagePath(me.tenant.slug))} target="_blank" rel="noreferrer">votre page</a>, puis partagez le lien : site web, fiche Google, signature d&apos;e-mail.
-        </Alert>
-      )}
       {error && <Alert>{error}</Alert>}
+      <OnboardingCard />
 
       <section className="night-panel relative overflow-hidden rounded-frame shadow-float" aria-label="Aujourd'hui">
         <div className="px-5 pb-3 pt-6 md:px-8 md:pt-8">
@@ -104,8 +99,6 @@ export default function DashboardPage() {
           <li className="shrink-0"><Link href="/app/promotions" className="press flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-ink-muted hover:text-ink"><Tag aria-hidden className="h-4 w-4" />Promotion</Link></li>
         </ul>
       )}
-
-      <OnboardingCard />
 
       {!d ? !error && <PageSkeleton cards={4} rows={3} /> : (
         <>

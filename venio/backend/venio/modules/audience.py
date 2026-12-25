@@ -1,7 +1,8 @@
 """Fréquentation du site veanio.fr, sans cookie ni identifiant : uniquement des totaux par jour.
 
 Rien n'est déposé ni lu sur l'appareil du visiteur, et son adresse n'est pas enregistrée. On sait combien de visites
-arrivent, d'où, et combien vont jusqu'à la démonstration et à l'inscription ; jamais qui.
+arrivent, d'où, et combien vont jusqu'à la démonstration et à l'inscription ; jamais qui. Après l'inscription, les étapes
+franchies sont comptées à partir des comptes eux-mêmes, en totaux (fonction signup_funnel).
 """
 from __future__ import annotations
 
@@ -14,9 +15,10 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import DBAPIError
 
-from ..db import execute, fetch_all, tx
+from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Staff, require_staff
 from ..ratelimit import limit
+from . import lots
 
 public_router = APIRouter(prefix="/api/public/passage", tags=["public"])
 router = APIRouter(prefix="/api/crm/audience", tags=["back-office"])
@@ -41,7 +43,7 @@ def source_of(ref: str) -> str:
 
 
 class PassageIn(BaseModel):
-    event: Literal["visite", "page", "demo", "inscription", "app"]
+    event: Literal["visite", "page", "demo", "clic", "metier", "saisie", "acces", "inscription", "app"]
     page: str = Field(max_length=200)
     ref: str = Field(default="", max_length=200)
 
@@ -59,6 +61,17 @@ async def add(body: PassageIn) -> None:
         pass
 
 
+def _path(total, since: date, before: date) -> list[dict[str, Any]]:
+    """Du site au compte créé. Une même personne peut compter plusieurs fois : ce sont des passages, pas des visiteurs."""
+    return [{"key": k, "label": label, "count": total(k, since), "before": total(k, before, since)} for k, label in (
+        ("visite", "Visites"), ("clic", "Clics vers l'inscription"), ("metier", "Métier choisi"), ("saisie", "Formulaire commencé"),
+        ("acces", "Dernière étape atteinte"), ("inscription", "Comptes créés"))]
+
+
+ACCOUNT_STEPS = (("accounts", "Comptes créés"), ("services", "Prestations vérifiées"), ("hours", "Horaires choisis"), ("calls", "Téléphone relié"), ("shared", "Lien partagé"),
+                 ("booked", "Première réservation en ligne"), ("subscribed", "Carte enregistrée"), ("paid", "Premier paiement"))
+
+
 @router.get("")
 async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depends(viewer)) -> dict[str, Any]:
     today: date = datetime.now(ZoneInfo("Europe/Paris")).date()
@@ -66,6 +79,10 @@ async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depe
     try:
         async with tx(user_id=staff.user_id) as conn:
             rows = await fetch_all(conn, "SELECT day, event, page, source, count FROM site_stat WHERE day >= :d", d=before)
+            after = None
+            if await lots.ready41(conn):
+                start = datetime.combine(since, datetime.min.time(), ZoneInfo("Europe/Paris"))
+                after = await fetch_one(conn, "SELECT * FROM signup_funnel(:s)", s=start)
     except DBAPIError:
         return {"ready": False}
 
@@ -88,6 +105,9 @@ async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depe
         "ready": True, "days": jours,
         "steps": [{"key": k, "label": label, "count": total(k, since), "before": total(k, before, since)}
                   for k, label in (("visite", "Visites"), ("demo", "Démos ouvertes"), ("inscription", "Inscriptions"), ("app", "Téléchargements de l'app"))],
+        "path": _path(total, since, before),
+        "clicks": [{"page": p, "count": n} for p, n in sorted(split("clic", "page").items(), key=lambda x: -x[1])[:8]],
+        "accounts": after and {"steps": [{"key": k, "label": label, "count": after[k]} for k, label in ACCOUNT_STEPS], "booked_7d": after["booked_7d"]},
         "sources": [{"key": k, "label": SOURCES.get(k, k), "visits": n, "signups": signups.get(k, 0)} for k, n in sorted(visits.items(), key=lambda x: -x[1])],
         "pages": [{"page": p, "count": n} for p, n in sorted(pages.items(), key=lambda x: -x[1])[:12]],
         "daily": [{"day": (since + timedelta(days=i)).isoformat(), "count": per_day.get(since + timedelta(days=i), 0)} for i in range(jours)],

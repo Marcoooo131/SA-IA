@@ -35,8 +35,8 @@ def verify_message(full_name: str, link: str) -> tuple[str, str]:
 
 def welcome_message(full_name: str, company: str, app_link: str, page_link: str, verify_link: str,
                     trial_days: int) -> tuple[str, str]:
-    trial = (f"Votre essai gratuit de {trial_days} jours commence maintenant, avec toutes les fonctions et sans carte "
-             f"bancaire.") if trial_days else "Choisissez une offre dans l'onglet Abonnement pour activer votre espace."
+    trial = (f"Votre essai gratuit de {trial_days} jours commence maintenant, sans carte bancaire. Seul le numéro "
+             f"Veanio pour vos appels manqués est réservé à l'abonnement.") if trial_days else "Choisissez une offre dans l'onglet Abonnement pour activer votre espace."
     return (f"Bienvenue sur Veanio : votre espace {company} est prêt",
             f"Bonjour {full_name},\n\nVotre espace Veanio est créé. {trial}\n\nVotre espace (agenda, demandes, réglages) :\n"
             f"{app_link}\n\nVotre page de réservation, à partager avec vos clients :\n{page_link}\n\n"
@@ -58,8 +58,8 @@ def password_changed_message(full_name: str) -> tuple[str, str]:
             f"immédiatement votre mot de passe.{SIGNATURE}")
 
 
-async def send(to: str, subject: str, body: str, reply_to: str | None = None) -> None:
-    """Envoi best effort : une erreur du fournisseur est journalisée, jamais renvoyée à l'utilisateur."""
+async def send(to: str, subject: str, body: str, reply_to: str | None = None) -> bool:
+    """Envoi best effort : une erreur du fournisseur est journalisée, jamais renvoyée à l'utilisateur. Rend faux en cas d'échec."""
     provider = get_settings().email_provider
     try:
         if provider == "smtp":
@@ -73,3 +73,5 @@ async def send(to: str, subject: str, body: str, reply_to: str | None = None) ->
                 log.info("Contenu (développement uniquement) :\n%s", body)
     except Exception:
         log.exception("Échec de l'envoi de l'email de compte « %s »", subject)
+        return False
+    return True

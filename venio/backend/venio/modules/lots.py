@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7) et 0040 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040 et 0041 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -9,6 +9,7 @@ from ..errors import api_error
 CHECKS = {
     "0039": "to_regclass('user_totp') IS NOT NULL AND to_regclass('client_merge') IS NOT NULL",
     "0040": "to_regclass('special_hours') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'membership'::regclass AND attname = 'home' AND NOT attisdropped)",
+    "0041": "to_regclass('trial_mail') IS NOT NULL AND to_regprocedure('signup_funnel(timestamptz)') IS NOT NULL AND to_regprocedure('trial_call_number()') IS NOT NULL",
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -27,6 +28,10 @@ async def ready(conn) -> bool:
 
 async def ready40(conn) -> bool:
     return await _passed(conn, "0040")
+
+
+async def ready41(conn) -> bool:
+    return await _passed(conn, "0041")
 
 
 def _late():

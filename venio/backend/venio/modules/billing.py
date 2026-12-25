@@ -220,43 +220,67 @@ async def webhook(request: Request) -> dict:
 
 # ----------------------------------------------------------------------------- assistant de configuration
 
+SEEN = ("page", "appels", "prestations", "horaires", "partage")   # étapes du parcours guidé, validées par l'entreprise
+
+
+async def onboarding_steps(conn) -> list[dict]:
+    """Étapes calculées à partir de l'état réel de l'espace (rien à cocher à la main)."""
+    t = await fetch_one(conn, "SELECT vertical, public_profile, branding, settings FROM tenant")
+    services = (await fetch_one(conn, "SELECT count(*) AS n FROM service WHERE is_active"))["n"]
+    rules = (await fetch_one(conn, "SELECT count(*) AS n FROM availability_rule"))["n"]
+    mc = await fetch_one(conn, "SELECT enabled FROM missed_call_settings")
+    bookings = (await fetch_one(conn, "SELECT count(*) AS n FROM booking WHERE status IN ('confirmed','completed')"))["n"]
+    prof, brand, settings = t["public_profile"] or {}, t["branding"] or {}, t["settings"] or {}
+    seen, skipped = set(settings.get("onboarding_seen", [])), set(settings.get("onboarding_skipped", []))
+    return [
+        {"key": "modele", "label": "Choisir votre modèle métier", "done": bool(t["vertical"]), "href": "/app/parcours"},
+        # Les comptes d'avant le parcours guidé n'ont pas l'étape « prestations » : avoir vérifié ses horaires suffit.
+        {"key": "prestations", "label": "Vérifier vos prestations", "done": services > 0 and ("prestations" in seen or ("horaires" in seen and "onboarding_flow" not in settings)), "href": "/app/parametres?onglet=prestations"},
+        {"key": "horaires", "label": "Choisir vos horaires", "done": rules > 0 and "horaires" in seen, "href": "/app/parametres?onglet=horaires"},
+        {"key": "appels", "label": "Répondre aux appels manqués", "done": bool(mc and mc["enabled"]) or "appels" in skipped, "href": "/app/parametres?onglet=appels", "optional": True},
+        {"key": "page", "label": "Personnaliser votre page (accroche, coordonnées, logo)", "done": bool(prof.get("tagline") or prof.get("phone") or brand.get("logo_url")), "href": "/app/ma-page"},
+        {"key": "publier", "label": "Partager votre lien et recevoir une première réservation", "done": bookings > 0, "href": "/app/demarrage?etape=partage"},
+    ]
+
+
+async def _trial_call(conn) -> str | None:
+    """Numéro à appeler pour recevoir le vrai SMS, si l'équipe l'a ouvert (VENIO_TRIAL_CALL_OPEN) et qu'un numéro est relié au salon de démonstration."""
+    from . import lots
+    if not get_settings().trial_call_open or not await lots.ready41(conn):
+        return None
+    return (await fetch_one(conn, "SELECT trial_call_number() AS n"))["n"]
+
+
 @onboarding_router.get("")
 async def onboarding(auth: Auth = Depends(current_auth)) -> dict:
-    """Étapes calculées à partir de l'état réel de l'espace (rien à cocher à la main), reprenables."""
+    """Assistant de démarrage, reprenable à tout moment."""
     async with tx(tenant_id=auth.tenant_id) as conn:
-        t = await fetch_one(conn, "SELECT vertical, public_profile, branding, settings FROM tenant")
-        services = (await fetch_one(conn, "SELECT count(*) AS n FROM service WHERE is_active"))["n"]
-        rules = (await fetch_one(conn, "SELECT count(*) AS n FROM availability_rule"))["n"]
-        mc = await fetch_one(conn, "SELECT enabled FROM missed_call_settings")
-        bookings = (await fetch_one(conn, "SELECT count(*) AS n FROM booking WHERE status IN ('confirmed','completed')"))["n"]
-    prof, brand, settings = t["public_profile"] or {}, t["branding"] or {}, t["settings"] or {}
-    skipped = set(settings.get("onboarding_skipped", []))
-    steps = [
-        {"key": "modele", "label": "Choisir votre modèle métier", "done": bool(t["vertical"]), "href": "/app/parcours"},
-        {"key": "horaires", "label": "Vérifier vos horaires et prestations", "done": services > 0 and rules > 0 and "horaires" in set(settings.get("onboarding_seen", [])), "href": "/app/parametres?onglet=horaires"},
-        {"key": "page", "label": "Personnaliser votre page (accroche, coordonnées, logo)", "done": bool(prof.get("tagline") or prof.get("phone") or brand.get("logo_url")), "href": "/app/ma-page"},
-        {"key": "appels", "label": "Récupération des appels manqués (facultatif)", "done": bool(mc and mc["enabled"]) or "appels" in skipped, "href": "/app/parametres?onglet=appels", "optional": True},
-        {"key": "publier", "label": "Partager votre lien et recevoir une première réservation", "done": bookings > 0, "href": "/app"},
-    ]
+        steps = await onboarding_steps(conn)
+        settings = (await fetch_one(conn, "SELECT settings FROM tenant"))["settings"] or {}
+        number = await _trial_call(conn)
     return {"steps": steps, "done": sum(s["done"] for s in steps), "total": len(steps),
-            "dismissed": bool(settings.get("onboarding_dismissed"))}
+            "dismissed": bool(settings.get("onboarding_dismissed")), "flow": settings.get("onboarding_flow"),
+            "seen": sorted(settings.get("onboarding_seen", [])), "test_number": number}
 
 
 class OnboardingIn(BaseModel):
     seen: str | None = None
     skip: str | None = None
     dismiss: bool | None = None
+    flow: Literal["en_cours", "fait"] | None = None
 
 
 @onboarding_router.post("")
 async def onboarding_update(body: OnboardingIn, auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
-        t = await fetch_one(conn, "SELECT settings FROM tenant")
+        t = await fetch_one(conn, "SELECT settings FROM tenant FOR UPDATE")
         settings = dict(t["settings"] or {})
-        for key, value in (("onboarding_seen", body.seen), ("onboarding_skipped", body.skip)):
-            if value in ("horaires", "appels"):
+        for key, value, known in (("onboarding_seen", body.seen, SEEN), ("onboarding_skipped", body.skip, ("horaires", "appels"))):
+            if value in known:
                 settings[key] = sorted(set(settings.get(key, [])) | {value})
         if body.dismiss is not None:
             settings["onboarding_dismissed"] = body.dismiss
+        if body.flow is not None:
+            settings["onboarding_flow"] = body.flow
         await execute(conn, "UPDATE tenant SET settings = CAST(:s AS jsonb) WHERE id = :t", s=j(settings), t=auth.tenant_id)
     return await onboarding(auth)

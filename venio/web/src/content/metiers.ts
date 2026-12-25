@@ -1,4 +1,5 @@
 // Pages d'atterrissage par métier (référencement) : une page = une recherche cible.
+import { SECTORS } from "@/content/secteurs";
 import { PRICE } from "@/lib/pricing";
 import { typo } from "@/lib/typo";
 // Uniquement des fonctions réellement disponibles dans Veanio ; aucun avis ni chiffre inventé.
@@ -518,5 +519,12 @@ export const METIERS: Metier[] = typo([
     ],
   },
 ]);
+
+/** Métier repris à l'inscription : la page « plombier » ouvre le compte d'un plombier. Les pages d'usage n'en imposent aucun. */
+const TRADES: Record<string, string> = { "logiciel-rendez-vous-plombier": "plombier", "logiciel-rendez-vous-electricien": "electricien", "logiciel-rendez-vous-barbier": "barbier" };
+export const signupHref = (m: Metier) => {
+  const trade = m.usage ? undefined : TRADES[m.slug] ?? SECTORS.find((s) => s.id === m.sector)?.metier;
+  return trade ? `/inscription?metier=${trade}` : "/inscription";
+};
 
 export const metierBySlug = (slug: string) => METIERS.find((m) => m.slug === slug);

@@ -57,7 +57,7 @@ export function MissedCallsSimulator() {
         <p className="tabular mt-1 text-6xl font-extrabold leading-none tracking-[-0.05em] text-signal md:text-7xl" aria-hidden>{euros(shown)} €</p>
         <p className="sr-only" aria-live="polite">{euros(monthly)} euros par mois</p>
         <p className="mt-5 text-white/75">Veanio coûte 39 € par mois&nbsp;: {months === 1 ? "un seul rendez-vous récupéré suffit" : `${months} rendez-vous récupérés suffisent`} à le payer.</p>
-        <Cta href="/inscription" tone="light" className="mt-7">Essayer 14 jours gratuitement</Cta>
+        <Cta href="/inscription" tone="light" className="mt-7">Essai gratuit</Cta>
         <p className="mt-5 text-xs text-white/60">Calcul fait avec vos chiffres, à titre d&apos;estimation. Tous les appels manqués ne se récupèrent pas.</p>
         </div>
       </div>

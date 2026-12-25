@@ -28,7 +28,7 @@ export function ComparisonLanding({ c }: { c: Comparatif }) {
         <h1 className="max-w-4xl font-display text-4xl font-semibold leading-tight text-ink md:text-6xl">{c.h1}</h1>
         <p className="mt-6 max-w-3xl text-lg text-ink-muted">{c.intro}</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Cta href="/inscription" tone="ink">Essai gratuit 14 jours</Cta>
+          <Cta href="/inscription" tone="ink">Essai gratuit</Cta>
           <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
         </div>
       </div>
@@ -69,7 +69,7 @@ export function ComparisonLanding({ c }: { c: Comparatif }) {
         <dl className="max-w-3xl space-y-6">
           {c.faq.map((f) => (<div key={f.q}><dt className="font-semibold text-ink">{f.q}</dt><dd className="mt-2 text-ink-muted">{f.a}</dd></div>))}
         </dl>
-        <Cta href="/inscription" tone="ink" className="mt-10">Créer ma page de réservation</Cta>
+        <Cta href="/inscription" tone="ink" className="mt-10">Essai gratuit</Cta>
       </Section>
     </>
   );

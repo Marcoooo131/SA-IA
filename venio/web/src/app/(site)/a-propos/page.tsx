@@ -78,7 +78,7 @@ export default function AboutPage() {
 
       <div className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="font-display text-4xl font-semibold text-ink">Faites-vous votre avis en trois minutes.</h2>
-        <div className="mt-8 flex flex-wrap justify-center gap-3"><Cta href="/demo" tone="ink">Lancer la démonstration</Cta><LineButton href="/inscription">Essai gratuit 14 jours</LineButton></div>
+        <div className="mt-8 flex flex-wrap justify-center gap-3"><Cta href="/demo" tone="ink">Lancer la démonstration</Cta><LineButton href="/inscription">Essai gratuit</LineButton></div>
       </div>
     </>
   );

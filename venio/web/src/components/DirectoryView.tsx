@@ -116,7 +116,7 @@ export function DirectoryView({ result, q, error }: { result: DirectoryResult | 
             <h2 className="font-semibold">Vous êtes professionnel ?</h2>
             <p className="mt-1 text-sm text-ink-muted">Créez votre page de réservation en quelques minutes et apparaissez dans l&apos;annuaire. Essai gratuit.</p>
           </div>
-          <Link href="/inscription" className={buttonClass("primary", "md", "mt-4 md:mt-0")}>Créer ma page</Link>
+          <Link href="/inscription" className={buttonClass("primary", "md", "mt-4 md:mt-0")}>Essai gratuit</Link>
         </section>
         <details className="mt-6 text-sm text-ink-muted">
           <summary className="cursor-pointer font-medium text-ink">Comment les résultats sont-ils classés ?</summary>

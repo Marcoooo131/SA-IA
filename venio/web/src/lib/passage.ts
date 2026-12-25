@@ -1,7 +1,7 @@
 // Mesure de fréquentation du site public : de simples compteurs, sans cookie, sans stockage et sans identifiant.
 import { DEMO } from "./routes";
 
-export type Passage = "visite" | "page" | "demo" | "inscription" | "app";
+export type Passage = "visite" | "page" | "demo" | "clic" | "metier" | "saisie" | "acces" | "inscription" | "app";
 let origin: string | null = null;   // en mémoire seulement : oubliée dès que l'onglet se ferme
 
 /** D'où vient la visite : lien étiqueté (?src=tiktok, ?utm_source=…), sinon le site précédent. Seul le nom du site est envoyé. */

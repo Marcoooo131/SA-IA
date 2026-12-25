@@ -157,6 +157,8 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
             await resellers.attribute(conn, tenant_id, seller["id"])
         if sponsor:
             await referrals.attach(conn, tenant_id, body.company_name.strip(), sponsor)
+        # Parcours guidé après l'inscription : repris là où il a été laissé, jusqu'à la dernière étape.
+        await execute(conn, "UPDATE tenant SET settings = settings || '{\"onboarding_flow\": \"en_cours\"}'::jsonb WHERE id = :t", t=tenant_id)
         source = body.source or ("vendeur" if seller else "parrainage" if sponsor else None)
         if source:
             await execute(conn, "UPDATE tenant SET settings = settings || jsonb_build_object('signup_source', CAST(:s AS text)) WHERE id = :t", s=source, t=tenant_id)

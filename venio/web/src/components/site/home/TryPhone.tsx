@@ -111,7 +111,7 @@ export function TryPhone() {
                     <span className="slab-in grid h-24 w-24 place-items-center rounded-full bg-[#1fe07d] text-white"><Check aria-hidden className="h-12 w-12" strokeWidth={3} /></span>
                     <p className="mt-6 text-2xl font-extrabold leading-tight tracking-tight">Rendez-vous réservé</p>
                     <p className="mt-2 text-sm text-ink-muted">Mardi, {slot}<br />{SERVICES[service][0]}</p>
-                    <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-auto w-full")}>Je veux la même chose</Link>
+                    <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-auto w-full")}>Essai gratuit</Link>
                     <button type="button" ref={focus} onClick={() => go("home")} className="mb-5 mt-1 inline-flex h-11 items-center gap-1.5 px-3 text-sm font-medium text-ink-muted hover:text-ink"><RotateCcw aria-hidden className="h-4 w-4" />Recommencer</button>
                   </div>
                 )}
