@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7), 0040, 0041 et 0042 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042 et 0043 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -11,6 +11,7 @@ CHECKS = {
     "0040": "to_regclass('special_hours') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'membership'::regclass AND attname = 'home' AND NOT attisdropped)",
     "0041": "to_regclass('trial_mail') IS NOT NULL AND to_regprocedure('signup_funnel(timestamptz)') IS NOT NULL AND to_regprocedure('trial_call_number()') IS NOT NULL",
     "0042": "to_regclass('trial_sms') IS NOT NULL AND to_regprocedure('trial_sms_claim(text,integer)') IS NOT NULL AND to_regprocedure('trial_sms_accounts(timestamptz)') IS NOT NULL",
+    "0043": "to_regclass('prospect_stop') IS NOT NULL AND to_regprocedure('prospect_mail_actor()') IS NOT NULL",
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -39,6 +40,10 @@ async def ready42(conn) -> bool:
     return await _passed(conn, "0042")
 
 
+async def ready43(conn) -> bool:
+    return await _passed(conn, "0043")
+
+
 def _late():
     return api_error(503, "migration_missing", "Cette fonction sera disponible dans quelques minutes (mise à jour en cours).")
 
@@ -50,4 +55,9 @@ async def need(conn) -> None:
 
 async def need40(conn) -> None:
     if not await ready40(conn):
+        raise _late()
+
+
+async def need43(conn) -> None:
+    if not await ready43(conn):
         raise _late()

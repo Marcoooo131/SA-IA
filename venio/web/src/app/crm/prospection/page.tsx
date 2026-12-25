@@ -1,5 +1,6 @@
 "use client";
 import { Download, Mail, MapPin, Navigation, Phone, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Spinner, Textarea, useToast } from "@/components/ui";
@@ -24,6 +25,7 @@ const mapsUrl = (p: { name: string; address: string | null }) => `https://www.go
 export default function ProspectionPage() {
   const me = useStaff();
   const toast = useToast();
+  const router = useRouter();
   const [trades, setTrades] = useState<Trade[]>([]);
   const [enrichOn, setEnrichOn] = useState(false);
   const [cps, setCps] = useState("");
@@ -64,11 +66,10 @@ export default function ProspectionPage() {
     } catch (e) { toast(errorMessage(e), "error"); }
   };
   const mailable = list?.prospects.filter((p) => p.email && !p.emailed_at && p.status !== "opposition") ?? [];
-  const bulkMail = async () => {
-    if (!window.confirm(`Envoyer l'email de présentation à ${mailable.length} prospect${mailable.length > 1 ? "s" : ""} ?`)) return;
+  const prepare = async () => {
     try {
-      const r = await api<{ sent: number; failed: number }>("/crm/prospects/email", { method: "POST", body: { ids: mailable.slice(0, 50).map((p) => p.id) } });
-      toast(`${r.sent} email${r.sent > 1 ? "s" : ""} envoyé${r.sent > 1 ? "s" : ""}${r.failed ? `, ${r.failed} en échec` : ""}`); await load();
+      const r = await api<{ prepared: number }>("/crm/prospect-mails/prepare", { method: "POST", body: { ids: mailable.slice(0, 50).map((p) => p.id) } });
+      if (r.prepared) router.push("/crm/mails-prospects"); else toast("Ces prospects ont déjà un mail préparé ou envoyé");
     } catch (e) { toast(errorMessage(e), "error"); }
   };
   const tour = list?.prospects.filter((p) => p.address).slice(0, 10) ?? [];
@@ -149,9 +150,9 @@ export default function ProspectionPage() {
             <Checkbox label="Mes prospects" checked={filter.mine} onChange={(e) => setFilter({ ...filter, mine: e.target.checked })} />
           </div>
           {me.can.edit && mailable.length > 0 && (
-            <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />} onClick={bulkMail}>
-              Envoyer la présentation par email ({Math.min(mailable.length, 50)})</Button>)}
-          <p className="text-xs text-ink-muted">Emails envoyés au nom du commercial, réponses vers veniopro.contact@gmail.com, avec signature et lien de désinscription. Passer un prospect en « Visité » ou « Intéressé » envoie automatiquement, une seule fois, le message de suivi s&apos;il a un email.</p>
+            <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />} onClick={prepare}>
+              Préparer un mail pour chacun ({Math.min(mailable.length, 50)})</Button>)}
+          <p className="text-xs text-ink-muted">Chaque mail se relit dans « Mails prospects » avant de partir ; les réponses s&apos;y affichent. Passer un prospect en « Visité » ou « Intéressé » envoie automatiquement, une seule fois, le message de suivi s&apos;il a un email.</p>
           {tourUrl && <a href={tourUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-signal-strong underline underline-offset-2">
             <Navigation aria-hidden className="h-4 w-4" />Itinéraire de tournée ({tour.length} adresse{tour.length > 1 ? "s" : ""})</a>}
         </div>

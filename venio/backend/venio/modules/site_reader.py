@@ -50,8 +50,8 @@ async def _host_is_public(host: str) -> bool:
     return bool(infos)
 
 
-async def fetch(url: str) -> tuple[str, str]:
-    """Renvoie (url finale, html). Suit au plus 3 redirections, chacune revérifiée."""
+async def fetch(url: str, *, kinds: tuple[str, ...] = ("html",)) -> tuple[str, str]:
+    """Renvoie (url finale, contenu). Suit au plus 3 redirections, chacune revérifiée."""
     current = _check_url(url)
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False,
                                  headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"}) as client:
@@ -66,7 +66,7 @@ async def fetch(url: str) -> tuple[str, str]:
                         continue
                     if r.status_code >= 400:
                         raise ReadError("Le site refuse la lecture de cette page. Complétez la démo à la main.")
-                    if "html" not in r.headers.get("content-type", "html"):
+                    if not any(k in r.headers.get("content-type", "html") for k in kinds):
                         raise ReadError("Ce lien n'est pas une page web.")
                     body = bytearray()
                     async for chunk in r.aiter_bytes():
