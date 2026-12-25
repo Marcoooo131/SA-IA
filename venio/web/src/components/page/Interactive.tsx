@@ -119,7 +119,7 @@ export function StickyBook({ label }: { label: string }) {
     return () => io.disconnect();
   }, []);
   return (
-    <div className={`fixed inset-x-0 bottom-0 z-40 p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] transition-transform duration-300 md:hidden ${show ? "" : "translate-y-full"}`} aria-hidden={!show}>
+    <div className={`fixed inset-x-0 bottom-0 z-40 p-3 pb-[calc(13px+env(safe-area-inset-bottom))] transition-transform duration-300 md:hidden ${show ? "" : "translate-y-full"}`} aria-hidden={!show}>
       <a href="#reserver" tabIndex={show ? 0 : -1} className="pp-cta w-full shadow-float">{label}</a>
     </div>
   );

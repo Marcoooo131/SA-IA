@@ -40,14 +40,14 @@ export const Rise = ({ i = 0, children, style }: { i?: number; children: ReactNo
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <View style={s.rowBetween}><Text style={s.sectionTitle} accessibilityRole="header">{title}</Text>{action}</View>
       {children}
     </View>
   );
 }
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
-export const Divider = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.line, marginLeft: 16 }} />;
+export const Divider = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.line, marginLeft: 13 }} />;
 export const Empty = ({ children }: { children: ReactNode }) => <Animated.View entering={FadeIn.duration(260)} style={s.empty}><Text style={{ color: C.muted, textAlign: "center", lineHeight: 20 }}>{children}</Text></Animated.View>;
 export const ErrorText = ({ children }: { children: ReactNode }) => <Animated.Text entering={FadeInDown.duration(220)} accessibilityRole="alert" style={s.error}>{children}</Animated.Text>;
 
@@ -90,7 +90,7 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, do
       <View pointerEvents="none" style={{ flex: 1 }}>
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: EDGE, height: H, borderRadius: 14, backgroundColor: done ? "#135233" : edge }, side]} />
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, overflow: "hidden", borderWidth: bar ? 0 : 1, borderColor: done ? C.good : border, backgroundColor: bar ? (variant === "night" || variant === "signal" ? "rgba(255,255,255,0.28)" : "#d4d7de") : done ? C.good : bg }, face]}>{bar && <Animated.View style={[{ height: "100%", borderRadius: 4, backgroundColor: C.signal }, fill]} />}</Animated.View>
-        <Animated.View style={[{ height: H, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, top: 0 }, text]}>
+        <Animated.View style={[{ height: H, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 13, top: 0 }, text]}>
           {busy && reduced ? <ActivityIndicator color={color} /> : <>{Icon && !done && <Icon size={big ? 21 : 18} color={color} strokeWidth={2} />}{!!done && <Check size={19} color="#fff" strokeWidth={3} />}<Text numberOfLines={big ? 2 : 1} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{label}</Text></>}</Animated.View>
       </View>
     </Pressable>
@@ -116,11 +116,11 @@ export function Pills<T extends string>({ items, value, onChange }: { items: [T,
   const [box, setBox] = useState<Record<string, { x: number; w: number }>>({});
   const on = box[value], a = useStretch(on?.x, on?.w);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16 }}>
-      <View style={{ flexDirection: "row", backgroundColor: C.sunken, borderRadius: 24, padding: 4 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -21 }} contentContainerStyle={{ paddingHorizontal: 21 }}>
+      <View style={{ flexDirection: "row", backgroundColor: C.sunken, borderRadius: 24, padding: 5 }}>
         <Animated.View style={[{ position: "absolute", top: 4, bottom: 4, left: 0, borderRadius: 20, backgroundColor: C.ink }, a]} />
         {items.map(([v, l]) => (
-          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: v === value }} onLayout={(e) => { const { x: X, width } = e.nativeEvent.layout; setBox((b) => ({ ...b, [v]: { x: X, w: width } })); }} onPress={() => { if (v !== value) { buzz.tap(); onChange(v); } }} style={{ minHeight: 40, paddingHorizontal: 18, justifyContent: "center" }}>
+          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: v === value }} onLayout={(e) => { const { x: X, width } = e.nativeEvent.layout; setBox((b) => ({ ...b, [v]: { x: X, w: width } })); }} onPress={() => { if (v !== value) { buzz.tap(); onChange(v); } }} style={{ minHeight: 40, paddingHorizontal: 21, justifyContent: "center" }}>
             <Text style={{ fontWeight: "600", fontSize: 14, color: v === value ? "#fff" : C.muted }}>{l}</Text></Pressable>))}
       </View>
     </ScrollView>
@@ -145,13 +145,13 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
       <GestureHandlerRootView style={{ flex: 1, justifyContent: "flex-end" }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={leave} /></Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: height - insets.top - 24 }, sheet]}>
-          <GestureDetector gesture={pan}><View style={{ paddingTop: 10, paddingBottom: 12, paddingHorizontal: 20 }}>
-            <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cfcbc1", marginBottom: 14 }} />
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}><View style={{ flex: 1 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }} numberOfLines={1}>{title}</Text>{!!subtitle && <Text style={{ color: C.muted, marginTop: 2, fontSize: 14 }}>{subtitle}</Text>}</View>
+          <GestureDetector gesture={pan}><View style={{ paddingTop: 8, paddingBottom: 13, paddingHorizontal: 21 }}>
+            <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cfcbc1", marginBottom: 13 }} />
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 13 }}><View style={{ flex: 1 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }} numberOfLines={1}>{title}</Text>{!!subtitle && <Text style={{ color: C.muted, marginTop: 2, fontSize: 14 }}>{subtitle}</Text>}</View>
               <Touch accessibilityLabel="Fermer" onPress={leave} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 36, height: 36 }]}><X size={18} color={C.ink} /></Touch></View>
           </View></GestureDetector>
-          <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: footer ? 12 : insets.bottom + 24, gap: 16 }}>{children}</ScrollView>
-          {footer && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View>}
+          <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: footer ? 13 : insets.bottom + 21, gap: 13 }}>{children}</ScrollView>
+          {footer && <View style={{ paddingHorizontal: 21, paddingTop: 13, paddingBottom: insets.bottom + 13, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View>}
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
@@ -189,12 +189,12 @@ export const s = StyleSheet.create({
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 24 },
   sectionTitle: { fontSize: 17, fontWeight: "700", color: C.ink, letterSpacing: -0.2 },
   card: { backgroundColor: C.surface, borderRadius: 18, boxShadow: SHADOW },
-  empty: { borderRadius: 18, backgroundColor: C.sunken, padding: 22 },
-  error: { color: C.danger, backgroundColor: C.dangerSoft, padding: 14, borderRadius: 14, overflow: "hidden", lineHeight: 20 },
+  empty: { borderRadius: 18, backgroundColor: C.sunken, padding: 21 },
+  error: { color: C.danger, backgroundColor: C.dangerSoft, padding: 13, borderRadius: 14, overflow: "hidden", lineHeight: 20 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 13, paddingVertical: 13 },
   title: { fontSize: 16, fontWeight: "600", color: C.ink },
   sub: { fontSize: 13, color: C.muted, marginTop: 2 },
-  input: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingHorizontal: 14, fontSize: 16, color: C.ink },
-  toast: { position: "absolute", alignSelf: "center", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.ink, borderRadius: 26, paddingVertical: 13, paddingLeft: 16, paddingRight: 20, boxShadow: "0 18px 36px -12px rgba(20,33,61,0.55)" },
+  input: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingHorizontal: 13, fontSize: 16, color: C.ink },
+  toast: { position: "absolute", alignSelf: "center", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.ink, borderRadius: 26, paddingVertical: 13, paddingLeft: 13, paddingRight: 21, boxShadow: "0 18px 36px -12px rgba(20,33,61,0.55)" },
 });

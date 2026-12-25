@@ -112,7 +112,7 @@ export function InteractiveDemo() {
       </div>
       {error && <Alert>{error}</Alert>}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[320px_1fr]">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
         <div>
           <p className="mb-3 text-center text-sm font-medium text-ink-muted">Téléphone du prospect</p>
           <PhoneFrame label="Téléphone du prospect (démonstration)">

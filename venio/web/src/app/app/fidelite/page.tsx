@@ -161,7 +161,7 @@ function CardPanel({ card, program, onChange, onClose }: { card: CardD; program:
     <div className="space-y-4">
       <button type="button" className="min-h-11 text-sm font-medium text-ink-muted" onClick={onClose}>← Carte suivante</button>
       <Card>
-        <div className="grid items-center gap-5 md:grid-cols-[minmax(0,340px)_1fr]">
+        <div className="grid items-center gap-5 md:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
           <div className="mx-auto w-full max-w-[340px]"><CardFlat business={program.business ?? { name: "", logo_url: null, color: null }} program={program} card={card} landing={landing} /></div>
           <div>
             <p className="text-xl font-semibold text-ink">{card.first_name} {card.last_name ?? ""}</p>
@@ -259,7 +259,7 @@ function Studio({ program, onSaved }: { program: Program; onSaved: (p: Program) 
   );
   const tile = (on: boolean) => cx("min-h-14 rounded-card border px-3 py-2 text-left text-sm transition-colors", on ? "border-ink bg-sunken ring-1 ring-ink" : "border-line-strong bg-surface hover:border-ink/50");
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
       <div className="lg:order-2"><div className="lg:sticky lg:top-6">
         <div className="mx-auto max-w-[380px] rounded-[1.4rem] border border-line bg-paper px-5 pb-2 pt-4">
           <div className="mb-3 flex min-h-11 items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 text-sm font-medium text-ink"><Eye aria-hidden className="h-4 w-4" />Aperçu client</span>
@@ -292,7 +292,7 @@ function Studio({ program, onSaved }: { program: Program; onSaved: (p: Program) 
             <Field label="Fonctionnement"><Select value={f.mode} onChange={(e) => set("mode", e.target.value as Program["mode"])}>
               <option value="tampons">Tampons : une récompense au bout de N passages</option><option value="cagnotte">Cashback : un pourcentage de chaque achat crédité en euros</option></Select></Field>
             {f.mode !== saved.mode && !!program.stats?.cards && <Alert kind="warning">Vos {program.stats.cards} cartes gardent leurs tampons et cagnottes actuels, mais seul le nouveau mode sera affiché et crédité.</Alert>}
-            {f.mode === "tampons" ? <div className="grid gap-4 sm:grid-cols-[130px_1fr]">
+            {f.mode === "tampons" ? <div className="grid gap-4 sm:grid-cols-[144px_1fr]">
               <Field label="Tampons"><Input type="number" inputMode="numeric" min={2} max={50} value={f.stamps_goal || ""} onChange={(e) => set("stamps_goal", Number(e.target.value))} /></Field>
               <Field label="Récompense"><Input maxLength={80} value={f.reward_label} onChange={(e) => set("reward_label", e.target.value)} placeholder="Une coupe offerte" /></Field></div>
               : <Field label="Pourcentage crédité (%)" hint={`Exemple : ${f.percent || 0} % d'un achat de 40 € = ${eur(40 * (f.percent || 0))} dans la cagnotte.`}><Input type="number" inputMode="numeric" min={1} max={50} value={f.percent || ""} onChange={(e) => set("percent", Number(e.target.value))} /></Field>}

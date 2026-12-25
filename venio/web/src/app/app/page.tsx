@@ -61,7 +61,7 @@ export default function DashboardPage() {
     : next ? `${left === live.length ? `${live.length} rendez-vous aujourd'hui` : `Encore ${left} rendez-vous`}, le prochain dans ${span(wait)}.` : `Journée terminée : ${live.length} rendez-vous.`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 md:space-y-8">
       {error && <Alert>{error}</Alert>}
       <OnboardingCard />
 
@@ -106,7 +106,7 @@ export default function DashboardPage() {
             {((home.stats.length ? home.stats : DEFAULT_STATS) as StatKey[]).filter((k) => STATS[k] && !(planity && STATS[k].form) && d.counts[k] !== undefined).map((k) => <Stat key={k} label={STATS[k].label} value={d.counts[k]} href={STATS[k].href} hot={STATS[k].hot && d.counts[k] > 0} />)}
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
             <div className="min-w-0 space-y-6">
               {st && shows("semaine") && <WeekBars week={st.week} tz={tz} now={now} />}
               {shows("prochains") && <Card>

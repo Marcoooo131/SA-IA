@@ -28,8 +28,8 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <PageTitle title="Équipe & accès" sub="Qui peut ouvrir le back-office Veanio, et ce que chaque rôle autorise." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card padded={false} className="overflow-x-auto">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
+        <Card padded={false} className="relative overflow-x-auto">
           {error && <div className="p-5"><Alert>{error}</Alert></div>}
           {!rows ? <div className="p-5"><Spinner /></div> : (
             <table className="w-full min-w-[640px] text-left text-sm">

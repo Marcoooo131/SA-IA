@@ -58,7 +58,7 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
   if (t === "classique") {
     const side: SectionKey[] = ["presentation", "prestations", "infos"];
     content = (
-      <main className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[1fr_320px]">
+      <main className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <div className="min-w-0 space-y-6">
           {shown.filter((k) => !side.includes(k)).map((k) => k === "reservation" ? <div key={k}>{panel}</div> : k === "avis" ? <div key={k}>{reviews}</div> : <section key={k} data-sec={k} className="space-y-4 py-2"><h2>{titleOf(d, k, page)}</h2>{body(k, sec)}</section>)}
           {help}
@@ -80,7 +80,7 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
       {d.intro === "store" && Array.from({ length: 8 }, (_, i) => <i key={i} aria-hidden className="pp-slat" style={{ ["--i" as string]: i, top: `${i * 12.5}vh` }} />)}
       {notice && <p className="bg-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-medium text-[var(--accent-fg)]">{notice}</p>}
       {promos.map((a) => <a key={a.id} href="#reserver" className="block border-t border-[var(--accent-fg)]/20 bg-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-medium text-[var(--accent-fg)] underline-offset-4 first:border-t-0 hover:underline">{a.text}</a>)}
-      {t === "duo" ? <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"><Hero {...hero} /><div className="relative rounded-t-frame bg-paper max-md:-mt-8" style={back}>{content}</div></div>
+      {t === "duo" ? <div className="md:grid md:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]"><Hero {...hero} /><div className="relative rounded-t-frame bg-paper max-md:-mt-8" style={back}>{content}</div></div>
         : <><Hero {...hero} />{content}</>}
       {!d.legacy && page.accepting_bookings && <StickyBook key={t} label={cta} />}
     </div>
@@ -100,7 +100,7 @@ function Band({ k, i, t, title, children }: { k: SectionKey; i: number; t: strin
     <section data-sec={k} className={`px-4 py-10 md:px-8 md:py-16 ${i % 2 && !own ? "bg-[color-mix(in_srgb,var(--brand)_9%,var(--color-paper))]" : ""}`}>
       {!own && <h2 className="mb-6 !text-[length:calc(clamp(2.6rem,9vw,7rem)*var(--pp-size))] !leading-[.95] md:mb-10">{title}</h2>}<div className={own ? "mx-auto max-w-3xl" : ""}>{children}</div></section>);
   if (t === "atelier") return (
-    <section data-sec={k} className="mx-auto max-w-7xl px-3 py-6 md:px-8 md:py-10"><div className="grid gap-5 md:grid-cols-[14rem_1fr] md:gap-10">
+    <section data-sec={k} className="mx-auto max-w-7xl px-3 py-6 md:px-8 md:py-10"><div className="grid gap-5 md:grid-cols-[233px_1fr] md:gap-10">
       <h2 className="flex items-start gap-3 text-[var(--brand-text)]"><span aria-hidden className="mt-[.45em] h-2.5 w-2.5 shrink-0 bg-[var(--brand-accent)]" />{k === "avis" ? "" : title}</h2><div className="min-w-0">{children}</div></div></section>);
   if (t === "devanture") return (
     <section data-sec={k} className="px-5 py-9 md:py-14"><div className={`mx-auto ${own ? "max-w-3xl" : "max-w-5xl"}`}>

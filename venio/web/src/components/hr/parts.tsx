@@ -51,7 +51,7 @@ export function WeekEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: R
         const wd = i + 1, mine = rules.filter((x) => x.weekday === wd), prev = rules.filter((x) => x.weekday === wd - 1);
         const set = (rule: Rule, patch: Partial<Rule>) => onChange(rules.map((x) => (x === rule ? { ...x, ...patch } : x)));
         return (
-          <div key={wd} className="grid grid-cols-1 items-start gap-2 border-t border-line pt-3 sm:grid-cols-[120px_1fr]">
+          <div key={wd} className="grid grid-cols-1 items-start gap-2 border-t border-line pt-3 sm:grid-cols-[144px_1fr]">
             <span className="pt-2 text-sm font-medium">{label}</span>
             <div className="space-y-2">
               {mine.length === 0 && <p className="pt-2 text-sm text-ink-muted">Repos</p>}

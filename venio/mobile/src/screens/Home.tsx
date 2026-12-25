@@ -45,37 +45,37 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
     { label: "Scanner une carte", Icon: ScanLine, onPress: () => go("scan") }, { label: "Appels manqués", Icon: PhoneMissed, onPress: () => open("/app/appels", "Appels manqués") }, { label: "Promotions", Icon: Tag, onPress: () => open("/app/promotions", "Promotions") }];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 24 }} showsVerticalScrollIndicator={false}
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 13, paddingBottom: 34, gap: 21 }} showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <Rise><View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: C.night, boxShadow: SHADOW }}>
         <LinearGradient colors={[C.blueLight, C.blue, "#14213d"]} locations={[0, 0.55, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
         <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#040814" }, sky]} />
         <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -170, bottom: -190, width: 420, height: 420, opacity: 0.8 }} />
-        <View style={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 12 }}>
+        <View style={{ paddingHorizontal: 21, paddingTop: 21, paddingBottom: 13 }}>
           <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 40, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
-          <Text style={{ marginTop: 6, fontSize: 16, lineHeight: 23, minHeight: 46, color: "rgba(255,255,255,0.82)", fontVariant: ["tabular-nums"] }}>{said}</Text>
+          <Text style={{ marginTop: 5, fontSize: 16, lineHeight: 23, minHeight: 46, color: "rgba(255,255,255,0.82)", fontVariant: ["tabular-nums"] }}>{said}</Text>
         </View>
         {d ? <DayThread bookings={live} tz={tz} now={now} scrub={scrub} onScrub={setScrub} onOpen={setPick} /> : <View style={{ height: 128 }} />}
-        <View style={{ marginTop: 14, gap: 14, padding: 16, backgroundColor: "rgba(255,255,255,0.05)", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
-          {next && <Animated.View key={next.id} entering={FadeIn.duration(300)} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ flex: 1 }}><Touch onPress={() => setPick(next)} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={{ fontSize: 24, fontWeight: "700", color: "#fff", fontVariant: ["tabular-nums"] }}>{fmtTime(next.starts_at, tz)}</Text>
+        <View style={{ marginTop: 13, gap: 13, padding: 13, backgroundColor: "rgba(255,255,255,0.05)", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+          {next && <Animated.View key={next.id} entering={FadeIn.duration(300)} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
+            <View style={{ flex: 1 }}><Touch onPress={() => setPick(next)} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}><Text style={{ fontSize: 24, fontWeight: "700", color: "#fff", fontVariant: ["tabular-nums"] }}>{fmtTime(next.starts_at, tz)}</Text>
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>{nameOf(next)}</Text><Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.66)", fontSize: 13 }}>{next.service_name}</Text></View></Touch></View>
             {next.phone && <Touch accessibilityLabel={`Appeler ${nameOf(next)}`} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${next.phone!.replace(/\s/g, "")}`)} style={[s.round, { backgroundColor: "rgba(255,255,255,0.14)" }]}><Phone size={19} color="#fff" /></Touch>}
           </Animated.View>}
-          {pro && <View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1 }}><Button title="Rendez-vous" Icon={CalendarPlus} variant="signal" onPress={() => open("/app/agenda?nouveau=1", "Nouveau rendez-vous")} /></View><View style={{ flex: 1 }}><Button title="Mon lien" Icon={Share2} variant="night" onPress={share} /></View></View>}
+          {pro && <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><Button title="Rendez-vous" Icon={CalendarPlus} variant="signal" onPress={() => open("/app/agenda?nouveau=1", "Nouveau rendez-vous")} /></View><View style={{ flex: 1 }}><Button title="Mon lien" Icon={Share2} variant="night" onPress={share} /></View></View>}
         </View>
       </View></Rise>
 
       {!!error && <ErrorText>{error}</ErrorText>}
-      {pro && <View style={{ flexDirection: "row", gap: 10 }}>{quick.map((a, i) => (
+      {pro && <View style={{ flexDirection: "row", gap: 8 }}>{quick.map((a, i) => (
         <Rise key={a.label} i={i + 1} style={{ flex: 1 }}><Plate label={a.label} colors={["#2b4b8d", "#14285a"]} edge="#0b1838" onPress={a.onPress} style={{ justifyContent: "space-between", height: 92, padding: 13 }}><a.Icon size={23} color={C.signal} strokeWidth={2} /><Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 17, fontWeight: "700", color: "#fff" }}>{a.label}</Text></Plate></Rise>))}</View>}
 
-      {st && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginVertical: -6 }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap: 8 }}>{st.services.map((x) => (
-        <Touch key={x.key} haptic="tap" onPress={() => open(x.href, x.label)} style={{ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: C.surface, boxShadow: SHADOW }}>
+      {st && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -21, marginVertical: -5 }} contentContainerStyle={{ paddingHorizontal: 21, paddingVertical: 5, gap: 8 }}>{st.services.map((x) => (
+        <Touch key={x.key} haptic="tap" onPress={() => open(x.href, x.label)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 13, backgroundColor: C.surface, boxShadow: SHADOW }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: x.state === "on" ? C.good : x.state === "warn" ? C.danger : "#cfcbc1" }} /><Text style={{ fontWeight: "600", color: C.ink }}>{x.label}</Text><Text style={{ color: x.state === "warn" ? C.danger : C.muted }}>{x.text}</Text></Touch>))}</ScrollView>}
 
-      {(!!d || !error) && <Relay ready={!!d} skeleton={<Loading />}>{d && <View style={{ gap: 24 }}>
-        {!!activity?.length && <Rise i={3}><Section title="Activité" action={<LinkText title="Tout voir" onPress={onActivity} />}><Card style={{ paddingHorizontal: 16, paddingVertical: 5 }}>{activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} onPress={() => open(a.href, a.title)} />)}</Card></Section></Rise>}
+      {(!!d || !error) && <Relay ready={!!d} skeleton={<Loading />}>{d && <View style={{ marginTop: 13, gap: 34 }}>
+        {!!activity?.length && <Rise i={3}><Section title="Activité" action={<LinkText title="Tout voir" onPress={onActivity} />}><Card style={{ paddingHorizontal: 13, paddingVertical: 5 }}>{activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} onPress={() => open(a.href, a.title)} />)}</Card></Section></Rise>}
         {!complement && pro && d.new_cases.length > 0 && (
           <Rise i={4}><Section title="Nouvelles demandes" action={<LinkText title="Toutes" onPress={() => go("demandes")} />}>
             <Card>{d.new_cases.slice(0, 4).map((c, i) => (

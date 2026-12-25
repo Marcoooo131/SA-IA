@@ -30,7 +30,7 @@ export function Clients({ focus, open }: { focus: number; open: (path: string, t
   }, [toast]);
   const tel = pick?.phone?.replace(/\s/g, "");
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, gap: 13 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <SearchBar q={q} setQ={setQ} count={rows ? total : null} />
       {!!error && <ErrorText>{error}</ErrorText>}
       {(!!rows || !error) && <Relay ready={!!rows} skeleton={<Loading rows={6} />}>{!rows?.length ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (
@@ -39,9 +39,9 @@ export function Clients({ focus, open }: { focus: number; open: (path: string, t
             <View style={[s.round, { backgroundColor: C.sunken }]}><Text style={{ fontWeight: "700", color: C.ink }}>{initials(c)}</Text></View>
             <View style={{ flex: 1 }}><Text style={s.title} numberOfLines={1}>{full(c)}</Text><Text style={s.sub} numberOfLines={1}>{c.visits} visite{c.visits > 1 ? "s" : ""}{c.phone ? `, ${c.phone}` : c.email ? `, ${c.email}` : ""}</Text></View>{c.favorite && <LiquidHeart on size={20} />}</Touch></View>))}</Card>)}</Relay>}
       {pick && <Sheet title={full(pick)} subtitle={`${pick.visits} visite${pick.visits > 1 ? "s" : ""}`} onClose={() => setPick(null)}>
-        <Touch haptic="tap" depth={0.98} accessibilityState={{ selected: !!pick.favorite }} accessibilityLabel={pick.favorite ? "Retirer des favoris" : "Mettre en favori"} onPress={() => like(pick)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: C.sunken, padding: 14 }}><LiquidHeart on={!!pick.favorite} size={34} paper={C.sunken} /><View style={{ flex: 1 }}><Text style={s.title}>{pick.favorite ? "Client favori" : "Mettre en favori"}</Text><Text style={s.sub}>En tête de votre liste</Text></View></Touch>
-        <View style={{ gap: 4 }}>{[pick.phone, pick.email].filter(Boolean).map((t) => <Text key={t} selectable style={{ fontSize: 16, color: C.ink }}>{t}</Text>)}</View>
-        <View style={{ gap: 10 }}>{tel && <><Button title="Appeler" Icon={Phone} onPress={() => Linking.openURL(`tel:${tel}`)} /><Button title="Envoyer un message" variant="secondary" Icon={MessageSquare} onPress={() => Linking.openURL(`sms:${tel}`)} /></>}
+        <Touch haptic="tap" depth={0.98} accessibilityState={{ selected: !!pick.favorite }} accessibilityLabel={pick.favorite ? "Retirer des favoris" : "Mettre en favori"} onPress={() => like(pick)} style={{ flexDirection: "row", alignItems: "center", gap: 13, borderRadius: 16, backgroundColor: C.sunken, padding: 13 }}><LiquidHeart on={!!pick.favorite} size={34} paper={C.sunken} /><View style={{ flex: 1 }}><Text style={s.title}>{pick.favorite ? "Client favori" : "Mettre en favori"}</Text><Text style={s.sub}>En tête de votre liste</Text></View></Touch>
+        <View style={{ gap: 5 }}>{[pick.phone, pick.email].filter(Boolean).map((t) => <Text key={t} selectable style={{ fontSize: 16, color: C.ink }}>{t}</Text>)}</View>
+        <View style={{ gap: 8 }}>{tel && <><Button title="Appeler" Icon={Phone} onPress={() => Linking.openURL(`tel:${tel}`)} /><Button title="Envoyer un message" variant="secondary" Icon={MessageSquare} onPress={() => Linking.openURL(`sms:${tel}`)} /></>}
           <Button title="Historique et notes" variant="secondary" Icon={FileText} onPress={() => { const c = pick; setPick(null); open(`/app/clients?q=${encodeURIComponent(c.email ?? c.phone ?? c.first_name)}`, full(c)); }} /></View>
       </Sheet>}
     </ScrollView>

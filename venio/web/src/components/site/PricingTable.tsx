@@ -30,7 +30,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
   if (!p) return null;
   const monthly = interval === "month" ? p.monthly_cents : Math.round(p.yearly_cents / 12);
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
       <div className="flex flex-col rounded-frame border border-ink bg-surface p-7 shadow-float md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-ink">{p.name}</h2>

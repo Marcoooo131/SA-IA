@@ -131,7 +131,7 @@ export default function MyPage() {
             <Card className="space-y-4">
               <Field label="Nom affiché"><Input required value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></Field>
               <Field label="Accroche" hint="Une phrase sous votre nom, ex. « Coiffure femme, homme et enfant à Boulogne »."><Input maxLength={120} value={pp.tagline} onChange={setPP("tagline")} /></Field>
-              <div className="grid gap-5 md:grid-cols-[200px_1fr]">
+              <div className="grid gap-5 md:grid-cols-[233px_1fr]">
                 <ImageField label="Logo" hint="Carré de préférence." value={p.branding.logo_url} maxW={320} maxH={320} square
                   onChange={(v) => setP({ ...p, branding: { ...p.branding, logo_url: v } })} />
                 <StudioCard />
@@ -141,7 +141,7 @@ export default function MyPage() {
           {step === "infos" && (
             <Card className="space-y-4">
               <Field label="Adresse"><Input value={pp.address} onChange={setPP("address")} placeholder="12 rue de la République" autoComplete="street-address" /></Field>
-              <div className="grid grid-cols-[140px_1fr] gap-3">
+              <div className="grid grid-cols-[144px_1fr] gap-3">
                 <Field label="Code postal"><Input inputMode="numeric" maxLength={10} value={p.postal_code ?? ""} onChange={(e) => setP({ ...p, postal_code: e.target.value })} /></Field>
                 <Field label="Ville" hint="Utilisée par l'annuaire Veanio."><Input maxLength={80} value={p.city ?? ""} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>
               </div>

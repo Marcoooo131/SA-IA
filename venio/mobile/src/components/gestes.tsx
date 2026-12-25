@@ -44,7 +44,7 @@ export function HoldButton({ title, onConfirm, ask, Icon, busy, tone = "danger",
   };
   const fill = useAnimatedStyle(() => ({ width: p.value * W }));
   const text = busy ? "Un instant…" : state === "rest" ? title : state === "hold" ? "Maintenez…" : "Restez appuyé";
-  const line = (color: string) => <View style={{ width: W || "100%", height: "100%", flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}>{Icon && <Icon size={18} color={color} strokeWidth={2} />}<Text numberOfLines={2} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{text}</Text></View>;
+  const line = (color: string) => <View style={{ width: W || "100%", height: "100%", flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 13 }}>{Icon && <Icon size={18} color={color} strokeWidth={2} />}<Text numberOfLines={2} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{text}</Text></View>;
   return (
     <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel={title} onPressIn={start} onPressOut={stop} onPress={() => { if (plain) ask(); }} onLayout={(e) => setW(e.nativeEvent.layout.width - 2)}
       style={{ height: big ? 58 : 52, borderRadius: 14, borderWidth: 1, borderColor: tone === "danger" ? "#eabdb7" : "#cfcbc1", backgroundColor: C.surface, overflow: "hidden", opacity: busy ? 0.55 : 1 }}>
@@ -99,9 +99,9 @@ export function Drop({ title, subtitle, onClose, children }: { title: string; su
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={() => leave()} /></Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ position: "absolute", top: insets.top + 56, left: 10, right: 10, maxHeight: height - insets.top - insets.bottom - 96, borderRadius: 26, backgroundColor: C.surface, overflow: "hidden", transformOrigin: "94% 0%" }, box]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 }}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{title}</Text>{!!subtitle && <Text style={s.sub}>{subtitle}</Text>}</View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 8 }}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{title}</Text>{!!subtitle && <Text style={s.sub}>{subtitle}</Text>}</View>
             <Touch accessibilityLabel="Fermer" onPress={() => leave()} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 38, height: 38 }]}><X size={18} color={C.ink} /></Touch></View>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 18, gap: 16 }}>{children(leave)}</ScrollView>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 21, gap: 13 }}>{children(leave)}</ScrollView>
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>

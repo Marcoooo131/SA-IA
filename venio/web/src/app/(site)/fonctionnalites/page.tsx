@@ -125,7 +125,7 @@ export default function FeaturesPage() {
 
       {FEATURES.map((f, i) => (
         <section key={f.id} id={f.id} className={cx("scroll-mt-20", i % 2 === 0 && "border-y border-line bg-surface")}>
-          <div className={cx("mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 lg:grid-cols-2", i % 2 === 1 && "lg:[&>*:first-child]:order-2")}>
+          <div className={cx("mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 px-5 py-20 lg:grid-cols-2", i % 2 === 1 && "lg:[&>*:first-child]:order-2")}>
             <div>
               {f.tag && <p className="mb-3"><Badge tone={f.tag === "Bientôt" ? "neutral" : "accent"}>{f.tag}</Badge></p>}
               <h2 className="font-display text-4xl font-semibold text-ink">{f.title}</h2>

@@ -34,8 +34,8 @@ export default function NumbersPage() {
       <PageTitle title="Numéros Veanio" sub="Les numéros Twilio achetés par l'équipe. Un client abonné en obtient un d'un clic ; vous pouvez aussi l'attribuer depuis la fiche du compte." />
       {error && <Alert>{error}</Alert>}
       {d && d.free === 0 && <Alert kind="warning" title="Stock vide">Les clients qui cliquent sur « Obtenir mon numéro Veanio » verront un message d&apos;attente et vous recevrez un e-mail.</Alert>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card padded={false} className="overflow-x-auto">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
+        <Card padded={false} className="relative overflow-x-auto">
           {!d ? <div className="p-5"><Spinner /></div> : (
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="border-b border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Numéro</th><th className="px-3 py-2">Attribué à</th><th className="px-3 py-2">Ajouté</th><th /></tr></thead>

@@ -17,7 +17,7 @@ export function Field({ label, hint, error, optional, children, className }:
 }
 
 export const controlClass = (invalid?: boolean) => cx(
-  "w-full rounded-control border bg-surface px-3 py-2.5 text-base text-ink md:text-[15px] placeholder:text-ink-subtle",
+  "min-h-11 w-full rounded-control border bg-surface px-3 py-2.5 text-base text-ink md:text-[15px] placeholder:text-ink-subtle",
   "control outline-none disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-subtle",
   invalid ? "border-danger focus:ring-4 focus:ring-danger/15"
     : "border-line-strong hover:border-ink/40 focus:border-ink focus:ring-4 focus:ring-ink/8",
@@ -36,7 +36,7 @@ export function Textarea({ invalid, className, ...p }: TextareaHTMLAttributes<HT
 export function Select({ invalid, className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement> & Invalid) {
   return (
     <select {...p} aria-invalid={invalid || undefined}
-      className={cx(controlClass(invalid), "appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9", className)}
+      className={cx(controlClass(invalid), "appearance-none bg-[length:16px] bg-[right_13px_center] bg-no-repeat pr-[37px]", className)}
       style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5468' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")", ...p.style }}>
       {children}
     </select>

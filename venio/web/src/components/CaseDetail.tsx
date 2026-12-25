@@ -62,7 +62,7 @@ export function CaseDetail({ id }: { id: string }) {
       </div>
       {error && <Alert>{error}</Alert>}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <div className="space-y-5">
           <Card>
             <h2 className="mb-1 font-semibold">Résumé</h2>

@@ -28,7 +28,7 @@ export default function AboutPage() {
         <h2 className="sr-only">L&apos;essentiel sur Veanio</h2>
         <dl className="divide-y divide-line border-y border-line">
           {FACTS.map(([k, v]) => (
-            <div key={k} className="grid gap-1 py-5 md:grid-cols-[14rem_1fr] md:gap-8"><dt className="font-semibold text-ink">{k}</dt><dd className="max-w-2xl text-ink-muted">{v}</dd></div>
+            <div key={k} className="grid gap-1 py-5 md:grid-cols-[233px_1fr] md:gap-8"><dt className="font-semibold text-ink">{k}</dt><dd className="max-w-2xl text-ink-muted">{v}</dd></div>
           ))}
         </dl>
         <p className="mt-6 text-sm text-ink-muted">Le détail est sur la page <Link className={link} href="/tarifs">Tarifs</Link>, et l&apos;éditeur du service dans les <Link className={link} href="/legal/mentions-legales">mentions légales</Link>.</p>
@@ -40,7 +40,7 @@ export default function AboutPage() {
       </Section>
 
       <Section eyebrow="Le service" title="Ce que Veanio fait, et ce qu'il ne fait pas.">
-        <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] lg:gap-16">
           <div>
             <h3 className="text-xl font-semibold text-ink">Il s&apos;occupe de</h3>
             <ul className="mt-4 space-y-3">{DOES.map((t) => <li key={t} className="flex gap-3 text-ink-muted"><Check aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-signal-strong" />{t}</li>)}</ul>

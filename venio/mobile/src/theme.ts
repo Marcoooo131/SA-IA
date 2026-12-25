@@ -5,6 +5,8 @@ export const C = {
   ink: "#14213d", muted: "#4a5468", subtle: "#6b7385", line: "#e6e3dc", paper: "#faf9f6", surface: "#ffffff",
   sunken: "#f1efea", signal: "#f28c28", signalSoft: "#fdebd8", signalStrong: "#a6470a", danger: "#b42318", dangerSoft: "#fcedeb", good: "#1f7a4d", goodSoft: "#e8f3ec", info: "#1f4e8c", infoSoft: "#eaf0f8", night: "#17326b", blue: "#17326b", blueLight: "#244c9c",
 };
+// Espacements : la même suite que le site, 2, 3, 5, 8, 13, 21, 34, 55. 8 entre deux petits éléments, 13 entre des groupes,
+// 21 au bord de l'écran, 34 entre les grandes zones. Aucune autre valeur pour une marge, un retrait ou un écart.
 export const TITLE = "Fraunces";   // titres seulement ; le texte garde la police du téléphone
 export const SHADOW = "0 1px 2px rgba(20,33,61,0.05), 0 12px 24px -16px rgba(20,33,61,0.30)";
 /** Ressorts : vif pour ce qu'on touche, posé pour ce qui arrive. */

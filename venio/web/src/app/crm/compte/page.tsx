@@ -273,7 +273,7 @@ function Usage({ d }: { d: AccountDetail }) {
         <Card><BarChart title="Rendez-vous pris par mois" rows={d.series} label={(r) => monthLabel(r.month)} value={(r) => r.bookings} series={[{ key: "rdv", label: "Rendez-vous" }]} /></Card>
       </div>
 
-      <Card padded={false} className="overflow-x-auto">
+      <Card padded={false} className="relative overflow-x-auto">
         <div className="px-5 pt-5"><CardHeader title="Messages des 3 derniers mois" description="Par type de message et par statut d'envoi." /></div>
         {byTemplate.size === 0 ? <p className="px-5 pb-5 text-sm text-ink-muted">Aucun message.</p> : (
           <table className="w-full text-left text-sm">
@@ -319,7 +319,7 @@ function Access({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
 
   return (
     <div className="space-y-6">
-      <Card padded={false} className="overflow-x-auto">
+      <Card padded={false} className="relative overflow-x-auto">
         <div className="px-5 pt-5"><CardHeader title="Utilisateurs de l'espace" description="Qui peut se connecter à l'espace de ce client, avec quel rôle." /></div>
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-y border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Utilisateur</th><th className="px-3 py-2">Rôle</th><th className="px-3 py-2">Dernière connexion</th><th className="px-3 py-2">Sessions ouvertes</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
@@ -391,7 +391,7 @@ function Follow({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   useEffect(() => { api<{ tickets: Ticket[] }>(`/crm/support?tenant_id=${id}`).then((r) => setTickets(r.tickets)).catch(() => {}); }, [id]);
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
       <div className="space-y-4">
         {tickets.length > 0 && (
           <Card>
@@ -508,7 +508,7 @@ function Billing({ d, act, id }: { d: AccountDetail; act: Act; id: string }) {
         </Card>
       </div>
 
-      <Card padded={false} className="overflow-x-auto">
+      <Card padded={false} className="relative overflow-x-auto">
         <div className="px-5 pt-5"><CardHeader title="Paiements encaissés" description="Factures d'abonnement payées et packs de SMS (source : Stripe)." /></div>
         {d.payments.length === 0 ? <p className="px-5 pb-5 text-sm text-ink-muted">Aucun paiement enregistré.</p> : (
           <table className="w-full text-left text-sm">

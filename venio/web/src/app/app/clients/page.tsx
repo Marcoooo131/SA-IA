@@ -64,7 +64,7 @@ function Clients() {
     <div className="space-y-4">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-          <Input type="search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, e-mail…" aria-label="Rechercher un client" /></div>
+          <Input type="search" className="pl-[37px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, e-mail…" aria-label="Rechercher un client" /></div>
         {counts && <Button aria-label="Ajouter un client" icon={<UserPlus className="h-4 w-4" />} onClick={() => setPanel("new")}><span className="max-sm:hidden">Ajouter un client</span></Button>}
       </div>
       {counts && <Pills label="Filtrer les clients" value={segment} onChange={setSegment} items={SEGMENTS.filter(([k]) => k === "tous" || k === segment || counts[k] > 0).map(([k, l]) => [k, l, counts[k]] as const)} />}

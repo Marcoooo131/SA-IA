@@ -23,7 +23,7 @@ export default function JournalPage() {
         action={<label className="flex items-center gap-2 text-sm text-ink-muted"><input type="checkbox" checked={views} onChange={(e) => setViews(e.target.checked)} />Afficher les consultations</label>} />
       {error && <Alert>{error}</Alert>}
       {!rows ? <PageSkeleton rows={3} /> : list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune action enregistrée.</p></Card> : (
-        <Card padded={false} className="overflow-x-auto">
+        <Card padded={false} className="relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Date</th><th className="px-3 py-2">Membre</th><th className="px-3 py-2">Action</th><th className="px-3 py-2">Compte</th><th className="px-3 py-2">Détail</th></tr></thead>
             <tbody className="divide-y divide-line">

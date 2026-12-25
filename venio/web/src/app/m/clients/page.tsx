@@ -26,7 +26,7 @@ export default function MobileClients() {
       <label className="relative block">
         <span className="sr-only">Rechercher un client</span>
         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone ou email" className="pl-9" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone ou email" className="pl-[37px]" />
       </label>
       {error && <Alert>{error}</Alert>}
       {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (

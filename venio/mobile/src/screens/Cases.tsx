@@ -17,7 +17,7 @@ export function Cases({ me, open, focus }: { me: Me; open: (path: string, title?
   useEffect(() => { load(status); }, [load, status, focus]);
   const list = rows[status];
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 16 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(status); setRefreshing(false); }} />}>
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, gap: 13 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(status); setRefreshing(false); }} />}>
       <Pills items={FILTERS} value={status} onChange={setStatus} />
       {!!error && <ErrorText>{error}</ErrorText>}
       {(!!list || !error) && <Relay key={status} ready={!!list} skeleton={<Loading />}>{!list?.length ? <Empty>{status === "new" ? "Aucune nouvelle demande. Partagez votre lien pour en recevoir." : "Aucune demande ici."}</Empty> : (
