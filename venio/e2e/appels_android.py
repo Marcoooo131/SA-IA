@@ -121,8 +121,19 @@ def sms_sent() -> list[str]:
     return re.findall(r"address=([+\d]+), type=[2456]", out)
 
 
+def content(args: str) -> str:
+    """Le journal d'appels n'est lisible par la console qu'à partir d'Android 11 ; avant, on passe par le compte root de l'émulateur."""
+    return shell(("" if int(shell("getprop ro.build.version.sdk").strip()) >= 30 else "su 0 ") + f"content {args}")
+
+
 def journal() -> str:
-    return shell("content query --uri content://call_log/calls --projection number:type:duration:date").strip()
+    return content("query --uri content://call_log/calls --projection number:type:duration:date").strip()
+
+
+def allow(permission: str) -> None:
+    """Autorisation rendue, et écrite pour de bon par Android (il le fait avec quelques secondes de retard)."""
+    shell(f"pm grant {APP} android.permission.{permission}")
+    time.sleep(12)
 
 
 def calls() -> list[dict]:
@@ -326,7 +337,7 @@ def main(apk: str) -> int:
     @scenario("Numéro masqué : jamais de SMS")
     def _():
         before = len(sms_sent())
-        shell(f"content insert --uri content://call_log/calls --bind number:s: --bind presentation:i:2 --bind type:i:3 --bind duration:i:0 --bind new:i:1 --bind date:l:{int(time.time() * 1000)}")
+        content(f"insert --uri content://call_log/calls --bind number:s: --bind presentation:i:2 --bind type:i:3 --bind duration:i:0 --bind new:i:1 --bind date:l:{int(time.time() * 1000)}")
         c = last(None)
         assert c["reason"] == "masked" and c["decision"] == "not_sent" and len(sms_sent()) == before, c
         return "détecté par le seul changement du journal d'appels"
@@ -350,6 +361,28 @@ def main(apk: str) -> int:
         a = site(f"/inbox/a-{c['recovery_id']}/client", {"first_name": "Paul"})
         b = site(f"/inbox/a-{c['recovery_id']}/client", {"first_name": "Paul"})
         assert a["key"] == b["key"] and b["existing"] and site("/clients")["total"] == 2
+
+    @scenario("Contact personnel du téléphone : aucun SMS par défaut")
+    def _():
+        allow("READ_CONTACTS")
+        content("insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:")
+        rid = re.findall(r"_id=(\d+)", content("query --uri content://com.android.contacts/raw_contacts --projection _id"))[-1]
+        content(f"insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0612000012")
+        time.sleep(3)
+        ring("0612000012")
+        c = last(e164("0612000012"))
+        assert c["reason"] == "phone_contact" and e164("0612000012") not in sms_sent(), c
+
+    @scenario("Téléphone en veille profonde : le SMS part quand même")
+    def _():
+        closed()
+        shell("dumpsys battery unplug"); shell("input keyevent KEYCODE_SLEEP"); time.sleep(2)
+        state = shell("dumpsys deviceidle force-idle").strip()
+        ring("0612000013")
+        c = last(e164("0612000013"), 120)
+        shell("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+        assert c["phone_status"] in ("sent", "delivered"), c
+        return state
 
     @scenario("Absence de réseau internet : le SMS part au retour de la connexion")
     def _():
@@ -387,7 +420,7 @@ def main(apk: str) -> int:
         time.sleep(2)
         shell("cmd statusbar expand-notifications"); time.sleep(2); shot("20-reponse-prete"); shell("cmd statusbar collapse")
         assert "réponse prête" in shell("dumpsys notification --noredact").lower()
-        shell(f"pm grant {APP} android.permission.SEND_SMS")
+        allow("SEND_SMS")
 
     @scenario("Autorisation du journal d'appels refusée : rien n'est envoyé, le diagnostic le dit")
     def _():
@@ -398,7 +431,7 @@ def main(apk: str) -> int:
         tap("Menu", exact=True); scroll(); tap("Réponse automatique aux appels manqués"); tap("Diagnostic", exact=True); time.sleep(1)
         wait("Autorisez l'accès au téléphone")
         shot("21-diagnostic-refus")
-        shell(f"pm grant {APP} android.permission.READ_CALL_LOG")
+        allow("READ_CALL_LOG")
 
     @scenario("Téléphone redémarré : la détection reprend sans ouvrir l'application")
     def _():
@@ -419,6 +452,13 @@ def main(apk: str) -> int:
         tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
         tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
         tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
+
+        @scenario("Bouton « Tester le SMS » : vrai résultat du réseau")
+        def _():
+            scroll(); tap("Tester le SMS"); tap("06 12 34 56 78", exact=True); shell("input text 0612000014"); time.sleep(1)
+            shell("input keyevent KEYCODE_BACK") if "mInputShown=true" in shell("dumpsys input_method") else None
+            tap("Envoyer un vrai SMS"); wait("Envoyé par votre opérateur", 60); shot("35-essai")
+            assert "0612000014" in "".join(sms_sent())
     except Exception:  # noqa: BLE001
         traceback.print_exc(); shot("echec-captures")
 

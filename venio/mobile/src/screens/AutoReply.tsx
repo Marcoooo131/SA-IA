@@ -32,7 +32,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
   const loadCalls = useCallback(() => api<Call[]>("/missed-calls/calls?limit_=100").then((r) => setCalls(r.filter((c) => !c.is_test))), []);
   const adopt = useCallback((r: ReplySettings) => {
     // Première fois : le message proposé par Veanio, sans rien changer à un réglage déjà fait sur le site.
-    const c = { ...r.config, send_start: hhmm(r.config.send_start), send_end: hhmm(r.config.send_end), ...(r.configured ? {} : { tone: "personnalise", custom_text: r.phone_default_text }) };
+    const c = { ...r.config, send_start: hhmm(r.config.send_start), send_end: hhmm(r.config.send_end), ...(r.configured ? {} : { tone: "personnalise", custom_text: r.phone_default_text, max_per_day: 50 }) };
     setSaved({ ...r, config: c }); setCfg(c);
   }, []);
   const load = useCallback(async () => {
@@ -41,7 +41,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
       const [st, li] = await Promise.all([api<ReplySettings>("/missed-calls/settings"), api<Linked>(`/missed-calls/phone${p ? `?install_id=${p.installId}` : ""}`), loadCalls()]);
       adopt(st); setLinked(li); setError("");
       // Réglage changé sur le site depuis la dernière ouverture : le téléphone s'aligne.
-      if (p?.connected && li.device?.this_phone && p.enabled !== st.enabled) await VeanioCalls?.configure(st.enabled, st.config.rejected_calls === "send").then(setPhone);
+      if (p?.connected && li.device?.this_phone && li.device.status === "active" && p.enabled !== st.enabled) await VeanioCalls?.configure(st.enabled, st.config.rejected_calls === "send").then(setPhone);
     } catch (e) { setError(errorMessage(e)); }
   }, [adopt, look, loadCalls]);
   useEffect(() => { load(); }, [load]);
@@ -53,7 +53,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
     return () => { clearTimeout(t); a?.remove(); b.remove(); };
   }, [look, loadCalls]);
 
-  const here = !!linked?.device?.this_phone && !!phone?.connected, on = !!saved?.enabled && here;
+  const here = !!linked?.device?.this_phone && !!phone?.connected, paused = linked?.device?.status === "paused", on = !!saved?.enabled && here && !paused;
   const dirty = !!cfg && !!saved && JSON.stringify(cfg) !== JSON.stringify(saved.config);
   const list = useMemo(() => (phone ? checks(phone, linked) : []), [phone, linked]);
   const urgent = list.filter((c) => c.tone === "bad" || (c.tone === "warn" && c.key !== "notif"));
@@ -84,6 +84,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
   const toggle = async (want: boolean) => {
     if (!phone || !cfg || !saved) return;
     if (want && (!here || !phone.permissions.callLog || !phone.permissions.phoneState)) { setSheet("consent"); return; }
+    if (want && paused) { await activate(); return; }      // mise en pause depuis le site : on relie de nouveau ce téléphone
     setBusy("on"); setSaved({ ...saved, enabled: want });
     try { const st = await saveReply(want, saved.config); setSaved((x) => x && { ...x, enabled: st.enabled }); setPhone((await VeanioCalls?.configure(want, saved.config.rejected_calls === "send")) ?? phone); toast(want ? "Réponse automatique activée" : "Réponse automatique en pause"); }
     catch (e) { setSaved({ ...saved, enabled: !want }); toast(errorMessage(e), true); }
@@ -142,7 +143,7 @@ function Hero({ on, busy, mode, urgent, onChange, onFix }: { on: boolean; busy: 
       <View style={{ padding: 21, gap: 13 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
           <View style={[s.round, { backgroundColor: "rgba(255,255,255,0.1)" }]}><PhoneMissed size={21} color={C.signal} strokeWidth={2} /></View>
-          <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: TITLE, fontSize: 25, color: "#fff" }}>{on ? "Activée" : "Désactivée"}</Text>
+          <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: TITLE, fontSize: 25, color: "#fff" }}>{!on ? "Désactivée" : mode === "off" ? "Bloquée" : "Activée"}</Text>
           <View pointerEvents={onChange && !busy ? "auto" : "none"} style={{ opacity: busy ? 0.6 : 1 }}><Toggle on={on} onChange={(v) => onChange?.(v)} label="Réponse automatique aux appels manqués" /></View>
         </View>
         <Text style={{ color: "rgba(255,255,255,0.86)", fontSize: 15, lineHeight: 22 }}>{text}</Text>
@@ -185,7 +186,7 @@ function Message({ cfg, set, templates, standard, first, company, onTest }: { cf
 function When({ cfg, set }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void }) {
   const [pick, setPick] = useState<"" | "send_start" | "send_end">("");
   const time = (k: "send_start" | "send_end", label: string) => (
-    <Touch haptic="tap" accessibilityLabel={`${label} ${hour(cfg[k])}`} onPress={() => setPick(k)} style={{ flex: 1, borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingVertical: 8, paddingHorizontal: 13 }}><Text style={{ fontSize: 13, color: C.muted }}>{label}</Text><Text style={{ fontSize: 19, fontWeight: "700", color: C.ink }}>{hour(cfg[k])}</Text></Touch>);
+    <View style={{ flex: 1 }}><Touch haptic="tap" accessibilityLabel={`${label} ${hour(cfg[k])}`} onPress={() => setPick(k)} style={{ borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingVertical: 8, paddingHorizontal: 13 }}><Text style={{ fontSize: 13, color: C.muted }}>{label}</Text><Text style={{ fontSize: 19, fontWeight: "700", color: C.ink }}>{hour(cfg[k])}</Text></Touch></View>);
   return (
     <Section title="Quand répondre">
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 5 }}>{DAYS.map(([d, l, name]) => { const on = cfg.send_days.includes(d); return (
