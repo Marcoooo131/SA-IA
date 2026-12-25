@@ -123,15 +123,15 @@ function Root() {
     <View style={{ flex: 1, backgroundColor: C.paper }}><StatusBar style={intro ? "light" : "dark"} />
       <Animated.View style={[{ paddingTop: insets.top }, arrive]}>
       {me === null ? (offline ? (
-        <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}><View style={{ alignItems: "center" }}><LogoMark size={56} /></View><Text style={{ fontSize: 17, color: C.ink, textAlign: "center" }}>{offline}</Text><Button title="Réessayer" onPress={loadMe} /></Animated.View>
-      ) : <View style={{ padding: 16, paddingTop: 70 }}><Loading rows={6} /></View>)
+        <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", padding: 21, gap: 13 }}><View style={{ alignItems: "center" }}><LogoMark size={56} /></View><Text style={{ fontSize: 17, color: C.ink, textAlign: "center" }}>{offline}</Text><Button title="Réessayer" onPress={loadMe} /></Animated.View>
+      ) : <View style={{ padding: 21, paddingTop: 70 }}><Loading rows={6} /></View>)
         : me === false ? <Login onLogged={loadMe} onCards={() => open("/cartes", "Mes cartes")} />
         : <>
-          <View style={{ height: 60, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 8 }}>
+          <View style={{ height: 60, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 21, paddingRight: 13 }}>
             {tab === "accueil" ? <><LogoMark size={30} /><Text numberOfLines={1} style={{ flex: 1, fontSize: 17, fontWeight: "700", color: C.ink }}>{me.tenant.name}</Text></>
               : <Animated.Text key={tab} entering={FadeIn.duration(220)} accessibilityRole="header" style={{ flex: 1, fontSize: 26, fontWeight: "700", letterSpacing: -0.5, color: C.ink }}>{tabs.find((t) => t[0] === tab)?.[1]}</Animated.Text>}
             <Touch accessibilityLabel={feed.unseen ? `Activité, ${feed.unseen} nouveauté(s)` : "Activité"} haptic="tap" depth={0.88} onPress={openNews} style={s.round}><Bell size={22} color={C.ink} strokeWidth={1.9} />
-              {feed.unseen > 0 && <Animated.View key={feed.unseen} entering={ZoomIn.springify().stiffness(320).damping(15)} style={{ position: "absolute", top: 3, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.signal, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.ink }}>{feed.unseen > 9 ? "9+" : feed.unseen}</Text></Animated.View>}</Touch>
+              {feed.unseen > 0 && <Animated.View key={feed.unseen} entering={ZoomIn.springify().stiffness(320).damping(15)} style={{ position: "absolute", top: 3, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: C.signal, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.ink }}>{feed.unseen > 9 ? "9+" : feed.unseen}</Text></Animated.View>}</Touch>
           </View>
           <View style={{ flex: 1 }}>{tabs.map(([k], i) => visits[k] ? <Pane key={k} on={tab === k} side={Math.sign(i - tabs.findIndex((t) => t[0] === tab))}>{screen(k, me)}</Pane> : null)}</View>
           <TabBar tabs={tabs} tab={tab} onTab={setTab} bottom={insets.bottom} dot={!!me.support_unread} />
@@ -167,7 +167,7 @@ function TabItem({ label, Icon, on, dot, onPress }: { label: string; Icon: Lucid
   const v = useSharedValue(1), a = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   useEffect(() => { if (on) v.value = withSequence(withTiming(0.82, { duration: 70 }), withSpring(1, SNAP)); }, [on, v]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: "center", paddingTop: 12, paddingBottom: 9, gap: 4 }}>
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: "center", paddingTop: 13, paddingBottom: 8, gap: 5 }}>
       <Animated.View style={a}><Icon size={23} color={on ? C.ink : C.subtle} strokeWidth={on ? 2.3 : 1.8} />{dot && <View style={{ position: "absolute", top: -2, right: -5, width: 8, height: 8, borderRadius: 4, backgroundColor: C.danger }} />}</Animated.View>
       <Text style={{ fontSize: 11, fontWeight: on ? "700" : "500", color: on ? C.ink : C.subtle }}>{label}</Text></Pressable>
   );
@@ -187,7 +187,7 @@ function Overlay({ title, top, bottom, children, onClosed, closer, back }: { tit
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
       <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,13,30,0.35)" }, veil]} />
       <Animated.View accessibilityViewIsModal style={[{ flex: 1, backgroundColor: C.paper, paddingTop: top, paddingBottom: bottom }, page]}>
-        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6 }}><Touch accessibilityLabel="Retour" haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 5 }}><Touch accessibilityLabel="Retour" haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
         <View style={{ flex: 1 }}>{children}</View>
         <GestureDetector gesture={pan}><View style={{ position: "absolute", left: 0, top: top + 56, bottom: 0, width: 22 }} /></GestureDetector>
       </Animated.View>

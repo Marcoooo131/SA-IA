@@ -44,7 +44,7 @@ export default function MeetingPage() {
         <span className="hidden sm:block"><Button size="lg" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>Imprimer</Button></span>
       </div>
       <Numbers d={d} />
-      <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <Card><CardHeader title="Points à aborder" />{d.highlights.length ? <Highlights d={d} /> : <p className="text-sm text-ink-muted">Rien de particulier cette semaine.</p>}</Card>
         <div className="space-y-6">
           <Card><CardHeader title="Actions décidées" action={staff.can.edit && <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setDraft(newTask({ area: "action" }))}>Ajouter</Button>} /><Actions d={d} canEdit={staff.can.edit} reload={refresh} onOpen={setDraft} /></Card>

@@ -141,17 +141,17 @@ function Catalogue() {
         </div>
       </Section>
 
-      <Section title="Espacements" intro="Grille de 4 px. Vitrine très aérée (96–128 px entre sections), application dense (8–16 px). Rayons : 6 px contrôles, 10 px cartes, 16 px grandes captures.">
+      <Section title="Espacements" intro="Une seule suite pour les marges, retraits et écarts : chaque nombre est la somme des deux d'avant. 8 entre deux petits éléments, 13 entre des groupes, 34 entre les grandes zones. Deux colonnes : 13 pour l'une, 21 pour l'autre. Rayons : 10 px contrôles, 16 px cartes, 24 px grandes captures.">
         <div className="flex flex-wrap items-end gap-4">
-          {[4, 8, 12, 16, 24, 32, 48, 64, 96, 128].map((n) => (
+          {[2, 3, 5, 8, 13, 21, 34, 55, 89, 144].map((n) => (
             <div key={n} className="text-center">
-              <span className="block bg-signal/70" style={{ width: Math.min(n, 128), height: Math.min(n, 128) }} />
+              <span className="block bg-signal/70" style={{ width: n, height: n }} />
               <span className="tabular mt-1 block font-mono text-xs text-ink-subtle">{n}</span>
             </div>
           ))}
         </div>
         <div className="mt-8 flex flex-wrap gap-6">
-          {[["rounded-control", "6 px"], ["rounded-card", "10 px"], ["rounded-frame", "16 px"]].map(([c, l]) => (
+          {[["rounded-control", "10 px"], ["rounded-card", "16 px"], ["rounded-frame", "24 px"]].map(([c, l]) => (
             <Specimen key={c} label={`${c} · ${l}`}><span className={`block h-20 w-32 border border-line-strong bg-surface ${c}`} /></Specimen>
           ))}
           <Specimen label="shadow-float (menus, modales uniquement)"><span className="block h-20 w-32 rounded-card bg-surface shadow-float" /></Specimen>
@@ -287,7 +287,7 @@ function Catalogue() {
       </Section>
 
       <Section title="Spécifiques" intro="Composants propres à Veanio : progression en fil, cadres de présentation du produit, aperçu de SMS.">
-        <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
           <div className="space-y-8">
             <Specimen label="ThreadProgress — progression d'un parcours (couleur de l'entreprise)">
               <div style={brandStyle("#14213d")} className="space-y-4"><ThreadProgress value={20} /><ThreadProgress value={60} /><ThreadProgress value={100} /></div>

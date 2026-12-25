@@ -51,9 +51,9 @@ export default function SellersPage() {
     <div className="space-y-6">
       <PageTitle title="Vendeurs" sub="Commerciaux indépendants : 80 € par client sans engagement (40 + 40), 120 € avec engagement d'un an (60 + 60), sur les mois payés." />
       {error && <Alert>{error}</Alert>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <div className="space-y-6">
-          <Card padded={false} className="overflow-x-auto">
+          <Card padded={false} className="relative overflow-x-auto">
             {!sellers ? <div className="p-5"><Spinner /></div> : (
               <table className="w-full min-w-[680px] text-left text-sm">
                 <thead className="border-b border-line text-xs text-ink-muted"><tr><th className="px-5 py-2">Vendeur</th><th className="px-3 py-2">Code</th><th className="px-3 py-2">Clients</th><th className="px-3 py-2">À payer</th><th className="px-3 py-2">Versé</th><th className="px-3 py-2" /></tr></thead>
@@ -84,7 +84,7 @@ export default function SellersPage() {
             )}
           </Card>
 
-          <Card padded={false} className="overflow-x-auto">
+          <Card padded={false} className="relative overflow-x-auto">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
               <p className="font-medium">Commissions{filter === "a_payer" && coms ? ` · ${euros(dueTotal)} à verser aujourd'hui` : ""}</p>
               <Select aria-label="Filtrer les commissions" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-auto py-1">

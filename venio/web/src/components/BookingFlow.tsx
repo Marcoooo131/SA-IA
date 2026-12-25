@@ -587,7 +587,7 @@ function ContactForm({ smsReminders, contact, setContact, meetingType, tenantNam
       {needsAddress && (
         <>
           <Field label="Adresse du rendez-vous"><Input required value={contact.address.line} onChange={setAddr("line")} autoComplete="street-address" /></Field>
-          <div className="grid grid-cols-[1fr_2fr] gap-3">
+          <div className="grid grid-cols-[minmax(0,13fr)_minmax(0,21fr)] gap-3">
             <Field label="Code postal"><Input required value={contact.address.postal_code} onChange={setAddr("postal_code")} autoComplete="postal-code" inputMode="numeric" /></Field>
             <Field label="Ville"><Input required value={contact.address.city} onChange={setAddr("city")} autoComplete="address-level2" /></Field>
           </div>

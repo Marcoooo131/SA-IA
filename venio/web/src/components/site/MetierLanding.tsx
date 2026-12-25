@@ -50,7 +50,7 @@ export function MetierLanding({ m }: { m: Metier }) {
   return (
     <>
       <JsonLd data={ld} />
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.2fr_1fr]">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <div>
           <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-ink-muted">
             <Link href="/" className="hover:text-ink">Accueil</Link> › <Link href={m.usage ? `/fonctionnalites#${m.usage}` : `/secteurs#${m.sector}`} className="hover:text-ink">{parent[0]}</Link>

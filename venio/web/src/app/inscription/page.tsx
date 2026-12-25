@@ -103,7 +103,7 @@ export default function Signup() {
           <fieldset>
             <legend className="sr-only">Votre activité</legend>
             <label className="relative mb-3 block"><Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-muted" />
-              <Input type="search" aria-label="Chercher votre métier" placeholder="Chercher : plombier, barbier…" className="pl-11" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
+              <Input type="search" aria-label="Chercher votre métier" placeholder="Chercher : plombier, barbier…" className="pl-[45px]" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
             {!hits.length && <p role="status" className="mb-3 text-sm text-ink-muted">Pas encore de modèle pour ce métier. « Autre activité » convient à tous et se règle ensuite.</p>}
             <div className="grid gap-2">{shown.map((v) => (
               <button type="button" key={keyOf(v)} onClick={() => { setTrade(keyOf(v)); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && trade === keyOf(v)}

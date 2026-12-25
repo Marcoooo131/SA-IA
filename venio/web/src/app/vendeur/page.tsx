@@ -253,19 +253,19 @@ export default function SellerSpace() {
                 <button type="button" className="btn ghost" onClick={() => copy(s.code, "Code copié")}>Copier</button>
                 <button type="button" className="btn navy" onClick={share}>Partager mon lien</button>
               </div>
-              <h2 style={{ marginTop: 18 }}>Clients abonnés</h2>
+              <h2 style={{ marginTop: 21 }}>Clients abonnés</h2>
               <div className="goal"><i style={{ width: grown ? `${pct}%` : 0 }} /></div>
               <div className="row"><span>{t.paying} abonné{t.paying > 1 ? "s" : ""}</span><span>{t.clients} inscrit{t.clients > 1 ? "s" : ""}</span></div>
-              <h2 style={{ marginTop: 18 }}>Pipeline</h2>
+              <h2 style={{ marginTop: 21 }}>Pipeline</h2>
               <div className="pipe">
                 <div><b><Num n={stageCount("new") + stageCount("call")} /></b><span>À contacter</span></div>
                 <div><b><Num n={stageCount("demo")} /></b><span>Démo prévue</span></div>
                 <div><b><Num n={t.paying} /></b><span>Abonnés</span></div>
               </div>
-              <button type="button" className="btn or" style={{ width: "100%", marginTop: 12 }} onClick={() => setView("leads")}>Ouvrir mes leads →</button>
+              <button type="button" className="btn or" style={{ width: "100%", marginTop: 13 }} onClick={() => setView("leads")}>Ouvrir mes leads →</button>
             </div>
           </section>
-          <section className="card" style={{ marginTop: 12 }}>
+          <section className="card" style={{ marginTop: 13 }}>
             <h2>Dernières commissions</h2>
             {recent.length === 0 ? <p className="src">Pas encore de commission : elle arrive dès le premier mois payé par un client inscrit avec votre code.</p> : (
               <table><thead><tr><th>Client</th><th>Formule</th><th style={{ textAlign: "right" }}>Commission</th></tr></thead><tbody>
@@ -283,7 +283,7 @@ export default function SellerSpace() {
           {!demo ? <section className="card src">Chargement…</section> : !demo.exists ? (
             <section className="card"><h2>Démo en direct</h2><p className="src">Le salon de démonstration n&apos;est pas encore prêt : prévenez l&apos;équipe Veanio.</p></section>
           ) : (<>
-            <section className="card" style={{ marginBottom: 12 }}>
+            <section className="card" style={{ marginBottom: 13 }}>
               <h2>Démo à son image</h2>
               <p className="src">Collez le lien de son site ou de sa page de réservation : Veanio crée sa page de démo, à son nom, avec ses prestations et ses prix.</p>
               {!demoPage && !draft && (<>
@@ -293,7 +293,7 @@ export default function SellerSpace() {
                 <button type="button" className="btn ghost block" onClick={() => setDraft({ business_name: "", logo_url: null, color: null, address: null, source_url: null, services: [] })}>Remplir à la main</button>
               </>)}
               {draft && (<>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
                   {draft.logo_url && <img src={draft.logo_url} alt="" referrerPolicy="no-referrer" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 10, background: "#F4F6FA" }} />}
                   <input className="inp" style={{ marginTop: 0 }} placeholder="Nom de l'entreprise" maxLength={60} value={draft.business_name}
                     onChange={(e) => setDraft({ ...draft, business_name: e.target.value })} aria-label="Nom de l'entreprise" />
@@ -302,14 +302,14 @@ export default function SellerSpace() {
                 </div>
                 <input className="inp" placeholder="Adresse (facultatif)" maxLength={160} value={draft.address ?? ""}
                   onChange={(e) => setDraft({ ...draft, address: e.target.value || null })} aria-label="Adresse" />
-                <p className="src" style={{ marginTop: 12 }}>{draft.services.length ? "Ses prestations (corrigez si besoin) :" : "Aucune prestation trouvée : ajoutez-en, sinon la démo affiche les prestations types."}</p>
+                <p className="src" style={{ marginTop: 13 }}>{draft.services.length ? "Ses prestations (corrigez si besoin) :" : "Aucune prestation trouvée : ajoutez-en, sinon la démo affiche les prestations types."}</p>
                 {draft.services.map((s, i) => (
-                  <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 64px 72px 32px", gap: 6, marginTop: 6 }}>
-                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} value={s.name} maxLength={60} aria-label="Prestation"
+                  <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 64px 72px 32px", gap: 5, marginTop: 5 }}>
+                    <input className="inp" style={{ marginTop: 0, padding: 8, fontSize: 15 }} value={s.name} maxLength={60} aria-label="Prestation"
                       onChange={(e) => setSvc(i, { name: e.target.value })} />
-                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} inputMode="numeric" placeholder="min" aria-label="Durée en minutes"
+                    <input className="inp" style={{ marginTop: 0, padding: 8, fontSize: 15 }} inputMode="numeric" placeholder="min" aria-label="Durée en minutes"
                       value={s.duration_min ?? ""} onChange={(e) => setSvc(i, { duration_min: Number(e.target.value.replace(/\D/g, "")) || null })} />
-                    <input className="inp" style={{ marginTop: 0, padding: 10, fontSize: 15 }} inputMode="decimal" placeholder="€" aria-label="Prix en euros"
+                    <input className="inp" style={{ marginTop: 0, padding: 8, fontSize: 15 }} inputMode="decimal" placeholder="€" aria-label="Prix en euros"
                       value={s.price_cents === null ? "" : String(s.price_cents / 100).replace(".", ",")}
                       onChange={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); setSvc(i, { price_cents: Number.isFinite(v) ? Math.round(v * 100) : null }); }} />
                     <button type="button" className="btn ghost" style={{ padding: 0 }} aria-label="Retirer" onClick={() => setDraft({ ...draft, services: draft.services.filter((_, k) => k !== i) })}>×</button>
@@ -320,7 +320,7 @@ export default function SellerSpace() {
                 <button type="button" className="btn ghost block" onClick={() => setDraft(null)}>Annuler</button>
               </>)}
               {demoPage && (<>
-                <p style={{ marginTop: 10, fontWeight: 700 }}>Démo de {demoPage.business_name} prête, valable 7 jours.</p>
+                <p style={{ marginTop: 8, fontWeight: 700 }}>Démo de {demoPage.business_name} prête, valable 7 jours.</p>
                 <div className="row2" style={{ marginTop: 8 }}>
                   <a className="btn ghost" href={demoPage.url} target="_blank" rel="noreferrer">Ouvrir</a>
                   <button type="button" className="btn navy" onClick={() => copy(demoPage.url, "Lien copié")}>Copier le lien</button>
@@ -331,24 +331,24 @@ export default function SellerSpace() {
             </section>
             {!demo.ready ? (
               <section className="card navycard"><div className="src">1 · Le pro appelle le salon démo</div>
-                <p className="src" style={{ marginTop: 6 }}>Le numéro du salon démo arrive bientôt. En attendant, utilisez le SMS ci-dessous.</p></section>
+                <p className="src" style={{ marginTop: 5 }}>Le numéro du salon démo arrive bientôt. En attendant, utilisez le SMS ci-dessous.</p></section>
             ) : <section className="card navycard">
               <div className="src">1 · Le pro appelle le salon démo</div>
               <div className="paybig" style={{ letterSpacing: 2 }}>{demo.number_display}</div>
-              <p className="src" style={{ marginTop: 6 }}>Donnez ce numéro au pro et laissez-le appeler : personne ne décroche, il reçoit le SMS sur son téléphone et réserve tout seul. Sa réservation apparaît ci-dessous.</p>
-              <div className="row2" style={{ marginTop: 14 }}>
+              <p className="src" style={{ marginTop: 5 }}>Donnez ce numéro au pro et laissez-le appeler : personne ne décroche, il reçoit le SMS sur son téléphone et réserve tout seul. Sa réservation apparaît ci-dessous.</p>
+              <div className="row2" style={{ marginTop: 13 }}>
                 <button type="button" className="btn ghost" onClick={() => copy(demo.number_display ?? "", "Numéro copié")}>Copier</button>
                 <a className="btn or" href={`sms:?body=${encodeURIComponent(`Appelez ce numéro, personne ne décrochera : ${demo.number_display}`)}`}>Lui envoyer le numéro</a>
               </div>
             </section>}
-            <section className="card" style={{ marginTop: 12 }}>
+            <section className="card" style={{ marginTop: 13 }}>
               <h2>2 · Il n&apos;a pas décroché ? Envoyez-lui le SMS</h2>
               <p className="src">Vous l&apos;avez appelé sans réponse : il reçoit le SMS que sa cliente aurait reçu, à son nom, avec une page de réservation de démonstration. Envoyé depuis votre téléphone, il arrive du numéro qui vient de l&apos;appeler : comme pour sa cliente.</p>
               <input className="inp" placeholder="Nom de son entreprise (ex. Salon Léa)" maxLength={60} value={smsForm.business_name}
                 onChange={(e) => setSmsForm({ ...smsForm, business_name: e.target.value })} aria-label="Nom de son entreprise" />
               <input className="inp" type="tel" inputMode="tel" placeholder="Son mobile (06 ou 07)" value={smsForm.phone}
                 onChange={(e) => setSmsForm({ ...smsForm, phone: e.target.value })} aria-label="Son mobile" />
-              <p className="src" style={{ marginTop: 10, whiteSpace: "pre-line", background: "#F4F6FA", borderRadius: 12, padding: 12 }}>
+              <p className="src" style={{ marginTop: 8, whiteSpace: "pre-line", background: "#F4F6FA", borderRadius: 12, padding: 13 }}>
                 {smsForm.business_name.trim().length >= 2 ? demoText : demo.sms_preview}
               </p>
               {smsForm.business_name.trim().length >= 2 && demoNumberOk
@@ -358,7 +358,7 @@ export default function SellerSpace() {
                 onClick={sendDemoSms}>{sending ? "Envoi…" : "Envoyer par Veanio"}</button>
               <p className="src" style={{ marginTop: 8 }}>Depuis votre téléphone : votre appli SMS s&apos;ouvre avec le message prêt, il ne reste qu&apos;à toucher Envoyer. Par Veanio : {demo.sms_left_today} restants aujourd&apos;hui, un seul par numéro.</p>
             </section>
-            <section className="card" style={{ marginTop: 12 }}>
+            <section className="card" style={{ marginTop: 13 }}>
               <h2>3 · Ses réservations arrivent ici</h2>
               {demo.bookings.length === 0 ? <p className="src">Aucune réservation dans les 2 dernières heures. Cette liste se met à jour toute seule.</p>
                 : demo.bookings.map((b) => (
@@ -388,7 +388,7 @@ export default function SellerSpace() {
                 return (
                   <div className="lead" key={p.id}>
                     <div><b>{p.name}</b><div className="src">{[p.trade, p.city].filter(Boolean).join(" · ")}{p.next_action_at ? ` · ${day(p.next_action_at)}` : ""}</div><span className={`st ${STAGE[st][1]}`}>{STAGE[st][0]}</span></div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>{(st === "new" || st === "call") && p.phone
+                    <div style={{ display: "flex", flexDirection: "column", gap: 5, alignItems: "flex-end" }}>{(st === "new" || st === "call") && p.phone
                       ? <a className="btn or" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} onClick={() => setSheet({ p, kind: "after" })}>📞 Appeler</a> : null}
                       {st === "new" ? (!p.phone && <button type="button" className="btn ghost" onClick={() => setSheet({ p, kind: "call" })}>📞 Appeler</button>)
                       : st === "call" ? <button type="button" className="btn ghost" onClick={() => { setWhen(""); setSheet({ p, kind: "demo" }); }}>📅 Démo</button>
@@ -422,7 +422,7 @@ export default function SellerSpace() {
             <div className="paybig"><Num n={Math.round(t.to_pay_cents / 100)} euro /></div>
             <div className="src">Déjà versé : {euros(t.paid_cents)} · À venir : {euros(t.upcoming_cents)}</div>
           </section>
-          <section className="card" style={{ marginTop: 12 }}>
+          <section className="card" style={{ marginTop: 13 }}>
             <h2>Historique</h2>
             {data.commissions.length === 0 ? <p className="src">Aucune commission pour l&apos;instant.</p>
               : data.commissions.map((c) => {
@@ -449,7 +449,7 @@ export default function SellerSpace() {
               <p className="src">{sheet.p.phone} · {[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
               {isMobile(sheet.p.phone)
                 ? <button type="button" className="btn or block" onClick={() => missedLead(sheet.p)}>Il n&apos;a pas décroché : Veanio lui envoie le SMS</button>
-                : <p className="src" style={{ marginTop: 10 }}>Numéro fixe : pas de SMS possible. Rappelez-le plus tard, ou demandez son mobile.</p>}
+                : <p className="src" style={{ marginTop: 8 }}>Numéro fixe : pas de SMS possible. Rappelez-le plus tard, ou demandez son mobile.</p>}
               <button type="button" className="btn navy block" onClick={() => update(sheet.p, { status: "rappeler" }, "📞 Appel noté")}>On a parlé</button>
               <button type="button" className="btn green block" onClick={() => { setWhen(""); setSheet({ p: sheet.p, kind: "demo" }); }}>📅 Il veut une démo</button>
               <button type="button" className="btn ghost block" onClick={() => update(sheet.p, { status: "refus" }, "Lead classé : pas intéressé")}>Pas intéressé</button>
@@ -457,7 +457,7 @@ export default function SellerSpace() {
               <h2>📞 Appeler {sheet.p.name}</h2>
               <p className="src">{[sheet.p.trade, sheet.p.city].filter(Boolean).join(" · ")}</p>
               {!sheet.p.phone && (<>
-                <p style={{ fontSize: 14, marginTop: 10 }}>Ce lead n&apos;a pas encore de numéro : trouvez-le sur sa fiche Google, puis enregistrez-le.</p>
+                <p style={{ fontSize: 14, marginTop: 8 }}>Ce lead n&apos;a pas encore de numéro : trouvez-le sur sa fiche Google, puis enregistrez-le.</p>
                 <a className="btn ghost block" target="_blank" rel="noreferrer"
                   href={`https://www.google.com/search?q=${encodeURIComponent([sheet.p.name, sheet.p.city, "téléphone"].filter(Boolean).join(" "))}`}>🔎 Chercher son numéro sur Google</a>
                 <input className="inp" type="tel" inputMode="tel" placeholder="Numéro trouvé (ex. 06 12 34 56 78)" value={leadPhone}
@@ -498,55 +498,55 @@ const CSS = `
 .vd{--navy:#14213d;--navy2:#1d2d52;--orange:#f39a2b;--orange2:#ffb85c;--bg:#f4f5f9;--card:#fff;--txt:#1b2236;--mut:#6b7390;--green:#1fbf78;--line:#e6e8f0;
   min-height:100dvh;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .vd *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.vd header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 18px 70px}
+.vd header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:21px 21px 89px}
 .vd .wrap{max-width:960px;margin:0 auto}
 .vd .top{display:flex;align-items:center;justify-content:space-between}
-.vd .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:2px}.vd .logo svg{width:34px;height:34px}
-.vd .beta{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600;cursor:pointer}
-.vd .hello{margin-top:18px;display:flex;align-items:center;gap:14px}
+.vd .logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:2px}.vd .logo svg{width:34px;height:34px}
+.vd .beta{background:rgba(243,154,43,.18);color:var(--orange2);border:1px solid rgba(243,154,43,.5);font-size:12px;padding:5px 8px;border-radius:999px;font-weight:600;cursor:pointer}
+.vd .hello{margin-top:21px;display:flex;align-items:center;gap:13px}
 .vd .avatar{width:52px;height:52px;border-radius:50%;background:var(--orange);display:grid;place-items:center;font-weight:800;color:var(--navy);font-size:20px}
 .vd .hello h1{margin:0;font-size:22px;font-weight:700}.vd .hello p{margin:2px 0 0;color:#c9d0e6;font-size:14px}
-.vd .tabs{margin-top:14px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.vd .tabs::-webkit-scrollbar{display:none}
-.vd .tabs button{border:0;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;white-space:nowrap;cursor:pointer}
+.vd .tabs{margin-top:13px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.vd .tabs::-webkit-scrollbar{display:none}
+.vd .tabs button{border:0;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;white-space:nowrap;cursor:pointer}
 .vd .tabs button.on{background:#fff;color:var(--navy);font-weight:700}
-.vd main{max-width:960px;margin:-50px auto 0;padding:0 14px 40px}
-.vd .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:760px){.vd .kpis{grid-template-columns:repeat(4,1fr)}}
-.vd .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(20,33,61,.08)}
-.vd .kpi .lab{font-size:13px;color:var(--mut)}.vd .kpi .val{font-size:30px;font-weight:800;margin-top:6px}.vd .kpi .sub{font-size:12px;margin-top:4px;color:var(--green);font-weight:600}
+.vd main{max-width:960px;margin:-50px auto 0;padding:0 13px 34px}
+.vd .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}@media(min-width:760px){.vd .kpis{grid-template-columns:repeat(4,1fr)}}
+.vd .card{background:var(--card);border-radius:18px;padding:13px;box-shadow:0 6px 24px rgba(20,33,61,.08)}
+.vd .kpi .lab{font-size:13px;color:var(--mut)}.vd .kpi .val{font-size:30px;font-weight:800;margin-top:5px}.vd .kpi .sub{font-size:12px;margin-top:5px;color:var(--green);font-weight:600}
 .vd .kpi.big{background:linear-gradient(135deg,var(--orange),#ff7a3a);color:#fff}.vd .kpi.big .lab,.vd .kpi.big .sub{color:#fff}
-.vd .grid{display:grid;gap:12px;margin-top:12px}@media(min-width:760px){.vd .grid{grid-template-columns:1.4fr 1fr}}
-.vd h2{font-size:16px;font-weight:700;margin:0 0 12px}
-.vd .bars{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
-.vd .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;border:0;background:none;padding:0;color:inherit}
+.vd .grid{display:grid;gap:13px;margin-top:13px}@media(min-width:760px){.vd .grid{grid-template-columns:1.4fr 1fr}}
+.vd h2{font-size:16px;font-weight:700;margin:0 0 13px}
+.vd .bars{display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:8px}
+.vd .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;border:0;background:none;padding:0;color:inherit}
 .vd .bar i{display:block;width:100%;max-width:38px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--orange2),var(--orange));height:4px;transition:height .6s cubic-bezier(.2,.8,.2,1)}
 .vd .bar.sel i{background:linear-gradient(180deg,#5b7cff,var(--navy))}
 .vd .bar b{font-size:13px}.vd .bar small{font-size:12px;color:var(--mut)}
-.vd .code{font-size:30px;font-weight:800;letter-spacing:3px;color:var(--navy);background:var(--bg);border:2px dashed var(--orange);border-radius:14px;text-align:center;padding:10px}
-.vd .row2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}
-.vd .goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}.vd .goal i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#6ee7a8);transition:width .8s}
+.vd .code{font-size:30px;font-weight:800;letter-spacing:3px;color:var(--navy);background:var(--bg);border:2px dashed var(--orange);border-radius:14px;text-align:center;padding:8px}
+.vd .row2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}
+.vd .goal{height:14px;background:var(--line);border-radius:999px;overflow:hidden;margin:8px 0 5px}.vd .goal i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#6ee7a8);transition:width .8s}
 .vd .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
 .vd .pipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.vd .pipe div{background:var(--bg);border-radius:12px;padding:10px 4px}.vd .pipe b{display:block;font-size:22px}.vd .pipe span{font-size:12px;color:var(--mut)}
-.vd table{width:100%;border-collapse:collapse;font-size:14px}.vd th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
-.vd td{padding:10px 4px;border-bottom:1px solid var(--line)}.vd td.c{text-align:right;font-weight:700;color:var(--green)}
+.vd .pipe div{background:var(--bg);border-radius:12px;padding:8px 5px}.vd .pipe b{display:block;font-size:22px}.vd .pipe span{font-size:12px;color:var(--mut)}
+.vd table{width:100%;border-collapse:collapse;font-size:14px}.vd th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:5px 5px;border-bottom:1px solid var(--line)}
+.vd td{padding:8px 5px;border-bottom:1px solid var(--line)}.vd td.c{text-align:right;font-weight:700;color:var(--green)}
 .vd .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#eef1fb;color:var(--navy);font-weight:600;white-space:nowrap}
 .vd .src{font-size:12px;color:var(--mut)}
-.vd .btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}
-.vd .btn:disabled{opacity:.5}.vd .btn.block{display:block;width:100%;margin-top:10px}
+.vd .btn{border:0;border-radius:12px;padding:8px 13px;font-weight:700;font-size:13px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}
+.vd .btn:disabled{opacity:.5}.vd .btn.block{display:block;width:100%;margin-top:8px}
 .vd .btn.navy{background:var(--navy);color:#fff}.vd .btn.ghost{background:#eef1fb;color:var(--navy)}.vd .btn.green{background:var(--green);color:#fff}.vd .btn.or{background:var(--orange);color:#fff}
-.vd .lead,.vd .pay{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
-.vd .st{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.vd .lead,.vd .pay{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0;border-bottom:1px solid var(--line)}
+.vd .st{display:inline-block;margin-top:5px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
 .vd .st.new{background:#eef1fb;color:var(--navy)}.vd .st.call{background:#fff4e5;color:#b56a00}.vd .st.demo{background:#e8f0ff;color:#2a56d6}.vd .st.won{background:#e6f8ef;color:#0f8a52}
-.vd .filters{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.vd .filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--txt)}
+.vd .filters{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}.vd .filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;color:var(--txt)}
 .vd .filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .vd .ok{color:var(--green);font-weight:700;font-size:12px}.vd .wait{color:#b56a00;font-weight:700;font-size:12px}
 .vd .navycard{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff}.vd .navycard .src{color:#c9d0e6}
-.vd .paybig{font-size:34px;font-weight:800;margin:4px 0}
-.vd .inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;margin-top:6px}
-.vd .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(160px);background:var(--navy);color:#fff;padding:14px 18px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .35s;z-index:9;max-width:90vw;text-align:center;visibility:hidden}
+.vd .paybig{font-size:34px;font-weight:800;margin:5px 0}
+.vd .inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:16px;margin-top:5px}
+.vd .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(160px);background:var(--navy);color:#fff;padding:13px 21px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .35s;z-index:9;max-width:90vw;text-align:center;visibility:hidden}
 .vd .toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
 .vd .modal{position:fixed;inset:0;background:rgba(10,15,30,.55);display:flex;align-items:flex-end;justify-content:center;z-index:8}
-.vd .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px}
-.vd .note{text-align:center;color:var(--mut);font-size:11px;margin-top:18px}
+.vd .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:21px}
+.vd .note{text-align:center;color:var(--mut);font-size:11px;margin-top:21px}
 .vd .confetti{position:fixed;inset:0;pointer-events:none;z-index:10;width:100%;height:100%}
 `;

@@ -36,7 +36,7 @@ export function Scenes() {
           </button>
         ))}
       </div>
-      <div id="scene-panel" role="tabpanel" className="mt-10 grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
+      <div id="scene-panel" role="tabpanel" className="mt-10 grid items-center gap-10 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
         <div key={`texte-${s.key}`} className="scene-in">
           <h3 className="font-display text-3xl font-semibold leading-tight text-ink md:text-4xl">{s.title}</h3>
           <p className="mt-4 text-lg text-ink-muted">{s.text}</p>

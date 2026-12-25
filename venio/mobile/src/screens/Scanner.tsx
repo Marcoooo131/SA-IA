@@ -72,9 +72,9 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   const reset = () => { setCard(null); setAmount(""); setNumber(""); setDone(""); setError(""); setRetry(null); setLanding(false); setPhase("scan"); locked.current = false; };
   const canRedeem = !!card && !!program && (program.mode === "tampons" ? card.stamps >= program.stamps_goal : card.balance_cents > 0);
 
-  if (!program) return error ? <View style={{ padding: 16, gap: 12 }}><ErrorText>{error}</ErrorText><Button title="Réessayer" onPress={loadProgram} /></View> : <Loading />;
+  if (!program) return error ? <View style={{ padding: 21, gap: 13 }}><ErrorText>{error}</ErrorText><Button title="Réessayer" onPress={loadProgram} /></View> : <Loading />;
   if (!program.enabled) return (
-    <View style={{ padding: 16, gap: 12 }}>
+    <View style={{ padding: 21, gap: 13 }}>
       <Text style={s.title}>Votre carte de fidélité n&apos;est pas encore publiée.</Text>
       <Text style={s.sub}>Créez-la dans Menu › Fidélité › Ma carte, puis publiez-la.</Text>
       <Button title="Fermer" variant="secondary" onPress={onClose} />
@@ -82,25 +82,25 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   );
 
   if (card) {
-    const W = Math.min(width - 32, 420);
+    const W = Math.min(width - 42, 420);
     return (
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 21, gap: 21 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center" }}><LoyaltyCard program={program} card={card} landing={landing} width={W} /></View>
-        <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+        <View accessibilityLiveRegion="polite" style={{ gap: 5 }}>
           <Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{card.first_name} {card.last_name}</Text>
           <Text style={{ fontSize: 14, color: C.muted }}>{card.visits} passage{card.visits > 1 ? "s" : ""}</Text>
         </View>
-        {!!done && <View style={{ flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#e8f3ec", borderRadius: 12, padding: 14 }}><CircleCheck size={22} color={C.good} /><Text style={{ color: C.good, fontWeight: "700", fontSize: 16, flex: 1 }}>{done}</Text></View>}
+        {!!done && <View style={{ flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#e8f3ec", borderRadius: 12, padding: 13 }}><CircleCheck size={22} color={C.good} /><Text style={{ color: C.good, fontWeight: "700", fontSize: 16, flex: 1 }}>{done}</Text></View>}
         {!!error && <ErrorText>{error}</ErrorText>}
         {retry ? (
-          <Card style={{ padding: 16, gap: 10 }}>
+          <Card style={{ padding: 13, gap: 8 }}>
             <Text style={s.title}>Pas de réponse du serveur</Text>
             <Text style={{ color: C.muted }}>Réessayez sans risque : ce passage ne sera jamais compté deux fois.</Text>
             <Button big title="Réessayer" Icon={RotateCcw} onPress={() => run(retry)} busy={busy} />
           </Card>
         ) : done ? <Button big title="Scanner une autre carte" onPress={reset} /> : (
-          <View style={{ gap: 12 }}>
-            {program.mode === "cagnotte" && <View style={{ gap: 6 }}><Text style={{ fontSize: 14, fontWeight: "600", color: C.ink }}>Montant de l&apos;achat ({program.percent} % crédités)</Text>
+          <View style={{ gap: 13 }}>
+            {program.mode === "cagnotte" && <View style={{ gap: 5 }}><Text style={{ fontSize: 14, fontWeight: "600", color: C.ink }}>Montant de l&apos;achat ({program.percent} % crédités)</Text>
               <TextInput style={[s.input, { height: 54, fontSize: 20 }]} keyboardType="decimal-pad" placeholder="45,00" value={amount} onChangeText={setAmount} placeholderTextColor={C.subtle} accessibilityLabel="Montant de l'achat en euros" /></View>}
             <Button big title={program.mode === "cagnotte" ? (cents > 0 ? `Créditer ${euros(Math.floor(cents * program.percent / 100))}` : "Créditer la cagnotte") : "Ajouter un tampon"} Icon={Stamp} onPress={earn} busy={busy} />
           </View>
@@ -112,11 +112,11 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     );
   }
 
-  const side = Math.min(width - 32, 420), blocked = perm && !perm.granted;
+  const side = Math.min(width - 42, 420), blocked = perm && !perm.granted;
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 21, gap: 13 }} keyboardShouldPersistTaps="handled">
       {!perm ? <Loading /> : blocked ? (
-        <Card style={{ padding: 16, gap: 12 }}>
+        <Card style={{ padding: 13, gap: 13 }}>
           <Text style={s.title}>Autorisez l&apos;appareil photo pour scanner les cartes de vos clients.</Text>
           {perm.canAskAgain ? <Button title="Autoriser" onPress={requestPerm} /> : <><Text style={{ color: C.muted }}>L&apos;accès a été refusé. Activez « Appareil photo » dans les réglages de l&apos;application.</Text><Button title="Ouvrir les réglages" onPress={() => Linking.openSettings()} /></>}
         </Card>
@@ -131,7 +131,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
         </>
       )}
       {!!error && <ErrorText>{error}</ErrorText>}
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 5 }}>
         <Text style={{ fontSize: 14, fontWeight: "600", color: C.ink }}>Ou tapez le numéro de carte</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <TextInput style={[s.input, { flex: 1 }]} keyboardType="number-pad" placeholder="1234 5678" value={number} onChangeText={setNumber} placeholderTextColor={C.subtle} maxLength={11} accessibilityLabel="Numéro de carte" />

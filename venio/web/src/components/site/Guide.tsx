@@ -43,7 +43,7 @@ export function GuideChapters({ chapters }: { chapters: GuideChapter[] }) {
             {c.steps.map((s) => {
               n += 1;
               return (
-                <li key={s.title} className={cx("grid gap-6", s.img && (s.mobile ? "md:grid-cols-[1fr_300px]" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"), "md:items-start")}>
+                <li key={s.title} className={cx("grid gap-6", s.img && (s.mobile ? "md:grid-cols-[1fr_300px]" : "lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]"), "md:items-start")}>
                   <div>
                     <p className="flex items-center gap-3">
                       <span className="tabular grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-sm font-semibold text-white">{n}</span>

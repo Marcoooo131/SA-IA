@@ -22,7 +22,7 @@ export default function ContactPage() {
     <>
       <PageHero eyebrow="Rendez-vous" title="Parlons de votre entreprise."
         intro="Par téléphone ou en personne : un conseiller vous montre Veanio sur votre propre activité et répond à vos questions." />
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
         <ul className="space-y-6">
           {POINTS.map(({ Icon, title, text }) => (
             <li key={title} className="flex gap-4">

@@ -69,7 +69,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   return (
     <StaffContext.Provider value={me}>
       <ToastProvider>
-        <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
+        <div className="min-h-dvh md:grid md:grid-cols-[233px_1fr]">
           <aside className="sticky top-0 z-20 border-b border-line bg-ink text-white print:hidden md:top-0 md:flex md:h-dvh md:flex-col md:border-b-0">
             <div className="flex items-center gap-2 px-4 py-3 md:pt-4">
               <Link href="/crm" aria-label="Back-office Veanio" className="shrink-0"><Logo inverted /></Link>

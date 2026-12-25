@@ -64,7 +64,7 @@ export default function Home() {
       </Link>
 
       <div data-tilt-zone className="night overflow-hidden text-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-10 px-5 pb-14 pt-12 md:pb-16 md:pt-16 lg:grid-cols-[1.45fr_1fr]">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-10 px-5 pb-14 pt-12 md:pb-16 md:pt-16 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
           <div className="stagger">
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm text-white/80">
               <span aria-hidden className="pulse-ring h-1.5 w-1.5 rounded-full bg-signal" />Pour les{" "}
@@ -131,10 +131,10 @@ export default function Home() {
       </Section>
 
       <Section eyebrow="En bref" title="Qu'est-ce que Veanio ?" intro={DEFINITION}>
-        <div className="grid items-start gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] lg:gap-16">
           <dl className="divide-y divide-line border-y border-line">
             {FACTS.filter(([k]) => ["Pour qui", "Prix", "Essai gratuit", "Commission", "Données"].includes(k)).map(([k, v]) => (
-              <div key={k} className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr] sm:gap-6"><dt className="font-semibold text-ink">{k}</dt><dd className="text-ink-muted">{v}</dd></div>
+              <div key={k} className="grid gap-1 py-4 sm:grid-cols-[144px_1fr] sm:gap-6"><dt className="font-semibold text-ink">{k}</dt><dd className="text-ink-muted">{v}</dd></div>
             ))}
           </dl>
           <nav aria-label="Découvrir Veanio">

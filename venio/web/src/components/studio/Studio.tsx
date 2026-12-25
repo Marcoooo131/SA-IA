@@ -103,7 +103,7 @@ export function Studio() {
       <div className="flex h-full flex-col md:grid md:grid-cols-[27rem_1fr]">
         <Preview message={{ type: "veanio:page", page, replay, show: show?.key, at: show?.at }} onReplay={() => { setShow({ at: Date.now(), key: "haut" }); setReplay((r) => r + 1); }} />
         <div className="flex min-h-0 flex-1 flex-col border-line bg-paper md:order-first md:border-r">
-          <header className="order-first flex items-center gap-1 border-b border-line bg-surface px-2 py-2 max-md:order-last max-md:border-b-0 max-md:border-t max-md:pb-[calc(.5rem+env(safe-area-inset-bottom))]">
+          <header className="order-first flex items-center gap-1 border-b border-line bg-surface px-2 py-2 max-md:order-last max-md:border-b-0 max-md:border-t max-md:pb-[calc(8px+env(safe-area-inset-bottom))]">
             <IconButton label="Fermer le studio" onClick={close}><X className="h-5 w-5" /></IconButton>
             <IconButton label="Annuler" disabled={!past.length} onClick={undo}><Undo2 className="h-5 w-5" /></IconButton>
             <IconButton label="Rétablir" disabled={!next.length} onClick={redo}><Redo2 className="h-5 w-5" /></IconButton>
