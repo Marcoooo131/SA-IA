@@ -68,7 +68,7 @@ def _path(total, since: date, before: date) -> list[dict[str, Any]]:
         ("acces", "Dernière étape atteinte"), ("inscription", "Comptes créés"))]
 
 
-ACCOUNT_STEPS = (("accounts", "Comptes créés"), ("services", "Prestations vérifiées"), ("hours", "Horaires choisis"), ("calls", "Téléphone relié"), ("shared", "Lien partagé"),
+ACCOUNT_STEPS = (("accounts", "Comptes créés"), ("sms", "SMS d'essai reçu"), ("services", "Prestations vérifiées"), ("hours", "Horaires choisis"), ("calls", "Téléphone relié"), ("shared", "Lien partagé"),
                  ("booked", "Première réservation en ligne"), ("subscribed", "Carte enregistrée"), ("paid", "Premier paiement"))
 
 
@@ -82,7 +82,9 @@ async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depe
             after = None
             if await lots.ready41(conn):
                 start = datetime.combine(since, datetime.min.time(), ZoneInfo("Europe/Paris"))
-                after = await fetch_one(conn, "SELECT * FROM signup_funnel(:s)", s=start)
+                after = dict(await fetch_one(conn, "SELECT * FROM signup_funnel(:s)", s=start))
+                if await lots.ready42(conn):
+                    after["sms"] = (await fetch_one(conn, "SELECT trial_sms_accounts(:s) AS n", s=start))["n"]
     except DBAPIError:
         return {"ready": False}
 
@@ -107,7 +109,7 @@ async def read(jours: int = Query(default=30, ge=7, le=365), staff: Staff = Depe
                   for k, label in (("visite", "Visites"), ("demo", "Démos ouvertes"), ("inscription", "Inscriptions"), ("app", "Téléchargements de l'app"))],
         "path": _path(total, since, before),
         "clicks": [{"page": p, "count": n} for p, n in sorted(split("clic", "page").items(), key=lambda x: -x[1])[:8]],
-        "accounts": after and {"steps": [{"key": k, "label": label, "count": after[k]} for k, label in ACCOUNT_STEPS], "booked_7d": after["booked_7d"]},
+        "accounts": after and {"steps": [{"key": k, "label": label, "count": after[k]} for k, label in ACCOUNT_STEPS if k in after], "booked_7d": after["booked_7d"]},
         "sources": [{"key": k, "label": SOURCES.get(k, k), "visits": n, "signups": signups.get(k, 0)} for k, n in sorted(visits.items(), key=lambda x: -x[1])],
         "pages": [{"page": p, "count": n} for p, n in sorted(pages.items(), key=lambda x: -x[1])[:12]],
         "daily": [{"day": (since + timedelta(days=i)).isoformat(), "count": per_day.get(since + timedelta(days=i), 0)} for i in range(jours)],

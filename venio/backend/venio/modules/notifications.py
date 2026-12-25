@@ -311,8 +311,20 @@ async def _mark(conn, notification_id, status: str, provider: str, msg_id: str |
     )
 
 
+def trial_sms_possible() -> bool:
+    s = get_settings()
+    return s.paid_sending_enabled and s.sms_provider == "brevo" and bool(s.brevo_api_key) and s.trial_sms_daily > 0
+
+
+async def send_trial_sms(to: str, body: str) -> None:
+    """SMS d'essai, vers le mobile du professionnel lui-même : mêmes garde-fous que _deliver_sms, mais rien n'est gardé du numéro."""
+    if not trial_sms_possible():
+        raise RuntimeError("SMS d'essai fermés.")
+    await asyncio.to_thread(_send_brevo_sms, to, body, get_settings().sms_default_sender)
+
+
 async def _deliver_sms(conn: AsyncConnection, notif: dict, body: str) -> str:
-    """Tout SMS passe ici. Trois garde-fous avant le moindre appel réseau, dans cet ordre :
+    """Tout SMS passe ici, sauf l'essai après l'inscription (send_trial_sms). Trois garde-fous avant le moindre appel réseau, dans cet ordre :
     ligne de test (jamais d'envoi), interrupteur des envois payants, fournisseur SMS explicite."""
     from ..telephony.service import recovery_line_provider, refund_credits
     settings = get_settings()

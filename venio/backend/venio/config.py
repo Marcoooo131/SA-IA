@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     google_places_key: str = ""
     # Après l'inscription, proposer d'appeler le numéro du salon de démonstration pour recevoir le vrai SMS (appel et SMS à la charge de Veanio).
     trial_call_open: bool = False
+    # SMS d'essai envoyés par Brevo après l'inscription, toutes entreprises confondues, par 24 heures (0 : fermé).
+    trial_sms_daily: int = 20
     # Campagnes vers les clients des entreprises : réservées à l'équipe Veanio tant que les règles n'ont pas été relues.
     campaigns_open: bool = False
     # Assistant : sans clé, seules les questions toutes prêtes répondent (aucun appel extérieur, aucun coût).

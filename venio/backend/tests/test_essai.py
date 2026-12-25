@@ -146,3 +146,44 @@ async def test_real_call_number_only_when_opened(client_factory, database, monke
         await _run(database, "UPDATE tenant SET sales_demo = false WHERE id = $1::uuid", salon["tenant_id"])
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+async def test_trial_sms_through_brevo(client_factory, database, monkeypatch):
+    from venio import ratelimit
+    from venio.config import get_settings
+    from venio.modules import notifications
+    pro, other, sent = client_factory(), client_factory(), []
+    await signup(pro, "coiffure", "Salon Fil")
+    await signup(other, "coiffure")
+    post = lambda c, n: c.post("/api/onboarding/sms", json={"phone": n})  # noqa: E731
+    assert (await pro.get("/api/onboarding")).json()["test_sms"] is False                  # envois payants coupés : rien n'est proposé
+    assert (await post(pro, "06 39 98 00 41")).status_code == 409
+    for k, v in (("PAID_SENDING_ENABLED", "true"), ("BREVO_API_KEY", "cle-de-test"), ("TRIAL_SMS_DAILY", "3")):
+        monkeypatch.setenv(f"VENIO_{k}", v)
+    get_settings.cache_clear()
+    monkeypatch.setattr(notifications, "_send_brevo_sms", lambda to, body, sender: sent.append((to, body, sender)) or "1")
+    try:
+        assert (await pro.get("/api/onboarding")).json()["test_sms"] is True
+        assert (await post(pro, "01 39 98 00 41")).status_code == 422 and not sent         # mobile français seulement
+        r = await post(pro, "06 39 98 00 41")
+        assert r.status_code == 201 and sent[0][0] == "+33639980041" and sent[0][2] == "Veanio"
+        assert "Salon Fil" in sent[0][1] and "/r/salon-fil" in sent[0][1] and notifications.sms_segments(sent[0][1])["segments"] == 1
+        assert "39980041" not in str(await _run(database, "SELECT * FROM trial_sms"))          # le numéro n'est pas gardé
+
+        # Panne chez Brevo : l'essai n'est pas décompté.
+        def down(*a):
+            raise RuntimeError("Brevo SMS 402")
+        with monkeypatch.context() as m:
+            m.setattr(notifications, "_send_brevo_sms", down)
+            assert (await post(pro, "06 39 98 00 41")).status_code == 502
+        assert (await post(pro, "06 39 98 00 41")).status_code == 201
+        assert (await post(pro, "06 39 98 00 42")).status_code == 409                       # deux par compte
+        assert (await pro.get("/api/onboarding")).json()["test_sms"] is False
+        ratelimit.reset()
+        assert (await post(other, "06 39 98 00 41")).json()["detail"]["code"] == "trial_sms_numero"   # deux par numéro, tous comptes confondus
+        assert (await post(other, "06 39 98 00 43")).status_code == 201
+        assert (await post(other, "06 39 98 00 44")).status_code == 429                     # plafond du jour
+        assert len(sent) == 3
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()

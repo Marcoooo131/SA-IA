@@ -6,12 +6,14 @@ par le portail client Stripe. L'activation vient toujours du webhook vérifié, 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..billing import catalog
 from ..billing.service import EXTRA_PERIOD, access_state, load_subscription, process_event
@@ -20,6 +22,8 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
+from ..ratelimit import limit
+from ..telephony import phone, sms
 
 router = APIRouter(prefix="/api/billing", tags=["abonnement"])
 public_router = APIRouter(tags=["abonnement — webhook"])
@@ -251,16 +255,66 @@ async def _trial_call(conn) -> str | None:
     return (await fetch_one(conn, "SELECT trial_call_number() AS n"))["n"]
 
 
+async def _trial_sms(conn, auth: Auth) -> bool:
+    """Peut-on proposer le SMS d'essai à cette personne ? Pendant l'essai seulement, deux fois par compte."""
+    from . import lots
+    from .notifications import trial_sms_possible
+    if auth.role not in ("owner", "admin") or not trial_sms_possible() or not await lots.ready42(conn):
+        return False
+    if access_state(await load_subscription(conn))["state"] not in ("trial", "trial_paid"):
+        return False
+    return (await fetch_one(conn, "SELECT count(*) AS n FROM trial_sms"))["n"] < 2
+
+
+class TrialSmsIn(BaseModel):
+    phone: str = Field(min_length=6, max_length=30)
+
+
+def trial_sms_text(company: str, slug: str) -> str:
+    """Le message que recevra un client, avec la vraie page de l'entreprise ; version courte s'il ne tient pas en un SMS."""
+    link, note = _app_url(f"/r/{slug}"), " (SMS d'essai Veanio)"
+    texts = [sms.render(sms.TEMPLATES[k]["text"], company, link, None) + note for k in ("professionnel", "court")]
+    return next((t for t in texts if sms.segments(t)["segments"] == 1), texts[1])
+
+
+@onboarding_router.post("/sms", status_code=201, dependencies=[Depends(limit("trial_sms", 6, 3600))])
+async def send_trial_sms(body: TrialSmsIn, auth: Auth = Depends(admin)) -> dict:
+    """Envoie, par Brevo, le SMS d'appel manqué sur le mobile du professionnel. À la charge de Veanio, d'où les limites."""
+    from . import alerts, notifications
+    number = phone.normalize(body.phone)
+    if not phone.is_fr_mobile(number):
+        raise api_error(422, "not_mobile", "Saisissez un numéro de mobile français (06 ou 07).")
+    settings = get_settings()
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        if not await _trial_sms(conn, auth):
+            raise api_error(409, "trial_sms_closed", "L'envoi d'essai n'est pas disponible pour le moment.")
+        tenant = await fetch_one(conn, "SELECT name, slug FROM tenant")
+        digest = hmac.new(settings.secret_key.encode(), f"trial-sms:{number}".encode(), hashlib.sha256).hexdigest()
+        claim = (await fetch_one(conn, "SELECT trial_sms_claim(:h, :d) AS c", h=digest, d=settings.trial_sms_daily))["c"]
+    if not claim.startswith("ok:"):
+        raise api_error(429 if claim == "jour" else 409, f"trial_sms_{claim}", {
+            "compte": "Vous avez déjà reçu vos deux SMS d'essai.", "numero": "Ce numéro a déjà reçu des SMS d'essai ces 30 derniers jours.",
+            "jour": "Trop d'essais aujourd'hui : réessayez demain."}[claim])
+    try:
+        await notifications.send_trial_sms(number, trial_sms_text(tenant["name"], tenant["slug"]))
+    except Exception as exc:  # noqa: BLE001
+        async with tx(tenant_id=auth.tenant_id) as conn:   # rien n'est parti : l'essai n'est pas décompté
+            await execute(conn, "DELETE FROM trial_sms WHERE id = CAST(:i AS uuid)", i=claim[3:])
+        await alerts.record(exc, "SMS d'essai (crédits Brevo ?)")
+        raise api_error(502, "trial_sms_failed", "Le SMS n'est pas parti. Continuez, vous pourrez réessayer plus tard.") from exc
+    return {"sent": True, "to": phone.display(number)}
+
+
 @onboarding_router.get("")
 async def onboarding(auth: Auth = Depends(current_auth)) -> dict:
     """Assistant de démarrage, reprenable à tout moment."""
     async with tx(tenant_id=auth.tenant_id) as conn:
         steps = await onboarding_steps(conn)
         settings = (await fetch_one(conn, "SELECT settings FROM tenant"))["settings"] or {}
-        number = await _trial_call(conn)
+        number, sms = await _trial_call(conn), await _trial_sms(conn, auth)
     return {"steps": steps, "done": sum(s["done"] for s in steps), "total": len(steps),
             "dismissed": bool(settings.get("onboarding_dismissed")), "flow": settings.get("onboarding_flow"),
-            "seen": sorted(settings.get("onboarding_seen", [])), "test_number": number}
+            "seen": sorted(settings.get("onboarding_seen", [])), "test_number": number, "test_sms": sms}
 
 
 class OnboardingIn(BaseModel):
