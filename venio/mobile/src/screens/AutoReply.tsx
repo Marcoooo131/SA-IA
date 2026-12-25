@@ -2,12 +2,12 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowRight, BookUser, CalendarClock, Clock, MessageSquareText, PhoneMissed, Send, ShieldCheck, Smartphone, UserRoundCheck, UserRoundSearch, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, AppState, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { api, ApiError, errorMessage, SITE, type Me } from "../api";
 import { askContacts, askPermissions, checks, DAYS, hhmm, hour, HOURS, saveReply, VARIABLES, VeanioCalls, type Call, type Choice, type Linked, type PhoneState, type Preview, type ReplyConfig, type ReplySettings } from "../calls";
 import { ReplyCheck, ReplyHistory } from "../components/AutoReply";
-import { Toggle } from "../components/gestes";
+import { Drop, Toggle } from "../components/gestes";
 import { Button, Card, Divider, ErrorText, LinkText, Loading, Pills, Rise, Section, Sheet, Touch, s, useToast } from "../components/ui";
 import { buzz, C, SHADOW, TITLE } from "../theme";
 
@@ -270,10 +270,11 @@ function Blocked({ phone, onClose }: { phone: PhoneState; onClose: () => void })
   );
 }
 
-/** Un vrai SMS, vers le numéro saisi, et le vrai résultat du réseau. */
+const MOBILE = /^(0[67]\d{8}|(\+|00)33[67]\d{8})$/;
+/** Un vrai SMS, vers le numéro saisi, et le vrai résultat du réseau. En haut de l'écran : le clavier ne cache rien. */
 function TestSheet({ cfg, allowed, onClose }: { cfg: ReplyConfig; allowed: boolean; onClose: () => void }) {
   const [number, setNumber] = useState(""), [busy, setBusy] = useState(false), [res, setRes] = useState<{ status: string; error: string | null } | null>(null);
-  const digits = number.replace(/[^\d+]/g, ""), ok = /^(0[67]\d{8}|(\+|00)33[67]\d{8})$/.test(digits);
+  const digits = number.replace(/[^\d+]/g, ""), ok = MOBILE.test(digits);
   const go = async () => {
     setBusy(true); setRes(null);
     try {
@@ -285,11 +286,12 @@ function TestSheet({ cfg, allowed, onClose }: { cfg: ReplyConfig; allowed: boole
   };
   const say = res && ({ sent: ["Envoyé par votre opérateur. Il arrive dans quelques secondes.", C.good, C.goodSoft], failed: [`Non parti : ${res.error ?? "erreur inconnue"}.`, C.danger, C.dangerSoft], unknown: ["Le téléphone n'a pas confirmé l'envoi. Vérifiez le mobile qui devait le recevoir.", C.signalStrong, C.signalSoft], prepared: ["Préparé dans l'application Messages, pas encore envoyé. Touchez « Envoyer » là-bas.", C.signalStrong, C.signalSoft] } as Record<string, [string, string, string]>)[res.status];
   return (
-    <Sheet typing title="Tester le SMS" subtitle="Un vrai SMS part avec votre forfait" onClose={onClose} footer={<Button title={allowed ? "Envoyer un vrai SMS" : "Ouvrir dans Messages"} Icon={Send} onPress={go} busy={busy} disabled={!ok} />}>
+    <Drop title="Tester le SMS" subtitle="Un vrai SMS part avec votre forfait" onClose={onClose}>{() => <>
       <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>Indiquez un mobile que vous avez sous la main : un second téléphone, celui d&apos;un proche prévenu, ou le vôtre.</Text>
-      <TextInput value={number} onChangeText={(v) => { setNumber(v); setRes(null); }} keyboardType="phone-pad" autoComplete="tel" placeholder="06 12 34 56 78" placeholderTextColor={C.subtle} accessibilityLabel="Numéro qui recevra le SMS d'essai" style={s.input} />
+      <TextInput value={number} onChangeText={(v) => { setNumber(v); setRes(null); if (MOBILE.test(v.replace(/[^\d+]/g, ""))) Keyboard.dismiss(); }} keyboardType="phone-pad" autoComplete="tel" placeholder="06 12 34 56 78" placeholderTextColor={C.subtle} accessibilityLabel="Numéro qui recevra le SMS d'essai" style={s.input} />
       {say && <Animated.View entering={FadeInDown.duration(220)} accessibilityLiveRegion="polite" style={{ borderRadius: 14, backgroundColor: say[2], padding: 13 }}><Text style={{ color: say[1], fontWeight: "600", lineHeight: 21 }}>{say[0]}</Text></Animated.View>}
-    </Sheet>
+      <Button title={allowed ? "Envoyer un vrai SMS" : "Ouvrir dans Messages"} Icon={Send} onPress={go} busy={busy} disabled={!ok} />
+    </>}</Drop>
   );
 }
 

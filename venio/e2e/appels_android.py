@@ -200,7 +200,7 @@ def prepare(apk: str) -> None:
     zone = "Etc/GMT" if offset == 0 else f"Etc/GMT{-offset:+d}"
     sql(f"UPDATE tenant SET timezone = '{zone}'")
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
-    shell("settings put secure show_ime_with_hard_keyboard 0")
+    shell("settings put secure show_ime_with_hard_keyboard 0; settings put global hide_error_dialogs 1")
     adb("install", "-r", apk, check=True, timeout=300)
     # Première demande d'autorisation : on l'accorde comme le ferait le professionnel. Les notifications sont accordées d'avance.
     shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
@@ -208,7 +208,7 @@ def prepare(apk: str) -> None:
     # Juste après son démarrage, l'émulateur n'a pas toujours son réseau : l'application propose alors de réessayer.
     end = time.time() + 180
     while time.time() < end and not find("Se connecter"):
-        if pos := find("Réessayer", exact=True):
+        if pos := find("Réessayer", exact=True) or find("Close app", exact=True):      # l'écran d'accueil de l'émulateur se bloque parfois
             shell(f"input tap {pos[0]} {pos[1]}")
         time.sleep(4)
     wait("Se connecter", 10)
@@ -459,6 +459,7 @@ def main(apk: str) -> int:
         scroll(); tap("Léa Roux"); time.sleep(1); shot("31-appel"); shell("input keyevent KEYCODE_BACK"); time.sleep(1)
         shell("input swipe 540 700 540 1900 300"); time.sleep(1)
         tap("06 12 00 00 11", exact=True); tap("Créer la fiche client"); time.sleep(2); shell("input text Nadia"); time.sleep(1); shot("31-clavier-fiche"); tap("Enregistrer le client"); time.sleep(3); shot("31-fiche-creee")
+        wait("Nadia", 20)
         tap("Diagnostic", exact=True); time.sleep(2); shot("32-diagnostic"); scroll(); shot("33-activite")
         shell("input swipe 540 700 540 1900 300"); time.sleep(1); tap("Réglages", exact=True); time.sleep(1); shot("34-reglages")
 

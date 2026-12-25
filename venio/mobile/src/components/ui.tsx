@@ -2,7 +2,7 @@
 // l'écran) et respecte le réglage « Supprimer les animations » du téléphone.
 import { Check, CircleAlert, MessageSquare, Phone, X, type LucideIcon } from "lucide-react-native";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolate, LinearTransition, SlideInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -128,7 +128,7 @@ export function Pills<T extends string>({ items, value, onChange }: { items: [T,
 }
 
 /** Panneau qui monte du bas : se tire vers le bas pour fermer, comme les panneaux du téléphone. */
-export function Sheet({ title, subtitle, onClose, children, footer, typing }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; typing?: boolean }) {
+export function Sheet({ title, subtitle, onClose, children, footer }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const { height } = useWindowDimensions(), insets = useSafeAreaInsets();
   const y = useSharedValue(height), ended = useRef(false);
   const end = useCallback(() => { if (!ended.current) { ended.current = true; onClose(); } }, [onClose]);
@@ -144,7 +144,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, typing }: { 
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={leave}>
       <GestureHandlerRootView style={{ flex: 1, justifyContent: "flex-end" }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={leave} /></Animated.View>
-        <KeyboardAvoidingView enabled={!!typing} behavior="padding" pointerEvents="box-none" style={{ flexShrink: 1 }}><Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: height - insets.top - 24, flexShrink: 1 }, sheet]}>
+        <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: height - insets.top - 24 }, sheet]}>
           <GestureDetector gesture={pan}><View style={{ paddingTop: 10, paddingBottom: 12, paddingHorizontal: 20 }}>
             <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cfcbc1", marginBottom: 14 }} />
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}><View style={{ flex: 1 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }} numberOfLines={1}>{title}</Text>{!!subtitle && <Text style={{ color: C.muted, marginTop: 2, fontSize: 14 }}>{subtitle}</Text>}</View>
@@ -152,7 +152,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, typing }: { 
           </View></GestureDetector>
           <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: footer ? 12 : insets.bottom + 24, gap: 16 }}>{children}</ScrollView>
           {footer && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View>}
-        </Animated.View></KeyboardAvoidingView>
+        </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );
