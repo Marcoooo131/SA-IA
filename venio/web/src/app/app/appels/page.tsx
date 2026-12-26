@@ -52,7 +52,7 @@ export default function MissedCallsPage() {
     );
   }
 
-  const hasTestLine = lines.some((l) => l.is_test);
+  const hasTestLine = lines.some((l) => l.is_test), app = lines.find((l) => l.is_app), forward = lines.some((l) => l.is_forward);
   const tz = me.tenant.timezone;
 
   return (
@@ -70,11 +70,15 @@ export default function MissedCallsPage() {
         </div>
       </div>
 
-      {sending === false && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
+      {calls !== null && (app ? (
+        <Alert kind={app.status === "paused" ? "warning" : "success"} title={app.status === "paused" ? "La réponse automatique est en pause" : "Les SMS partent depuis l'application Veanio"}>
+          {app.status === "paused" ? "Aucun SMS ne part de votre téléphone. Réactivez-la dans l'application : Menu, Réponse automatique aux appels manqués." : "Votre téléphone répond à vos appels manqués, avec votre numéro et votre forfait. Pour modifier le message ou vérifier l'envoi : Menu, Réponse automatique aux appels manqués."}
+        </Alert>
+      ) : !forward && (
+        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués. Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
+      ))}
+      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
       {error && <Alert>{error}</Alert>}
-      {calls !== null && !hasTestLine && (
-        <Alert kind="warning">Aucune ligne n&apos;est configurée. <Link href="/app/parametres?onglet=appels">Ajoutez une ligne de test</Link> pour essayer le module.</Alert>
-      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {stats ? <>

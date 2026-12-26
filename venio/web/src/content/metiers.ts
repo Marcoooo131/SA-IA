@@ -409,9 +409,9 @@ export const METIERS: Metier[] = typo([
       { title: "Filtrage des appels", text: "Démarchage, appels raccrochés aussitôt, clients ayant déjà un rendez-vous : les règles évitent les SMS inutiles." },
       { title: "Vos horaires respectés", text: "Hors de vos horaires, aucun SMS n'est envoyé : vous choisissez quand Veanio répond pour vous." },
       { title: "Suivi des appels récupérés", text: "Appels manqués, SMS envoyés, rendez-vous obtenus : vous voyez ce que la fonction vous rapporte." },
-      { title: "Avec votre numéro actuel", text: "Vous gardez votre numéro : un renvoi d'appel sur non-réponse ou une application sur votre téléphone Android suffit." },
+      { title: "Avec l'application Veanio", text: "Sur Android, elle envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, un renvoi d'appel vers votre numéro Veanio suffit." },
     ],
-    steps: ["Créez votre espace et votre page de réservation.", "Activez le renvoi des appels sans réponse, ou l'application sur votre téléphone Android.", "Personnalisez le SMS et vos horaires."],
+    steps: ["Créez votre espace et votre page de réservation.", "Installez l'application Veanio sur votre téléphone Android et activez la réponse automatique (sur iPhone : le renvoi d'appel).", "Personnalisez le SMS et vos horaires."],
     faq: [
       { q: "Est-ce que je garde mon numéro de téléphone ?", a: "Oui. Vos clients appellent toujours votre numéro habituel. Seuls les appels sans réponse déclenchent le SMS." },
       { q: "Le SMS part-il pour chaque appel ?", a: "Non. Des règles évitent les envois inutiles : numéros de démarchage, appels raccrochés aussitôt, clients ayant déjà un rendez-vous à venir, appels hors de vos horaires." },

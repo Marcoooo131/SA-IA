@@ -20,7 +20,7 @@ import { Section } from "@/components/site/SiteChrome";
 
 const STEPS = [
   ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct."],
-  ["Branchez votre téléphone", "Les appels sans réponse sont renvoyés vers Veanio. Vous gardez votre numéro, rien à installer."],
+  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio."],
   ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous."],
 ] as const;
 

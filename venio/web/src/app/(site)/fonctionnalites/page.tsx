@@ -19,7 +19,7 @@ type Feature = {
 const FEATURES: Feature[] = [
   {
     id: "appels-manques", title: "Récupération des appels manqués",
-    what: "Les appels sans réponse sont renvoyés vers votre numéro Veanio (ou captés gratuitement par votre téléphone Android). Après un court délai de validation, un SMS d'un seul segment invite l'appelant à décrire son besoin et à réserver. Des règles évitent les envois inutiles : numéro masqué, fixe ou étranger, appels rapprochés, horaires de nuit, numéro exclu ou en opposition, prospect déjà rappelé.",
+    what: "L'application Veanio, sur votre téléphone Android, repère l'appel sans réponse et envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, vos appels sont renvoyés vers un numéro Veanio, qui s'en charge. Le SMS invite l'appelant à décrire son besoin et à réserver. Des règles évitent les envois inutiles : numéro masqué, fixe ou étranger, appels rapprochés, horaires de nuit, numéro exclu ou en opposition, prospect déjà rappelé.",
     benefit: "Un appel manqué n'est plus un prospect perdu : il devient une demande, que vous retrouvez rattachée à l'appel.",
     example: "Un artisan sur un chantier ne décroche pas à 10 h 42. À 10 h 44, l'appelant reçoit le SMS ; à 10 h 50, il a réservé une visite technique pour jeudi.",
     capture: { src: "app-appels.jpg", alt: "Suivi des appels manqués : SMS, lien ouvert, parcours et rendez-vous (données de démonstration)" },
