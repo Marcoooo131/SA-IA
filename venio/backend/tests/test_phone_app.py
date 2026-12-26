@@ -234,7 +234,7 @@ async def test_prepared_is_never_counted_as_sent(client_factory):
     assert row["decision"] == "not_sent" and row["reason"] == "called_back" and row["phone_status"] is None
 
 
-async def test_one_phone_at_a_time_and_macrodroid_is_replaced(client_factory):
+async def test_one_phone_at_a_time(client_factory):
     pro, tel = await _pro(client_factory)
     r = await pro.post("/api/missed-calls/phone/connect", json=connect_body("install-0002"))
     assert r.status_code == 409 and r.json()["detail"]["code"] == "other_phone" and "Samsung" in r.json()["detail"]["message"]
@@ -245,14 +245,16 @@ async def test_one_phone_at_a_time_and_macrodroid_is_replaced(client_factory):
     # Une seule ligne, l'historique est resté.
     assert [x["provider"] for x in (await pro.get("/api/missed-calls/lines")).json()] == ["app"]
 
-    mac = client_factory()
-    await signup(mac)
-    line = (await mac.post("/api/missed-calls/lines", json={"label": "Mon téléphone", "mode": "phone"})).json()
-    r = await mac.post("/api/missed-calls/phone/connect", json=connect_body())
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "macrodroid"
-    assert (await mac.post("/api/missed-calls/phone/connect", json=connect_body(replace=True))).status_code == 201
-    path = line["phone_url"].split("://", 1)[1].split("/", 1)[1]
-    assert (await client_factory().get("/" + path + "0612345678")).status_code == 404      # l'ancienne adresse est morte
+
+async def test_the_app_is_the_only_way_to_answer_from_a_phone(client_factory):
+    """MacroDroid est retiré : plus de ligne « téléphone » à la main, et son ancienne adresse ne répond plus."""
+    pro = client_factory()
+    await signup(pro)
+    r = await pro.post("/api/missed-calls/lines", json={"label": "Mon téléphone", "mode": "phone"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "use_app" and "application Veanio" in r.json()["detail"]["message"]
+    old = client_factory()
+    assert (await old.get("/api/telephony/phone/jeton?from=0612345678")).status_code in (404, 405)
+    assert (await old.post("/api/telephony/phone/jeton", json={"from": "0612345678"})).status_code == 404
 
 
 async def test_forwarded_line_keeps_the_job(client_factory, database):
@@ -314,15 +316,21 @@ async def test_message_settings(client_factory):
     assert "/r/" in prev["test_text"] and "/c/" in prev["text"]
 
 
-async def test_macrodroid_and_forwarding_always_get_a_link(client_factory):
-    """Un message sans lien reste réservé à l'application : MacroDroid et le renvoi d'appel comptent sur le lien."""
+async def test_forwarding_always_gets_a_link(client_factory, monkeypatch):
+    """Un message sans lien reste réservé à l'application : ailleurs, l'appelant s'attend à recevoir un lien."""
+    from venio.modules.notifications import run_due_jobs
+    from venio.telephony import service
+    monkeypatch.setattr(service, "SIMULATOR_DELAY_S", 0)
     pro = client_factory()
     await signup(pro)
     await pro.put("/api/missed-calls/settings", json={"enabled": True, "config": {"tone": "personnalise", "custom_text": "Bonjour {prenom}, je vous rappelle."}})
-    line = (await pro.post("/api/missed-calls/lines", json={"label": "Mon téléphone", "mode": "phone"})).json()
-    path = line["phone_url"].split("://", 1)[1].split("/", 1)[1]
-    text = (await client_factory().get("/" + path + "0612345678")).text
-    assert text.startswith("Bonjour, je vous rappelle. http") and "/c/" in text
+    await pro.post("/api/missed-calls/lines", json={"label": "Test"})
+    assert (await pro.post("/api/missed-calls/simulate", json={"from_number": "0612345678"})).status_code == 201
+    for _ in range(10):
+        if not await run_due_jobs():
+            break
+    [row] = await _calls(pro)
+    assert row["sms_body"].startswith("Bonjour, je vous rappelle. http") and "/c/" in row["sms_body"]
 
 
 async def test_code_works_before_the_migration(client_factory, monkeypatch):

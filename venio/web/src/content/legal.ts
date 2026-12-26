@@ -33,7 +33,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     ],
   },
   {
-    slug: "cgv", title: "Conditions générales de vente", version: VERSION,
+    slug: "cgv", title: "Conditions générales de vente", version: "26 décembre 2026",
     sections: [
       { title: "1. Objet et champ d'application", paragraphs: [
         `Les présentes conditions générales de vente (les « CGV ») régissent la souscription et l'utilisation du service en ligne ${BRAND} (le « Service »), fourni par ${PROVIDER} (le « Prestataire »).`,
@@ -41,7 +41,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         "Les CGV, les conditions générales d'utilisation et le contrat de sous-traitance des données forment ensemble le contrat entre le Client et le Prestataire. Ils prévalent sur tout autre document du Client." ] },
       { title: "2. Description du Service", paragraphs: [
         "Le Service permet au Client de publier une page de réservation en ligne, de poser à ses prospects des questions adaptées à son métier, de leur proposer des créneaux disponibles, d'envoyer par email les confirmations et rappels de rendez-vous, et de consulter les demandes reçues dans un espace sécurisé.",
-        "La récupération des appels manqués envoie un SMS contenant le lien de réservation après un appel non décroché. Elle fonctionne soit avec le téléphone Android du Client (application MacroDroid, SMS envoyés avec son forfait), soit par le renvoi de ses appels sans réponse vers un numéro Veanio.",
+        "La récupération des appels manqués envoie un SMS après un appel non décroché, avec ou sans lien de réservation selon le message choisi par le Client. Elle fonctionne soit avec l'application Android Veanio installée sur le téléphone du Client (SMS envoyés depuis son numéro, avec son forfait), soit par le renvoi de ses appels sans réponse vers un numéro Veanio.",
         "Le numéro Veanio est inclus dans l'abonnement payant (il n'est pas proposé pendant l'essai gratuit). Il est attribué depuis l'espace du Client, ou par le Prestataire, dans la limite des numéros disponibles ; à défaut, il est attribué dans les meilleurs délais, en principe sous 24 heures ouvrées. Le numéro reste la propriété du Prestataire, qui le met à disposition du Client pendant la durée de son abonnement et peut le réattribuer après la fin du contrat. Le Client active lui-même le renvoi d'appel auprès de son opérateur, à l'aide des codes indiqués dans son espace, et peut le désactiver à tout moment.",
         "Seules les fonctions décrites sur la page Tarifs à la date de la souscription sont dues. Les fonctions annoncées comme « à venir » ne font pas partie de l'offre." ] },
       { title: "3. Inscription et acceptation", paragraphs: [
