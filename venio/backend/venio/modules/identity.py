@@ -76,7 +76,7 @@ class PasswordChangeIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=200)
 
 
-TERMS_VERSION = "2026-11-24"   # à changer à chaque nouvelle version des conditions
+TERMS_VERSION = "2026-12-26"   # à changer à chaque nouvelle version des conditions
 RESET_TTL = timedelta(minutes=30)
 VERIFY_TTL = timedelta(hours=48)
 INVALID_LINK = "Ce lien n'est plus valable (déjà utilisé ou expiré). Demandez-en un nouveau."

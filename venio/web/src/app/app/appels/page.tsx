@@ -52,7 +52,7 @@ export default function MissedCallsPage() {
     );
   }
 
-  const hasTestLine = lines.some((l) => l.is_test);
+  const hasTestLine = lines.some((l) => l.is_test), app = lines.find((l) => l.is_app), forward = lines.some((l) => l.is_forward);
   const tz = me.tenant.timezone;
 
   return (
@@ -70,11 +70,15 @@ export default function MissedCallsPage() {
         </div>
       </div>
 
-      {sending === false && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
+      {calls !== null && (app ? (
+        <Alert kind={app.status === "paused" ? "warning" : "success"} title={app.status === "paused" ? "La réponse automatique est en pause" : "Les SMS partent depuis l'application Veanio"}>
+          {app.status === "paused" ? "Aucun SMS ne part de votre téléphone. Réactivez-la dans l'application : Menu, Réponse automatique aux appels manqués." : "Votre téléphone répond à vos appels manqués, avec votre numéro et votre forfait. Pour modifier le message ou vérifier l'envoi : Menu, Réponse automatique aux appels manqués."}
+        </Alert>
+      ) : !forward && (
+        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués. Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
+      ))}
+      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
       {error && <Alert>{error}</Alert>}
-      {calls !== null && !hasTestLine && (
-        <Alert kind="warning">Aucune ligne n&apos;est configurée. <Link href="/app/parametres?onglet=appels">Ajoutez une ligne de test</Link> pour essayer le module.</Alert>
-      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {stats ? <>
@@ -218,7 +222,7 @@ function DetailModal({ call, tz, onClose, onChanged }: { call: McCall | null; tz
             {c.reason_label && c.decision === "not_sent" && <p className="mt-1 text-ink-muted">{c.reason_label}</p>}
             {c.sms_error && <p className="mt-1 text-danger">{c.sms_error}</p>}
           </dd>
-          {c.sms_body && <><dt className="text-ink-muted">Message</dt><dd><p className="rounded-card bg-sunken px-3 py-2">{c.sms_body}</p>{c.sms_provider === "phone" && <p className="mt-1 text-xs text-ink-subtle">Texte transmis à MacroDroid, qui l&apos;envoie depuis votre téléphone avec votre forfait (aucun crédit SMS utilisé).</p>}{c.sms_provider === "app" && <p className="mt-1 text-xs text-ink-subtle">Envoyé par l&apos;application Veanio depuis votre téléphone, avec votre forfait (aucun crédit SMS utilisé).</p>}{c.credits ? <p className="mt-1 text-xs text-ink-subtle">{c.credits} crédit(s) SMS réservé(s){c.sms_status === "logged" ? ", rendu(s) car rien n'est parti" : ""}</p> : null}</dd></>}
+          {c.sms_body && <><dt className="text-ink-muted">Message</dt><dd><p className="rounded-card bg-sunken px-3 py-2">{c.sms_body}</p>{c.sms_provider === "app" && <p className="mt-1 text-xs text-ink-subtle">Envoyé par l&apos;application Veanio depuis votre téléphone, avec votre forfait (aucun crédit SMS utilisé).</p>}{c.credits ? <p className="mt-1 text-xs text-ink-subtle">{c.credits} crédit(s) SMS réservé(s){c.sms_status === "logged" ? ", rendu(s) car rien n'est parti" : ""}</p> : null}</dd></>}
           {c.decision === "sent" && <><dt className="text-ink-muted">Suivi</dt><dd><Funnel c={c} inline />{c.click_count ? <p className="mt-1 text-xs text-ink-subtle">Lien ouvert {c.click_count} fois (un aperçu automatique du lien peut compter comme une ouverture).</p> : null}</dd></>}
           {c.case_file_id && <><dt className="text-ink-muted">Demande</dt><dd><Link className="font-medium text-signal-strong underline" href={caseFilePath(c.case_file_id)}>Ouvrir le dossier</Link></dd></>}
           {c.handled_at && <><dt className="text-ink-muted">Traité</dt><dd className="first-letter:uppercase">{fmtDateTime(c.handled_at, tz)}</dd></>}

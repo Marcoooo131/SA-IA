@@ -38,8 +38,7 @@ export type McSettings = {
 
 export type McLine = {
   id: string; label: string; mode: string; provider: string; status: "active" | "paused";
-  business_number: string | null; last_event_at: string | null; is_test: boolean; is_phone?: boolean; is_app?: boolean;
-  phone_url?: string;
+  business_number: string | null; last_event_at: string | null; is_test: boolean; is_app?: boolean;
   is_forward?: boolean; provider_number?: string | null;
   forward_codes?: { no_answer: string; busy: string; unreachable: string; cancel: string };
 };
@@ -62,7 +61,7 @@ export type McCall = {
 
 /** Le téléphone relié à la réponse automatique (application Android Veanio). */
 export type McPhone = {
-  available: boolean; other: "forward" | "macrodroid" | null;
+  available: boolean; other: "forward" | null;
   device: { label: string; send_mode: "auto" | "manual" | "off"; last_seen_at: string; last_call_at: string | null } | null;
 };
 

@@ -1,4 +1,4 @@
-"""Réponse automatique aux appels manqués depuis l'application Android Veanio (module natif, sans MacroDroid).
+"""Réponse automatique aux appels manqués depuis l'application Android Veanio (module natif).
 
 Le partage des rôles :
 - le téléphone détecte l'appel dans son journal, demande quoi faire, envoie le SMS avec le forfait du professionnel,
@@ -27,7 +27,7 @@ from ..security import new_token, token_hash
 from ..telephony import phone
 from ..telephony.adapters import CallEvent, CallEventType
 from ..telephony.rules import REASONS
-from ..telephony.service import APP_PROVIDER, PHONE_PROVIDER, PhoneReport, evaluate, ingest, load_settings, utcnow
+from ..telephony.service import APP_PROVIDER, PhoneReport, evaluate, ingest, load_settings, utcnow
 from . import lots
 from .privacy import audit
 
@@ -59,7 +59,7 @@ def _device_out(d: dict[str, Any] | None, install_id: str | None) -> dict[str, A
 
 @router.get("")
 async def phone_status(install_id: str | None = None, auth: Auth = Depends(current_auth)) -> dict:
-    """Quel téléphone répond aux appels manqués, et ce qui le remplace déjà (renvoi d'appel, MacroDroid)."""
+    """Quel téléphone répond aux appels manqués, et ce qui le remplace déjà (renvoi d'appel)."""
     async with tx(tenant_id=auth.tenant_id) as conn:
         available = await lots.ready44(conn)
         device = await _device(conn) if available else None
@@ -67,7 +67,7 @@ async def phone_status(install_id: str | None = None, auth: Auth = Depends(curre
                                       " ORDER BY created_at LIMIT 1", p=APP_PROVIDER)
         demo = await fetch_one(conn, "SELECT is_demo FROM tenant")
     return {"available": available and not demo["is_demo"], "device": _device_out(device, install_id), "consent_version": CONSENT_VERSION,
-            "other": {PHONE_PROVIDER: "macrodroid"}.get(other["provider"], "forward") if other else None}
+            "other": "forward" if other else None}
 
 
 class ConnectIn(BaseModel):
@@ -82,7 +82,7 @@ class ConnectIn(BaseModel):
 
 @router.post("/connect", status_code=201, dependencies=[Depends(limit("phone_connect", 20, 600))])
 async def connect(body: ConnectIn, auth: Auth = Depends(admin)) -> dict:
-    """Ce téléphone répond désormais aux appels manqués. Un seul à la fois : l'ancien (ou MacroDroid) cesse aussitôt."""
+    """Ce téléphone répond désormais aux appels manqués. Un seul à la fois : l'ancien cesse aussitôt."""
     if body.consent_version != CONSENT_VERSION:
         raise api_error(409, "app_outdated", "Mettez l'application Veanio à jour pour activer la réponse automatique.")
     token = new_token()
@@ -92,16 +92,11 @@ async def connect(body: ConnectIn, auth: Auth = Depends(admin)) -> dict:
         if tenant["is_demo"] or tenant["sales_demo"]:
             raise api_error(409, "demo", "L'espace de démonstration n'envoie jamais de vrai SMS.")
         current = await _device(conn)
-        line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE provider IN (:a, :p) ORDER BY provider = :a DESC, created_at LIMIT 1",
-                               a=APP_PROVIDER, p=PHONE_PROVIDER)
-        if not body.replace:
-            if current and current["install_id"] != body.install_id:
-                raise api_error(409, "other_phone", f"Un autre téléphone ({current['label']}) répond déjà aux appels manqués. Le remplacer par celui-ci ?")
-            if line and line["provider"] == PHONE_PROVIDER and line["status"] == "active":
-                raise api_error(409, "macrodroid", "MacroDroid envoie déjà vos SMS. Le remplacer par l'application Veanio ?")
+        line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE provider = :p ORDER BY created_at LIMIT 1", p=APP_PROVIDER)
+        if not body.replace and current and current["install_id"] != body.install_id:
+            raise api_error(409, "other_phone", f"Un autre téléphone ({current['label']}) répond déjà aux appels manqués. Le remplacer par celui-ci ?")
         if line:
-            await execute(conn, "UPDATE telephony_line SET provider = :p, mode = 'phone', label = 'Application Veanio', status = 'active' WHERE id = :l",
-                          p=APP_PROVIDER, l=line["id"])
+            await execute(conn, "UPDATE telephony_line SET status = 'active' WHERE id = :l", l=line["id"])
         else:
             quota = await fetch_one(conn, "SELECT pe.value FROM subscription s JOIN plan_entitlement pe ON pe.plan_id = s.plan_id AND pe.key = 'limit.phone_lines'")
             used = await fetch_one(conn, "SELECT count(*) AS n FROM telephony_line WHERE provider <> 'simulator'")
@@ -109,7 +104,7 @@ async def connect(body: ConnectIn, auth: Auth = Depends(admin)) -> dict:
                 raise api_error(409, "forward_active", "Vos appels sans réponse sont déjà renvoyés vers votre numéro Veanio, qui envoie les SMS à votre place.")
             line = await fetch_one(conn, "INSERT INTO telephony_line (tenant_id, label, mode, provider) VALUES (:t, 'Application Veanio', 'phone', :p) RETURNING *",
                                    t=auth.tenant_id, p=APP_PROVIDER)
-        # Nouveau jeton : l'ancien téléphone, ou l'ancienne adresse MacroDroid, ne peut plus rien demander.
+        # Nouveau jeton : l'ancien téléphone ne peut plus rien demander.
         await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)"
                             " ON CONFLICT (line_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()",
                       h=token_hash(token), t=auth.tenant_id, l=line["id"])

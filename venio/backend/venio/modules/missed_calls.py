@@ -7,14 +7,12 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
-from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import get_settings
@@ -26,7 +24,7 @@ from ..security import new_token, token_hash
 from ..telephony import phone, sms
 from ..telephony.adapters import CallEventType, SimulatorAdapter, TwilioAdapter, WebhookRejected, get_adapter
 from ..telephony.rules import REASONS, MissedCallConfig
-from ..telephony.service import APP_PROVIDER, PHONE_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
+from ..telephony.service import APP_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
 from . import lots
 
 router = APIRouter(prefix="/api/missed-calls", tags=["appels manqués"])
@@ -153,7 +151,7 @@ def _line_out(r: dict[str, Any]) -> dict[str, Any]:
     return {"id": str(r["id"]), "label": r["label"], "mode": r["mode"], "provider": r["provider"], "status": r["status"],
             "business_number": phone.display(r["business_number"]) if r["business_number"] else None,
             "last_event_at": r["last_event_at"], "is_test": r["provider"] == "simulator",
-            "is_phone": r["provider"] == PHONE_PROVIDER, "is_app": r["provider"] == APP_PROVIDER, "is_forward": r["provider"] == TWILIO,
+            "is_app": r["provider"] == APP_PROVIDER, "is_forward": r["provider"] == TWILIO,
             "provider_number": phone.display(r["provider_number"]) if r.get("provider_number") else None,
             **({"forward_codes": _forward_codes(r["provider_number"])} if r["provider"] == TWILIO and r.get("provider_number") else {})}
 
@@ -176,11 +174,6 @@ def _forward_codes(e164: str) -> dict[str, str]:
     """Codes GSM standards (tous opérateurs français) à composer depuis le mobile de l'entreprise."""
     n = e164
     return {"no_answer": f"**61*{n}**20#", "busy": f"**67*{n}#", "unreachable": f"**62*{n}#", "cancel": "##004#"}
-
-
-def _phone_url(token: str) -> str:
-    """Adresse à coller dans MacroDroid (action « Requête HTTP »), suivie du numéro de l'appelant."""
-    return f"{get_settings().public_base_url.rstrip('/')}/api/telephony/{PHONE_PROVIDER}/{token}?from="
 
 
 def _norm_business(raw: str | None) -> str | None:
@@ -260,9 +253,11 @@ async def list_lines(auth: Auth = Depends(current_auth)) -> list[dict]:
 
 @router.post("/lines", status_code=201)
 async def create_line(body: LineIn, auth: Auth = Depends(admin)) -> dict:
-    if body.mode not in ("simulator", "phone", "forward_no_answer"):
+    if body.mode == "phone":
+        raise api_error(422, "use_app", "Pour répondre avec votre téléphone Android, activez la réponse automatique dans l'application Veanio.")
+    if body.mode not in ("simulator", "forward_no_answer"):
         raise api_error(422, "provider_not_available", "Ce type de ligne n'est pas encore disponible.")
-    provider = {"phone": PHONE_PROVIDER, "forward_no_answer": TWILIO}.get(body.mode, "simulator")
+    provider = TWILIO if body.mode == "forward_no_answer" else "simulator"
     venio_number = None
     if provider == TWILIO:
         venio_number = phone.normalize(body.provider_number or "")
@@ -293,10 +288,7 @@ async def create_line(body: LineIn, auth: Auth = Depends(admin)) -> dict:
         await execute(conn, "INSERT INTO telephony_endpoint (token_hash, tenant_id, line_id) VALUES (:h, :t, :l)",
                       h=token_hash(token), t=auth.tenant_id, l=row["id"])
     # L'adresse du webhook (avec son jeton secret) n'est affichée qu'une fois ; elle peut être régénérée.
-    out = {**_line_out(row), "webhook_path": f"/api/telephony/{row['provider']}/{token}"}
-    if provider == PHONE_PROVIDER:
-        out["phone_url"] = _phone_url(token)
-    return out
+    return {**_line_out(row), "webhook_path": f"/api/telephony/{row['provider']}/{token}"}
 
 
 @router.post("/lines/{line_id}/token")
@@ -312,10 +304,7 @@ async def rotate_line_token(line_id: UUID, auth: Auth = Depends(admin)) -> dict:
         if row["provider"] == APP_PROVIDER:
             raise api_error(409, "not_applicable", "Ce téléphone est relié par l'application Veanio : mettez la ligne en pause pour l'arrêter.")
         await execute(conn, "UPDATE telephony_endpoint SET token_hash = :h WHERE line_id = :l", h=token_hash(token), l=line_id)
-    out = {**_line_out(row), "webhook_path": f"/api/telephony/{row['provider']}/{token}"}
-    if row["provider"] == PHONE_PROVIDER:
-        out["phone_url"] = _phone_url(token)
-    return out
+    return {**_line_out(row), "webhook_path": f"/api/telephony/{row['provider']}/{token}"}
 
 
 @router.patch("/lines/{line_id}")
@@ -578,75 +567,6 @@ async def link_callback(code: str, body: CallbackIn, background: BackgroundTasks
             f"{body.name.strip()} ({phone.display(row['from_number'])}) vous a appelé sans réussir à vous joindre et demande à "
             f"être rappelé.{note}\n\nHistorique des appels : {get_settings().public_base_url}/app/appels\n\n— Veanio")
     return {"ok": True, "company": tenant["name"]}
-
-
-def _caller_number(raw: str | None) -> str | None:
-    """Numéro transmis par MacroDroid. Un « + » non encodé dans l'adresse arrive comme une espace."""
-    if raw is None:
-        return None
-    if raw.startswith(" ") and raw.strip()[:1].isdigit():
-        raw = "+" + raw.strip()
-    raw = raw.strip()
-    return raw[:40] or None
-
-
-@public_router.api_route("/api/telephony/phone/{token}", methods=["GET", "POST"], response_class=PlainTextResponse,
-                         dependencies=[Depends(limit("telephony_phone", 60, 600))])
-async def phone_missed_call(token: str, request: Request) -> PlainTextResponse:
-    """Appel manqué signalé par le téléphone de l'entreprise (MacroDroid, Android).
-
-    Réponse en texte brut : le SMS à envoyer à l'appelant (il contient toujours « http »), ou un court message
-    sans lien quand aucun SMS ne doit partir. Un même appel signalé deux fois renvoie le même texte.
-    """
-    params = dict(request.query_params)
-    if request.method == "POST" and "from" not in params:
-        try:
-            ctype = request.headers.get("content-type", "")
-            data = await request.json() if "json" in ctype else dict(await request.form())
-            params.update({k: str(v) for k, v in data.items()})
-        except Exception:
-            pass
-    async with tx() as conn:
-        ep = await fetch_one(conn, "SELECT tenant_id, line_id FROM telephony_endpoint WHERE token_hash = :h", h=token_hash(token))
-    if not ep:
-        raise api_error(404, "not_found", "Adresse inconnue : régénérez-la dans Veanio (Paramètres > Appels manqués).")
-    raw_from = _caller_number(params.get("from"))
-    async with tx(tenant_id=ep["tenant_id"]) as conn:
-        line = await fetch_one(conn, "SELECT * FROM telephony_line WHERE id = :l", l=ep["line_id"])
-        if not line or line["provider"] != PHONE_PROVIDER:
-            raise api_error(404, "not_found", "Ligne inconnue.")
-        if raw_from is None:
-            # Essai de la connexion depuis MacroDroid (bouton « Tester l'action ») : rien n'est enregistré.
-            await execute(conn, "UPDATE telephony_line SET last_event_at = now() WHERE id = :l", l=line["id"])
-            return PlainTextResponse("Connexion Veanio OK. Aucun SMS : numero de l'appelant absent.")
-        now = utcnow()
-        norm = phone.normalize(raw_from) or raw_from
-        digits = "".join(c for c in norm if c.isdigit()) or "masque"
-        call_id = f"phone-{digits}-{int(now.timestamp()) // 120}"   # un même appel signalé deux fois = un seul appel
-        events = [
-            {"id": f"{call_id}-{i}", "call_id": call_id, "type": t.value, "from": raw_from, "to": line["business_number"],
-             "at": now.isoformat()}
-            for i, t in enumerate((CallEventType.INBOUND, CallEventType.MISSED, CallEventType.COMPLETED), 1)]
-        parsed = SimulatorAdapter().parse(json.dumps({"events": events}).encode(), {})
-        parsed = [replace(e, provider=PHONE_PROVIDER) for e in parsed]
-        await ingest(conn, ep["tenant_id"], line, parsed, delay_override_s=0)
-        q = ("SELECT r.id, r.decision, r.reason, n.body FROM call c JOIN missed_call_recovery r ON r.call_id = c.id"
-             " LEFT JOIN notification n ON n.id = r.notification_id WHERE c.provider = :p AND c.provider_call_id = :c")
-        rec = await fetch_one(conn, q, p=PHONE_PROVIDER, c=call_id)
-        if rec and rec["decision"] == "pending":
-            from ..telephony.service import evaluate
-            await evaluate(conn, rec["id"])
-            rec = await fetch_one(conn, q, p=PHONE_PROVIDER, c=call_id)
-    if rec and rec["decision"] == "sent" and rec["body"]:
-        return PlainTextResponse(rec["body"])
-    reason = REASONS.get(rec["reason"] or "", "aucun SMS") if rec else "aucun SMS"
-    return PlainTextResponse(f"Pas de SMS : {_ascii(reason)}")
-
-
-def _ascii(text: str) -> str:
-    """Message court lisible dans les journaux de MacroDroid, sans lien (donc jamais envoyé par SMS)."""
-    import unicodedata
-    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().replace("http", "")
 
 
 def _twiml(text: str | None) -> Response:

@@ -3,7 +3,7 @@ import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Button, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Switch, Textarea, cx, useToast,
+  Alert, Badge, Button, ButtonLink, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Switch, Textarea, cx, useToast,
 } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McPhone, type McSettings, type SmsPreview } from "@/lib/missedCalls";
@@ -69,11 +69,6 @@ export function MissedCallSettings() {
         <Alert kind={phone.device.send_mode === "manual" ? "warning" : "success"} title={phone.device.send_mode === "manual" ? "Les SMS sont préparés sur votre téléphone, à vous de les envoyer" : "Les SMS partent depuis votre téléphone, avec l'application Veanio"}>
           {phone.device.label}, dernière nouvelle le {new Date(phone.device.last_seen_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}. Les réglages ci-dessous s&apos;appliquent aussitôt.
           {phone.device.send_mode === "manual" && " Pour un envoi automatique, autorisez les SMS dans l'application : Menu, Réponse automatique aux appels manqués, Diagnostic."}
-        </Alert>
-      ) : lines.some((l) => l.is_phone) ? (
-        <Alert kind="success" title="Les SMS partent depuis votre téléphone Android">
-          Quand MacroDroid signale un appel manqué, Veanio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
-          Aucun envoi payant depuis Veanio : les lignes de test restent simulées.
         </Alert>
       ) : (
         <Alert kind="info" title="Aucun SMS ne part pour l'instant">
@@ -197,27 +192,22 @@ export function MissedCallSettings() {
 function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void> }) {
   const toast = useToast();
   const [num, setNum] = useState("");
-  const [busy, setBusy] = useState<"" | "phone" | "test" | "forward" | "claim">("");
+  const [busy, setBusy] = useState<"" | "test" | "forward" | "claim">("");
   const [needsPlan, setNeedsPlan] = useState(false);
   const [venioNum, setVenioNum] = useState("");
   const hasForward = lines.some((l) => l.is_forward);
-  const [phoneUrl, setPhoneUrl] = useState("");
-  const hasPhone = lines.some((l) => l.is_phone || l.is_app);
+  const hasApp = lines.some((l) => l.is_app);
   const hasTest = lines.some((l) => l.is_test);
-  const add = async (mode: "phone" | "test" | "forward") => {
+  const add = async (mode: "test" | "forward") => {
     setBusy(mode);
     try {
-      const created = await api<McLine>("/missed-calls/lines", {
+      await api<McLine>("/missed-calls/lines", {
         method: "POST",
-        body: mode === "phone"
-          ? { label: "Mon téléphone", mode: "phone", business_number: num || null }
-          : mode === "forward"
-            ? { label: "Renvoi d'appel", mode: "forward_no_answer", business_number: num || null, provider_number: venioNum }
-            : { label: "Ligne de test", business_number: num || null },
+        body: mode === "forward"
+          ? { label: "Renvoi d'appel", mode: "forward_no_answer", business_number: num || null, provider_number: venioNum }
+          : { label: "Ligne de test", business_number: num || null },
       });
-      if (created.phone_url) setPhoneUrl(created.phone_url);
-      toast(mode === "phone" ? "Téléphone ajouté : il reste à configurer MacroDroid"
-        : mode === "forward" ? "Renvoi d'appel ajouté : composez les codes indiqués depuis votre mobile" : "Ligne de test ajoutée");
+      toast(mode === "forward" ? "Renvoi d'appel ajouté : composez les codes indiqués depuis votre mobile" : "Ligne de test ajoutée");
       await reload();
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy("");
@@ -238,15 +228,6 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
     try { await api(`/missed-calls/lines/${l.id}`, { method: "PATCH", body: { status: l.status === "active" ? "paused" : "active" } }); await reload(); }
     catch (e) { toast(errorMessage(e), "error"); }
   };
-  const rotate = async (l: McLine) => {
-    if (phoneUrl === "" && !window.confirm("Une nouvelle adresse va être créée : l'ancienne cessera de fonctionner. Il faudra la recoller dans MacroDroid. Continuer ?")) return;
-    try { const r = await api<McLine>(`/missed-calls/lines/${l.id}/token`, { method: "POST" }); setPhoneUrl(r.phone_url ?? ""); }
-    catch (e) { toast(errorMessage(e), "error"); }
-  };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(phoneUrl); toast("Adresse copiée"); }
-    catch { toast("Copie impossible : sélectionnez l'adresse et copiez-la à la main.", "error"); }
-  };
   return (
     <Card>
       <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec l'application Veanio (SMS envoyé avec votre forfait)." />
@@ -256,12 +237,12 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
                 <p className="font-medium">
-                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{l.is_app && <Badge tone="good">Application Veanio</Badge>}{l.is_forward && <Badge tone="good">Renvoi d&apos;appel</Badge>}{" "}
+                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_app && <Badge tone="good">Application Veanio</Badge>}{l.is_forward && <Badge tone="good">Renvoi d&apos;appel</Badge>}{" "}
                   {l.status === "paused" && <Badge tone="warning">En pause</Badge>}
                 </p>
                 <p className="text-sm text-ink-muted">
                   {l.business_number ? `Votre numéro : ${l.business_number}` : "Numéro de l'entreprise non renseigné"}
-                  {(l.is_phone || l.is_app) && (l.last_event_at
+                  {l.is_app && (l.last_event_at
                     ? ` · Dernier signal du téléphone : ${new Date(l.last_event_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
                     : " · Aucun signal reçu pour l'instant")}
                   {l.is_forward && (l.last_event_at
@@ -282,7 +263,6 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
                 )}
               </div>
               <div className="flex items-center gap-2">
-                {l.is_phone && <Button size="sm" variant="secondary" onClick={() => rotate(l)}>Adresse MacroDroid</Button>}
                 <IconButton label={l.status === "active" ? "Mettre en pause" : "Réactiver"} onClick={() => toggle(l)}>
                   {l.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                 </IconButton>
@@ -290,16 +270,6 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
             </li>
           ))}
         </ul>
-      )}
-      {phoneUrl && (
-        <Alert kind="info" title="Adresse à coller dans MacroDroid" className="mb-4">
-          <p className="mb-2">Copiez cette adresse dans l&apos;action « Requête HTTP » de MacroDroid, puis ajoutez juste après le texte magique « Numéro de l&apos;appel ». Gardez-la pour vous : elle permet de déclencher vos SMS.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all rounded bg-surface px-2 py-1 text-xs text-ink" data-testid="phone-url">{phoneUrl}</code>
-            <Button size="sm" onClick={copy}>Copier</Button>
-          </div>
-          <p className="mt-2"><Link href="/aide#macrodroid" className="underline">Suivre le pas-à-pas MacroDroid (5 minutes)</Link></p>
-        </Alert>
       )}
       {!hasForward && (
         <div className="mb-4 rounded-card border border-line p-4">
@@ -320,10 +290,10 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
           </details>
         </div>
       )}
-      {(!hasPhone || !hasTest) && (
+      {(!hasApp || !hasTest) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
           <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
-          {!hasPhone && <Button onClick={() => add("phone")} loading={busy === "phone"} icon={<Plus aria-hidden className="h-4 w-4" />}>Connecter MacroDroid</Button>}
+          {!hasApp && <ButtonLink href="/application" variant="secondary">Répondre avec mon téléphone Android</ButtonLink>}
           {!hasTest && <Button variant="secondary" onClick={() => add("test")} loading={busy === "test"}>Ajouter une ligne de test</Button>}
         </div>
       )}

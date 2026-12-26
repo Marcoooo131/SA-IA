@@ -51,7 +51,7 @@ export default function HelpPage() {
       </Section>
 
       <Section eyebrow="3" title="Récupérer vos appels manqués">
-        <Alert kind="info" title="Votre numéro Veanio">Le numéro vers lequel renvoyer vos appels vous est communiqué par votre conseiller (il apparaît dans Paramètres → Appels manqués). Vous avez un téléphone Android ? L&apos;<a href="#macrodroid">option gratuite avec MacroDroid</a> fonctionne dès maintenant, sans renvoi d&apos;appel. Pour un simple essai, la ligne de test de <strong>Appels manqués</strong> n&apos;envoie aucun SMS.</Alert>
+        <Alert kind="info" title="Votre numéro Veanio">Le numéro vers lequel renvoyer vos appels vous est communiqué par votre conseiller (il apparaît dans Paramètres → Appels manqués). Vous avez un téléphone Android ? L&apos;<a href="#application-android">application Veanio</a> envoie le SMS avec votre forfait, sans renvoi d&apos;appel. Pour un simple essai, la ligne de test de <strong>Appels manqués</strong> n&apos;envoie aucun SMS.</Alert>
         <h3 className="mt-8 text-lg font-semibold text-ink">Sur un téléphone mobile</h3>
         <p className="mt-2 max-w-2xl text-ink-muted">Le « renvoi d&apos;appel sur non-réponse » se programme avec un code tapé comme un numéro de téléphone. Ces codes sont communs aux opérateurs mobiles (Orange, SFR, Bouygues Telecom, Free Mobile et la plupart des opérateurs virtuels).</p>
         <Steps items={[
@@ -76,34 +76,6 @@ export default function HelpPage() {
         ]} />
         <Alert kind="info" title="L'autorisation SMS est grisée ?" className="mt-6 max-w-2xl">Depuis Android 15, une application installée hors du Play Store demande une étape de plus : Paramètres du téléphone, Applications, Veanio, menu ⋮ en haut à droite, <strong>Autoriser les paramètres restreints</strong>. Revenez ensuite dans Autorisations, SMS, Autoriser.</Alert>
         <p className="mt-4 max-w-2xl text-sm text-ink-muted">Un SMS ne part pas ? L&apos;onglet <strong>Diagnostic</strong> du même écran dit ce qui manque et comment le régler. Sur iPhone, l&apos;envoi automatique depuis le téléphone est impossible : passez par votre numéro Veanio.</p>
-      </Section>
-
-      <Section id="macrodroid" tone="surface" eyebrow="Ancienne méthode" title="Envoyer le SMS avec MacroDroid">
-        <p className="max-w-2xl text-ink-muted">Sans renvoi d&apos;appel ni abonnement : l&apos;application gratuite <strong>MacroDroid</strong> prévient Veanio de chaque appel manqué. Veanio applique vos réglages (horaires, numéros exclus, démarchage, clients déjà connus…) et renvoie le texte du SMS ; votre téléphone l&apos;envoie avec votre forfait. Aucun crédit SMS n&apos;est utilisé.</p>
-        <Alert kind="warning" title="À savoir" className="mt-6 max-w-2xl">Android uniquement (un iPhone ne permet pas l&apos;envoi automatique de SMS). Le téléphone doit être allumé et connecté. Les forfaits « SMS illimités » excluent en principe les envois massifs : cette solution convient à quelques appels manqués par jour.</Alert>
-        <h3 className="mt-8 text-lg font-semibold text-ink">1. Dans Veanio (1 minute)</h3>
-        <Steps items={[
-          <>Ouvrez <strong>Paramètres → Appels manqués</strong>, activez le module et vérifiez vos horaires d&apos;envoi.</>,
-          <>Dans <strong>Lignes suivies</strong>, saisissez votre numéro de mobile puis <strong>Connecter MacroDroid</strong>.</>,
-          <>Copiez l&apos;adresse affichée (bouton <strong>Copier</strong>) et envoyez-la sur votre téléphone, par exemple par email à vous-même. Elle est secrète : ne la partagez pas. Perdue ? Bouton <strong>Adresse MacroDroid</strong> pour en créer une nouvelle.</>,
-        ]} />
-        <h3 className="mt-8 text-lg font-semibold text-ink">2. Dans MacroDroid (5 minutes)</h3>
-        <p className="mt-2 max-w-2xl text-ink-muted">Les noms peuvent varier légèrement selon la version : utilisez la loupe de recherche dans les listes de déclencheurs et d&apos;actions.</p>
-        <Steps items={[
-          <><strong>Ajouter une macro</strong> (bouton +). Nommez-la « Veanio ».</>,
-          <><strong>Déclencheur</strong> : catégorie Appels → <strong>Appel manqué</strong> → <em>Tous les numéros</em>.</>,
-          <><strong>Action</strong> : <strong>Requête HTTP</strong> (catégorie Web / Connectivité). Méthode <Code>GET</Code>. Dans l&apos;adresse (URL), collez l&apos;adresse copiée depuis Veanio, qui se termine par <Code>?from=</Code>, puis ajoutez juste derrière, avec le bouton <strong>…</strong> (texte magique), <strong>Numéro de l&apos;appel</strong>, qui s&apos;écrit <Code>[call_number]</Code>.</>,
-          <>Toujours dans la requête HTTP, onglet <strong>Réponse</strong> : cochez l&apos;enregistrement de la réponse dans une <strong>variable texte</strong> ; créez une variable locale nommée <Code>sms</Code>. Laissez cochée l&apos;option qui attend la fin de la requête avant l&apos;action suivante.</>,
-          <><strong>Action</strong> : <strong>Si (condition)</strong> (catégorie Conditions / Boucles) → <strong>Valeur de variable</strong> → <Code>sms</Code> <strong>contient</strong> <Code>http</Code>. Veanio ne renvoie un lien que lorsqu&apos;un SMS doit partir.</>,
-          <>À l&apos;intérieur du « Si » : action <strong>Envoyer un SMS</strong> → destinataire : texte magique <strong>Numéro de l&apos;appel</strong> <Code>[call_number]</Code> ; message : la variable <Code>sms</Code> (texte magique, variables locales, qui s&apos;écrit <Code>[lv=sms]</Code>). Fermez avec <strong>Fin du Si</strong>.</>,
-          <>Enregistrez la macro. Acceptez les autorisations demandées (téléphone, journal d&apos;appels, SMS) et, dans les réglages Android, retirez MacroDroid de l&apos;<strong>optimisation de la batterie</strong>, sinon le téléphone peut la mettre en veille.</>,
-        ]} />
-        <h3 className="mt-8 text-lg font-semibold text-ink">3. Tester</h3>
-        <Steps items={[
-          <>Dans l&apos;action Requête HTTP, <strong>Tester l&apos;action</strong> : Veanio répond « Connexion Veanio OK » et la ligne affiche un « Dernier signal » dans Veanio.</>,
-          <>Appelez votre mobile depuis un autre téléphone mobile, en journée, et raccrochez après quelques sonneries sans décrocher : le SMS arrive sur l&apos;autre téléphone en quelques secondes et l&apos;appel apparaît dans <strong>Appels manqués</strong>.</>,
-          <>Un même numéro ne reçoit qu&apos;un SMS par 24 heures : pour refaire l&apos;essai, utilisez un autre téléphone.</>,
-        ]} />
       </Section>
 
       <Section eyebrow="Besoin d'aide ?" title="Une question, un blocage ?">

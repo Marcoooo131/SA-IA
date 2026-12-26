@@ -79,7 +79,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
       buzz.done(); toast("Réponse automatique activée");
       if (!phone.batteryFree) VeanioCalls.openSettings("battery").catch(() => {});
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "other_phone" || e.code === "macrodroid")) Alert.alert("Déjà en service", e.message, [{ text: "Annuler", style: "cancel" }, { text: "Remplacer", onPress: () => { activate(true); } }]);
+      if (e instanceof ApiError && e.code === "other_phone") Alert.alert("Déjà en service", e.message, [{ text: "Annuler", style: "cancel" }, { text: "Remplacer", onPress: () => { activate(true); } }]);
       else toast(errorMessage(e), true);
     } finally { setBusy(""); }
   };

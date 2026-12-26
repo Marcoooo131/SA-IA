@@ -15,7 +15,7 @@ export type ReplyConfig = {
 export type Preview = { text: string; text_unknown: string; test_text: string; length: number; unknown_variables?: string[] };
 export type ReplySettings = { enabled: boolean; configured: boolean; config: ReplyConfig; preview: Preview; templates: { tone: string; label: string; text: string }[]; phone_default_text: string };
 export type Linked = {
-  available: boolean; consent_version: string; other: "forward" | "macrodroid" | null;
+  available: boolean; consent_version: string; other: "forward" | null;
   device: { label: string; this_phone: boolean; send_mode: "auto" | "manual" | "off"; status: string; last_seen_at: string } | null;
 };
 export type Call = {
@@ -42,7 +42,6 @@ export function outcome(c: Call): { label: string; tone: Tone } {
     to_send: { label: "Envoi en cours", tone: "neutral" }, sent: { label: "SMS envoyé", tone: "good" }, delivered: { label: "SMS remis", tone: "good" },
     prepared: { label: "SMS préparé, à envoyer", tone: "warn" }, failed: { label: "SMS non parti", tone: "bad" }, unknown: { label: "Envoi non confirmé", tone: "warn" },
   } as const)[c.phone_status];
-  if (c.sms_provider === "phone") return { label: "Confié à MacroDroid", tone: "neutral" };
   return c.sms_status === "sent" ? { label: "SMS envoyé", tone: "good" } : c.sms_status === "failed" ? { label: "SMS non parti", tone: "bad" } : { label: "SMS non envoyé", tone: "neutral" };
 }
 
