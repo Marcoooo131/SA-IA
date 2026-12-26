@@ -8,7 +8,7 @@ on:
     paths: ["venio/mobile/modules/**", "venio/mobile/src/calls.ts", "venio/mobile/src/screens/AutoReply.tsx", "venio/e2e/appels_android.py", "venio/backend/venio/modules/phone_app.py", ".github/workflows/veanio-appels.yml"]
 
 permissions:
-  contents: write   # TEMPORAIRE : captures relues pendant le développement
+  contents: read
 concurrency:
   group: appels-${{ github.ref }}
   cancel-in-progress: true
@@ -87,10 +87,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-android-${{ matrix.api }}", path: "captures-android-${{ matrix.api }}" }
-      - name: TEMPORAIRE captures sur une branche
-        if: always()
-        run: |
-          D="captures-android-${{ matrix.api }}"; [ -d "$D" ] || exit 0
-          cp api.log "$D/" || true
-          git config user.name github-actions; git config user.email actions@github.com
-          git checkout --orphan "tmp-$D" && git rm -rfq --cached . && git add -f "$D" && git commit -qm "captures" && git push -f origin "tmp-$D"
