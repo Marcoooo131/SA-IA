@@ -8,6 +8,7 @@ qui refuse le démarchage est laissé de côté, et une adresse n'est jamais dev
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -22,8 +23,11 @@ import httpx
 from . import site_reader
 
 log = logging.getLogger("venio.prospect_sources")
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-UA = "Veanio-backoffice/1.0 (+https://veanio.fr)"
+# Serveur OpenStreetMap ouvert à tous les projets, usage commercial compris (overpass.private.coffee). Le serveur principal,
+# overpass-api.de, réserve le sien à la communauté et refuse les hébergeurs : ne pas y revenir.
+OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
+PAUSES = (20, 60)   # secondes avant le 2e puis le 3e essai
+UA = "Veanio-backoffice/1.0 (+https://veanio.fr; veniopro.contact@gmail.com)"
 
 EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9][\w.+-]{0,63}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,10}(?![\w-])")
 MAILTO = re.compile(r"""mailto:([^"'?>\s]+)""", re.I)
@@ -96,10 +100,23 @@ async def osm_places(south: float, west: float, north: float, east: float) -> li
     """Lieux du secteur qui publient un site ou une adresse mail (remplacé dans les tests)."""
     query = (f'[out:json][timeout:60];nwr["name"][~"^(contact:)?(email|website)$"~"."]'
              f"({south:.5f},{west:.5f},{north:.5f},{east:.5f});out tags center 3000;")
-    async with httpx.AsyncClient(timeout=75, headers={"User-Agent": UA}) as client:
-        r = await client.post(OVERPASS_URL, data={"data": query})
-    r.raise_for_status()
-    return [p for e in r.json().get("elements") or [] if (p := _poi(e))]
+    for pause in (*PAUSES, None):
+        try:
+            async with httpx.AsyncClient(timeout=75, headers={"User-Agent": UA}) as client:
+                r = await client.post(OVERPASS_URL, data={"data": query})
+            r.raise_for_status()
+            data = r.json()
+            # Une requête interrompue répond 200 avec une liste vide et une remarque : ce n'est pas « aucun résultat ».
+            if "error" in (data.get("remark") or "").lower():
+                raise ValueError(f"Overpass : {data['remark'][:200]}")
+            return [p for e in data.get("elements") or [] if (p := _poi(e))]
+        except (httpx.HTTPError, ValueError) as e:
+            refused = isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500 and e.response.status_code != 429
+            if pause is None or refused:   # requête refusée : inutile d'insister
+                raise
+            log.warning("OpenStreetMap ne répond pas (%s), nouvel essai dans %s s", type(e).__name__, pause)
+            await asyncio.sleep(pause)
+    return []
 
 
 def fold(s: str) -> str:
