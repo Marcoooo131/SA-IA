@@ -112,6 +112,7 @@ backend/venio/
   modules/notifications.py   messages, file de tâches, worker
   modules/crm.py             back-office interne : comptes, indicateurs, accès, équipe (migration 0017)
   modules/missed_calls.py    appels manqués : réglages, lignes, historique
+  modules/site_contacts.py   contacts du site à rappeler : démo, rendez-vous, inscriptions (migration 0045)
   modules/phone_app.py       réponse par SMS depuis l'application Android (migration 0044, voir docs/appels-manques-android.md)
 web/src/
   app/r/[slug]               page publique + parcours de réservation (mobile d'abord)

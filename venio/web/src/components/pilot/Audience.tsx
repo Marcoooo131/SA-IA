@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/motion";
 import { api, errorMessage } from "@/lib/api";
 
 type Line = { key: string; label: string; count: number };
-type Data = { ready: boolean; days: number; steps: { key: string; label: string; count: number; before: number }[]; sources: { key: string; label: string; visits: number; signups: number }[]; pages: { page: string; count: number }[]; path?: Line[]; clicks?: { page: string; count: number }[]; accounts?: { steps: Line[]; booked_7d: number } | null; daily: { day: string; count: number }[] };
+type Data = { ready: boolean; days: number; steps: { key: string; label: string; count: number; before: number }[]; sources: { key: string; label: string; visits: number; signups: number }[]; pages: { page: string; count: number }[]; path?: Line[]; demo?: Line[]; clicks?: { page: string; count: number }[]; accounts?: { steps: Line[]; booked_7d: number } | null; daily: { day: string; count: number }[] };
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
 export function Audience() {
@@ -20,7 +20,7 @@ export function Audience() {
   const top = Math.max(1, ...d.daily.map((x) => x.count)), visits = d.steps[0].count;
   return (
     <Card>
-      <CardHeader title="Fréquentation du site" description="Des compteurs, sans cookie : on sait combien de visites arrivent, jamais qui. Une même personne peut compter plusieurs fois."
+      <CardHeader title="Fréquentation du site" description="Des compteurs, sans cookie : on sait combien de visites arrivent, jamais qui. Une même personne peut compter plusieurs fois ; l'équipe connectée et les robots ne comptent pas."
         action={<Select aria-label="Période" value={days} onChange={(e) => setDays(Number(e.target.value))} className="!w-auto"><option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option></Select>} />
       {visits === 0 && d.steps.every((s) => !s.count) ? <p className="text-sm text-ink-muted">Aucune visite comptée pour l&apos;instant. Le comptage commence à la mise en ligne de cette version.</p> : (
         <div className="space-y-6">
@@ -36,6 +36,7 @@ export function Audience() {
             {d.accounts ? <Funnel title="Du compte au paiement" lines={d.accounts.steps} note={d.accounts.steps[0].count ? `Comptes créés sur la période, hors démonstrations. Premier rendez-vous en ligne en moins de 7 jours : ${d.accounts.booked_7d} sur ${d.accounts.steps[0].count}.` : "Aucun compte créé sur la période."} />
               : <p className="self-start text-sm text-ink-muted">Le suivi après l&apos;inscription apparaîtra après le passage du SQL 0041.</p>}
           </div>}
+          {d.demo && <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2"><Funnel title="La démonstration" lines={d.demo} note="Comptée étape par étape depuis la mise en ligne de cette version. Ceux qui laissent leurs coordonnées sont dans Contacts du site." /></div>}
           <div className="grid gap-6 lg:grid-cols-2">
             <Table><thead><tr><Th>Origine</Th><Th className="text-right">Visites</Th><Th className="text-right">Inscriptions</Th></tr></thead><tbody>{d.sources.map((s) => <tr key={s.key}><Td>{s.label}</Td><Td className="text-right">{s.visits}</Td><Td className="text-right font-medium">{s.signups}</Td></tr>)}</tbody></Table>
             <Table><thead><tr><Th>Page</Th><Th className="text-right">Vues</Th></tr></thead><tbody>{d.pages.map((p) => <tr key={p.page}><Td className="break-all">{p.page === "/" ? "Accueil" : p.page}</Td><Td className="text-right">{p.count}</Td></tr>)}</tbody></Table>

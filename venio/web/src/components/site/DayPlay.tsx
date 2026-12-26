@@ -6,9 +6,12 @@ import { ArrowLeft, ArrowRight, Check, Gift, PhoneMissed, Phone, RotateCcw, Spar
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DayThread, type Stop } from "@/components/dashboard/DayThread";
+import { DemoContact } from "@/components/site/DemoContact";
 import { Button, SmsBubble, buttonClass, cx } from "@/components/ui";
 import { PLAYS, DAYS, type Play } from "@/content/journees";
 import { SECTORS } from "@/content/secteurs";
+import { demoFinished } from "@/lib/demoContact";
+import { passage, type Passage } from "@/lib/passage";
 
 const iso = (min: number) => new Date(Date.UTC(2027, 0, 12, 0, min)).toISOString();
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -31,8 +34,10 @@ export function DayPlay() {
   useEffect(() => { const m = new URLSearchParams(window.location.search).get("metier"); if (PLAYS.some((x) => x.id === m)) setId(m!); }, []);
   useEffect(() => { const e = chips.current?.querySelector<HTMLElement>("[aria-pressed=true]"); if (e && chips.current) chips.current.scrollLeft = e.offsetLeft - 20; }, [id]);
   useEffect(() => { if (moved.current) head.current?.focus({ preventScroll: false }); }, [step]);
-  const act = (d: Partial<Did>) => { setDid((x) => ({ ...x, ...d })); setTaps((n) => n + 1); };
-  const go = (i: number) => { moved.current = true; setStep(i); };
+  const counted = useRef(new Set<Passage>());
+  const count = (e: Passage) => { if (!counted.current.has(e)) { counted.current.add(e); passage(e); } };
+  const act = (d: Partial<Did>) => { count("jeu"); setDid((x) => ({ ...x, ...d })); setTaps((n) => n + 1); };
+  const go = (i: number) => { moved.current = true; setStep(i); if (i === STEPS.length - 1) { count("jeu_fin"); demoFinished(); } };
   const restart = (next = id) => { moved.current = false; setId(next); setStep(0); setDid({ picked: [] }); setTaps(0); };
 
   const [now, title] = STEPS[step], done = !!isDone(step, did), last = step === STEPS.length - 1;
@@ -60,20 +65,20 @@ export function DayPlay() {
         <div className="px-4 pb-6 md:px-8 md:pb-8">
           <p className="text-sm text-ink-muted">Moment {step + 1} sur {STEPS.length}</p>
           <h3 ref={head} tabIndex={-1} className="mt-1 font-display text-3xl font-semibold text-ink !outline-none md:text-4xl">{title}</h3>
-          <div key={`${id}${step}`} className="fade-in mt-5 min-h-[300px] max-w-3xl space-y-4" aria-live="polite"><Moment i={step} p={p} did={did} act={act} count={day.length} day={day} taps={taps} metier={metier} setPicked={(picked) => setDid((x) => ({ ...x, picked }))} /></div>
+          <div key={`${id}${step}`} className="fade-in mt-5 min-h-[300px] max-w-3xl space-y-4" aria-live="polite"><Moment i={step} p={p} did={did} act={act} count={day.length} day={day} taps={taps} metier={metier} trade={DAYS.find((d) => d.id === id)!.label} setPicked={(picked) => setDid((x) => ({ ...x, picked }))} /></div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {step > 0 && <Button variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => go(step - 1)}>Avant</Button>}
             {!last && done && <Button size="lg" onClick={() => go(step + 1)}>Aller à {hm(STEPS[step + 1][0])}<ArrowRight aria-hidden className="h-4 w-4" /></Button>}
           </div>
         </div>
       </div>
-      <p className="text-sm text-ink-muted">Journée simulée : noms et chiffres fictifs, rien n&apos;est envoyé ni enregistré.</p>
+      <p className="text-sm text-ink-muted">Journée simulée : noms et chiffres fictifs, rien n&apos;est envoyé. Nous ne gardons vos coordonnées que si vous les laissez pour être rappelé.</p>
     </div>
   );
 }
 
-type MomentProps = { i: number; p: Play; did: Did; act: (d: Partial<Did>) => void; count: number; day: [number, string, string][]; taps: number; metier: string; setPicked: (x: string[]) => void };
-function Moment({ i, p, did, act, count, day, taps, metier, setPicked }: MomentProps) {
+type MomentProps = { i: number; p: Play; did: Did; act: (d: Partial<Did>) => void; count: number; day: [number, string, string][]; taps: number; metier: string; trade: string; setPicked: (x: string[]) => void };
+function Moment({ i, p, did, act, count, day, taps, metier, trade, setPicked }: MomentProps) {
   const Say = ({ children }: { children: React.ReactNode }) => <p className="text-lg text-ink-muted">{children}</p>;
   const Ok = ({ children }: { children: React.ReactNode }) => <p className="slab-in flex items-start gap-3 rounded-card bg-success-soft p-4 text-ink"><Check aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-success" />{children}</p>;
   if (i === 0) return <><Say>Bonjour {p.pro}. Un coup d&apos;œil avant de commencer.</Say>
@@ -112,5 +117,6 @@ function Moment({ i, p, did, act, count, day, taps, metier, setPicked }: MomentP
   return <><Say>Vous avez touché l&apos;écran {taps} fois.</Say>
     <dl className={cx(box, "divide-y divide-line")}>{lines.map(([n, l]) => <div key={l} className="flex items-baseline gap-4 px-5 py-3.5"><dt className="order-2 text-ink-muted">{l}</dt><dd className="tabular order-1 w-8 shrink-0 text-3xl font-semibold text-ink">{n}</dd></div>)}</dl>
     <p className="text-lg font-medium text-ink">À vous de faire la vraie, avec vos prestations et vos horaires.</p>
-    <div className="flex flex-wrap gap-3"><Cta href={`/inscription?metier=${metier}`} tone="ink">Essai gratuit</Cta><Link href="/contact?sujet=demo" className={buttonClass("secondary", "lg")}>Demander une démo avec nous</Link></div></>;
+    <div className="flex flex-wrap gap-3"><Cta href={`/inscription?metier=${metier}`} tone="ink">Essai gratuit</Cta><Link href="/contact?sujet=demo" className={buttonClass("secondary", "lg")}>Prendre rendez-vous avec nous</Link></div>
+    <DemoContact trade={trade} /></>;
 }

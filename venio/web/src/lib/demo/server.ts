@@ -1091,6 +1091,10 @@ on("POST", "/leads/meeting", (_db, req) => {
   if (b.mode === "physique" && !b.city?.trim()) throw err(422, "city_required", "Indiquez la ville où vous rencontrer.");
   return { ok: true };
 });
+on("POST", "/leads/demo", (_db, req) => {
+  if (!(req.body as { accept_privacy: boolean }).accept_privacy) throw err(422, "privacy_required", "Cochez la case pour que nous puissions vous recontacter.");
+  return { ok: true, token: null };
+});
 on("POST", "/leads/reseller", (_db, req) => {
   if (!(req.body as { accept_privacy: boolean }).accept_privacy) throw err(422, "privacy_required", "Merci d'accepter le traitement de vos données pour cette demande.");
   return { ok: true };

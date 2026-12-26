@@ -2,7 +2,9 @@
 import { ArrowRight, CheckCircle2, ExternalLink, Phone, PhoneMissed, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Badge, BrowserFrame, Button, PhoneFrame, SmsBubble, Spinner, ThreadProgress, buttonClass, cx } from "@/components/ui";
+import { ContactFields, DemoContact } from "@/components/site/DemoContact";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { NO_CONTACT, contactGiven, demoFinished, leaveContact } from "@/lib/demoContact";
 import { passage } from "@/lib/passage";
 import type { McCall } from "@/lib/missedCalls";
 
@@ -31,6 +33,7 @@ export function InteractiveDemo() {
   const [call, setCall] = useState<McCall | null>(null);
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [number, setNumber] = useState("");
+  const [contact, setContact] = useState(NO_CONTACT);   // facultatif : vide, la démonstration se lance quand même
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -48,8 +51,10 @@ export function InteractiveDemo() {
 
   const start = async () => {
     setBusy(true); setError("");
-    try { await api("/demo/start", { method: "POST" }); passage("demo"); setPhase("ready"); setCall(null); setCases([]); }
-    catch (e) { setError(errorMessage(e)); }
+    try {
+      if (phase === "intro" && !contactGiven() && (contact.name.trim() || contact.reach.trim())) await leaveContact(contact);
+      await api("/demo/start", { method: "POST" }); passage("demo"); setPhase("ready"); setCall(null); setCases([]);
+    } catch (e) { setError(errorMessage(e)); }
     setBusy(false);
   };
 
@@ -78,7 +83,7 @@ export function InteractiveDemo() {
     poll.current = setInterval(async () => {
       try {
         const c = await refresh();
-        if (c?.booked_at) { setPhase("booked"); if (poll.current) clearInterval(poll.current); }
+        if (c?.booked_at) { setPhase("booked"); passage("demo_fin"); demoFinished(); if (poll.current) clearInterval(poll.current); }
       } catch { /* nouvelle tentative au prochain passage */ }
     }, 3000);
   };
@@ -88,15 +93,21 @@ export function InteractiveDemo() {
 
   if (phase === "intro") {
     return (
-      <div className="rounded-frame border border-line bg-surface p-8 md:p-10">
+      <div className="rounded-frame border border-line bg-surface p-5 md:p-10">
         <h2 className="font-display text-3xl font-semibold text-ink">Comment se déroule la démonstration</h2>
         <ol className="mt-6 grid gap-x-8 gap-y-3 md:grid-cols-2">
           {STEPS.map((s, i) => <li key={s} className="flex gap-3"><span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white">{i + 1}</span><span className="text-ink">{s}</span></li>)}
         </ol>
         <p className="mt-6 text-sm text-ink-muted">Vous jouez le prospect sur le téléphone, et vous voyez en direct ce que reçoit l&apos;entreprise. Une entreprise fictive est créée pour vous, puis supprimée automatiquement sous 2 heures. Aucun SMS ni email n&apos;est envoyé.</p>
         {warnLogout && <div className="mt-6"><Alert kind="warning">Vous êtes connecté à votre espace dans ce navigateur : la démonstration vous en déconnectera. Ouvrez-la plutôt dans une fenêtre de navigation privée si vous voulez rester connecté.</Alert></div>}
+        {!contactGiven() && <fieldset className="mt-8 rounded-card bg-sunken/70 p-5">
+          <legend className="sr-only">Être rappelé après la démonstration, facultatif</legend>
+          <p className="font-semibold text-ink">Voulez-vous qu&apos;on vous rappelle ensuite ? <span className="font-normal text-ink-muted">(facultatif)</span></p>
+          <p className="mb-4 mt-1 text-sm text-ink-muted">Laissez vide pour essayer sans vous présenter.</p>
+          <ContactFields value={contact} onChange={setContact} />
+        </fieldset>}
         {error && <div className="mt-6"><Alert>{error}</Alert></div>}
-        <Button size="lg" className="mt-8" loading={busy} onClick={start} icon={<ArrowRight aria-hidden className="h-4 w-4" />}>Lancer la démonstration</Button>
+        <Button size="lg" className="mt-8 max-sm:w-full" loading={busy} onClick={start} icon={<ArrowRight aria-hidden className="h-4 w-4" />}>Lancer la démonstration</Button>
       </div>
     );
   }
@@ -187,10 +198,11 @@ export function InteractiveDemo() {
           </BrowserFrame>
           {phase === "booked" && (
             <div className="mt-5 flex flex-wrap gap-3">
-              <a href="/app/appels" target="_blank" rel="noreferrer" className={buttonClass("primary")}>Explorer l&apos;espace de démonstration<ExternalLink aria-hidden className="h-4 w-4" /></a>
-              <a href="/inscription" className={buttonClass("secondary")}>Essai gratuit</a>
+              <a href="/inscription" className={buttonClass("primary")}>Essai gratuit</a>
+              <a href="/app/appels" target="_blank" rel="noreferrer" className={buttonClass("secondary")}>Explorer l&apos;espace de démonstration<ExternalLink aria-hidden className="h-4 w-4" /></a>
             </div>
           )}
+          {phase === "booked" && <DemoContact className="mt-5" />}
           {number && <p className="mt-4 text-xs text-ink-subtle">Numéro utilisé : {number}, de la plage réservée par l&apos;ARCEP aux œuvres de fiction.</p>}
         </div>
       </div>

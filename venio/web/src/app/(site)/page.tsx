@@ -57,7 +57,7 @@ export default function Home() {
   return (
     <>
       <JsonLd data={graph(organization, website, software)} />
-      <Link href="/fonctionnalites#assistant" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
+      <Link href="/fonctionnalites#assistant" className="group block bg-ink px-5 py-2.5 max-md:hidden text-center text-sm text-white/85 transition-colors hover:text-white">
         <span className="mr-2 rounded-full bg-signal px-2 py-0.5 text-xs font-semibold text-ink">Nouveau</span>
         Un assistant qui prépare vos rendez-vous, compris dans l'abonnement
         <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
@@ -74,8 +74,8 @@ export default function Home() {
               Veanio, le secrétariat de vos <span className="whitespace-nowrap">rendez-vous,</span> <span className="text-signal">sans embaucher de secrétaire.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/80 md:text-xl">
-              Vous êtes sur un chantier ou en pleine coupe, et le téléphone sonne. Veanio envoie votre lien à l&apos;appelant,
-              prend le rendez-vous, le confirme et le rappelle la veille.
+              Un appel que vous n&apos;avez pas pu prendre ? Votre client reçoit un SMS avec votre lien et choisit son créneau tout seul.
+              Vous retrouvez le rendez-vous dans l&apos;appli, confirmé, puis rappelé la veille.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Cta href="/inscription" className="max-sm:w-full">Essai gratuit</Cta>

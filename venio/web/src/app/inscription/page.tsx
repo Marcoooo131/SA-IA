@@ -1,5 +1,5 @@
 "use client";
-import { Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, ScissorsLineDashed, Search, Sparkles, SprayCan, Truck, Wrench, Zap } from "lucide-react";
+import { Baby, Car, ChevronDown, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, ScissorsLineDashed, Search, Sparkles, SprayCan, Truck, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -43,8 +43,9 @@ export default function Signup() {
   // Où les inscriptions s'arrêtent : chaque étape comptée une fois par page ouverte, sans savoir qui.
   const counted = useRef(new Set<Passage>());
   const count = (e: Passage) => { if (!counted.current.has(e)) { counted.current.add(e); passage(e, "/inscription"); } };
-  const [form, setForm] = useState({ company_name: "", full_name: "", email: "", password: "" });
+  const [form, setForm] = useState({ company_name: "", full_name: "", phone: "", email: "", password: "" });
   const [source, setSource] = useState("");   // facultatif, prérempli par le lien (?src=tiktok)
+  const [extra, setExtra] = useState(false);   // code et origine : repliés, sauf si un lien de vendeur les a remplis
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [step, setStep] = useState(0);
   const [way, setWay] = useState<"next" | "back">("next");
@@ -68,7 +69,7 @@ export default function Signup() {
     const src = q.get("src");
     if (src && SOURCES.some(([k]) => k === src)) setSource(src);
     const c = q.get("code") ?? q.get("parrain");
-    if (c) { setCode(c.toUpperCase()); checkCode(c); }
+    if (c) { setCode(c.toUpperCase()); setExtra(true); checkCode(c); }
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -105,21 +106,25 @@ export default function Signup() {
             <label className="relative mb-3 block"><Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-muted" />
               <Input type="search" aria-label="Chercher votre métier" placeholder="Chercher : plombier, barbier…" className="pl-[45px]" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
             {!hits.length && <p role="status" className="mb-3 text-sm text-ink-muted">Pas encore de modèle pour ce métier. « Autre activité » convient à tous et se règle ensuite.</p>}
-            <div className="grid gap-2">{shown.map((v) => (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">{shown.map((v) => (
               <button type="button" key={keyOf(v)} onClick={() => { setTrade(keyOf(v)); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && trade === keyOf(v)}
-                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
+                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift max-sm:flex-col max-sm:items-start max-sm:gap-2", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
-                <span className="min-w-0 flex-1"><span className="block font-medium">{v.label}</span><span className="text-sm text-ink-muted">{v.hint}</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-medium leading-tight">{v.label}</span><span className="text-sm text-ink-muted max-sm:hidden">{v.hint}</span></span>
               </button>))}</div>
           </fieldset>)}
         {step === 1 && <>
           <button type="button" onClick={() => go(0)} className="press-soft flex w-full items-center gap-3 rounded-card bg-sunken/70 p-3 text-left"><chosen.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /><span className="flex-1 font-medium">{chosen.label}</span><span className="text-sm text-ink-muted underline underline-offset-2">Changer</span></button>
           <Field label="Nom de l'entreprise"><Input autoFocus required minLength={2} value={form.company_name} onChange={set("company_name")} autoComplete="organization" /></Field>
           <Field label="Votre nom"><Input required minLength={2} value={form.full_name} onChange={set("full_name")} autoComplete="name" /></Field>
+          <Field label="Téléphone" optional hint="Pour vous aider à démarrer si besoin. Il n'apparaît jamais sur votre page."><Input type="tel" inputMode="tel" maxLength={30} value={form.phone} onChange={set("phone")} autoComplete="tel" /></Field>
         </>}
         {step === 2 && <>
           <Field label="Email professionnel"><Input autoFocus required type="email" value={form.email} onChange={set("email")} autoComplete="email" /></Field>
           <Field label="Mot de passe"><PasswordInput required min={10} value={form.password} onChange={set("password")} autoComplete="new-password" /></Field>
+          <details open={extra} onToggle={(e) => setExtra(e.currentTarget.open)} className="group">
+            <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">Un code vendeur ou de parrainage ?<ChevronDown aria-hidden className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" /></summary>
+            <div className="space-y-5 pt-2">
           <Field label="Code vendeur ou de parrainage" optional hint="Celui du commercial qui vous accompagne, ou du professionnel qui vous a recommandé Veanio.">
             <Input value={code} maxLength={24} autoCapitalize="characters" autoComplete="off" placeholder="Ex. KADER35"
               onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeCheck(null); }} onBlur={(e) => checkCode(e.target.value)} /></Field>
@@ -127,6 +132,8 @@ export default function Signup() {
             ? <p className="-mt-3 flex items-center gap-1.5 text-sm text-success"><DrawnCheck className="h-4 w-4" />{codeCheck.seller ? `Code reconnu : vous serez accompagné par ${codeCheck.seller}.` : `Code de parrainage de ${codeCheck.sponsor} : bienvenue !`}</p>
             : <p className="nudge -mt-3 text-sm text-danger">Code inconnu : vérifiez-le ou laissez le champ vide.</p>)}
           <Field label="Comment avez-vous connu Veanio ?" optional><Select value={source} onChange={(e) => setSource(e.target.value)}><option value="">Je préfère ne pas répondre</option>{SOURCES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+            </div>
+          </details>
           <Checkbox required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)}
             label={<>J&apos;accepte les <Link className="underline underline-offset-2" href="/legal/cgv" target="_blank">conditions générales de vente</Link>, les <Link className="underline underline-offset-2" href="/legal/cgu" target="_blank">conditions d&apos;utilisation</Link> et le <Link className="underline underline-offset-2" href="/legal/sous-traitance" target="_blank">contrat de sous-traitance des données</Link>.</>} />
         </>}

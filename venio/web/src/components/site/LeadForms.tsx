@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Checkbox, ChoiceTile, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { passage, visitOrigin } from "@/lib/passage";
 import { DEMO } from "@/lib/routes";
 
 /** Champ piège : invisible pour les visiteurs, rempli par les robots. */
-function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
       <label>Site web<input tabIndex={-1} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} /></label>
@@ -30,8 +31,10 @@ function useSubmit(path: string) {
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError("");
     // Le bouton dit « Envoyé » un instant, puis le message complet prend sa place.
-    try { await api(path, { method: "POST", body }); setOk(true); setTimeout(() => setSent(true), 1100); } catch (e) { setError(errorMessage(e)); }
+    let done = false;
+    try { await api(path, { method: "POST", body }); done = true; setOk(true); setTimeout(() => setSent(true), 1100); } catch (e) { setError(errorMessage(e)); }
     setBusy(false);
+    return done;
   }
   return { busy, ok, error, sent, send, setError };
 }
@@ -52,7 +55,7 @@ export function MeetingForm() {
     );
   }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); s.send(f); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
+    <form onSubmit={(e) => { e.preventDefault(); void s.send({ ...f, ref: visitOrigin() }).then((ok) => ok && passage("contact")); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">Comment préférez-vous échanger ?</legend>
         <div className="grid gap-3 sm:grid-cols-2">

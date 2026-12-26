@@ -12,7 +12,7 @@ from conftest import signup
 
 # Ouvertes sans session, volontairement : sans donnée privée, ou protégées par un jeton personnel, une signature et des limites de débit.
 PUBLIC_PREFIX = ("/api/public/", "/api/directory/", "/api/telephony/")
-PUBLIC = {"/api/health", "/api/health/ready", "/api/plans", "/api/push/key", "/api/billing/webhook", "/api/leads/meeting", "/api/leads/reseller", "/api/demo/start",
+PUBLIC = {"/api/health", "/api/health/ready", "/api/plans", "/api/push/key", "/api/billing/webhook", "/api/leads/meeting", "/api/leads/reseller", "/api/leads/demo", "/api/leads/demo/done", "/api/demo/start",
           "/api/auth/templates", "/api/auth/login", "/api/auth/logout", "/api/auth/signup", "/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset"}
 # Ce que l'accueil peut modifier : le quotidien (agenda, clients, messages, fidélité), jamais les réglages, l'équipe, l'argent ni les campagnes.
 MEMBER_WRITES = ("/api/agenda/", "/api/bookings/", "/api/case-files/", "/api/clients", "/api/inbox/", "/api/requests/", "/api/waitlist/", "/api/loyalty/cards", "/api/assistant/", "/api/push/",
