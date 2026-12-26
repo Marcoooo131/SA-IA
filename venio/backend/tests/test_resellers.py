@@ -152,9 +152,9 @@ async def test_manual_attach_and_seller_prospects(client_factory, database):
     detail = (await staff.get(f"/api/crm/vendeurs/{sid}")).json()
     assert detail["seller"]["code"] == info["code"] and len(detail["clients"]) == 1
 
-    # Code modifiable par l'équipe, unique, et désactivation du vendeur.
-    assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"code": "kader 35"})).status_code == 200
-    assert (await client_factory().get("/api/public/code-vendeur/KADER35")).json()["valid"] is True
+    # Code modifiable par l'équipe, unique, et désactivation du vendeur. Trois chiffres : jamais tiré au hasard par un autre test (KADER10 à KADER99).
+    assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"code": "kader 135"})).status_code == 200
+    assert (await client_factory().get("/api/public/code-vendeur/KADER135")).json()["valid"] is True
 
     seller_uid = (await _sql(database, "SELECT user_id FROM reseller WHERE id = $1", __import__("uuid").UUID(sid), fetch=True))[0]["user_id"]
     s1, s2 = (str(secrets.randbelow(10**14)).zfill(14) for _ in range(2))
@@ -175,7 +175,7 @@ async def test_manual_attach_and_seller_prospects(client_factory, database):
 
     assert (await staff.patch(f"/api/crm/vendeurs/{sid}", json={"active": False})).status_code == 200
     assert (await seller.get("/api/vendeur")).status_code == 403
-    assert (await client_factory().get("/api/public/code-vendeur/KADER35")).json()["valid"] is False
+    assert (await client_factory().get("/api/public/code-vendeur/KADER135")).json()["valid"] is False
 
 
 async def test_delete_deactivated_seller(client_factory, database, stripe):
