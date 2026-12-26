@@ -22,7 +22,7 @@ export type Metier = {
 
 const COMMON_FAQ = [
   { q: "Combien coûte Veanio ?", a: `Une seule offre à ${PRICE.monthPerCompany}, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire.` },
-  { q: "Faut-il installer une application ?", a: "Non. Votre espace s'utilise depuis le navigateur de votre téléphone ou de votre ordinateur, et peut être ajouté à l'écran d'accueil comme une application. Vos clients réservent depuis un simple lien, sans compte à créer." },
+  { q: "Faut-il installer une application ?", a: "Pour le SMS automatique après un appel manqué, oui : l'application Veanio, sur votre téléphone Android (sur iPhone, un renvoi d'appel suffit). Pour le reste, votre espace s'utilise aussi depuis le navigateur. Vos clients, eux, n'installent rien : ils réservent depuis un simple lien." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
 
