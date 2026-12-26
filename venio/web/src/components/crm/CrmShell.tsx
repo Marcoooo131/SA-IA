@@ -1,6 +1,6 @@
 "use client";
 import { PageTransition, ThreadLoader } from "@/components/motion";
-import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Mail, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -16,7 +16,7 @@ type Item = { href: string; label: string; Icon: typeof Phone; min?: number };
 const NAV: { title: string | null; items: Item[] }[] = [
   { title: null, items: [{ href: "/crm", label: "Tableau de bord", Icon: LayoutDashboard }, { href: "/crm/reunion", label: "Synthèse et réunion", Icon: Presentation }] },
   { title: "Clients", items: [
-    { href: "/crm/comptes", label: "Comptes clients", Icon: Building2 }, { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare }, { href: "/crm/prospection", label: "Prospection", Icon: Target },
+    { href: "/crm/comptes", label: "Comptes clients", Icon: Building2 }, { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare }, { href: "/crm/prospection", label: "Prospection", Icon: Target }, { href: "/crm/mails-prospects", label: "Mails prospects", Icon: Mail },
     { href: "/crm/vendeurs", label: "Vendeurs", Icon: Wallet }, { href: "/crm/google", label: "Fiches Google", Icon: MapPin }, { href: "/crm/numeros", label: "Numéros Veanio", Icon: Phone, min: 1 }] },
   { title: "Pilotage", items: [
     { href: "/crm/budget", label: "Budget", Icon: PiggyBank }, { href: "/crm/marketing", label: "Marketing", Icon: CalendarDays }, { href: "/crm/reseaux", label: "Réseaux sociaux", Icon: ChartLine }, { href: "/crm/developpement", label: "Développement", Icon: Code2 }] },
@@ -28,6 +28,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   const [denied, setDenied] = useState(false);
   const [open, setOpen] = useState(false);   // menu sur téléphone
   const [waiting, setWaiting] = useState(0);   // demandes de clients sans réponse
+  const [replies, setReplies] = useState(0);   // réponses de prospects non lues
   const router = useRouter();
   const path = usePathname().replace(/\/$/, "") || "/crm";
 
@@ -46,6 +47,13 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("veanio:demandes", count);   // réponse envoyée ou demande terminée
     return () => window.removeEventListener("veanio:demandes", count);
   }, [me, path]);
+  useEffect(() => {
+    if (!me) return;
+    const count = () => api<{ unread: number }>("/crm/prospect-mails/unread").then((r) => setReplies(r.unread)).catch(() => {});
+    count();
+    window.addEventListener("veanio:reponses", count);   // réponse lue
+    return () => window.removeEventListener("veanio:reponses", count);
+  }, [me, path]);
 
   if (denied) return (
     <main className="mx-auto max-w-md px-5 py-20">
@@ -63,7 +71,8 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   };
   const isActive = (href: string) => (href === "/crm" ? path === "/crm" : path.startsWith(href) || (href === "/crm/comptes" && path.startsWith("/crm/compte")));
   const current = NAV.flatMap((g) => g.items).find((n) => isActive(n.href));
-  const badge = waiting > 0 && <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-danger px-1 text-xs font-semibold text-white" aria-label={`${waiting} demande(s) sans réponse`}>{waiting}</span>;
+  const dot = (n: number, what: string) => n > 0 && <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-danger px-1 text-xs font-semibold text-white" aria-label={`${n} ${what}`}>{n}</span>;
+  const badge = dot(waiting, "demande(s) sans réponse"), mailBadge = dot(replies, "réponse(s) de prospects à lire");
   const link = "flex items-center gap-2 rounded-control px-2.5 py-1.5 text-sm text-ink-muted hover:bg-sunken hover:text-ink";
 
   return (
@@ -75,7 +84,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
               <Link href="/crm" aria-label="Back-office Veanio" className="shrink-0"><Logo inverted /></Link>
               <span className="rounded bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide">CRM</span>
               <button type="button" aria-expanded={open} aria-controls="crm-menu" onClick={() => setOpen(!open)} className="ml-auto inline-flex min-h-11 min-w-0 items-center gap-2 rounded-control border border-white/25 px-3 text-sm font-medium md:hidden">
-                {open ? <X aria-hidden className="h-4 w-4" /> : <Menu aria-hidden className="h-4 w-4" />}<span className="truncate">{open ? "Fermer" : current?.label ?? "Menu"}</span>{!open && badge}
+                {open ? <X aria-hidden className="h-4 w-4" /> : <Menu aria-hidden className="h-4 w-4" />}<span className="truncate">{open ? "Fermer" : current?.label ?? "Menu"}</span>{!open && dot(waiting + replies, "message(s) à lire")}
               </button>
             </div>
             <nav id="crm-menu" aria-label="Back-office" className={cx("gap-0.5 overflow-y-auto px-3 pb-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0", open ? "flex flex-col" : "hidden")}>
@@ -89,7 +98,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
                         className={cx("flex min-h-10 items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm font-medium leading-tight transition-colors md:min-h-0",
                           active ? "bg-white text-ink" : "text-white/75 hover:bg-white/10 hover:text-white")}>
                         <Icon aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />{label}
-                        {href === "/crm/demandes" && badge}
+                        {href === "/crm/demandes" && badge}{href === "/crm/mails-prospects" && mailBadge}
                       </Link>
                     );
                   })}</div>

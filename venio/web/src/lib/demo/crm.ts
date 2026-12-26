@@ -222,6 +222,28 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
   if (path === "/crm/google") return { migration: true, configured: false, open: false, redirect_uri: "https://veanio.fr/api/google-business/callback",
     merchants: cache.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, vertical: a.vertical, city: a.city, connected: false, published_at: null, google_bookings: 0, missing: i % 3 ? [] : ["adresse", "téléphone"] })) };
   const iso = new Date().toISOString();
+  // Mails prospects : entreprises fictives.
+  if (path.startsWith("/crm/prospect-mails")) {
+    const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
+    const base = { trade_label: "Coiffeur", city: "Mordelles", postal_code: "35310" };
+    const body = "Bonjour,\n\nJ'ai regardé votre site atelier-sophie.example et je n'y ai pas vu de prise de rendez-vous en ligne. En pleine coupe ou en pleine couleur, on ne peut pas s'arrêter à chaque appel.\n\nAvec Veanio, la personne dont vous manquez l'appel reçoit tout de suite un SMS avec un lien, et choisit elle-même un créneau que vous avez laissé libre.\n\nC'est 39 € par mois, sans engagement, et l'essai de 14 jours se fait sans carte bancaire. La démo prend 2 minutes : https://veanio.fr/demo\n\nEst-ce que les appels manqués sont un vrai sujet pour vous, à Mordelles ?";
+    if (path.endsWith("/unread")) return { unread: 1 };
+    if (path.endsWith("/threads")) return { threads: [
+      { id: "t1", display_name: "Salon Belle Mèche", ...base, status: "rappeler", preview: "Bonjour, oui ça m'intéresse. Vous pouvez m'appeler mardi après 14 h ?", at: ago(2), automatic: false, unread: true, answered: false },
+      { id: "t2", display_name: "Plomberie Le Goff", trade_label: "Plombier, chauffagiste", city: "Le Rheu", status: "rappeler", preview: "Je suis en congés jusqu'au 4 janvier.", at: ago(30), automatic: true, unread: false, answered: false }] };
+    if (path.includes("/threads/")) return { prospect: { id: "t1", display_name: "Salon Belle Mèche", ...base, email: "contact@belle-meche.example", phone: null, website: null, status: "rappeler" }, can_reply: true, messages: [
+      { id: "a", kind: "premier", subject: "Salon Belle Mèche : quand vous ne pouvez pas décrocher", body: body.replace("atelier-sophie", "belle-meche"), automatic: false, at: ago(50), author: "Camille Dupont" },
+      { id: "b", kind: "recu", subject: "Re: Salon Belle Mèche", body: "Bonjour, oui ça m'intéresse. Vous pouvez m'appeler mardi après 14 h ?", automatic: false, at: ago(2), author: null }] };
+    const m = { kind: "premier", error: null, ...base, answered: false };
+    if (path.includes("/messages")) return { signature: "Camille Dupont", messages: qs?.includes("vue=envoyes") ? [
+      { ...m, id: "e1", prospect_id: "t3", status: "en_file", subject: "", body: "", at: null, display_name: "Coiffure du Bourg", email: "bourg@coiffure.example", email_source: null, website: null, observation: null },
+      { ...m, id: "e2", prospect_id: "t1", status: "envoye", subject: "", body: "", at: ago(50), display_name: "Salon Belle Mèche", email: "contact@belle-meche.example", email_source: null, website: null, observation: null, answered: true }] : [
+      { ...m, id: "v1", prospect_id: "t4", status: "a_valider", subject: "L'Atelier de Sophie : quand vous ne pouvez pas décrocher", body, at: null, display_name: "L'Atelier de Sophie", email: "contact@atelier-sophie.example", email_source: "https://atelier-sophie.example/contact", website: "https://atelier-sophie.example", observation: "x" },
+      { ...m, id: "v2", prospect_id: "t5", status: "a_valider", kind: "relance", subject: "Re: Barbier du Centre", body: "Bonjour,\n\nJe reviens une seule fois vers vous.", at: null, display_name: "Barbier du Centre", email: "barbier@centre.example", email_source: null, website: null, observation: null }] };
+    return { mailbox: { configured: true, address: "equipe@veanio.example", paused: false, daily_cap: 15, sent_today: 4, in_hours: true, checked_at: iso, error: null }, unread: 1, counts: { a_valider: 2, en_file: 1, envoye: 1, echec: 0 },
+      zones: [{ id: "z1", postal_code: "35650", trades: ["plombier"], status: "en_cours", companies: 0, with_email: 0, detail: null }, { id: "z2", postal_code: "35310", trades: ["coiffure"], status: "termine", companies: 23, with_email: 5, detail: null }],
+      trades: [{ key: "plombier", label: "Plombier, chauffagiste" }, { key: "electricien", label: "Électricien" }, { key: "coiffure", label: "Coiffeur" }, { key: "beaute", label: "Esthétique, ongles" }, { key: "garage", label: "Garage automobile" }] };
+  }
   if (path === "/crm/prospects/trades") return { trades: [
     { key: "plombier", label: "Plombier, chauffagiste", naf: ["43.22A"] }, { key: "electricien", label: "Électricien", naf: ["43.21A"] },
     { key: "coiffure", label: "Coiffeur", naf: ["96.02A"] }], statuses: [], enrich: false };

@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     # (enregistrements MX) et clé secrète ajoutée à l'adresse du webhook de réception.
     inbound_domain: str = ""
     inbound_secret: str = ""
+    # Mails de prospection : boîte Gmail de l'équipe et son « mot de passe d'application » (compte Google › Sécurité).
+    # Ils ne passent jamais par Brevo, qui interdit les adresses trouvées sur internet et sert aux confirmations de
+    # rendez-vous. Sans ces valeurs, les messages se préparent mais rien ne part.
+    prospect_mailbox: str = ""
+    prospect_mailbox_password: str = ""
+    prospect_smtp_host: str = "smtp.gmail.com"
+    prospect_imap_host: str = "imap.gmail.com"
     # Recherche Google Places (back-office, prospection) : facultative, à la demande, facturée par Google.
     google_places_key: str = ""
     # Après l'inscription, proposer d'appeler le numéro du salon de démonstration pour recevoir le vrai SMS (appel et SMS à la charge de Veanio).

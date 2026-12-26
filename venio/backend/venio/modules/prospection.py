@@ -451,11 +451,17 @@ def render(p: dict[str, Any], sig: dict[str, str], blocks: list[Any]) -> tuple[s
     return text, body
 
 
-async def _deliver(to: str, subject: str, text: str, html_body: str) -> None:
-    """Envoi qui remonte les erreurs (contrairement aux emails de compte) : l'équipe doit savoir si ça n'est pas parti."""
+async def _deliver(p: dict[str, Any], sig: dict[str, str], subject: str, text: str, html_body: str) -> None:
+    """Envoi qui remonte les erreurs (contrairement aux emails de compte) : l'équipe doit savoir si ça n'est pas parti.
+    Boîte Gmail de prospection si elle est reliée. Brevo interdit les adresses trouvées sur internet : elles n'y passent jamais."""
     import asyncio
-    s = get_settings()
-    if s.email_provider == "smtp":
+    from . import prospect_box
+    s, to = get_settings(), p["email"]
+    if prospect_box.configured():
+        await asyncio.to_thread(prospect_box.send, p["id"], to, subject, text, html_body, sender=f"{sig['name']}, Veanio", unsubscribe=_unsub_link(p["id"]))
+    elif p.get("email_source"):
+        raise RuntimeError("Boîte de prospection non reliée : adresse trouvée en ligne, envoi par Brevo interdit.")
+    elif s.email_provider == "smtp":
         await asyncio.to_thread(notifications._send_smtp, to, subject, text, s.sales_inbox, html_body)
     elif s.email_provider == "brevo":
         await asyncio.to_thread(notifications._send_brevo, to, subject, text, s.sales_inbox, html_body)
@@ -466,7 +472,9 @@ async def _deliver(to: str, subject: str, text: str, html_body: str) -> None:
 async def _send_kind(conn, p: dict[str, Any], kind: str, sig: dict[str, str]) -> None:
     subject, blocks = (presentation_blocks if kind == "presentation" else followup_blocks)(p, sig)
     text, body = render(p, sig, blocks)
-    await _deliver(p["email"], subject, text, body)
+    # to_jsonb : la colonne n'existe pas avant la migration 0043.
+    src = await fetch_one(conn, "SELECT to_jsonb(p)->>'email_source' AS s FROM prospect p WHERE id = :id", id=p["id"])
+    await _deliver({**p, "email_source": src["s"] if src else None}, sig, subject, text, body)
     col = "emailed_at" if kind == "presentation" else "followup_sent_at"
     await execute(conn, f"UPDATE prospect SET {col} = now(), updated_at = now() WHERE id = :id", id=p["id"])
 
