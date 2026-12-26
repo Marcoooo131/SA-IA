@@ -38,6 +38,14 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
     setTimeout(() => once.remove(), 1500);
   }, []);
 
+  // Depuis un appel de l'historique : les réglages s'ouvrent sur la partie qui a décidé de ne pas envoyer.
+  const parts = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  const part = (name: string) => ({ collapsable: false, ref: (v: ComponentRef<typeof View> | null) => { parts.current[name] = v; } });
+  const showPart = (name: string) => {
+    setTab("reglages");
+    setTimeout(() => area.current?.measureInWindow((_x, top) => parts.current[name]?.measureInWindow((_y, y) => page.current?.scrollTo({ y: down.current + y - top - 13 }))), 350);
+  };
+
   const look = useCallback(async () => { const p = await VeanioCalls?.getState(); if (p) setPhone(p); return p ?? null; }, []);
   const loadCalls = useCallback(() => api<Call[]>("/missed-calls/calls?limit_=100").then((r) => setCalls(r.filter((c) => !c.is_test))), []);
   const adopt = useCallback((r: ReplySettings) => {
@@ -127,13 +135,13 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
         <Pills items={TABS} value={tab} onChange={setTab} />
         {tab === "reglages" && <View pointerEvents={boss ? "auto" : "none"} style={{ gap: 34, opacity: boss ? 1 : 0.6 }}>
           <Message cfg={cfg} set={set} templates={saved.templates} standard={saved.phone_default_text} first={saved.preview} company={me.tenant.name} onTest={() => setSheet("test")} onEdit={showField} />
-          <When cfg={cfg} set={set} />
-          <Who cfg={cfg} set={set} contacts={phone.permissions.contacts} onContacts={() => fix("contacts")} />
+          <View {...part("Quand répondre")}><When cfg={cfg} set={set} /></View>
+          <View {...part("À qui répondre")}><Who cfg={cfg} set={set} contacts={phone.permissions.contacts} onContacts={() => fix("contacts")} /></View>
           {phone.sims.length > 1 && <Section title="Carte SIM surveillée"><Pills items={[["", "Toutes"] as [string, string], ...phone.sims.map((x) => [String(x.id), x.label] as [string, string])]} value={phone.sim === null ? "" : String(phone.sim)} onChange={(v) => { VeanioCalls?.setSim(v ? Number(v) : null).then(setPhone); }} /></Section>}
-          <Limits cfg={cfg} set={set} />
+          <View {...part("Limites")}><Limits cfg={cfg} set={set} /></View>
           <Text style={{ color: C.subtle, fontSize: 13, lineHeight: 19 }}>Jamais de SMS à un numéro masqué, fixe ou de démarchage, ni à une personne qui a demandé à ne plus en recevoir. Restez sur un message de service : une promotion exigerait l&apos;accord préalable de la personne.</Text>
         </View>}
-        {tab === "historique" && <ReplyHistory calls={calls} reload={loadCalls} open={open} />}
+        {tab === "historique" && <ReplyHistory calls={calls} reload={loadCalls} open={open} onSettings={boss ? showPart : undefined} />}
         {tab === "verifier" && <ReplyCheck phone={phone} list={list} onFix={fix} onRetry={async () => { setPhone((await VeanioCalls?.checkNow()) ?? phone); toast("Vérification lancée"); }} />}
       </ScrollView></View>
       {dirty && tab === "reglages" && <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 21, backgroundColor: C.paper, boxShadow: "0 -14px 28px -18px rgba(20,33,61,0.35)" }}>
@@ -298,6 +306,7 @@ function TestSheet({ cfg, allowed, onClose }: { cfg: ReplyConfig; allowed: boole
   return (
     <Drop title="Tester le SMS" subtitle="Un vrai SMS part avec votre forfait" onClose={onClose}>{() => <>
       <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>Indiquez un mobile que vous avez sous la main : un second téléphone, celui d&apos;un proche prévenu, ou le vôtre.</Text>
+      <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>Ce test part tout de suite, à toute heure et vers n&apos;importe quel mobile. Un vrai appel manqué suit vos horaires, « À qui répondre » et vos limites.</Text>
       <TextInput value={number} onChangeText={(v) => { setNumber(v); setRes(null); if (MOBILE.test(v.replace(/[^\d+]/g, ""))) Keyboard.dismiss(); }} keyboardType="phone-pad" autoComplete="tel" placeholder="06 12 34 56 78" placeholderTextColor={C.subtle} accessibilityLabel="Numéro qui recevra le SMS d'essai" style={s.input} />
       {say && <Animated.View entering={FadeInDown.duration(220)} accessibilityLiveRegion="polite" style={{ borderRadius: 14, backgroundColor: say[2], padding: 13 }}><Text style={{ color: say[1], fontWeight: "600", lineHeight: 21 }}>{say[0]}</Text></Animated.View>}
       <Button title={allowed ? "Envoyer un vrai SMS" : "Ouvrir dans Messages"} Icon={Send} onPress={go} busy={busy} disabled={!ok} />

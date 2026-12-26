@@ -3,6 +3,7 @@
 import { PermissionsAndroid, Platform } from "react-native";
 import { VeanioCalls, type PhoneState } from "../modules/veanio-calls";
 import { api } from "./api";
+import { fmtDate, fmtTime } from "./theme";
 
 export { VeanioCalls, type PhoneState };
 
@@ -43,6 +44,22 @@ export function outcome(c: Call): { label: string; tone: Tone } {
     prepared: { label: "SMS préparé, à envoyer", tone: "warn" }, failed: { label: "SMS non parti", tone: "bad" }, unknown: { label: "Envoi non confirmé", tone: "warn" },
   } as const)[c.phone_status];
   return c.sms_status === "sent" ? { label: "SMS envoyé", tone: "good" } : c.sms_status === "failed" ? { label: "SMS non parti", tone: "bad" } : { label: "SMS non envoyé", tone: "neutral" };
+}
+
+/** Pourquoi aucun SMS n'est parti, en quelques mots pour la liste, et la partie des réglages qui le décide quand il y en a une.
+ *  Une raison ajoutée plus tard sur le serveur s'affiche avec son propre texte. */
+const WHY: Record<string, [string, ("Quand répondre" | "À qui répondre" | "Limites")?]> = {
+  outside_hours_late: ["Hors de vos horaires d'envoi", "Quand répondre"], phone_contact: ["Contact de votre téléphone", "À qui répondre"], known_contact: ["Client déjà enregistré", "À qui répondre"],
+  unknown_number: ["Numéro inconnu", "À qui répondre"], rejected_off: ["Appel que vous avez refusé", "À qui répondre"], burst: ["Déjà un SMS récemment", "Limites"], cap: ["Maximum atteint pour ce numéro", "Limites"],
+  daily_safety: ["Maximum du jour atteint", "Limites"], called_back: ["Vous l'avez eu au téléphone"], upcoming_booking: ["A déjà un rendez-vous à venir"], recent_request: ["A déjà fait une demande"], too_short: ["Raccroché aussitôt"],
+  too_late: ["Appel signalé trop tard"], opted_out: ["Ne veut plus de SMS"], excluded: ["Numéro exclu"], masked: ["Numéro masqué"], invalid: ["Numéro illisible ou trop court"], not_mobile: ["Pas un mobile français"], telemarketing: ["Démarchage"],
+  no_page: ["Page de réservation non publiée"], subscription_inactive: ["Abonnement non payé"], disabled: ["Réponse automatique désactivée"], line_paused: ["Réponse automatique en pause"],
+};
+export function whyNot(c: Call): { short: string; setting?: string } | null {
+  if (c.decision === "pending" && c.deferred_until) return { short: `Hors de vos horaires, départ ${fmtDate(c.deferred_until)} à ${fmtTime(c.deferred_until)}`, setting: "Quand répondre" };
+  if (c.decision !== "not_sent") return null;
+  const [short, setting] = WHY[c.reason ?? ""] ?? [c.reason_label ?? ""];
+  return short ? { short, setting } : null;
 }
 
 export type Check = { key: string; title: string; text: string; tone: Tone; fix?: "permissions" | "contacts" | "battery" | "notifications" | "app"; fixLabel?: string };
