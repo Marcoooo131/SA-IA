@@ -13,9 +13,10 @@ from ..errors import api_error
 from ..flows.templates import TEMPLATES
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
-from . import account_mail, referrals, resellers, support
+from . import account_mail, referrals, resellers, site_contacts, support
 from .complement import complement_of
 from .provisioning import create_tenant
+from .public import PHONE_RE
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -34,6 +35,8 @@ class SignupIn(BaseModel):
     reseller_code: str | None = Field(default=None, max_length=24)
     # « Comment avez-vous connu Veanio ? » (facultatif) : seule mesure de l'origine des inscriptions, sans traceur.
     source: Literal["instagram", "tiktok", "facebook", "google", "bouche_a_oreille", "terrain", "autre"] | None = None
+    # Téléphone (facultatif) : pour aider à démarrer. Visible de l'équipe Veanio seulement, jamais sur la page publique.
+    phone: str = Field(default="", max_length=30)
 
 
 class LoginIn(BaseModel):
@@ -131,6 +134,9 @@ async def templates() -> list[dict]:
 async def signup(body: SignupIn, response: Response, background: BackgroundTasks) -> dict:
     if not body.accept_terms:
         raise api_error(422, "terms_required", "Vous devez accepter les conditions générales pour créer votre espace.")
+    phone = body.phone.strip()
+    if phone and not PHONE_RE.match(phone):
+        raise api_error(422, "invalid_phone", "Numéro de téléphone invalide.")
     async with tx() as conn:
         seller = sponsor = None
         if resellers.normalize_code(body.reseller_code):
@@ -167,10 +173,12 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
     page_link = f"{s.public_base_url}/r/{slug}"
     background.add_task(account_mail.send, body.email, *account_mail.welcome_message(
         name, body.company_name.strip(), f"{s.public_base_url}/app", page_link, _verify_link(token), s.trial_days))
+    label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical)
+    await site_contacts.add("inscription", name=name, company=body.company_name, trade=label, email=body.email, phone=phone, source=source,
+                            tenant_id=tenant_id, consent="Inscription : coordonnées du compte, utilisées pour aider à démarrer.")
     if s.sales_inbox:
-        label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical)
         background.add_task(account_mail.send, s.sales_inbox, *account_mail.signup_alert(
-            name, body.email, body.company_name.strip(), label, page_link, s.trial_days), reply_to=body.email)
+            name, body.email, body.company_name.strip(), label, page_link, s.trial_days, phone), reply_to=body.email)
     if seller:
         background.add_task(account_mail.send, seller["email"], *resellers.new_client_message(
             seller["full_name"], body.company_name.strip(), s.trial_days))

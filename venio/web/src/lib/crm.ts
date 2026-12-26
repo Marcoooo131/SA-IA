@@ -22,6 +22,7 @@ export type Account = {
   next_action: string | null; next_action_at: string | null;
   lifecycle: Lifecycle; paying: boolean; mrr_cents: number; price_cents: number; tenure_months: number | null;
   health: Health; stage: Stage; account_age_days: number;
+  internal?: boolean; owner_phone?: string | null;   // espace de l'équipe ou de démonstration ; téléphone laissé à l'inscription
 };
 export type Lifecycle = "trial" | "trial_expired" | "active" | "canceling" | "past_due" | "canceled" | "incomplete" | "none";
 export type Stage = "auto" | "onboarding" | "actif" | "a_risque" | "vip" | "perdu";

@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042 et 0043 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044 et 0045 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -13,6 +13,7 @@ CHECKS = {
     "0041": "to_regclass('trial_mail') IS NOT NULL AND to_regprocedure('signup_funnel(timestamptz)') IS NOT NULL AND to_regprocedure('trial_call_number()') IS NOT NULL",
     "0042": "to_regclass('trial_sms') IS NOT NULL AND to_regprocedure('trial_sms_claim(text,integer)') IS NOT NULL AND to_regprocedure('trial_sms_accounts(timestamptz)') IS NOT NULL",
     "0043": "to_regclass('prospect_stop') IS NOT NULL AND to_regprocedure('prospect_mail_actor()') IS NOT NULL",
+    "0045": "to_regclass('site_contact') IS NOT NULL AND to_regprocedure('crm_internal_accounts()') IS NOT NULL",   # contacts du site
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -27,6 +28,10 @@ async def _passed(conn, name: str) -> bool:
 
 async def ready44(conn) -> bool:
     return await _passed(conn, "0044")
+
+
+async def ready45(conn) -> bool:
+    return await _passed(conn, "0045")
 
 
 async def ready(conn) -> bool:
@@ -55,6 +60,11 @@ def _late():
 
 async def need44(conn) -> None:
     if not await ready44(conn):
+        raise _late()
+
+
+async def need45(conn) -> None:
+    if not await ready45(conn):
         raise _late()
 
 

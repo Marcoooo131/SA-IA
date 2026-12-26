@@ -218,6 +218,14 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
   if (path === "/crm/accounts") return { accounts: cache.map(strip), benchmarks: bench(cache) };
   if (/^\/crm\/accounts\/[^/]+$/.test(path)) return detail(cache, path.split("/")[3]);
   if (path === "/crm/staff") return { staff: [{ user_id: "demo-staff", full_name: "Alex (démo)", email: DEMO_STAFF.email, role: "owner", active: true, created_at: new Date().toISOString(), last_login_at: new Date().toISOString(), created_by: null }] };
+  if (path === "/crm/contacts/new") return { count: 2 };
+  if (path === "/crm/contacts") {
+    const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString(), base = { tenant_id: null, company: null, city: null, email: null, message: null, note: null, callback_on: null };
+    return { ready: true, contacts: [
+      { ...base, id: "k1", origins: ["demo"], name: "Nadia (exemple)", trade: "Prothésiste ongulaire", phone: "06 39 98 11 22", source: "instagram", demo_done: true, status: "nouveau", created_at: ago(3), last_seen_at: ago(3) },
+      { ...base, id: "k2", origins: ["demo", "rendez_vous"], name: "Yann (exemple)", trade: "Plombier", company: "Plomberie Exemple", city: "Rennes", phone: "06 39 98 33 44", email: "yann@plomberie.example", source: "google", demo_done: false, status: "a_rappeler", message: "Souhaite : Appel téléphonique\nDisponibilités : mardi matin", created_at: ago(50), last_seen_at: ago(26) },
+      { ...base, id: "k3", origins: ["inscription"], name: "Camille (exemple)", trade: "Salon de coiffure", company: cache[0].name, tenant_id: cache[0].id, email: "camille@salon.example", source: null, demo_done: false, status: "contacte", note: "Rappeler après les fêtes.", created_at: ago(120), last_seen_at: ago(120) }] };
+  }
   if (path === "/crm/audit") return { events: [] };
   if (path === "/crm/google") return { migration: true, configured: false, open: false, redirect_uri: "https://veanio.fr/api/google-business/callback",
     merchants: cache.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, vertical: a.vertical, city: a.city, connected: false, published_at: null, google_bookings: 0, missing: i % 3 ? [] : ["adresse", "téléphone"] })) };

@@ -25,7 +25,7 @@ from ..pricing import euros
 from ..ratelimit import limit
 from . import account_mail, social
 from . import support as contact
-from .crm import PAYING, _accounts, _add_months, _audit, _month, _monthly, enrich, lifecycle, monthly_cents
+from .crm import PAYING, _customers, _add_months, _audit, _month, _monthly, enrich, lifecycle, monthly_cents
 
 router = APIRouter(prefix="/api/crm/pilotage", tags=["back-office"])
 viewer, support, admin = (require_staff(r) for r in ("viewer", "support", "admin"))
@@ -134,7 +134,7 @@ async def budget(mois: date | None = None, staff: Staff = Depends(viewer)) -> di
         expenses = await _expenses(conn)
         budgets = await _setting(conn, "budgets", {})
         rate = (await _setting(conn, "charges", {})).get("rate")
-    accounts = await _accounts(staff)
+    accounts = await _customers(staff)
     first = _add_months(this, -8)
     revenue = dict.fromkeys((_add_months(first, i) for i in range(9)), 0)
     if m not in revenue:
@@ -285,7 +285,7 @@ async def _acquisition(staff: Staff, conn, accounts: list[dict[str, Any]], since
 @router.get("/marketing")
 async def marketing(staff: Staff = Depends(viewer)) -> dict:
     since = _today() - timedelta(days=89)
-    accounts = await _accounts(staff)
+    accounts = await _customers(staff)
     async with tx(user_id=staff.user_id) as conn:
         if not await social.ready(conn):
             return {"ready": False}
@@ -539,7 +539,7 @@ def summary_text(d: dict[str, Any]) -> str:
 async def build_week(staff: Staff, week: date) -> dict[str, Any]:
     start, end = _at(week), _at(week + timedelta(days=7))
     before, today, last = _at(week - timedelta(days=7)), _today(), week + timedelta(days=6)
-    accounts = await _accounts(staff)
+    accounts = await _customers(staff)
     # Mois du dernier jour déjà passé de la semaine : une réunion début janvier regarde encore décembre si besoin.
     ref = min(last, today)
     async with tx(user_id=staff.user_id) as conn:
@@ -655,7 +655,7 @@ async def send_week(semaine: date, background: BackgroundTasks, staff: Staff = D
 async def today(staff: Staff = Depends(viewer)) -> dict:
     """Bandeau du tableau de bord : ce qui attend l'équipe et les objectifs du mois."""
     d = _today()
-    accounts = await _accounts(staff)
+    accounts = await _customers(staff)
     async with tx(user_id=staff.user_id) as conn:
         if not await social.ready(conn):
             return {"ready": False}

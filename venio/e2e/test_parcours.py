@@ -292,3 +292,39 @@ def test_guided_setup_one_action_at_a_time(open_page):
     p.wait_for_timeout(2500)
     expect(p.get_by_role("dialog")).to_have_count(0)   # ni visite guidée ni bandeau par-dessus
     expect(p.get_by_text("Prochaine étape")).to_be_visible()
+
+
+def test_demo_visitor_reaches_the_back_office(open_page):
+    """La démo reste libre ; ceux qui laissent leurs coordonnées arrivent dans le back-office, prêts à être appelés."""
+    p, number, name = open_page(), "06" + "".join(secrets.choice("0123456789") for _ in range(8)), f"Nadia {secrets.token_hex(3)}"
+    p.goto(f"{SITE}/demo")
+    expect(p.get_by_role("banner").get_by_role("link", name="Essai gratuit").first).to_be_visible()   # toujours sous le doigt
+    run = p.locator("#vrai")
+    run.get_by_label("Votre nom").fill(name)
+    run.get_by_label("Téléphone ou e-mail").fill(number)
+    run.get_by_role("button", name="Lancer la démonstration").click()
+    expect(run.get_by_text("Cochez la case")).to_be_visible()                 # sans accord, rien n'est gardé
+    assert sql("SELECT count(*) FROM site_contact WHERE phone = %s", number)[0][0] == 0
+    run.get_by_text("J'accepte que Veanio me recontacte").click()
+    run.get_by_role("button", name="Lancer la démonstration").click()
+    expect(run.get_by_text("Étape 1 sur 7")).to_be_visible()
+    # Un autre visiteur ne laisse rien : la démo se lance quand même.
+    free = open_page()
+    free.goto(f"{SITE}/demo")
+    free.locator("#vrai").get_by_role("button", name="Lancer la démonstration").click()
+    expect(free.get_by_text("Étape 1 sur 7")).to_be_visible()
+
+    team = open_page()
+    me = sign_up(team)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    team.goto(f"{SITE}/crm/contacts")
+    card = team.locator("li").filter(has_text=name).last
+    expect(card.get_by_role("link", name=re.compile("^Appeler"))).to_have_attribute("href", f"tel:{number}")
+    card.get_by_label("Où en êtes-vous ?").select_option("contacte")
+    team.get_by_role("tab", name=re.compile("En cours")).click()
+    team.locator("li").filter(has_text=name).last.get_by_label("Note de l'équipe").fill("Rappeler mardi")
+    team.get_by_role("button", name="Enregistrer la note").first.click()
+    expect(team.get_by_text("Note enregistrée")).to_be_visible()
+    assert sql("SELECT status, note FROM site_contact WHERE phone = %s", number)[0] == ("contacte", "Rappeler mardi")
+    team.goto(f"{SITE}/crm/comptes")                                         # l'espace de l'équipe n'est pas un client
+    expect(team.get_by_role("tab", name=re.compile("Équipe et démo"))).to_be_visible()

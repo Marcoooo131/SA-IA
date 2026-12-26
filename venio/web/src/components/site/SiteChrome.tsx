@@ -30,6 +30,8 @@ export function SiteHeader() {
           <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
           <Link href="/inscription" className={cx(buttonClass("primary"), "ml-1 whitespace-nowrap")}>Essai gratuit</Link>
         </div>
+        <div className="flex shrink-0 items-center gap-1 xl:hidden">
+        <Link href="/inscription" className={cx(buttonClass("primary"), "!px-3.5 whitespace-nowrap")}>Essai gratuit</Link>
         <MobileMenu>
           <div className="mb-2 grid grid-cols-2 gap-2 border-b border-line pb-2">
             <Link href="/connexion" className={cx(buttonClass("secondary"), "!px-2 whitespace-nowrap")}>Se connecter</Link>
@@ -38,6 +40,7 @@ export function SiteHeader() {
           {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
           <Link href="/trouver" className="mt-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
         </MobileMenu>
+        </div>
     </HeaderBar>
   );
 }

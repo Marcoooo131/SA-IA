@@ -43,11 +43,11 @@ def welcome_message(full_name: str, company: str, app_link: str, page_link: str,
             f"Pour sécuriser votre compte, confirmez votre adresse email (lien valable 48 heures) :\n{verify_link}{SIGNATURE}")
 
 
-def signup_alert(full_name: str, email: str, company: str, vertical: str, page_link: str, trial_days: int) -> tuple[str, str]:
+def signup_alert(full_name: str, email: str, company: str, vertical: str, page_link: str, trial_days: int, phone: str = "") -> tuple[str, str]:
     """Prévient l'équipe Veanio (boîte commerciale) de chaque nouvelle inscription."""
     return (f"Nouvelle inscription : {company}",
             f"Un nouveau professionnel vient de s'inscrire sur Veanio.\n\nEntreprise : {company}\nMétier : {vertical}\n"
-            f"Nom : {full_name}\nEmail : {email}\nPage de réservation : {page_link}\n"
+            f"Nom : {full_name}\nEmail : {email}\nTéléphone : {phone or 'non indiqué'}\nPage de réservation : {page_link}\n"
             f"Essai gratuit : {trial_days} jours\n\nRépondez à cet email pour écrire directement à la personne.")
 
 

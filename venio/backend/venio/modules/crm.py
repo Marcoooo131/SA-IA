@@ -29,6 +29,7 @@ from ..billing.stripe_api import BillingNotConfigured, StripeError, request as s
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import STAFF_LEVEL, Staff, current_staff, require_staff
 from ..errors import api_error
+from . import lots
 
 router = APIRouter(prefix="/api/crm", tags=["back-office"])
 
@@ -266,6 +267,28 @@ async def _accounts(staff: Staff) -> list[dict[str, Any]]:
         return await fetch_all(conn, "SELECT * FROM crm_accounts()")
 
 
+async def _internal(staff: Staff) -> set[UUID]:
+    """Comptes qui ne sont pas des clients : salon de démonstration des vendeurs, espaces de l'équipe Veanio."""
+    async with tx(user_id=staff.user_id) as conn:
+        if not await lots.ready45(conn):
+            return set()
+        return {r["id"] for r in await fetch_all(conn, "SELECT id FROM crm_internal_accounts()")}
+
+
+async def _customers(staff: Staff) -> list[dict[str, Any]]:
+    """Comptes sans ceux de l'équipe : la base de tous les indicateurs."""
+    internal = await _internal(staff)
+    return [a for a in await _accounts(staff) if a["id"] not in internal]
+
+
+async def _phones(staff: Staff) -> dict[UUID, str]:
+    """Téléphone laissé à l'inscription, pour appeler depuis la liste des comptes."""
+    async with tx(user_id=staff.user_id) as conn:
+        if not await lots.ready45(conn):
+            return {}
+        return {r["tenant_id"]: r["phone"] for r in await fetch_all(conn, "SELECT tenant_id, phone FROM site_contact WHERE tenant_id IS NOT NULL AND phone IS NOT NULL")}
+
+
 async def _monthly(staff: Staff, since: date) -> list[dict[str, Any]]:
     async with tx(user_id=staff.user_id) as conn:
         return await fetch_all(conn, "SELECT * FROM crm_monthly(:d)", d=since)
@@ -300,8 +323,8 @@ async def me(staff: Staff = Depends(current_staff)) -> dict:
 @router.get("/overview")
 async def overview(months: int = Query(default=12, ge=3, le=36), staff: Staff = Depends(viewer)) -> dict:
     now = _now()
-    accounts = await _accounts(staff)
-    monthly = await _monthly(staff, _add_months(_month(now), -(months - 1)))
+    accounts, internal = await _customers(staff), await _internal(staff)
+    monthly = [r for r in await _monthly(staff, _add_months(_month(now), -(months - 1))) if r["tenant_id"] not in internal]
     data = overview_metrics(accounts, monthly, now, months)
     enriched = [enrich(a, now) for a in accounts]
     data["at_risk"] = sorted([a for a in enriched if a["health"]["level"] in ("risk", "watch") and a["lifecycle"] not in ("canceled", "trial_expired")],
@@ -314,14 +337,15 @@ async def overview(months: int = Query(default=12, ge=3, le=36), staff: Staff = 
 @router.get("/accounts")
 async def accounts(staff: Staff = Depends(viewer)) -> dict:
     now = _now()
-    rows = await _accounts(staff)
-    return {"accounts": [enrich(a, now) for a in rows], "benchmarks": benchmarks(rows, now)}
+    rows, internal, phones = await _accounts(staff), await _internal(staff), await _phones(staff)
+    return {"accounts": [{**enrich(a, now), "internal": a["id"] in internal, "owner_phone": phones.get(a["id"])} for a in rows],
+            "benchmarks": benchmarks([a for a in rows if a["id"] not in internal], now)}
 
 
 @router.get("/accounts.csv")
 async def accounts_csv(staff: Staff = Depends(viewer)) -> Response:
     now = _now()
-    rows = [enrich(a, now) for a in await _accounts(staff)]
+    rows = [enrich(a, now) for a in await _customers(staff)]
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Entreprise", "Adresse page", "Activité", "Ville", "Contact", "Email", "Offre", "État", "Étape",

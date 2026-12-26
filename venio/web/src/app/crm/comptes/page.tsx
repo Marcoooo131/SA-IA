@@ -10,13 +10,14 @@ import { type Account, type Benchmarks, HEALTH, LIFECYCLE, STAGES, STAGE_TONE, V
 import { DEMO } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
 
-type Filter = "all" | "paying" | "trial" | "risk" | "lost";
+type Filter = "all" | "paying" | "trial" | "risk" | "lost" | "internal";
 const FILTERS: Record<Filter, (a: Account) => boolean> = {
-  all: () => true,
-  paying: (a) => a.paying,
-  trial: (a) => a.lifecycle === "trial",
-  risk: (a) => a.stage === "a_risque" || a.health.level === "risk" || a.lifecycle === "canceling" || a.lifecycle === "past_due",
-  lost: (a) => a.lifecycle === "canceled" || a.lifecycle === "trial_expired",
+  all: (a) => !a.internal,
+  paying: (a) => !a.internal && a.paying,
+  trial: (a) => !a.internal && a.lifecycle === "trial",
+  risk: (a) => !a.internal && (a.stage === "a_risque" || a.health.level === "risk" || a.lifecycle === "canceling" || a.lifecycle === "past_due"),
+  lost: (a) => !a.internal && (a.lifecycle === "canceled" || a.lifecycle === "trial_expired"),
+  internal: (a) => !!a.internal,   // salon de démonstration et espaces de l'équipe : jamais comptés comme clients
 };
 type Sort = "recent" | "mrr" | "health" | "tenure" | "activity" | "sms" | "name";
 
@@ -40,7 +41,7 @@ export default function AccountsPage() {
   const list = useMemo(() => {
     if (!rows) return [];
     const needle = q.trim().toLowerCase();
-    const out = rows.filter(FILTERS[filter]).filter((a) => !needle || [a.name, a.slug, a.city, a.owner_name, a.owner_email, ...a.crm_tags]
+    const out = rows.filter(FILTERS[filter]).filter((a) => !needle || [a.name, a.slug, a.city, a.owner_name, a.owner_email, a.owner_phone, ...a.crm_tags]
       .some((v) => v?.toLowerCase().includes(needle)));
     const by: Record<Sort, (a: Account, b: Account) => number> = {
       recent: (a, b) => b.created_at.localeCompare(a.created_at),
@@ -77,10 +78,11 @@ export default function AccountsPage() {
         { value: "all", label: "Tous", count: count("all") }, { value: "paying", label: "Abonnés", count: count("paying") },
         { value: "trial", label: "Essais", count: count("trial") }, { value: "risk", label: "À risque", count: count("risk") },
         { value: "lost", label: "Perdus", count: count("lost") },
+        ...(count("internal") ? [{ value: "internal" as const, label: "Équipe et démo", count: count("internal") }] : []),
       ]} />
 
       {removing && <DeleteAccount id={removing} onClose={() => setRemoving(null)} onDeleted={(n) => { toast(`${n} a été supprimé`); setRows(rows.filter((r) => r.id !== removing)); setRemoving(null); }} />}
-      {list.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucun compte ne correspond.</p></Card> : (
+      {list.length === 0 ? <Card><p className="text-sm text-ink-muted">{count("all") === 0 && filter !== "internal" && !q.trim() ? <>Aucun client inscrit pour l&apos;instant. Chaque inscription apparaît ici toute seule, et dans <Link className="underline underline-offset-2" href="/crm/contacts">Contacts du site</Link>.</> : "Aucun compte ne correspond."}</p></Card> : (
         <Card padded={false} className="relative overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-sm">
             <thead className="border-b border-line text-xs text-ink-muted">
@@ -97,6 +99,7 @@ export default function AccountsPage() {
                   <td className="px-4 py-2.5">
                     <Link href={accountPath(a.id)} className="font-medium text-ink hover:underline">{a.name}</Link>
                     <p className="text-xs text-ink-muted">{VERTICALS[a.vertical] ?? a.vertical}{a.city && ` · ${a.city}`}{a.owner_name && ` · ${a.owner_name}`}</p>
+                    {(a.owner_phone || a.owner_email) && <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">{a.owner_phone && <a className="font-medium text-ink underline underline-offset-2" href={`tel:${a.owner_phone.replace(/[^\d+]/g, "")}`}>{a.owner_phone}</a>}{a.owner_email && <a className="text-ink-muted underline underline-offset-2" href={`mailto:${a.owner_email}`}>{a.owner_email}</a>}</p>}
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap gap-1">
