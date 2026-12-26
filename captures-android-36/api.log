@@ -1,0 +1,29 @@
+2026-12-26 00:26:03,936 INFO venio.account_mail [email de compte non envoyé — fournisseur log] à essai1798244763@venio-tests.fr : Bienvenue sur Veanio : votre espace Salon Camille est prêt
+2026-12-26 00:26:03,936 INFO venio.account_mail Contenu (développement uniquement) :
+Bonjour Camille Martin,
+
+Votre espace Veanio est créé. Votre essai gratuit de 14 jours commence maintenant, sans carte bancaire. Seul le numéro Veanio pour vos appels manqués est réservé à l'abonnement.
+
+Votre espace (agenda, demandes, réglages) :
+http://localhost:3000/app
+
+Votre page de réservation, à partager avec vos clients :
+http://localhost:3000/r/salon-camille
+
+Pour sécuriser votre compte, confirmez votre adresse email (lien valable 48 heures) :
+http://localhost:3000/verifier-email?jeton=jDQetXeGpu0_xV6eyweTL4macA35MZeDyT6-cRgxqHs
+
+— L'équipe Veanio
+Cet email est envoyé automatiquement, merci de ne pas y répondre.
+2026-12-26 00:26:03,936 INFO venio.account_mail [email de compte non envoyé — fournisseur log] à veniopro.contact@gmail.com : Nouvelle inscription : Salon Camille
+2026-12-26 00:26:03,936 INFO venio.account_mail Contenu (développement uniquement) :
+Un nouveau professionnel vient de s'inscrire sur Veanio.
+
+Entreprise : Salon Camille
+Métier : Salon de coiffure
+Nom : Camille Martin
+Email : essai1798244763@venio-tests.fr
+Page de réservation : http://localhost:3000/r/salon-camille
+Essai gratuit : 14 jours
+
+Répondez à cet email pour écrire directement à la personne.
