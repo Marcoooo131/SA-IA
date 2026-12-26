@@ -22,10 +22,10 @@ SIRENE = {"total_pages": 1, "total_results": 4, "results": [
     etab("11111111100011", "SARL DURAND SOPHIE (L'ATELIER DE SOPHIE)", 48.0720, -1.8500), etab("22222222200011", "HAIR MORDELLES", 48.0750, -1.8450),
     etab("33333333300011", "MARTIN PAUL", 48.0800, -1.8400), etab("44444444400011", "SALON ZEN", 48.0850, -1.8300)]}
 PLACES = [
-    Poi("L'Atelier de Sophie", {"hairdresser"}, 48.0721, -1.8501, None, "https://atelier-sophie.example", None, "https://www.openstreetmap.org/node/1"),
-    Poi("Chez Paulo", {"hairdresser"}, 48.0801, -1.8401, "paulo@orange.fr", None, None, "https://www.openstreetmap.org/node/2"),
-    Poi("Zen Coiffure", {"hairdresser"}, 48.0851, -1.8301, None, "https://zen.example", "44444444400011", "https://www.openstreetmap.org/node/3"),
-    Poi("Boulangerie", {"bakery"}, 48.0750, -1.8450, "pain@orange.fr", None, None, "https://www.openstreetmap.org/node/4")]
+    Poi("L'Atelier de Sophie", {"hairdresser"}, 48.0721, -1.8501, None, "https://atelier-sophie.example", None, url="https://www.openstreetmap.org/node/1"),
+    Poi("Chez Paulo", {"hairdresser"}, 48.0801, -1.8401, "paulo@orange.fr", None, None, url="https://www.openstreetmap.org/node/2"),
+    Poi("Zen Coiffure", {"hairdresser"}, 48.0851, -1.8301, None, "https://zen.example", "44444444400011", url="https://www.openstreetmap.org/node/3"),
+    Poi("Boulangerie", {"bakery"}, 48.0750, -1.8450, "pain@orange.fr", None, None, url="https://www.openstreetmap.org/node/4")]
 SITES = {"https://atelier-sophie.example": Found("contact@atelier-sophie.example", "https://atelier-sophie.example/contact", "https://atelier-sophie.example", ""),
          "https://zen.example": Found(None, None, "https://zen.example", None, refused=True)}
 
@@ -46,6 +46,9 @@ async def ready(client_factory, database, monkeypatch):
     async def places(*box):
         return PLACES
 
+    async def rge(postal_code, trades):
+        return []
+
     async def site(url):
         return SITES[url]
 
@@ -59,6 +62,7 @@ async def ready(client_factory, database, monkeypatch):
         return prospect_box.Poll(1, last + 5, items)
     monkeypatch.setattr(prospection, "sirene_search", sirene)
     monkeypatch.setattr(prospect_sources, "osm_places", places)
+    monkeypatch.setattr(prospect_sources, "rge_places", rge)
     monkeypatch.setattr(prospect_sources, "read_site", site)
     monkeypatch.setattr(prospect_box, "configured", lambda: True)
     monkeypatch.setattr(prospect_box, "send", send)
@@ -244,11 +248,9 @@ async def test_read_site_follows_contact_page_and_robots(monkeypatch):
     assert "https://salon.fr/prive/mentions" not in seen
 
 
-async def test_openstreetmap_retries_then_reads(monkeypatch):
+def _answers(monkeypatch, answers):
+    """Bases publiques simulées : rend la liste des requêtes reçues."""
     import httpx
-    ok = {"elements": [{"type": "node", "id": 9, "lat": 48.07, "lon": -1.85, "tags": {"name": "Salon Zen", "shop": "hairdresser", "contact:email": "Zen@orange.fr", "website": "zen.example"}},
-                       {"type": "node", "id": 10, "lat": 48.07, "lon": -1.85, "tags": {"name": "Sans contact"}}]}
-    answers = [httpx.ConnectError("refus"), httpx.Response(200, json={"elements": [], "remark": "runtime error: Query timed out"}), httpx.Response(200, json=ok)]
     seen = []
 
     def handler(request):
@@ -256,16 +258,56 @@ async def test_openstreetmap_retries_then_reads(monkeypatch):
         a = answers.pop(0)
         if isinstance(a, Exception):
             raise a
-        return a
+        return a if isinstance(a, httpx.Response) else httpx.Response(200, json=a)
     real = httpx.AsyncClient
     monkeypatch.setattr(prospect_sources.httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(handler), **k))
     monkeypatch.setattr(prospect_sources, "PAUSES", (0, 0))
-    pois = await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8)
-    assert [(p.name, p.email, p.website, p.url) for p in pois] == [("Salon Zen", "zen@orange.fr", "https://zen.example", "https://www.openstreetmap.org/node/9")]
-    assert len(seen) == 3 and seen[0].url.host == "overpass.private.coffee" and "veanio.fr" in seen[0].headers["user-agent"]
-    answers[:] = [httpx.Response(400)]
+    return seen
+
+
+async def test_openstreetmap_extract(monkeypatch):
+    import httpx
+    row = {"type": "hairdresser", "name": "Salon Zen", "email": "Zen@orange.fr", "website": "zen.example", "siret": None, "phone": "+33 2 99 00 00 00",
+           "meta_geo_point": {"lon": -1.85, "lat": 48.07}, "meta_osm_url": "https://www.openstreetmap.org/node/9"}
+    seen = _answers(monkeypatch, [httpx.ConnectError("refus"), httpx.Response(504), {"results": [row, {**row, "email": None, "website": None}]}, httpx.Response(400)])
+    [p] = await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8, ["coiffure"])
+    assert (p.name, p.email, p.website, p.phone, p.url) == ("Salon Zen", "zen@orange.fr", "https://zen.example", "+33 2 99 00 00 00", row["meta_osm_url"])
+    where = seen[0].url.params["where"]
+    assert len(seen) == 3 and "in_bbox(meta_geo_point,48.00000,-1.90000,48.10000,-1.80000)" in where and 'type in ("hairdresser")' in where
     with pytest.raises(httpx.HTTPStatusError):   # requête refusée : un seul essai
-        await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8)
+        await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8, ["coiffure"])
+
+
+async def test_rge_list(monkeypatch):
+    line = {"siret": "48512932400011", "nom_entreprise": "PLOMBERIE CHAUFFAGE GRUEL", "email": "gruel@yahoo.example", "telephone": "06 00 00 00 00"}
+    seen = _answers(monkeypatch, [{"results": [{**line, "site_internet": "https://www.qualit-enr.org/entreprises/x"}, {**line, "site_internet": "http://gruel.example"},
+                                               {"siret": "1", "nom_entreprise": "X", "email": "x@x.fr"}, {**line, "siret": "91426905500010", "email": ""}]}])
+    [p] = await prospect_sources.rge_places("35310", ["plombier"])
+    assert (p.siret, p.email, p.website, p.url) == ("48512932400011", "gruel@yahoo.example", "http://gruel.example", prospect_sources.RGE_PAGE)
+    assert seen[0].url.params["qs"] == "code_postal:35310" and await prospect_sources.rge_places("35310", ["coiffure"]) == []
+    moved = [{"siret": "48512932400029"}]   # déménagée : même entreprise, nouvel établissement
+    assert prospect_sources.match_rge(moved, [p]) == {"48512932400029": p}
+    assert prospect_sources.match_rge([*moved, {"siret": "48512932400037"}], [p]) == {}
+
+
+async def test_craftsman_from_rge_even_if_openstreetmap_is_down(ready, monkeypatch):
+    import httpx
+    c, uid, sent, _ = ready
+
+    async def down(*a):
+        raise httpx.ConnectError("panne")
+
+    async def rge(postal_code, trades):
+        return [Poi("SARL DURAND SOPHIE", set(), None, None, "durand@orange.fr", None, "11111111100011", "02 99 00 00 00", prospect_sources.RGE_PAGE)]
+    monkeypatch.setattr(prospect_sources, "osm_places", down)
+    monkeypatch.setattr(prospect_sources, "rge_places", rge)
+    [m] = await _explore(c, uid)
+    assert m["display_name"] == "Durand Sophie" and m["email_source"] == prospect_sources.RGE_PAGE
+    zone = (await c.get("/api/crm/prospect-mails")).json()["zones"][0]
+    assert zone["status"] == "termine" and "OpenStreetMap" in zone["detail"]
+    await _approve(c, m)
+    await prospect_mail.send_next(uid, MONDAY)
+    assert "liste publique des entreprises RGE (data.ademe.fr)" in sent[0]["text"]
 
 
 def _mail(body, **headers):

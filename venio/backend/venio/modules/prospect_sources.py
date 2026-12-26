@@ -1,7 +1,8 @@
 """Où trouver l'adresse mail d'une entreprise : ce qu'elle publie elle-même, rien d'autre.
 
-1. OpenStreetMap (données ouvertes, licence ODbL) : adresse mail et site des commerces et artisans d'un secteur.
-2. Le site de l'entreprise : page d'accueil, contact et mentions légales (3 pages au plus).
+1. Liste des entreprises RGE de l'ADEME (Licence Ouverte) : artisans du bâtiment, avec leur SIRET.
+2. OpenStreetMap (données ouvertes, licence ODbL) : adresse mail et site des commerces et artisans d'un secteur.
+3. Le site de l'entreprise : page d'accueil, contact et mentions légales (3 pages au plus).
 
 Limites voulues : le fichier robots.txt est respecté, une adresse masquée contre les robots n'est pas décodée, un site
 qui refuse le démarchage est laissé de côté, et une adresse n'est jamais devinée.
@@ -9,10 +10,12 @@ qui refuse le démarchage est laissé de côté, et une adresse n'est jamais dev
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -23,9 +26,12 @@ import httpx
 from . import site_reader
 
 log = logging.getLogger("venio.prospect_sources")
-# Serveur OpenStreetMap ouvert à tous les projets, usage commercial compris (overpass.private.coffee). Le serveur principal,
-# overpass-api.de, réserve le sien à la communauté et refuse les hébergeurs : ne pas y revenir.
-OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
+# OpenStreetMap, extrait mensuel des commerces et artisans de France (Opendatasoft, licence ODbL). Les serveurs Overpass ne
+# conviennent pas : le principal refuse les hébergeurs et l'usage commercial, l'autre est souvent saturé.
+OSM_URL = "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/osm-france-shop-craft-office/records"
+RGE_URL = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines"
+RGE_PAGE = "https://data.ademe.fr/datasets/liste-des-entreprises-rge-2"
+RGE_TRADES = {"plombier", "electricien", "menuisier", "peintre", "macon", "platrier", "carreleur", "couvreur"}
 PAUSES = (20, 60)   # secondes avant le 2e puis le 3e essai
 UA = "Veanio-backoffice/1.0 (+https://veanio.fr; veniopro.contact@gmail.com)"
 
@@ -39,6 +45,7 @@ PERSONAL_BOX = {"gmail.com", "googlemail.com", "orange.fr", "wanadoo.fr", "hotma
                 "free.fr", "sfr.fr", "neuf.fr", "laposte.net", "yahoo.fr", "yahoo.com", "icloud.com", "me.com", "bbox.fr", "msn.com", "protonmail.com", "proton.me", "aol.com"}
 NOT_A_PERSON = re.compile(r"^(?:no-?reply|ne-?pas-?repondre|webmaster|postmaster|abuse|dpo|rgpd|gdpr|privacy|exemple|example|email|nom|votre)", re.I)
 # Pages qui ne sont pas le site de l'entreprise : on ne les lit pas.
+DIRECTORIES = ("qualit-enr.org", "qualibat.", "qualifelec.", "france-renov.gouv.fr")
 PLATFORMS = ("facebook.com", "instagram.com", "tiktok.com", "google.", "pagesjaunes.fr", "linktr.ee", "wa.me")
 BOOKING = {"planity.com": "Planity", "treatwell.": "Treatwell", "fresha.com": "Fresha", "booksy.com": "Booksy", "kiute.": "Kiute", "calendly.com": "Calendly",
            "doctolib.fr": "Doctolib", "salonkee.": "Salonkee", "simplybook.": "SimplyBook", "reservio.": "Reservio", "veanio.fr/r/": "Veanio"}
@@ -67,6 +74,7 @@ class Poi:
     email: str | None = None
     website: str | None = None
     siret: str | None = None
+    phone: str | None = None
     url: str = ""
 
 
@@ -82,41 +90,94 @@ class Found:
 
 # ----------------------------------------------------------------------------- OpenStreetMap
 
-def _poi(e: dict[str, Any]) -> Poi | None:
-    t = e.get("tags") or {}
-    where = e.get("center") or e
-    email = next((m.group(0) for k in ("contact:email", "email") if (m := EMAIL.search(t.get(k) or ""))), None)
-    website = (t.get("contact:website") or t.get("website") or "").split(";")[0].strip() or None
-    if website and not re.match(r"https?://", website, re.I):
-        website = f"https://{website}"
-    if not t.get("name") or not (email or website):
+def _site(url: str | None) -> str | None:
+    """Adresse du site de l'entreprise ; None si c'est sa fiche dans un annuaire ou un réseau social."""
+    url = (url or "").split(";")[0].strip()
+    if url and not re.match(r"https?://", url, re.I):
+        url = f"https://{url}"
+    return url[:300] if url and "." in _host(url) and not any(p in _host(url) for p in DIRECTORIES) else None
+
+
+def _phone(value: str | None) -> str | None:
+    return (value or "").split(";")[0].strip()[:30] or None
+
+
+def _osm(r: dict[str, Any]) -> Poi | None:
+    m, where = EMAIL.search(r.get("email") or ""), r.get("meta_geo_point") or {}
+    website = _site(r.get("website"))
+    if not r.get("name") or not (m or website):
         return None
-    return Poi(name=t["name"][:200], kinds={v for k in ("shop", "craft", "office", "amenity", "beauty") for v in (t.get(k) or "").split(";") if v},
-               lat=where.get("lat"), lng=where.get("lon"), email=email.lower() if email else None, website=website,
-               siret=re.sub(r"\D", "", t.get("ref:FR:SIRET") or "") or None, url=f"https://www.openstreetmap.org/{e.get('type')}/{e.get('id')}")
+    return Poi(name=r["name"][:200], kinds={r.get("type") or ""}, lat=where.get("lat"), lng=where.get("lon"), email=m.group(0).lower() if m else None, website=website,
+               siret=re.sub(r"\D", "", r.get("siret") or "") or None, phone=_phone(r.get("phone")), url=r.get("meta_osm_url") or "https://www.openstreetmap.org")
 
 
-async def osm_places(south: float, west: float, north: float, east: float) -> list[Poi]:
-    """Lieux du secteur qui publient un site ou une adresse mail (remplacé dans les tests)."""
-    query = (f'[out:json][timeout:60];nwr["name"][~"^(contact:)?(email|website)$"~"."]'
-             f"({south:.5f},{west:.5f},{north:.5f},{east:.5f});out tags center 3000;")
+async def _json(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Appel d'une base publique : trois essais si elle est occupée, un seul si elle refuse la requête."""
     for pause in (*PAUSES, None):
         try:
-            async with httpx.AsyncClient(timeout=75, headers={"User-Agent": UA}) as client:
-                r = await client.post(OVERPASS_URL, data={"data": query})
+            async with httpx.AsyncClient(timeout=45, headers={"User-Agent": UA}) as client:
+                r = await client.get(url, params=params)
             r.raise_for_status()
-            data = r.json()
-            # Une requête interrompue répond 200 avec une liste vide et une remarque : ce n'est pas « aucun résultat ».
-            if "error" in (data.get("remark") or "").lower():
-                raise ValueError(f"Overpass : {data['remark'][:200]}")
-            return [p for e in data.get("elements") or [] if (p := _poi(e))]
+            return r.json()
         except (httpx.HTTPError, ValueError) as e:
             refused = isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500 and e.response.status_code != 429
-            if pause is None or refused:   # requête refusée : inutile d'insister
+            if pause is None or refused:
                 raise
-            log.warning("OpenStreetMap ne répond pas (%s), nouvel essai dans %s s", type(e).__name__, pause)
+            log.warning("%s ne répond pas (%s), nouvel essai dans %s s", urlparse(url).hostname, type(e).__name__, pause)
             await asyncio.sleep(pause)
-    return []
+    return {}
+
+
+async def osm_places(south: float, west: float, north: float, east: float, trades: list[str]) -> list[Poi]:
+    """Commerces et artisans du secteur, pour ces métiers, qui publient un site ou une adresse mail."""
+    kinds = sorted(set().union(*(OSM_TAGS.get(t, set()) for t in trades)))
+    if not kinds:
+        return []
+    where = (f"in_bbox(meta_geo_point,{south:.5f},{west:.5f},{north:.5f},{east:.5f}) and type in ({','.join(json.dumps(k) for k in kinds)})"
+             " and (email is not null or website is not null)")
+    out: list[Poi] = []
+    for offset in range(0, 1000, 100):   # 100 lignes par appel
+        data = await _json(OSM_URL, {"select": "type,name,email,website,siret,phone,meta_geo_point,meta_osm_url", "where": where, "order_by": "meta_osm_id", "limit": 100, "offset": offset})
+        rows = data.get("results") or []
+        out += [p for r in rows if (p := _osm(r))]
+        if len(rows) < 100:
+            break
+    return out
+
+
+# ----------------------------------------------------------------------------- artisans RGE (ADEME)
+
+async def rge_places(postal_code: str, trades: list[str]) -> list[Poi]:
+    """Artisans du bâtiment reconnus RGE : coordonnées professionnelles publiées chaque jour par l'ADEME (Licence Ouverte)."""
+    if not RGE_TRADES & set(trades):
+        return []
+    data = await _json(RGE_URL, {"qs": f"code_postal:{postal_code}", "size": 5000, "select": "siret,nom_entreprise,email,telephone,site_internet"})
+    out: dict[str, Poi] = {}
+    for r in data.get("results") or []:   # une ligne par qualification : la même entreprise revient plusieurs fois
+        siret = re.sub(r"\D", "", str(r.get("siret") or ""))
+        m = EMAIL.search(r.get("email") or "")
+        if len(siret) != 14 or not m or not r.get("nom_entreprise"):
+            continue
+        p = out.setdefault(siret, Poi(name=r["nom_entreprise"].strip()[:200], kinds=set(), lat=None, lng=None, email=m.group(0).lower(), siret=siret, url=RGE_PAGE))
+        p.website = p.website or _site(r.get("site_internet"))
+        p.phone = p.phone or _phone(r.get("telephone"))
+    return list(out.values())
+
+
+def match_rge(companies: list[dict[str, Any]], pois: list[Poi]) -> dict[str, Poi]:
+    """SIRET de l'entreprise → ses coordonnées. Même SIRET, ou même entreprise (SIREN) quand elle n'a qu'une adresse dans le secteur."""
+    by_siret = {p.siret: p for p in pois}
+    by_siren: dict[str, list[Poi]] = {}
+    for p in pois:
+        by_siren.setdefault(p.siret[:9], []).append(p)
+    count = Counter(c["siret"][:9] for c in companies)
+    out = {}
+    for c in companies:
+        same = by_siren.get(c["siret"][:9], [])
+        p = by_siret.get(c["siret"]) or (same[0] if len(same) == 1 and count[c["siret"][:9]] == 1 else None)
+        if p:
+            out[c["siret"]] = p
+    return out
 
 
 def fold(s: str) -> str:

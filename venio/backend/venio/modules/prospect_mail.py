@@ -2,7 +2,7 @@
 
 On donne des codes postaux et des métiers. En tâche de fond, Veanio :
 1. relève les entreprises actives du secteur (base publique SIRENE) et cherche l'adresse mail qu'elles publient
-   (prospect_sources) ; seules celles qui en publient une entrent dans la liste de prospection ;
+   (prospect_sources : liste RGE, OpenStreetMap, son site) ; seules celles qui en publient une entrent dans la liste de prospection ;
 2. prépare un message propre à chaque entreprise (métier, ville, ce qui a été vu sur son site) ;
 3. attend qu'une personne de l'équipe le relise et l'envoie : aucun message ne part sans cette validation ;
 4. l'envoie depuis la boîte Gmail de l'équipe, espacé, en semaine et en journée, dans une limite quotidienne ;
@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -41,7 +42,7 @@ viewer, support = (require_staff(r) for r in ("viewer", "support"))
 
 PARIS = ZoneInfo("Europe/Paris")
 MAX_ZONES = 30
-MAX_PAGES = 20            # 25 entreprises par page, soit 500 par code postal
+MAX_PAGES = 40            # 25 entreprises par page, soit 1 000 par code postal
 GAP = timedelta(minutes=4)
 FOLLOW_UP_AFTER = timedelta(days=7)
 PRIVACY_URL = "https://veanio.fr/legal/confidentialite"
@@ -75,9 +76,13 @@ QUESTION = {
 }
 
 
+LEGAL_FORM = re.compile(r"^(?:SARL|SASU?|EURL|EIRL|SNC|ETS|ETABLISSEMENTS|MONSIEUR|MADAME)\b[\s.]*|\s+\b(?:SARL|SASU?|EURL|EIRL|SNC)$")
+
+
 def display_name(p: dict[str, Any]) -> str:
     name = (p.get("public_name") or re.sub(r"\s*\(.*\)$", "", p["name"])).strip()
-    return name.title() if name.isupper() and len(name) > 4 else name
+    name = LEGAL_FORM.sub("", name).strip(" -,") or name
+    return name.title().replace("'S ", "'s ") if name.isupper() and len(name) > 4 else name
 
 
 def observation(p: dict[str, Any]) -> str | None:
@@ -123,7 +128,9 @@ def footer(p: dict[str, Any]) -> tuple[str, str]:
     """D'où vient l'adresse, pourquoi ce message, comment ne plus en recevoir."""
     link = prospection._unsub_link(p["id"])
     activity = TRADES.get(p["trade"], ("votre métier",))[0].lower()
-    where = f"Votre adresse est publiée sur {urlparse(p['email_source']).hostname}. " if p.get("email_source") else ""
+    source = p.get("email_source")
+    where = ("Votre adresse figure dans la liste publique des entreprises RGE (data.ademe.fr). " if source == prospect_sources.RGE_PAGE else
+             f"Votre adresse est publiée sur {urlparse(source).hostname}. " if source else "")
     why = f"{where}Je vous écris car ce message concerne votre activité ({activity})."
     text = f"\n\n—\n{why}\nNe plus recevoir de message : répondez STOP ou ouvrez {link}\nVos données : {PRIVACY_URL}"
     body = (f'<p style="margin:24px 0 0;font-size:11px;color:#777;">{html.escape(why)} Ne plus recevoir de message : répondez STOP ou <a href="{html.escape(link)}" style="color:#777;">cliquez ici</a>. '
@@ -175,34 +182,67 @@ async def _companies(postal_code: str, trades: list[str]) -> list[dict[str, Any]
     return list(out.values())
 
 
+async def _contacts(zone: dict[str, Any], companies: list[dict[str, Any]], trades: list[str]) -> tuple[dict[str, prospect_sources.Poi], str | None]:
+    """SIRET → coordonnées publiées. Une base publique en panne n'empêche pas de garder ce que l'autre a donné."""
+    found: dict[str, prospect_sources.Poi] = {}
+    missing: list[str] = []
+    placed = [c for c in companies if c["lat"] is not None and c["lng"] is not None]
+    if placed:
+        lats, lngs = [c["lat"] for c in placed], [c["lng"] for c in placed]
+        try:
+            pois = await prospect_sources.osm_places(min(lats) - .004, min(lngs) - .006, max(lats) + .004, max(lngs) + .006, trades)
+            found = {c["siret"]: poi for c, poi in prospect_sources.match(companies, pois)}
+        except (httpx.HTTPError, ValueError):
+            log.exception("OpenStreetMap, %s", zone["postal_code"])
+            missing.append("OpenStreetMap")
+    try:
+        for siret, poi in prospect_sources.match_rge(companies, await prospect_sources.rge_places(zone["postal_code"], trades)).items():
+            if (other := found.get(siret)):   # même entreprise dans les deux : on complète
+                poi.website, poi.phone = poi.website or other.website, poi.phone or other.phone
+            found[siret] = poi
+    except (httpx.HTTPError, ValueError):
+        log.exception("liste RGE, %s", zone["postal_code"])
+        missing.append("la liste des artisans RGE")
+    if missing and not found:
+        raise RuntimeError(f"Sans réponse : {', '.join(missing)}")
+    return found, f"Recherche incomplète : {' et '.join(missing)} n'a pas répondu. Relancez-la plus tard pour compléter." if missing else None
+
+
 async def scan(zone: dict[str, Any], actor: UUID) -> None:
     trades = [t for t in zone["trades"] if t in TRADES]
     companies = await _companies(zone["postal_code"], trades)
-    placed = [c for c in companies if c["lat"] is not None and c["lng"] is not None]
-    pairs = []
-    if placed:
-        lats, lngs = [c["lat"] for c in placed], [c["lng"] for c in placed]
-        pairs = prospect_sources.match(companies, await prospect_sources.osm_places(min(lats) - .004, min(lngs) - .006, max(lats) + .004, max(lngs) + .006))
+    found, detail = await _contacts(zone, companies, trades)
+    slots = asyncio.Semaphore(5)
+
+    async def read(c: dict[str, Any]) -> prospect_sources.Found:
+        website = found[c["siret"]].website
+        if not website:
+            return prospect_sources.Found()
+        async with slots:
+            return await prospect_sources.read_site(website)
+    todo = [c for c in companies if c["siret"] in found]
     kept = 0
-    for c, poi in pairs:
-        site = await prospect_sources.read_site(poi.website) if poi.website else prospect_sources.Found()
-        # L'adresse affichée sur le site est plus à jour que celle d'OpenStreetMap.
+    for c, site in zip(todo, await asyncio.gather(*(read(c) for c in todo)), strict=True):
+        poi = found[c["siret"]]
+        # L'adresse affichée sur le site est plus à jour que celle des annuaires.
         address, source = (site.email, site.source) if site.email else (poi.email, poi.url)
         if site.refused or not address:
             continue
         async with tx(user_id=actor) as conn:
             row = await fetch_one(
                 conn, "INSERT INTO prospect (siret, siren, name, public_name, trade, naf, address, postal_code, city, lat, lng, manager, created_on, headcount,"
-                      " email, email_source, website, booking_tool, added_by) VALUES (:siret, :siren, :name, :public_name, :trade, :naf, :address, :postal_code, :city, :lat,"
-                      " :lng, :manager, :created_on, :headcount, :email, :source, :website, :tool, :u) ON CONFLICT (siret) DO UPDATE SET public_name = excluded.public_name,"
-                      " booking_tool = excluded.booking_tool, website = coalesce(prospect.website, excluded.website), email_source = CASE WHEN prospect.email IS NULL THEN"
+                      " phone, email, email_source, website, booking_tool, added_by) VALUES (:siret, :siren, :name, :public_name, :trade, :naf, :address, :postal_code, :city, :lat,"
+                      " :lng, :manager, :created_on, :headcount, :phone, :email, :source, :website, :tool, :u) ON CONFLICT (siret) DO UPDATE SET public_name = excluded.public_name,"
+                      " booking_tool = excluded.booking_tool, website = coalesce(prospect.website, excluded.website), phone = coalesce(prospect.phone, excluded.phone),"
+                      " email_source = CASE WHEN prospect.email IS NULL THEN"
                       " excluded.email_source ELSE prospect.email_source END, email = coalesce(prospect.email, excluded.email) WHERE prospect.status <> 'opposition' RETURNING id",
-                **{**{k: v for k, v in c.items() if k != "names"}, "created_on": prospection._date(c["created_on"])}, public_name=poi.name, email=address, source=source,
-                website=(poi.website or "")[:300] or None, tool=site.booking_tool, u=zone["created_by"])
+                **{**{k: v for k, v in c.items() if k != "names"}, "created_on": prospection._date(c["created_on"])}, public_name=poi.name, phone=poi.phone, email=address, source=source,
+                website=poi.website, tool=site.booking_tool, u=zone["created_by"])
             if row and await draft(conn, row["id"]):
                 kept += 1
     async with tx(user_id=actor) as conn:
-        await execute(conn, "UPDATE prospect_zone SET status = 'termine', companies = :c, with_email = :k, detail = NULL, done_at = now() WHERE id = :i", c=len(companies), k=kept, i=zone["id"])
+        await execute(conn, "UPDATE prospect_zone SET status = 'termine', companies = :c, with_email = :k, detail = :d, done_at = now() WHERE id = :i",
+                      c=len(companies), k=kept, d=detail, i=zone["id"])
 
 
 async def scan_next(actor: UUID) -> bool:

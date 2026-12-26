@@ -68,7 +68,7 @@ function Home({ open }: { open: (id: string) => void }) {
       {view === "a_valider" && <ToApprove canEdit={me.can.edit} version={o.counts.a_valider} left={Math.max(0, box.daily_cap - box.sent_today - o.counts.en_file)} reload={load} />}
       {view === "reponses" && <Replies open={open} version={o.unread} />}
       {view === "envoyes" && <SentList version={o.counts.envoye + o.counts.en_file + o.counts.echec} canEdit={me.can.edit} reload={load} />}
-      <p className="text-xs text-ink-muted">Adresses publiées par les entreprises elles-mêmes, sur leur site ou sur OpenStreetMap (© les contributeurs d&apos;OpenStreetMap, licence ODbL). Une réponse « STOP » efface l&apos;entreprise et bloque son adresse.</p>
+      <p className="text-xs text-ink-muted">Adresses publiées par les entreprises : leur site, la liste des entreprises RGE (ADEME, Licence Ouverte) et OpenStreetMap (© les contributeurs d&apos;OpenStreetMap, licence ODbL). Une réponse « STOP » efface l&apos;entreprise et bloque son adresse.</p>
     </div>
   );
 }
@@ -97,6 +97,7 @@ function Zones({ o, canEdit, reload }: { o: Overview; canEdit: boolean; reload: 
             return <button key={t.key} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((k) => k !== t.key) : [...picked, t.key])}
               className={cx("rounded-full border px-3 py-1.5 text-sm", on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink hover:bg-sunken")}>{t.label}</button>;
           })}</div>
+          <p className="mt-2 text-sm text-ink-muted">Les artisans du bâtiment donnent le plus d&apos;adresses. Pour les coiffeurs et les instituts, visez les villes.</p>
         </fieldset>
         <div><Button loading={busy} icon={<MapPin className="h-4 w-4" />} disabled={!cps.trim() || !picked.length} onClick={() => add(cps.split(/[\s,;]+/).filter(Boolean), picked)}>Chercher les adresses</Button></div>
       </div>}
@@ -105,7 +106,7 @@ function Zones({ o, canEdit, reload }: { o: Overview; canEdit: boolean; reload: 
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-2 font-medium"><span className="tabular">{z.postal_code}</span><Badge tone={ZONE[z.status][1]}>{ZONE[z.status][0]}</Badge></p>
             <p className="text-sm text-ink-muted">{z.trades.map((t) => label[t] ?? t).join(", ")}</p>
-            {z.status === "termine" && <p className="text-sm">{plural(z.companies, "entreprise")}, {plural(z.with_email, "nouveau mail préparé", "nouveaux mails préparés")}</p>}
+            {z.status === "termine" && <p className="text-sm">{plural(z.companies, "entreprise")}, {z.with_email ? plural(z.with_email, "nouveau mail préparé", "nouveaux mails préparés") : "aucune nouvelle adresse mail publiée. Essayez un autre métier ou une ville plus grande."}</p>}
             {z.detail && <p className="text-sm text-danger">{z.detail}</p>}
           </div>
           {canEdit && <div className="flex shrink-0">
