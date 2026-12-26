@@ -111,9 +111,14 @@ backend/venio/
   modules/settings_api.py    page publique, prestations, horaires, absences, parcours
   modules/notifications.py   messages, file de tâches, worker
   modules/crm.py             back-office interne : comptes, indicateurs, accès, équipe (migration 0017)
+  modules/missed_calls.py    appels manqués : réglages, lignes, historique
+  modules/phone_app.py       réponse par SMS depuis l'application Android (migration 0044, voir docs/appels-manques-android.md)
 web/src/
   app/r/[slug]               page publique + parcours de réservation (mobile d'abord)
   app/r/[slug]/rdv/[token]   gestion du rendez-vous par le client
   app/app/*                  espace entreprise
   app/crm/*                  back-office interne (équipe Venio)
+mobile/
+  modules/veanio-calls       module Android natif : détection des appels manqués et envoi des SMS
+  src/screens/AutoReply.tsx  réglages, historique et diagnostic de la réponse automatique
 ```

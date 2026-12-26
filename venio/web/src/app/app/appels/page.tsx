@@ -211,14 +211,14 @@ function DetailModal({ call, tz, onClose, onChanged }: { call: McCall | null; tz
       {c && (
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[144px_1fr]">
           <dt className="text-ink-muted">Date</dt><dd className="first-letter:uppercase">{fmtDateTime(c.started_at, tz)} · {c.line_label}</dd>
-          <dt className="text-ink-muted">Appel</dt><dd>{OUTCOME_LABELS[c.outcome]}</dd>
+          <dt className="text-ink-muted">Appel</dt><dd>{c.kind === "rejected" ? "Refusé" : OUTCOME_LABELS[c.outcome]}</dd>
           <dt className="text-ink-muted">SMS</dt>
           <dd>
             <Badge tone={smsState(c).tone}>{smsState(c).label}</Badge>
             {c.reason_label && c.decision === "not_sent" && <p className="mt-1 text-ink-muted">{c.reason_label}</p>}
             {c.sms_error && <p className="mt-1 text-danger">{c.sms_error}</p>}
           </dd>
-          {c.sms_body && <><dt className="text-ink-muted">Message</dt><dd><p className="rounded-card bg-sunken px-3 py-2">{c.sms_body}</p>{c.sms_provider === "phone" && <p className="mt-1 text-xs text-ink-subtle">Texte transmis à MacroDroid, qui l&apos;envoie depuis votre téléphone avec votre forfait (aucun crédit SMS utilisé).</p>}{c.credits ? <p className="mt-1 text-xs text-ink-subtle">{c.credits} crédit(s) SMS réservé(s){c.sms_status === "logged" ? ", rendu(s) car rien n'est parti" : ""}</p> : null}</dd></>}
+          {c.sms_body && <><dt className="text-ink-muted">Message</dt><dd><p className="rounded-card bg-sunken px-3 py-2">{c.sms_body}</p>{c.sms_provider === "phone" && <p className="mt-1 text-xs text-ink-subtle">Texte transmis à MacroDroid, qui l&apos;envoie depuis votre téléphone avec votre forfait (aucun crédit SMS utilisé).</p>}{c.sms_provider === "app" && <p className="mt-1 text-xs text-ink-subtle">Envoyé par l&apos;application Veanio depuis votre téléphone, avec votre forfait (aucun crédit SMS utilisé).</p>}{c.credits ? <p className="mt-1 text-xs text-ink-subtle">{c.credits} crédit(s) SMS réservé(s){c.sms_status === "logged" ? ", rendu(s) car rien n'est parti" : ""}</p> : null}</dd></>}
           {c.decision === "sent" && <><dt className="text-ink-muted">Suivi</dt><dd><Funnel c={c} inline />{c.click_count ? <p className="mt-1 text-xs text-ink-subtle">Lien ouvert {c.click_count} fois (un aperçu automatique du lien peut compter comme une ouverture).</p> : null}</dd></>}
           {c.case_file_id && <><dt className="text-ink-muted">Demande</dt><dd><Link className="font-medium text-signal-strong underline" href={caseFilePath(c.case_file_id)}>Ouvrir le dossier</Link></dd></>}
           {c.handled_at && <><dt className="text-ink-muted">Traité</dt><dd className="first-letter:uppercase">{fmtDateTime(c.handled_at, tz)}</dd></>}

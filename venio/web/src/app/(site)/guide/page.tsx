@@ -67,7 +67,7 @@ const CHAPTERS: GuideChapter[] = [
     { title: "Renvoyez vos appels non répondus", text: <><p>Sur votre portable, composez comme un numéro de téléphone (remplacez NUMÉRO par votre numéro Veanio, sans espaces) :</p>
       <ul className="list-disc space-y-1 pl-5"><li>Activer, après 20 secondes de sonnerie : <Code>**61*NUMÉRO**20#</Code> puis appel</li><li>Vérifier : <Code>*#61#</Code></li><li>Désactiver : <Code>##61#</Code></li></ul>
       <p>Ces codes fonctionnent chez Orange, SFR, Bouygues Telecom et Free. Ligne fixe ou box : réglage « renvoi sur non-réponse » dans l&apos;espace client de l&apos;opérateur.</p></>,
-      tip: "Pas de numéro Veanio ? Sur Android, l'option gratuite MacroDroid envoie le SMS depuis votre propre téléphone : voir la page Aide." },
+      tip: "Pas de numéro Veanio ? Sur Android, l'application Veanio envoie le SMS depuis votre propre téléphone : Menu, Réponse automatique aux appels manqués." },
     { title: "Suivez les appels", img: "c14-appels", text: <p>Menu <Key>Appels manqués</Key> : chaque appel, le SMS envoyé, et les clients qui ont demandé à être rappelés. La ligne de test permet d&apos;essayer sans envoyer de SMS.</p> },
   ] },
   { id: "clients", title: "Fiches clients et liste d'attente", steps: [

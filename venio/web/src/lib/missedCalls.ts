@@ -17,6 +17,11 @@ export type McConfig = {
   recent_request_days: number;
   min_ring_seconds?: number;
   known_contacts?: "skip" | "send";
+  // Réponse depuis l'application Android Veanio
+  phone_contacts?: "skip" | "send";
+  unknown_numbers?: "skip" | "send";
+  rejected_calls?: "skip" | "send";
+  max_per_day?: number;
 };
 
 export type SmsPreview = { text: string; length: number; encoding: "GSM-7" | "UCS-2"; segments: number; costly_chars: string[] };
@@ -33,7 +38,7 @@ export type McSettings = {
 
 export type McLine = {
   id: string; label: string; mode: string; provider: string; status: "active" | "paused";
-  business_number: string | null; last_event_at: string | null; is_test: boolean; is_phone?: boolean;
+  business_number: string | null; last_event_at: string | null; is_test: boolean; is_phone?: boolean; is_app?: boolean;
   phone_url?: string;
   is_forward?: boolean; provider_number?: string | null;
   forward_codes?: { no_answer: string; busy: string; unreachable: string; cancel: string };
@@ -51,6 +56,14 @@ export type McCall = {
   number_masked: string; number_display: string; number_tel: string | null;
   callback_requested_at?: string | null; callback_name?: string | null; callback_note?: string | null;
   visitor_intent?: "new" | "existing" | "callback" | null;
+  kind?: "missed" | "rejected" | null; client_key?: string | null; client_name?: string | null;
+  phone_status?: "to_send" | "sent" | "delivered" | "prepared" | "failed" | "unknown" | null; phone_error?: string | null; deferred_until?: string | null;
+};
+
+/** Le téléphone relié à la réponse automatique (application Android Veanio). */
+export type McPhone = {
+  available: boolean; other: "forward" | "macrodroid" | null;
+  device: { label: string; send_mode: "auto" | "manual" | "off"; last_seen_at: string; last_call_at: string | null } | null;
 };
 
 export type McStats = {
@@ -68,8 +81,14 @@ export const OUTCOME_LABELS: Record<McCall["outcome"], string> = {
 /** Ce qui est réellement arrivé au SMS : on ne présente jamais un SMS simulé comme envoyé. */
 export function smsState(c: McCall): { label: string; tone: "good" | "bad" | "neutral" | "warning" | "info" } {
   if (c.decision === null) return { label: "—", tone: "neutral" };
+  if (c.decision === "pending" && c.deferred_until) return { label: "SMS prévu à la réouverture", tone: "info" };
   if (c.decision === "pending") return { label: "En attente de validation", tone: "info" };
   if (c.decision === "not_sent") return { label: "Non envoyé", tone: "neutral" };
+  // Application Veanio : l'état vient du téléphone. « Envoyé » seulement s'il l'a confirmé, « préparé » si l'envoi reste à faire.
+  if (c.phone_status === "delivered") return { label: "Remis", tone: "good" };
+  if (c.phone_status === "prepared") return { label: "Préparé, à envoyer depuis le téléphone", tone: "warning" };
+  if (c.phone_status === "unknown") return { label: "Envoi non confirmé par le téléphone", tone: "warning" };
+  if (c.phone_status === "failed") return { label: "Non parti", tone: "bad" };
   if (c.sms_status === "sent" && c.sms_provider === "phone") return { label: "Confié à votre téléphone", tone: "good" };
   if (c.sms_status === "sent") return { label: "Envoyé", tone: "good" };
   if (c.sms_status === "failed") return { label: "Échec d'envoi", tone: "bad" };

@@ -6,6 +6,9 @@ tout le message en UCS-2 : 70 caractères (67 par segment). Voir 05-extension-ac
 """
 from __future__ import annotations
 
+import re
+from datetime import datetime
+
 GSM7_BASIC = set(
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
     "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -20,6 +23,16 @@ TEMPLATES: dict[str, dict[str, str]] = {
     "court": {"label": "Très court", "text": "{entreprise} : appel manqué, réservez ici {lien}{stop}"},
 }
 DEFAULT_TONE = "professionnel"
+
+# Message proposé par défaut dans l'application Android (réponse envoyée avec le forfait du professionnel).
+PHONE_DEFAULT_TEXT = ("Bonjour, nous avons bien vu votre appel. Nous sommes actuellement indisponibles, mais nous vous recontacterons "
+                      "dès que possible. Vous pouvez également nous laisser un message. À bientôt !")
+VARIABLES: dict[str, str] = {
+    "prenom": "Prénom du client", "nom": "Nom du client", "nom_entreprise": "Nom de votre entreprise", "entreprise": "Nom de votre entreprise",
+    "date": "Date de l'appel", "heure": "Heure de l'appel", "lien": "Lien de réservation", "stop": "Mention d'opposition",
+}
+_BRACES = re.compile(r"\{([^{}]*)\}")
+_MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
 
 
 def encoding(text: str) -> str:
@@ -49,7 +62,39 @@ def segments(text: str) -> dict:
     return {"length": length, "encoding": enc, "segments": count, "costly_chars": costly}
 
 
-def render(template: str, company: str, link: str, stop_mention: str | None) -> str:
-    stop = f" {stop_mention.strip()}" if stop_mention and stop_mention.strip() else ""
-    return (template.replace("{entreprise}", company.strip())
-            .replace("{lien}", link).replace("{stop}", stop)).strip()
+def unknown_variables(template: str) -> list[str]:
+    """Mots entre accolades que Veanio ne sait pas remplacer (« {prénom} », « {tel} »…), dans l'ordre du texte."""
+    return [m for m in _BRACES.findall(template) if m.strip() not in VARIABLES]
+
+
+def call_moment(at: datetime) -> dict[str, str]:
+    """Date et heure de l'appel, telles qu'on les écrit dans un message : « 25 décembre », « 14h05 »."""
+    return {"date": f"{at.day if at.day > 1 else '1er'} {_MONTHS[at.month - 1]}", "heure": f"{at.hour}h{at.minute:02d}"}
+
+
+def render(template: str, company: str, link: str, stop_mention: str | None, values: dict[str, str | None] | None = None) -> str:
+    """Remplace les variables. Une information inconnue disparaît proprement : « Bonjour {prenom}, » devient « Bonjour, »."""
+    known = {**(values or {}), "entreprise": company.strip(), "nom_entreprise": company.strip(), "lien": link,
+             "stop": f" {stop_mention.strip()}" if stop_mention and stop_mention.strip() else ""}
+    known = {k: v if k == "stop" else (v or "").strip() for k, v in known.items()}
+    blank = False
+
+    def put(m: re.Match[str]) -> str:
+        nonlocal blank
+        name = m.group(1).strip()
+        value = known.get(name) or ""     # variable inconnue : jamais de balise dans un message reçu par un client
+        blank = blank or (name != "stop" and not value)
+        return value
+
+    text = _BRACES.sub(put, template)
+    if not blank:
+        return text.strip()
+    text = re.sub(r"\(\s*\)|\[\s*\]|«\s*»|\"\s*\"", "", text)          # parenthèses ou guillemets devenus vides
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"[ \t]+([,.])", r"\1", text)                     # « Bonjour , » : la virgule se recolle (l'espace avant ! et ? reste)
+    text = re.sub(r",(\s*,)+", ",", text)
+    lines = []
+    for line in text.split("\n"):
+        bare = line.lstrip(" \t,;:.-")
+        lines.append((bare[:1].upper() + bare[1:] if bare != line.lstrip() else bare).rstrip())
+    return "\n".join(lines).strip()

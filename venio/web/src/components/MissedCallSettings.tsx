@@ -6,7 +6,7 @@ import {
   Alert, Badge, Button, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Switch, Textarea, cx, useToast,
 } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McSettings, type SmsPreview } from "@/lib/missedCalls";
+import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McPhone, type McSettings, type SmsPreview } from "@/lib/missedCalls";
 import { DEMO } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
 
@@ -20,6 +20,7 @@ export function MissedCallSettings() {
   const [preview, setPreview] = useState<SmsPreview | null>(null);
   const [lines, setLines] = useState<McLine[]>([]);
   const [excl, setExcl] = useState<McExclusion[]>([]);
+  const [phone, setPhone] = useState<McPhone | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -27,6 +28,7 @@ export function MissedCallSettings() {
     const [st, l, e] = await Promise.all([api<McSettings>("/missed-calls/settings"), api<McLine[]>("/missed-calls/lines"), api<McExclusion[]>("/missed-calls/exclusions")]);
     setS(st); setEnabled(st.enabled); setCfg({ ...st.config, send_start: hhmm(st.config.send_start), send_end: hhmm(st.config.send_end) });
     setPreview(st.preview); setLines(l); setExcl(e);
+    api<McPhone>("/missed-calls/phone").then(setPhone).catch(() => {});
   }, []);
   useEffect(() => { if (!DEMO) load().catch((e) => setError(errorMessage(e))); }, [load]);
 
@@ -63,6 +65,11 @@ export function MissedCallSettings() {
           Vos appels non répondus sont renvoyés vers votre numéro Veanio : l&apos;appelant entend un court message, puis reçoit
           le SMS avec votre lien de réservation, selon les réglages ci-dessous. Aucune application à installer.
         </Alert>
+      ) : phone?.device ? (
+        <Alert kind={phone.device.send_mode === "manual" ? "warning" : "success"} title={phone.device.send_mode === "manual" ? "Les SMS sont préparés sur votre téléphone, à vous de les envoyer" : "Les SMS partent depuis votre téléphone, avec l'application Veanio"}>
+          {phone.device.label}, dernière nouvelle le {new Date(phone.device.last_seen_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}. Les réglages ci-dessous s&apos;appliquent aussitôt.
+          {phone.device.send_mode === "manual" && " Pour un envoi automatique, autorisez les SMS dans l'application : Menu, Réponse automatique aux appels manqués, Diagnostic."}
+        </Alert>
       ) : lines.some((l) => l.is_phone) ? (
         <Alert kind="success" title="Les SMS partent depuis votre téléphone Android">
           Quand MacroDroid signale un appel manqué, Veanio applique les réglages ci-dessous et lui renvoie le message, qu&apos;il envoie avec votre forfait.
@@ -71,7 +78,7 @@ export function MissedCallSettings() {
       ) : (
         <Alert kind="info" title="Aucun SMS ne part pour l'instant">
           Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}.
-          Pour envoyer de vrais SMS gratuitement, connectez votre téléphone Android (Lignes suivies, plus bas).
+          Pour envoyer de vrais SMS avec votre forfait, ouvrez l&apos;<Link href="/application" className="underline">application Android Veanio</Link> : Menu, puis Réponse automatique aux appels manqués.
         </Alert>
       )}
 
@@ -97,7 +104,7 @@ export function MissedCallSettings() {
             </Field>
           </div>
           {cfg.tone === "personnalise" && (
-            <Field className="mt-4" label="Texte personnalisé" hint="Variables : {entreprise}, {lien} (obligatoire), {stop}.">
+            <Field className="mt-4" label="Texte personnalisé" hint="Variables : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Une information inconnue disparaît proprement. Le lien est ajouté tout seul si vos appels passent par un numéro Veanio.">
               <Textarea maxLength={480} value={cfg.custom_text ?? ""} onChange={(e) => set({ custom_text: e.target.value })} />
             </Field>
           )}
@@ -162,6 +169,12 @@ export function MissedCallSettings() {
             </Select>
           </Field>
         </div>
+        {phone?.device && <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Numéros inconnus" hint="Ni client, ni contact du téléphone."><Select value={cfg.unknown_numbers ?? "send"} onChange={(e) => set({ unknown_numbers: e.target.value as "skip" | "send" })}><option value="send">Envoyer le SMS</option><option value="skip">Pas de SMS</option></Select></Field>
+          <Field label="Contacts du téléphone" hint="Répertoire personnel, sans fiche client."><Select value={cfg.phone_contacts ?? "skip"} onChange={(e) => set({ phone_contacts: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
+          <Field label="Appels que vous refusez" hint="Bouton « Refuser » de votre téléphone."><Select value={cfg.rejected_calls ?? "skip"} onChange={(e) => set({ rejected_calls: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
+          <Field label="SMS maximum par jour"><Input type="number" min={1} max={200} value={cfg.max_per_day ?? 200} onChange={(e) => set({ max_per_day: Number(e.target.value) })} /></Field>
+        </div>}
         <p className="mt-4 text-sm text-ink-muted">Toujours exclus : numéros masqués, fixes et étrangers, numéros de démarchage (préfixes réservés par l&apos;ARCEP), numéros de l&apos;entreprise, oppositions (STOP), clients ayant un rendez-vous à venir, appels rappelés et décrochés entre-temps.</p>
       </Card>
 
@@ -189,7 +202,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
   const [venioNum, setVenioNum] = useState("");
   const hasForward = lines.some((l) => l.is_forward);
   const [phoneUrl, setPhoneUrl] = useState("");
-  const hasPhone = lines.some((l) => l.is_phone);
+  const hasPhone = lines.some((l) => l.is_phone || l.is_app);
   const hasTest = lines.some((l) => l.is_test);
   const add = async (mode: "phone" | "test" | "forward") => {
     setBusy(mode);
@@ -236,19 +249,19 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
   };
   return (
     <Card>
-      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec MacroDroid (SMS envoyé avec votre forfait)." />
+      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec l'application Veanio (SMS envoyé avec votre forfait)." />
       {lines.length > 0 && (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
                 <p className="font-medium">
-                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{l.is_forward && <Badge tone="good">Renvoi d&apos;appel</Badge>}{" "}
+                  {l.label} {l.is_test && <Badge tone="info">Test</Badge>} {l.is_phone && <Badge tone="good">Téléphone Android</Badge>}{l.is_app && <Badge tone="good">Application Veanio</Badge>}{l.is_forward && <Badge tone="good">Renvoi d&apos;appel</Badge>}{" "}
                   {l.status === "paused" && <Badge tone="warning">En pause</Badge>}
                 </p>
                 <p className="text-sm text-ink-muted">
                   {l.business_number ? `Votre numéro : ${l.business_number}` : "Numéro de l'entreprise non renseigné"}
-                  {l.is_phone && (l.last_event_at
+                  {(l.is_phone || l.is_app) && (l.last_event_at
                     ? ` · Dernier signal du téléphone : ${new Date(l.last_event_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
                     : " · Aucun signal reçu pour l'instant")}
                   {l.is_forward && (l.last_event_at
@@ -310,7 +323,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
       {(!hasPhone || !hasTest) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
           <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
-          {!hasPhone && <Button onClick={() => add("phone")} loading={busy === "phone"} icon={<Plus aria-hidden className="h-4 w-4" />}>Connecter mon téléphone Android</Button>}
+          {!hasPhone && <Button onClick={() => add("phone")} loading={busy === "phone"} icon={<Plus aria-hidden className="h-4 w-4" />}>Connecter MacroDroid</Button>}
           {!hasTest && <Button variant="secondary" onClick={() => add("test")} loading={busy === "test"}>Ajouter une ligne de test</Button>}
         </div>
       )}

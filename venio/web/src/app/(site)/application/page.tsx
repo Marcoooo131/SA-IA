@@ -22,6 +22,7 @@ const FEATURES = [
   "Voir la journée et l'agenda, jour par jour",
   "Ouvrir une demande, appeler ou écrire au client en un geste",
   "Recevoir une notification à chaque nouveau rendez-vous",
+  "Répondre par SMS à vos appels manqués, automatiquement et depuis votre numéro",
   "Retrouver une fiche client et son historique",
   "Scanner la carte de fidélité d'un client avec l'appareil photo",
 ];

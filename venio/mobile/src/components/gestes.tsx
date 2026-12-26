@@ -53,8 +53,8 @@ export function HoldButton({ title, onConfirm, ask, Icon, busy, tone = "danger",
   );
 }
 
-/** Interrupteur écrasé : la bille s'étire en partant, s'aplatit, puis se redresse à l'arrivée. */
-export function Toggle({ on, onChange, label, Icon }: { on: boolean; onChange: (v: boolean) => void; label: string; Icon?: LucideIcon }) {
+/** Interrupteur écrasé : la bille s'étire en partant, s'aplatit, puis se redresse à l'arrivée. `rest` : couleur éteinte. */
+export function Toggle({ on, onChange, label, Icon, rest = "rgba(0,0,0,0.6)" }: { on: boolean; onChange: (v: boolean) => void; label: string; Icon?: LucideIcon; rest?: string }) {
   const A = 4, B = 34, K = 30, l = useSharedValue(on ? B : A), r = useSharedValue((on ? B : A) + K), flat = useSharedValue(1), first = useRef(true), v = useSharedValue(on ? 1 : 0);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -62,7 +62,7 @@ export function Toggle({ on, onChange, label, Icon }: { on: boolean; onChange: (
     l.value = on ? withDelay(80, withTiming(to, trail)) : withTiming(to, lead); r.value = on ? withTiming(to + K, lead) : withDelay(80, withTiming(to + K, trail));
     v.value = withTiming(on ? 1 : 0, { duration: 240 }); flat.value = withSequence(withTiming(0.68, { duration: 130 }), withSpring(1, SNAP));
   }, [on, l, r, v, flat]);
-  const ball = useAnimatedStyle(() => ({ left: l.value, width: r.value - l.value, transform: [{ scaleY: flat.value }] })), track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(v.value, [0, 1], ["rgba(0,0,0,0.6)", C.signal]) }));
+  const ball = useAnimatedStyle(() => ({ left: l.value, width: r.value - l.value, transform: [{ scaleY: flat.value }] })), track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(v.value, [0, 1], [rest, C.signal]) }));
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} hitSlop={8} onPress={() => { buzz.tap(); onChange(!on); }}>
       <Animated.View style={[{ width: 68, height: 38, borderRadius: 19 }, track]}><Animated.View style={[{ position: "absolute", top: 4, height: K, borderRadius: 15, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }, ball]}>{Icon && <Icon size={17} color={C.ink} strokeWidth={2.2} />}</Animated.View></Animated.View>
@@ -101,7 +101,7 @@ export function Drop({ title, subtitle, onClose, children }: { title: string; su
         <Animated.View accessibilityViewIsModal style={[{ position: "absolute", top: insets.top + 56, left: 10, right: 10, maxHeight: height - insets.top - insets.bottom - 96, borderRadius: 26, backgroundColor: C.surface, overflow: "hidden", transformOrigin: "94% 0%" }, box]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 8 }}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{title}</Text>{!!subtitle && <Text style={s.sub}>{subtitle}</Text>}</View>
             <Touch accessibilityLabel="Fermer" onPress={() => leave()} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 38, height: 38 }]}><X size={18} color={C.ink} /></Touch></View>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 21, gap: 13 }}>{children(leave)}</ScrollView>
+          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 21, gap: 13 }}>{children(leave)}</ScrollView>
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>

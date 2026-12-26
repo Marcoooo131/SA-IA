@@ -67,13 +67,24 @@ export default function HelpPage() {
         <p className="mt-2 max-w-2xl text-ink-muted">Un seul SMS, à votre nom, en journée : il peut décrire son projet et réserver, signaler qu&apos;il a déjà un rendez-vous, ou demander à être rappelé. Les demandes de rappel apparaissent dans <strong>Appels manqués</strong> et vous sont envoyées par email.</p>
       </Section>
 
-      <Section id="macrodroid" tone="surface" eyebrow="Option gratuite" title="Envoyer le SMS depuis votre téléphone Android">
+      <Section id="application-android" eyebrow="Avec votre forfait" title="Répondre depuis votre téléphone Android">
+        <p className="max-w-2xl text-ink-muted">L&apos;<Link href="/application" className="font-medium text-signal-strong underline underline-offset-2">application Veanio</Link> repère vos appels manqués et envoie votre SMS depuis votre propre numéro, même quand elle est fermée. Aucun crédit SMS n&apos;est utilisé.</p>
+        <Steps items={[
+          <>Dans l&apos;application, ouvrez <strong>Menu</strong>, puis <strong>Réponse automatique aux appels manqués</strong>, et touchez l&apos;interrupteur.</>,
+          <>Acceptez l&apos;accès au téléphone, au journal d&apos;appels et aux SMS, puis le travail en arrière-plan.</>,
+          <>Relisez votre message, vos horaires et les personnes à qui répondre, puis touchez <strong>Tester le SMS</strong>.</>,
+        ]} />
+        <Alert kind="info" title="L'autorisation SMS est grisée ?" className="mt-6 max-w-2xl">Depuis Android 15, une application installée hors du Play Store demande une étape de plus : Paramètres du téléphone, Applications, Veanio, menu ⋮ en haut à droite, <strong>Autoriser les paramètres restreints</strong>. Revenez ensuite dans Autorisations, SMS, Autoriser.</Alert>
+        <p className="mt-4 max-w-2xl text-sm text-ink-muted">Un SMS ne part pas ? L&apos;onglet <strong>Diagnostic</strong> du même écran dit ce qui manque et comment le régler. Sur iPhone, l&apos;envoi automatique depuis le téléphone est impossible : passez par votre numéro Veanio.</p>
+      </Section>
+
+      <Section id="macrodroid" tone="surface" eyebrow="Ancienne méthode" title="Envoyer le SMS avec MacroDroid">
         <p className="max-w-2xl text-ink-muted">Sans renvoi d&apos;appel ni abonnement : l&apos;application gratuite <strong>MacroDroid</strong> prévient Veanio de chaque appel manqué. Veanio applique vos réglages (horaires, numéros exclus, démarchage, clients déjà connus…) et renvoie le texte du SMS ; votre téléphone l&apos;envoie avec votre forfait. Aucun crédit SMS n&apos;est utilisé.</p>
         <Alert kind="warning" title="À savoir" className="mt-6 max-w-2xl">Android uniquement (un iPhone ne permet pas l&apos;envoi automatique de SMS). Le téléphone doit être allumé et connecté. Les forfaits « SMS illimités » excluent en principe les envois massifs : cette solution convient à quelques appels manqués par jour.</Alert>
         <h3 className="mt-8 text-lg font-semibold text-ink">1. Dans Veanio (1 minute)</h3>
         <Steps items={[
           <>Ouvrez <strong>Paramètres → Appels manqués</strong>, activez le module et vérifiez vos horaires d&apos;envoi.</>,
-          <>Dans <strong>Lignes suivies</strong>, saisissez votre numéro de mobile puis <strong>Connecter mon téléphone Android</strong>.</>,
+          <>Dans <strong>Lignes suivies</strong>, saisissez votre numéro de mobile puis <strong>Connecter MacroDroid</strong>.</>,
           <>Copiez l&apos;adresse affichée (bouton <strong>Copier</strong>) et envoyez-la sur votre téléphone, par exemple par email à vous-même. Elle est secrète : ne la partagez pas. Perdue ? Bouton <strong>Adresse MacroDroid</strong> pour en créer une nouvelle.</>,
         ]} />
         <h3 className="mt-8 text-lg font-semibold text-ink">2. Dans MacroDroid (5 minutes)</h3>

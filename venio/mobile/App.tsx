@@ -13,12 +13,14 @@ import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { api, ApiError, SITE, type Me } from "./src/api";
+import { stopReply, wakeReply } from "./src/calls";
 import { ActivitySheet, useActivity } from "./src/components/Activity";
 import { Splash } from "./src/components/Splash";
 import { Button, Loading, LogoMark, ToastProvider, Touch, s } from "./src/components/ui";
 import { useStretch } from "./src/motion";
 import { registerDevice, unregisterDevice } from "./src/notifications";
 import { Agenda } from "./src/screens/Agenda";
+import { AutoReply } from "./src/screens/AutoReply";
 import { Cases } from "./src/screens/Cases";
 import { Clients } from "./src/screens/Clients";
 import { Home } from "./src/screens/Home";
@@ -29,7 +31,7 @@ import { Web } from "./src/screens/Web";
 import { buzz, C, SETTLE, SNAP } from "./src/theme";
 
 type Tab = "accueil" | "agenda" | "demandes" | "fidelite" | "clients" | "menu";
-type Over = { kind: "scan" } | { kind: "web"; path: string; title: string } | null;
+type Over = { kind: "scan" } | { kind: "reply" } | { kind: "web"; path: string; title: string } | null;
 
 // L'écran de lancement reste jusqu'à la première image de l'introduction.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -69,7 +71,7 @@ function Root() {
   useEffect(() => { loadMe(); }, [loadMe]);
   // Une fois connecté : autoriser les notifications et enregistrer ce téléphone.
   const connected = !!me;
-  useEffect(() => { if (connected) registerDevice(); }, [connected]);
+  useEffect(() => { if (connected) { registerDevice(); wakeReply(); } }, [connected]);
   // Toucher une notification « Nouveau rendez-vous » ouvre l'agenda.
   useEffect(() => {
     const openAgenda = () => { setOver(null); setTab("agenda"); };
@@ -93,14 +95,14 @@ function Root() {
   const open = useCallback((path: string, title = "Veanio") => {
     if (path.startsWith("/r/") || path === "/guide") { Linking.openURL(`${SITE}${path}`); return; }
     webBack.current = { can: false, go: () => {} };
-    setOver({ kind: "web", path, title });
+    setOver(path === "#reponse" ? { kind: "reply" } : { kind: "web", path, title });
   }, []);
   const go = useCallback((t: string) => (t === "scan" ? setOver({ kind: "scan" }) : setTab(t as Tab)), [setTab]);
   const openNews = useCallback(() => setNews(true), []);
   // Au retour d'une page du site, l'onglet se relit : ce qui a changé là-bas apparaît ici.
   const closed = useCallback(() => { setOver(null); setTab(tab); }, [setTab, tab]);
   const logout = async () => {
-    await unregisterDevice();
+    await unregisterDevice(); await stopReply();
     try { await api("/auth/logout", { method: "POST" }); } catch { /* déconnexion locale quand même */ }
     setMe(false); setTabState("accueil"); setVisits({ accueil: 1 }); setOver(null);
   };
@@ -136,8 +138,8 @@ function Root() {
           <View style={{ flex: 1 }}>{tabs.map(([k], i) => visits[k] ? <Pane key={k} on={tab === k} side={Math.sign(i - tabs.findIndex((t) => t[0] === tab))}>{screen(k, me)}</Pane> : null)}</View>
           <TabBar tabs={tabs} tab={tab} onTab={setTab} bottom={insets.bottom} dot={!!me.support_unread} />
         </>}
-      {over && <Overlay key={over.kind === "web" ? over.path : "scan"} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? "Scanner une carte" : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>
-        {over.kind === "scan" ? <Scanner onClose={() => close.current()} /> : <Web path={over.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />}</Overlay>}
+      {over && <Overlay key={over.kind === "web" ? over.path : over.kind} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? "Scanner une carte" : over.kind === "reply" ? "Réponse aux appels manqués" : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>
+        {over.kind === "scan" ? <Scanner onClose={() => close.current()} /> : over.kind === "reply" ? (me ? <AutoReply me={me} open={open} /> : null) : <Web path={over.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />}</Overlay>}
       {news && <ActivitySheet items={feed.items} seen={feed.seen} open={open} onClose={() => { setNews(false); feed.markSeen(); }} />}
       </Animated.View>
       {intro && <Splash enter={enter} onDone={done} />}
@@ -182,7 +184,9 @@ function Overlay({ title, top, bottom, children, onClosed, closer, back }: { tit
   useEffect(() => { closer.current = leave; }, [closer, leave]);
   const settle = useCallback((far: boolean) => { if (far && !back()) leave(); else x.value = withSpring(0, SETTLE); }, [back, leave, x]);
   const pan = usePanGesture({ activeOffsetX: 10, failOffsetY: [-24, 24], onUpdate: (e) => { x.value = Math.max(0, e.translationX); }, onDeactivate: (e) => { scheduleOnRN(settle, e.translationX > 110 || e.velocityX > 700); } });
-  const page = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] })), veil = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, width], [1, 0], "clamp") }));
+  const page = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] })),
+    // Page posée : le voile, entièrement couvert, s'éteint. Sur Android 10, il ressortait par-dessus le fond de la page et la grisait.
+    veil = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, 1, width], [0, 1, 0], "clamp") }));
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
       <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,13,30,0.35)" }, veil]} />

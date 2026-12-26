@@ -112,12 +112,52 @@ def test_config_bounds():
     with pytest.raises(ValueError):
         MissedCallConfig(send_end=time(22, 0))
     with pytest.raises(ValueError):
-        MissedCallConfig(tone="personnalise", custom_text="Sans lien")
+        MissedCallConfig(tone="personnalise", custom_text="   ")
     with pytest.raises(ValueError):
         MissedCallConfig(send_days=[0])
     with pytest.raises(ValueError):
         MissedCallConfig(sender="Trop-long-expediteur")
+    with pytest.raises(ValueError):
+        MissedCallConfig(max_per_day=0)
     assert MissedCallConfig(tone="personnalise", custom_text="Rappel : {lien}").template_text() == "Rappel : {lien}"
+
+
+@pytest.mark.parametrize("override,reason", [
+    ({"from_number": None, "is_mobile": False, "invalid_number": True}, "invalid"),
+    ({"rejected": True}, "rejected_off"),
+    ({"rejected": True, "config": MissedCallConfig(rejected_calls="send")}, "sent"),
+    ({"phone_contact": True}, "phone_contact"),
+    ({"phone_contact": True, "config": MissedCallConfig(phone_contacts="send")}, "sent"),
+    ({"phone_contact": None}, "sent"),                                       # répertoire non autorisé : traité comme un inconnu
+    ({"config": MissedCallConfig(unknown_numbers="skip")}, "unknown_number"),
+    # « Contacts uniquement » : ni les inconnus, ni les clients.
+    ({"phone_contact": True, "config": MissedCallConfig(unknown_numbers="skip", phone_contacts="send")}, "sent"),
+    # La fiche client l'emporte sur le répertoire du téléphone.
+    ({"known_contact": True, "phone_contact": True, "config": MissedCallConfig(known_contacts="send")}, "sent"),
+    ({"too_late": True}, "too_late"),
+    ({"sent_today": 25, "config": MissedCallConfig(max_per_day=25)}, "daily_safety"),
+    # Sans lien de réservation dans le message, ces trois règles n'ont plus lieu d'être.
+    ({"has_page": False, "needs_link": False}, "sent"),
+    ({"recent_request": True, "needs_link": False}, "sent"),
+    ({"upcoming_booking": True, "needs_link": False}, "sent"),
+])
+def test_rules_of_the_android_app(override, reason):
+    assert decide(_facts(**override), NO_HOLIDAY).reason == reason
+
+
+@pytest.mark.parametrize("template,known,unknown", [
+    ("Bonjour {prenom}, nous sommes indisponibles.", "Bonjour Léa, nous sommes indisponibles.", "Bonjour, nous sommes indisponibles."),
+    ("Bonjour {prenom} {nom} !", "Bonjour Léa Roux !", "Bonjour !"),
+    ("{prenom}, merci pour votre appel.", "Léa, merci pour votre appel.", "Merci pour votre appel."),
+    ("Bonjour {prenom} ({nom}).\n{prenom}, à bientôt", "Bonjour Léa (Roux).\nLéa, à bientôt", "Bonjour.\nÀ bientôt"),
+    ("Appel du {date} à {heure}, {nom_entreprise}", "Appel du 25 décembre à 14h05, MT Green", "Appel du 25 décembre à 14h05, MT Green"),
+    ("Bonjour {prénom} {tel}", "Bonjour", "Bonjour"),
+])
+def test_variables_never_leave_a_trace(template, known, unknown):
+    moment = sms.call_moment(datetime(2026, 12, 25, 14, 5, tzinfo=PARIS))
+    assert sms.render(template, "MT Green", "https://x", None, {**moment, "prenom": "Léa", "nom": "Roux"}) == known
+    assert sms.render(template, "MT Green", "https://x", None, moment) == unknown
+    assert sms.unknown_variables("{prénom} {date} {nom}") == ["prénom"]
 
 
 def test_filtering_level_1_helpers():

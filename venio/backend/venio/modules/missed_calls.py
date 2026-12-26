@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.responses import PlainTextResponse
@@ -25,7 +26,8 @@ from ..security import new_token, token_hash
 from ..telephony import phone, sms
 from ..telephony.adapters import CallEventType, SimulatorAdapter, TwilioAdapter, WebhookRejected, get_adapter
 from ..telephony.rules import REASONS, MissedCallConfig
-from ..telephony.service import PHONE_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
+from ..telephony.service import APP_PROVIDER, PHONE_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
+from . import lots
 
 router = APIRouter(prefix="/api/missed-calls", tags=["appels manqués"])
 public_router = APIRouter(tags=["appels manqués — public"])
@@ -46,9 +48,24 @@ async def _credits(conn) -> dict[str, Any]:
     return {"limit": await _entitlement(conn, "limit.sms_credits_per_month"), "used": int(used["value"]) if used else 0}
 
 
-def _preview(cfg: MissedCallConfig, company: str) -> dict[str, Any]:
-    text = sms.render(cfg.template_text(), company, link_url("Ab3dEf9h"), cfg.stop_mention)
-    return {"text": text, **sms.segments(text)}
+def _preview(cfg: MissedCallConfig, tenant: dict[str, Any]) -> dict[str, Any]:
+    """Le SMS tel qu'il partira, pour un client connu (« Camille Martin ») et pour un numéro inconnu.
+    ``test_text`` : même message avec un lien qui s'ouvre vraiment, pour l'essai depuis le téléphone."""
+    moment = sms.call_moment(utcnow().astimezone(ZoneInfo(tenant["timezone"])))
+    known = {"prenom": "Camille", "nom": "Martin", **moment}
+    text = sms.render(cfg.template_text(), tenant["name"], link_url("Ab3dEf9h"), cfg.stop_mention, known)
+    page = f"{get_settings().public_base_url.rstrip('/')}/r/{tenant['slug']}"
+    return {"text": text, **sms.segments(text),
+            "text_unknown": sms.render(cfg.template_text(), tenant["name"], link_url("Ab3dEf9h"), cfg.stop_mention, moment),
+            "test_text": sms.render(cfg.template_text(), tenant["name"], page, cfg.stop_mention, known)}
+
+
+TENANT = "SELECT name, slug, timezone FROM tenant"
+
+
+async def _on_app(conn) -> bool:
+    """Les SMS partent du téléphone, avec le forfait du professionnel : leur longueur ne lui coûte rien."""
+    return bool(await fetch_one(conn, "SELECT 1 FROM telephony_line WHERE provider = :p AND status = 'active'", p=APP_PROVIDER))
 
 
 # ----------------------------------------------------------------------------- réglages
@@ -71,10 +88,12 @@ def _validate_config(raw: dict[str, Any]) -> MissedCallConfig:
 async def get_settings_(auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id) as conn:
         enabled, cfg = await load_settings(conn)
-        tenant = await fetch_one(conn, "SELECT name FROM tenant")
+        configured = bool(await fetch_one(conn, "SELECT 1 FROM missed_call_settings"))
+        tenant = await fetch_one(conn, TENANT)
         credits = await _credits(conn)
     return {
-        "enabled": enabled, "config": cfg.model_dump(mode="json"), "preview": _preview(cfg, tenant["name"]),
+        "enabled": enabled, "configured": configured, "config": cfg.model_dump(mode="json"), "preview": _preview(cfg, tenant),
+        "phone_default_text": sms.PHONE_DEFAULT_TEXT, "variables": [{"key": k, "label": v} for k, v in sms.VARIABLES.items() if k != "entreprise"],
         "templates": [{"tone": k, "label": v["label"], "text": v["text"]} for k, v in sms.TEMPLATES.items()],
         "credits": credits, "paid_sending_enabled": get_settings().paid_sending_enabled,
         "max_segments": sms.MAX_SEGMENTS,
@@ -84,10 +103,13 @@ async def get_settings_(auth: Auth = Depends(current_auth)) -> dict:
 @router.put("/settings")
 async def put_settings(body: SettingsIn, auth: Auth = Depends(admin)) -> dict:
     cfg = _validate_config(body.config)
+    unknown = sms.unknown_variables(cfg.template_text())
+    if unknown:
+        raise api_error(422, "unknown_variable", f"Mot entre accolades inconnu : {{{unknown[0]}}}. Utilisez les boutons proposés.")
     async with tx(tenant_id=auth.tenant_id) as conn:
-        tenant = await fetch_one(conn, "SELECT name FROM tenant")
-        prev = _preview(cfg, tenant["name"])
-        if prev["segments"] > sms.MAX_SEGMENTS:
+        tenant = await fetch_one(conn, TENANT)
+        prev = _preview(cfg, tenant)
+        if prev["segments"] > sms.MAX_SEGMENTS and not await _on_app(conn):
             raise api_error(422, "sms_too_long", f"Message trop long : {prev['segments']} SMS facturés par envoi (maximum {sms.MAX_SEGMENTS}).")
         await execute(
             conn,
@@ -107,8 +129,8 @@ class PreviewIn(BaseModel):
 async def preview(body: PreviewIn, auth: Auth = Depends(current_auth)) -> dict:
     cfg = _validate_config({"tone": body.tone, "custom_text": body.custom_text, "stop_mention": body.stop_mention})
     async with tx(tenant_id=auth.tenant_id) as conn:
-        tenant = await fetch_one(conn, "SELECT name FROM tenant")
-    return _preview(cfg, tenant["name"])
+        tenant = await fetch_one(conn, TENANT)
+    return {**_preview(cfg, tenant), "unknown_variables": sms.unknown_variables(cfg.template_text())}
 
 
 # ----------------------------------------------------------------------------- lignes
@@ -131,7 +153,7 @@ def _line_out(r: dict[str, Any]) -> dict[str, Any]:
     return {"id": str(r["id"]), "label": r["label"], "mode": r["mode"], "provider": r["provider"], "status": r["status"],
             "business_number": phone.display(r["business_number"]) if r["business_number"] else None,
             "last_event_at": r["last_event_at"], "is_test": r["provider"] == "simulator",
-            "is_phone": r["provider"] == PHONE_PROVIDER, "is_forward": r["provider"] == TWILIO,
+            "is_phone": r["provider"] == PHONE_PROVIDER, "is_app": r["provider"] == APP_PROVIDER, "is_forward": r["provider"] == TWILIO,
             "provider_number": phone.display(r["provider_number"]) if r.get("provider_number") else None,
             **({"forward_codes": _forward_codes(r["provider_number"])} if r["provider"] == TWILIO and r.get("provider_number") else {})}
 
@@ -287,6 +309,8 @@ async def rotate_line_token(line_id: UUID, auth: Auth = Depends(admin)) -> dict:
             raise api_error(404, "not_found", "Ligne introuvable.")
         if row["provider"] == TWILIO:
             raise api_error(409, "not_applicable", "Une ligne avec renvoi d'appel n'a pas d'adresse secrète à régénérer.")
+        if row["provider"] == APP_PROVIDER:
+            raise api_error(409, "not_applicable", "Ce téléphone est relié par l'application Veanio : mettez la ligne en pause pour l'arrêter.")
         await execute(conn, "UPDATE telephony_endpoint SET token_hash = :h WHERE line_id = :l", h=token_hash(token), l=line_id)
     out = {**_line_out(row), "webhook_path": f"/api/telephony/{row['provider']}/{token}"}
     if row["provider"] == PHONE_PROVIDER:
@@ -356,10 +380,17 @@ DELIVERY = {"sent": "sent", "logged": "not_delivered", "failed": "failed", "sche
 
 @router.get("/calls")
 async def list_calls(auth: Auth = Depends(current_auth), limit_: int = 100) -> list[dict]:
+    from . import clients
     async with tx(tenant_id=auth.tenant_id) as conn:
+        app = ("c.kind, r.phone_status, r.phone_error, r.deferred_until" if await lots.ready44(conn) else
+               "NULL::text AS kind, NULL::text AS phone_status, NULL::text AS phone_error, NULL::timestamptz AS deferred_until")
+        # La fiche est retrouvée par le numéro : un client créé après l'appel retrouve ses appels passés.
+        who, card = (("k.id AS client_key, nullif(trim(concat_ws(' ', k.first_name, k.last_name)), '') AS client_name",
+                      " LEFT JOIN LATERAL (SELECT id, first_name, last_name FROM client WHERE phone_key(phone) = phone_key(c.from_number) ORDER BY created_at LIMIT 1) k"
+                      " ON c.from_number IS NOT NULL") if await clients.ready(conn) else ("NULL::uuid AS client_key, NULL::text AS client_name", ""))
         rows = await fetch_all(
             conn,
-            "SELECT c.id AS call_id, c.from_number, c.outcome, c.started_at, c.ended_at, l.label AS line_label,"
+            f"SELECT {app}, {who}, c.id AS call_id, c.from_number, c.outcome, c.started_at, c.ended_at, l.label AS line_label,"
             " l.provider AS line_provider, r.id AS recovery_id, r.decision, r.reason, r.decided_at, r.clicked_at,"
             " r.click_count, r.form_started_at, r.booked_at, r.booking_id, r.handled_at, r.credits,"
             " r.callback_requested_at, r.callback_name, r.callback_note, r.visitor_intent,"
@@ -369,14 +400,16 @@ async def list_calls(auth: Auth = Depends(current_auth), limit_: int = 100) -> l
             " LEFT JOIN missed_call_recovery r ON r.call_id = c.id"
             " LEFT JOIN notification n ON n.id = r.notification_id"
             " LEFT JOIN booking b ON b.id = r.booking_id"
-            " ORDER BY c.started_at DESC LIMIT :n", n=max(1, min(limit_, 500)))
+            f"{card} ORDER BY c.started_at DESC LIMIT :n", n=max(1, min(limit_, 500)))
     out = []
     for r in rows:
         out.append({
             **{k: r[k] for k in ("outcome", "started_at", "ended_at", "line_label", "decision", "decided_at",
                                  "clicked_at", "click_count", "form_started_at", "booked_at", "handled_at", "credits",
                                  "sms_status", "sms_provider", "sms_body", "sms_error",
-                                 "callback_requested_at", "callback_name", "callback_note", "visitor_intent")},
+                                 "callback_requested_at", "callback_name", "callback_note", "visitor_intent",
+                                 "kind", "phone_status", "phone_error", "deferred_until", "client_name")},
+            "client_key": str(r["client_key"]) if r["client_key"] else None,
             "call_id": str(r["call_id"]), "recovery_id": str(r["recovery_id"]) if r["recovery_id"] else None,
             "case_file_id": str(r["case_file_id"]) if r["case_file_id"] else None,
             "is_test": r["line_provider"] == "simulator",

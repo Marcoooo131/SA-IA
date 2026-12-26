@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, MessageSquareReply, Monitor, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
 import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { HoldButton } from "../components/gestes";
@@ -19,6 +19,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
     { Icon: HeartHandshake, title: "Parrainage", text: "Mon code et mes mois gagnés", path: "/app/parrainage" },
   ];
   const settings: Item[] = [
+    { Icon: MessageSquareReply, title: "Réponse automatique aux appels manqués", text: "Votre SMS, envoyé tout seul", path: "#reponse" },
     { Icon: Store, title: "Ma page", text: "Prestations, photos, présentation", path: "/app/ma-page" },
     { Icon: IdCard, title: "Employés", text: "Équipe, congés, heures", path: "/app/employes" },
     { Icon: Settings, title: "Paramètres", text: "Horaires, coordonnées, Planity", path: "/app/parametres" },
