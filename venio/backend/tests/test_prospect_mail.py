@@ -244,6 +244,30 @@ async def test_read_site_follows_contact_page_and_robots(monkeypatch):
     assert "https://salon.fr/prive/mentions" not in seen
 
 
+async def test_openstreetmap_retries_then_reads(monkeypatch):
+    import httpx
+    ok = {"elements": [{"type": "node", "id": 9, "lat": 48.07, "lon": -1.85, "tags": {"name": "Salon Zen", "shop": "hairdresser", "contact:email": "Zen@orange.fr", "website": "zen.example"}},
+                       {"type": "node", "id": 10, "lat": 48.07, "lon": -1.85, "tags": {"name": "Sans contact"}}]}
+    answers = [httpx.ConnectError("refus"), httpx.Response(200, json={"elements": [], "remark": "runtime error: Query timed out"}), httpx.Response(200, json=ok)]
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+    real = httpx.AsyncClient
+    monkeypatch.setattr(prospect_sources.httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(handler), **k))
+    monkeypatch.setattr(prospect_sources, "PAUSES", (0, 0))
+    pois = await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8)
+    assert [(p.name, p.email, p.website, p.url) for p in pois] == [("Salon Zen", "zen@orange.fr", "https://zen.example", "https://www.openstreetmap.org/node/9")]
+    assert len(seen) == 3 and seen[0].url.host == "overpass.private.coffee" and "veanio.fr" in seen[0].headers["user-agent"]
+    answers[:] = [httpx.Response(400)]
+    with pytest.raises(httpx.HTTPStatusError):   # requête refusée : un seul essai
+        await prospect_sources.osm_places(48.0, -1.9, 48.1, -1.8)
+
+
 def _mail(body, **headers):
     m = EmailMessage()
     for k, v in headers.items():
