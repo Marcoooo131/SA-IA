@@ -104,7 +104,8 @@ def open_reply(picture: str = "") -> None:
     """Menu, puis « Réponse automatique aux appels manqués », en faisant défiler autant qu'il faut."""
     tap("Menu", exact=True)
     for _ in range(6):
-        if find("Réponse automatique aux appels manqués"):
+        pos = find("Réponse automatique aux appels manqués")
+        if pos and 300 < pos[1] < 1850:      # vraiment visible : au-dessus de la barre d'onglets
             break
         scroll()
     if picture:
@@ -223,7 +224,7 @@ def prepare(apk: str) -> None:
         if pos := find("Réessayer", exact=True) or find("Close app", exact=True):      # l'écran d'accueil de l'émulateur se bloque parfois
             shell(f"input tap {pos[0]} {pos[1]}")
         time.sleep(4)
-    wait("Se connecter", 10)
+    wait("Se connecter", 60)
     shot("01-connexion")
     tap("Email", exact=True)
     shell(f"input text {mail}")
