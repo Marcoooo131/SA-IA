@@ -1,6 +1,7 @@
 "use client";
 // Marketing : calendrier des publications et origine des inscriptions.
-import { ChevronLeft, ChevronRight, ExternalLink, Lightbulb, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Film, Lightbulb, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
@@ -81,6 +82,7 @@ function Month({ month, today, items, onMonth, onOpen, onDay }: { month: string;
 }
 
 function ContentSheet({ draft, team, readOnly, onClose, onDone }: { draft: Draft; team: Member[]; readOnly: boolean; onClose: () => void; onDone: (m: string) => void }) {
+  const router = useRouter();
   const [c, setC] = useState(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -100,6 +102,7 @@ function ContentSheet({ draft, team, readOnly, onClose, onDone }: { draft: Draft
         <AssigneeField team={team} value={c.assignee_id} onChange={(assignee_id) => set({ assignee_id })} />
         <Field label="Texte, script, matériel" optional><Textarea rows={5} maxLength={4000} value={c.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} /></Field>
         <Field label="Lien de la publication" optional><Input type="url" maxLength={500} value={c.url ?? ""} onChange={(e) => set({ url: e.target.value })} placeholder="https://" /></Field>
+        {c.id && !readOnly && (c.channel === "instagram" || c.channel === "tiktok") && (draft.status === "a_faire" || draft.status === "idee") && <Button type="button" variant="secondary" className="w-full" icon={<Film className="h-4 w-4" />} onClick={() => router.push(`/crm/reseaux?contenu=${c.id}`)}>Préparer la vidéo et le texte</Button>}
         {c.id && !readOnly && <Button variant="ghost" className="w-full !text-danger" disabled={busy} onClick={() => run("DELETE")}>Supprimer</Button>}
       </form>
     </Sheet>

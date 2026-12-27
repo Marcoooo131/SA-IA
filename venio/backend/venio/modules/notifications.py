@@ -485,7 +485,7 @@ async def run_due_jobs(batch: int = 20) -> int:
 
 async def worker_loop(interval_s: float = 10.0) -> None:
     turns = 0
-    prospecting = None
+    prospecting = publishing = None
     while True:
         try:
             await run_due_jobs()
@@ -503,6 +503,9 @@ async def worker_loop(interval_s: float = 10.0) -> None:
             if turns % 6 == 5:  # chaque minute, sans attendre la fin : mails de prospection validés, réponses, codes postaux à explorer
                 from .prospect_mail import tick
                 prospecting = asyncio.create_task(tick(turns // 6))  # noqa: F841 (référence gardée : la tâche n'est pas ramassée)
+            if turns % 6 == 1:  # chaque minute, sans attendre la fin : publications Instagram et TikTok arrivées à l'heure
+                from .publications import tick as publish
+                publishing = asyncio.create_task(publish(turns // 6))  # noqa: F841 (référence gardée)
             if turns % 90 == 11:  # environ tous les quarts d'heure : comptes sociaux à relever (chacun toutes les 6 heures)
                 from .social import run_due
                 await run_due()

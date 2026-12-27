@@ -328,3 +328,39 @@ def test_demo_visitor_reaches_the_back_office(open_page):
     assert sql("SELECT status, note FROM site_contact WHERE phone = %s", number)[0] == ("contacte", "Rappeler mardi")
     team.goto(f"{SITE}/crm/comptes")                                         # l'espace de l'équipe n'est pas un client
     expect(team.get_by_role("tab", name=re.compile("Équipe et démo"))).to_be_visible()
+
+
+def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
+    """Back-office : un texte proposé, une photo, une validation, puis le partage à la main sur le téléphone."""
+    from PIL import Image
+    photo = tmp_path / "salon.png"
+    Image.new("RGB", (900, 1600), (242, 140, 40)).save(photo)                  # trop haute pour Instagram : recadrée
+    sql("TRUNCATE social_publication, social_file, social_target")
+    p = open_page()
+    me = sign_up(p)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    p.goto(f"{SITE}/crm/reseaux")
+    p.get_by_role("button", name="Nouvelle publication").click()
+    sheet = p.get_by_role("dialog", name="Nouvelle publication")
+    sheet.get_by_role("button", name="Programmer").click()
+    expect(sheet.get_by_text("Ajoutez une vidéo ou une photo.")).to_be_visible()
+    sheet.get_by_label("Choisir une vidéo ou des photos", exact=True).set_input_files(photo)
+    expect(sheet.get_by_alt_text("Photo 1")).to_be_visible()
+    size = sheet.get_by_alt_text("Photo 1").evaluate("i => [i.naturalWidth, i.naturalHeight]")
+    assert size == [900, 1125]
+    sheet.get_by_role("button", name="Proposer un texte").click()
+    sheet.get_by_label("Métier").select_option("coiffure")
+    sheet.get_by_role("button", name="Utiliser ce texte").click()
+    expect(sheet.get_by_label("Texte de la publication")).to_have_value(re.compile("^Vous coupez, le téléphone sonne"))
+    sheet.get_by_role("radio", name="Maintenant").click()
+    sheet.get_by_role("button", name="Publier").click()
+    p.get_by_role("dialog", name="Publier maintenant ?").get_by_role("button", name="Publier").click()
+    share = p.get_by_role("dialog", name="Partager sur Instagram et TikTok")
+    expect(share.get_by_role("button", name="Télécharger")).to_be_enabled()
+    share.get_by_label("Lien TikTok").fill("https://www.tiktok.com/@veanio588/video/1")
+    share.get_by_role("button", name="C'est en ligne sur TikTok").click()
+    p.get_by_role("dialog", name="Partager sur Instagram").get_by_role("button", name="C'est en ligne sur Instagram").click()
+    expect(p.get_by_role("link", name="Voir sur TikTok")).to_be_visible()
+    assert sql("SELECT status, count(*) FROM social_target GROUP BY 1") == [("publie", 2)]
+    p.goto(f"{SITE}/crm/marketing")                                            # le calendrier suit tout seul
+    expect(p.get_by_role("heading", name="Publié")).to_be_visible()

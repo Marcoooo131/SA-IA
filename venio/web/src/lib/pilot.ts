@@ -24,7 +24,7 @@ export type Task = { id: string; area: "dev" | "action"; title: string; details:
 export type Goal = { key: string; label: string; value: number; target: number; ratio: number; late: boolean; unit: "eur" | null };
 export type Span = { followers: number | null; gained: number | null; views: number | null; reach: number | null; likes: number | null; comments: number | null; shares: number | null };
 export type Network = {
-  network: "instagram" | "tiktok"; configured: boolean; connected: boolean; handle: string; url: string; synced_at: string | null; error: string | null; redirect_uri: string;
+  network: "instagram" | "tiktok"; configured: boolean; connected: boolean; can_publish: boolean; handle: string; url: string; synced_at: string | null; error: string | null; redirect_uri: string;
   current: Span & { posts: number }; previous: Span & { posts: number }; days: ({ day: string; source: string } & Omit<Span, "gained">)[];
   posts: { external_id: string; posted_at: string; kind: string | null; caption: string | null; url: string | null; views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null; engagement: number | null }[];
   best: { day: string; slot: string; posts: number } | null;

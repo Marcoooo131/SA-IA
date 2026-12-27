@@ -1,6 +1,7 @@
 // Démonstration du back-office (GitHub Pages, sans serveur) : comptes fictifs générés de façon déterministe,
 // mêmes réponses que l'API /api/crm (calculs simplifiés). Rien n'est enregistré.
 import { demoPilot } from "./pilot";
+import { demoPublications } from "./publications";
 import type { Account, AccountDetail, Benchmarks, Lifecycle, MonthRow, Overview, StaffMe } from "../crm";
 
 const NAMES = [
@@ -209,6 +210,7 @@ const DEMO_TICKETS = (a: Raw, b: Raw) => {
 /** Réponses simulées de /api/crm/* ; les écritures répondent « ok » sans rien modifier. */
 export function demoCrm(method: string, path: string, qs?: string, body?: unknown): unknown {
   cache ??= build();
+  if (path.startsWith("/crm/publications")) return demoPublications(method, path, body);
   if (/^\/crm\/(pilotage|social|pannes|audience)/.test(path)) return demoPilot(method, path, new URLSearchParams(qs), body, cache, overview(cache).series);
   const gone = method === "POST" && path.match(/^\/crm\/accounts\/([^/]+)\/delete$/);
   if (gone) cache = cache.filter((a) => a.id !== gone[1]);   // jusqu'au rechargement de la page

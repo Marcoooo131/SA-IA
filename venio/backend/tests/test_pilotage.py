@@ -18,7 +18,7 @@ API = "/api/crm/pilotage"
 @pytest.fixture(autouse=True)
 async def clean(database):
     """Tables de plateforme : communes à toute la base, vidées entre deux tests."""
-    await _sql(database, "TRUNCATE pilot_expense, pilot_setting, pilot_content, pilot_task, pilot_meeting, social_account, social_day, social_post")
+    await _sql(database, "TRUNCATE pilot_expense, pilot_setting, pilot_content, pilot_task, pilot_meeting, social_account, social_day, social_post, social_target")
 
 
 def _e(**kw):
