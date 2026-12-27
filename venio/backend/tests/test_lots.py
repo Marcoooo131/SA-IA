@@ -154,7 +154,7 @@ async def test_campaign_respects_every_rule(client_factory, db, monkeypatch):
     visitor = client_factory()
     assert (await visitor.get(f"/api/public/refus/{slug}/{code}")).json()["stopped"] is False
     assert (await visitor.post(f"/api/public/refus/{slug}/{code}", json={"stop": True})).json() == {"stopped": True}
-    assert (await visitor.post(f"/api/public/refus/{slug}/{code[:-1]}x", json={"stop": True})).status_code == 404
+    assert (await visitor.post(f"/api/public/refus/{slug}/{code[:-1]}{'y' if code[-1] == 'x' else 'x'}", json={"stop": True})).status_code == 404
     assert (await pro.post("/api/campaigns/send", json={**body, "expected": 4})).status_code == 409   # le groupe a changé
     assert (await pro.post("/api/campaigns/send", json={**body, "expected": 3})).status_code == 201
     sent = [r["to_address"] for r in await db.fetch("SELECT to_address FROM notification WHERE tenant_id = $1 AND template_key = 'campaign' ORDER BY 1", t)]
