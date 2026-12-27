@@ -1,6 +1,7 @@
 """Réseaux sociaux de Veanio (back-office) : Instagram et TikTok.
 
-Connexion officielle (OAuth), sur les comptes de l'équipe uniquement, en lecture : profil, publications, statistiques.
+Connexion officielle (OAuth), sur les comptes de l'équipe uniquement : profil, publications, statistiques. L'autorisation de
+publier sur Instagram est demandée en même temps ; elle ne sert qu'aux publications validées (voir publications.py).
 - Instagram : « API avec connexion Instagram », compte professionnel (VENIO_INSTAGRAM_APP_ID / _SECRET).
 - TikTok : Login Kit et Display API (VENIO_TIKTOK_CLIENT_KEY / _SECRET).
 Sans ces réglages, les chiffres se saisissent à la main : les écrans et la synthèse fonctionnent de la même façon.
@@ -31,6 +32,7 @@ from ..deps import Staff, require_staff
 from ..errors import api_error
 from ..ratelimit import limit
 from ..security import decrypt_secret, encrypt_secret, signed_token, unsign_token
+from . import lots
 from .crm import _audit
 
 log = logging.getLogger("venio.social")
@@ -44,18 +46,20 @@ PARIS = ZoneInfo("Europe/Paris")
 IG = "https://graph.instagram.com"
 IG_API = f"{IG}/v25.0"
 TT = "https://open.tiktokapis.com/v2"
-IG_SCOPES = "instagram_business_basic,instagram_business_manage_insights"
+IG_PUBLISH = "instagram_business_content_publish"
+IG_SCOPES = f"instagram_business_basic,instagram_business_manage_insights,{IG_PUBLISH}"
 TT_SCOPES = "user.info.basic,user.info.profile,user.info.stats,video.list"
 METRICS = ("views", "reach", "likes", "comments", "shares")
 _state: dict[str, float | bool] = {"ok": False, "checked": float("-inf")}
 
 
 class SocialError(Exception):
-    """Relevé impossible. « reconnect » : l'accès a été retiré ou a expiré."""
+    """Demande refusée. « reconnect » : l'accès a été retiré ou a expiré. « temporary » : un nouvel essai a des chances d'aboutir.
+    « sub » : code détaillé d'Instagram (error_subcode)."""
 
-    def __init__(self, message: str, reconnect: bool = False):
+    def __init__(self, message: str, reconnect: bool = False, temporary: bool = False, sub: int | None = None):
         super().__init__(message)
-        self.reconnect = reconnect
+        self.reconnect, self.temporary, self.sub = reconnect, temporary, sub
 
 
 async def ready(conn) -> bool:
@@ -102,14 +106,16 @@ async def _json(method: str, url: str, what: str, **kw: Any) -> dict[str, Any]:
         data = r.json() if r.content else {}
     except (httpx.HTTPError, ValueError) as e:
         log.warning("%s : réponse illisible (%s)", what, type(e).__name__)
-        raise SocialError("Le réseau ne répond pas pour l'instant.") from None
+        raise SocialError("Le réseau ne répond pas pour l'instant.", temporary=True) from None
     err = data.get("error") if isinstance(data, dict) else None
     code = err.get("code") if isinstance(err, dict) else err
     if r.status_code >= 300 or (code and code != "ok"):
+        sub = err.get("error_subcode") if isinstance(err, dict) else None
         # Le code d'erreur aide au diagnostic ; ni jeton ni secret ne sont journalisés.
-        log.warning("%s : HTTP %s, code %s", what, r.status_code, code)
-        raise SocialError("L'accès a expiré ou a été retiré. Reconnectez le compte." if r.status_code == 401 or code in (190, "access_token_invalid", "invalid_grant")
-                          else "Le réseau a refusé la demande.", reconnect=r.status_code == 401 or code in (190, "access_token_invalid", "invalid_grant"))
+        log.warning("%s : HTTP %s, code %s, détail %s", what, r.status_code, code, sub)
+        lost = r.status_code == 401 or code in (190, "access_token_invalid", "invalid_grant")
+        raise SocialError("L'accès a expiré ou a été retiré. Reconnectez le compte." if lost else "Le réseau a refusé la demande.", reconnect=lost,
+                          temporary=not lost and (r.status_code >= 500 or r.status_code == 429 or code in (1, 2, 4, 17, 32, 613)), sub=sub if isinstance(sub, int) else None)
     return data
 
 
@@ -125,12 +131,15 @@ async def _exchange(network: str, code: str) -> dict[str, Any]:
             "client_id": s.instagram_app_id, "client_secret": s.instagram_app_secret, "grant_type": "authorization_code",
             "redirect_uri": redirect_uri(network), "code": code})
         rows = short.get("data")
-        token = (rows[0] if isinstance(rows, list) and rows else short).get("access_token")
+        first = rows[0] if isinstance(rows, list) and rows else short
+        token = first.get("access_token")
         if not token:
             raise SocialError("Instagram n'a pas donné d'accès.")
         long = await _json("GET", f"{IG}/access_token", "Instagram jeton durable",
                            params={"grant_type": "ig_exchange_token", "client_secret": s.instagram_app_secret, "access_token": token})
-        return {"access": long["access_token"], "refresh": None, "expires_in": int(long.get("expires_in") or 5_184_000)}
+        granted = first.get("permissions") or ""
+        return {"access": long["access_token"], "refresh": None, "expires_in": int(long.get("expires_in") or 5_184_000),
+                "publish": IG_PUBLISH in (granted if isinstance(granted, list) else str(granted).split(","))}
     data = await _json("POST", f"{TT}/oauth/token/", "TikTok jeton", data={
         "client_key": s.tiktok_client_key, "client_secret": s.tiktok_client_secret, "code": code, "grant_type": "authorization_code",
         "redirect_uri": redirect_uri(network)})
@@ -226,8 +235,8 @@ REPLACE = ", ".join(f"{k} = coalesce(excluded.{k}, social_day.{k})" for k in ("v
 ADD = ", ".join(f"{k} = coalesce(social_day.{k}, 0) + coalesce(excluded.{k}, 0)" for k in ("views", "likes", "comments", "shares"))
 
 
-async def sync(network: str, actor: UUID) -> None:
-    """Relit le compte et enregistre les chiffres du jour. SocialError si le réseau refuse."""
+async def access_for(network: str, actor: UUID) -> tuple[dict[str, Any], str]:
+    """Compte relié et jeton d'accès valable, renouvelé si besoin."""
     secret = get_settings().secret_key
     async with tx(user_id=actor) as conn:
         acc = await fetch_one(conn, "SELECT * FROM social_account WHERE network = :n", n=network)
@@ -246,6 +255,12 @@ async def sync(network: str, actor: UUID) -> None:
         # Enregistré aussitôt : TikTok peut changer le jeton de renouvellement à chaque appel.
         async with tx(user_id=actor) as conn:
             await _store_tokens(conn, network, t)
+    return acc, access
+
+
+async def sync(network: str, actor: UUID) -> None:
+    """Relit le compte et enregistre les chiffres du jour. SocialError si le réseau refuse."""
+    acc, access = await access_for(network, actor)
     data = await _read_instagram(access, 3 if acc["synced_at"] else 28) if network == "instagram" else await _read_tiktok(access)
     async with tx(user_id=actor) as conn:
         old = {r["external_id"]: r for r in await fetch_all(conn, "SELECT external_id, views, likes, comments, shares FROM social_post WHERE network = :n", n=network)}
@@ -348,7 +363,7 @@ async def overview(jours: int = Query(default=28, ge=7, le=180), staff: Staff = 
     async with tx(user_id=staff.user_id) as conn:
         if not await ready(conn):
             return {"ready": False, "networks": []}
-        accounts = {a["network"]: a for a in await fetch_all(conn, "SELECT network, username, synced_at, error, connected_at FROM social_account")}
+        accounts = {a["network"]: a for a in await fetch_all(conn, "SELECT * FROM social_account")}
         data = await load(conn, today - timedelta(days=jours * 2 + 7))
     out = []
     for n in NETWORKS:
@@ -358,7 +373,7 @@ async def overview(jours: int = Query(default=28, ge=7, le=180), staff: Staff = 
         recent = [p for p in posts if p["posted_at"] >= first]
         prev_first = first - timedelta(days=jours)
         out.append({
-            "network": n, "configured": configured(n), "connected": bool(acc), "handle": acc["username"] if acc and acc["username"] else HANDLES[n][0], "url": HANDLES[n][1],
+            "network": n, "configured": configured(n), "connected": bool(acc), "can_publish": bool(acc and acc.get("can_publish")), "handle": acc["username"] if acc and acc["username"] else HANDLES[n][0], "url": HANDLES[n][1],
             "synced_at": acc["synced_at"] if acc else None, "error": acc["error"] if acc else None, "redirect_uri": redirect_uri(n),
             "current": {**span(days, start, today), "posts": len(recent)},
             "previous": {**span(days, start - timedelta(days=jours), start - timedelta(days=1)), "posts": sum(1 for p in posts if prev_first <= p["posted_at"] < first)},
@@ -417,6 +432,8 @@ async def callback(network: Network, code: str = Query(default="", max_length=20
                   " refreshed_at = now(), connected_by = excluded.connected_by, connected_at = now(), error = NULL",
             n=network, a=encrypt_secret(secret, PURPOSE, t["access"]), r=encrypt_secret(secret, PURPOSE, t["refresh"]) if t["refresh"] else None,
             x=datetime.now(timezone.utc) + timedelta(seconds=t["expires_in"]), u=staff.user_id)
+        if await lots.ready46(conn):
+            await execute(conn, "UPDATE social_account SET can_publish = :p WHERE network = :n", p=bool(t.get("publish")), n=network)
     await _audit(staff, "social_connect", None, {"network": network})
     try:
         await sync(network, staff.user_id)

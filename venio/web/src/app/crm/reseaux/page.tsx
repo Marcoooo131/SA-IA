@@ -1,10 +1,11 @@
 "use client";
-// Réseaux sociaux : statistiques d'Instagram et de TikTok, connexion officielle ou saisie à la main.
+// Réseaux sociaux : publications à préparer et à suivre, puis statistiques d'Instagram et de TikTok (connexion officielle ou saisie à la main).
 import { Copy, ExternalLink, PencilLine, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { LineChart } from "@/components/pilot/LineChart";
+import { Publications } from "@/components/pilot/Publications";
 import { Delta, Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -30,14 +31,16 @@ export default function SocialPage() {
   if (!d.ready) return <><PageTitle title="Réseaux sociaux" /><NotReady /></>;
   return (
     <div className="space-y-6">
-      <PageTitle title="Réseaux sociaux" sub="Ce qui marche sur Instagram et TikTok." action={<div className="w-full sm:w-72"><Segmented label="Période" value={days} onChange={setDays} options={[[7, "7 jours"], [28, "28 jours"], [90, "90 jours"]]} /></div>} />
+      <PageTitle title="Réseaux sociaux" sub="Préparez vos publications et voyez ce qui marche." />
       {back && (back.result === "ok" ? <Alert kind="success">{CHANNELS[back.net]} est relié. Les chiffres se mettent à jour tout seuls, toutes les 6 heures.</Alert> : <Alert>{BACK[back.result] ?? BACK.erreur}</Alert>)}
-      {d.networks.map((x) => <NetworkBlock key={x.network} x={x} days={days} today={d.today} reload={load} />)}
+      <Publications networks={d.networks} />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"><h2 className="text-xl font-semibold">Statistiques</h2><div className="w-full sm:w-72"><Segmented label="Période" value={days} onChange={setDays} options={[[7, "7 jours"], [28, "28 jours"], [90, "90 jours"]]} /></div></div>
+      {d.networks.map((x, i) => <NetworkBlock first={!i} key={x.network} x={x} days={days} today={d.today} reload={load} />)}
     </div>
   );
 }
 
-function NetworkBlock({ x, days, today, reload }: { x: Network; days: number; today: string; reload: () => Promise<void> }) {
+function NetworkBlock({ x, days, today, reload, first }: { x: Network; days: number; today: string; reload: () => Promise<void>; first: boolean }) {
   const staff = useStaff(), toast = useToast(), name = CHANNELS[x.network];
   const [busy, setBusy] = useState("");
   const [sheet, setSheet] = useState<"manual" | "setup" | null>(null);
@@ -53,9 +56,9 @@ function NetworkBlock({ x, days, today, reload }: { x: Network; days: number; to
   const any = x.days.length > 0 || x.posts.length > 0;
   const reactions = (s: Network["current"]) => (s.likes ?? 0) + (s.comments ?? 0) + (s.shares ?? 0);
   return (
-    <section aria-label={name} className="space-y-4 border-t border-line pt-6">
+    <section aria-label={name} className={cx("space-y-4", !first && "border-t border-line pt-6")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-semibold">{name}</h2><a href={x.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-ink-muted underline underline-offset-2">@{x.handle}<ExternalLink aria-hidden className="h-3.5 w-3.5" /></a>
+        <div className="flex flex-wrap items-center gap-3"><h3 className="text-lg font-semibold">{name}</h3><a href={x.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-ink-muted underline underline-offset-2">@{x.handle}<ExternalLink aria-hidden className="h-3.5 w-3.5" /></a>
           <Badge tone={x.error ? "bad" : x.connected ? "good" : "neutral"}>{x.error ? "À reconnecter" : x.connected ? "Relié" : "Saisie à la main"}</Badge></div>
         <div className="flex flex-wrap gap-2">
           {staff.can.edit && <Button size="sm" variant="secondary" icon={<PencilLine className="h-4 w-4" />} onClick={() => setSheet("manual")}>Saisir les chiffres</Button>}
@@ -64,6 +67,7 @@ function NetworkBlock({ x, days, today, reload }: { x: Network; days: number; to
         </div>
       </div>
       {x.error && <Alert>{x.error}</Alert>}
+      {x.network === "instagram" && x.connected && !x.can_publish && !x.error && <Alert kind="warning">Les chiffres arrivent, mais Veanio n&apos;a pas le droit de publier. {staff.can.manage_access && <button type="button" className="font-medium underline underline-offset-2" onClick={connect}>Reconnectez Instagram</button>} en laissant l&apos;autorisation de publier cochée.</Alert>}
       {!any ? <Card><p className="text-sm text-ink-muted">Pas encore de chiffres. {x.configured ? `Reliez le compte pour les recevoir tout seuls` : `Reliez le compte`}, ou saisissez-les une fois par semaine : abonnés et vues suffisent pour suivre la progression.</p></Card> : <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Figure label="Abonnés" value={n(c.followers)}>{c.gained !== null && <span className={cx("font-medium", c.gained > 0 ? "text-success" : c.gained < 0 && "text-danger")}>{c.gained > 0 ? "+" : c.gained < 0 ? "−" : ""}{Math.abs(c.gained)} sur la période</span>}</Figure>
@@ -111,7 +115,8 @@ const SETUP = {
   instagram: { site: "https://developers.facebook.com/apps", name: "Meta for Developers", keys: ["VENIO_INSTAGRAM_APP_ID", "VENIO_INSTAGRAM_APP_SECRET"], steps: [
     "Dans l'app Instagram, passez le compte en professionnel : Paramètres, Type de compte et outils.",
     "Sur Meta for Developers, créez une application de type Business et ajoutez le produit Instagram.",
-    "Ouvrez « API setup with Instagram login », ajoutez votre compte, puis « Set up Instagram business login ».",
+    "Ouvrez « API setup with Instagram login » et vérifiez que l'autorisation instagram_business_content_publish est ajoutée : c'est elle qui permet de publier.",
+    "Ajoutez votre compte Instagram, puis ouvrez « Set up Instagram business login ».",
     "Collez l'adresse de retour ci-dessous dans « OAuth redirect URIs »."] },
   tiktok: { site: "https://developers.tiktok.com/apps", name: "TikTok for Developers", keys: ["VENIO_TIKTOK_CLIENT_KEY", "VENIO_TIKTOK_CLIENT_SECRET"], steps: [
     "Sur TikTok for Developers, ouvrez Manage apps et créez une application.",

@@ -65,9 +65,9 @@ def _backend() -> str:
     return os.environ.get("VENIO_STORAGE_BACKEND", "local")
 
 
-def _supabase() -> tuple[str, dict[str, str]]:
+def _supabase(bucket: str | None = None) -> tuple[str, dict[str, str]]:
     url = os.environ["VENIO_SUPABASE_URL"].rstrip("/")
-    bucket = os.environ.get("VENIO_SUPABASE_BUCKET", "venio-files")
+    bucket = bucket or os.environ.get("VENIO_SUPABASE_BUCKET", "venio-files")
     key = os.environ["VENIO_SUPABASE_SERVICE_KEY"]
     return f"{url}/storage/v1/object/{bucket}", {"Authorization": f"Bearer {key}", "apikey": key}
 
@@ -129,3 +129,65 @@ def delete(key: str) -> None:
     if storage_root().resolve() not in path.parents:
         raise StorageError("Chemin invalide.")
     path.unlink(missing_ok=True)
+
+
+# ----------------------------------------------------------------------------- vidéos et photos des réseaux sociaux
+# Bucket privé à part. Le navigateur dépose le fichier directement dans le stockage, avec une adresse signée valable pour
+# ce seul fichier : une vidéo ne traverse jamais notre serveur, dont la mémoire est limitée. Instagram la relit par une
+# adresse signée de courte durée. En local, le fichier passe par l'API. Fonctions bloquantes : asyncio.to_thread.
+
+SOCIAL_BUCKET = "venio-social"
+SOCIAL_MIMES = {"video/mp4": ".mp4", "video/quicktime": ".mov", "image/jpeg": ".jpg"}
+SOCIAL_MAX_BYTES = 50 * 1024 * 1024
+
+
+def is_local() -> bool:
+    return _backend() != "supabase"
+
+
+def _social(kind: str, key: str = "") -> tuple[str, dict[str, str], str]:
+    base, headers = _supabase(SOCIAL_BUCKET)
+    root = base.split("/object/")[0]
+    return f"{root}/object/{kind}/{SOCIAL_BUCKET}{'/' + key if key else ''}", headers, root
+
+
+def social_upload_url(key: str) -> str:
+    """Adresse où le navigateur dépose ce fichier (méthode PUT)."""
+    url, headers, root = _social("upload/sign", key)
+    r = httpx.post(url, headers=headers, timeout=20)
+    if r.status_code >= 300:
+        raise RuntimeError(f"Supabase Storage {r.status_code}")
+    return root + r.json()["url"]
+
+
+def social_size(key: str) -> int | None:
+    """Taille du fichier réellement reçu ; None s'il n'est pas arrivé."""
+    if is_local():
+        path = storage_root() / key
+        return path.stat().st_size if path.is_file() else None
+    url, headers, _ = _social("authenticated", key)
+    r = httpx.head(url, headers=headers, timeout=20)
+    return int(r.headers.get("content-length") or 0) or None if r.status_code == 200 else None
+
+
+def social_read_urls(keys: list[str], seconds: int) -> dict[str, str]:
+    """Adresses de lecture temporaires (Supabase), en un seul appel."""
+    if not keys:
+        return {}
+    url, headers, root = _social("sign")
+    r = httpx.post(url, headers=headers, json={"expiresIn": seconds, "paths": keys}, timeout=20)
+    if r.status_code >= 300:
+        raise RuntimeError(f"Supabase Storage {r.status_code}")
+    return {x["path"]: root + x["signedURL"] for x in r.json() if x.get("signedURL")}
+
+
+def social_delete(keys: list[str]) -> None:
+    if is_local():
+        for key in keys:
+            delete(key)
+        return
+    base, headers = _supabase(SOCIAL_BUCKET)
+    for key in keys:
+        r = httpx.delete(f"{base}/{key}", headers=headers, timeout=20)
+        if r.status_code >= 300 and r.status_code not in (400, 404):   # déjà absent : rien à faire
+            raise RuntimeError(f"Supabase Storage {r.status_code}")
