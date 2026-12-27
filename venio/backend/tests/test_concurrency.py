@@ -51,8 +51,9 @@ async def test_many_overlapping_holds_never_fail(client_factory):
                ("delai", "au_plus_vite"), ("budget", None), ("photos", None), ("precisions", None)]
     sessions = [await qualified_session(client_factory(), slug, answers) for _ in range(6)]
     c = client_factory()
-    for n in range(4, 9):   # 30 essais, la limite anti-abus
-        found = (await c.get(f"/api/public/{slug}/sessions/{sessions[0]['id']}/slots", params={"from": next_open_day(n).isoformat(), "days": 1},
+    # Cinq jours ouvrés différents, même autour d'un jour férié. 30 essais, la limite anti-abus.
+    for day in sorted({next_open_day(n) for n in range(4, 18)})[:5]:
+        found = (await c.get(f"/api/public/{slug}/sessions/{sessions[0]['id']}/slots", params={"from": day.isoformat(), "days": 1},
                              headers=sessions[0]["headers"])).json()["days"][0]["slots"]
         got = await asyncio.gather(*(
             c.post(f"/api/public/{slug}/sessions/{s['id']}/hold", json={"start": found[i % 3]["start"]}, headers=s["headers"]) for i, s in enumerate(sessions)))
