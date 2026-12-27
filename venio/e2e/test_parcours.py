@@ -364,3 +364,34 @@ def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
     assert sql("SELECT status, count(*) FROM social_target GROUP BY 1") == [("publie", 2)]
     p.goto(f"{SITE}/crm/marketing")                                            # le calendrier suit tout seul
     expect(p.get_by_role("heading", name="Publié")).to_be_visible()
+
+
+def test_team_turns_a_viral_video_into_our_own(open_page):
+    """Back-office : dix vidéos repérées, notre version dans le bon métier, vers le calendrier puis vers la publication."""
+    sql("DELETE FROM pilot_content")
+    p = open_page()
+    me = sign_up(p)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    p.goto(f"{SITE}/crm/reseaux")
+    block = p.get_by_role("region", name="Vidéos qui marchent")
+    expect(block.get_by_role("button", name="Notre version")).to_have_count(5)
+    block.get_by_role("button", name="Voir les 10 vidéos").click()
+    expect(block.get_by_role("button", name="Notre version")).to_have_count(10)
+    block.get_by_role("button", name="Notre version").first.click()
+    sheet = p.get_by_role("dialog", name="Le client en retard")
+    sheet.get_by_label("Métier").select_option("garage")
+    expect(sheet.get_by_text("Le garagiste est à l")).to_be_visible()
+    sheet.get_by_role("button", name="Calendrier").click()
+    expect(p.get_by_text("Ajoutée au calendrier marketing")).to_be_visible()
+    assert sql("SELECT status, channel FROM pilot_content") == [("a_faire", "tiktok")]
+    # Depuis le calendrier : seul le texte de la publication est repris, pas le plan de tournage.
+    p.goto(f"{SITE}/crm/marketing")
+    p.get_by_role("button", name=re.compile("Le client en retard")).first.click()
+    p.get_by_role("button", name="Préparer la vidéo et le texte").click()
+    text = p.get_by_role("dialog", name="Nouvelle publication").get_by_label("Texte de la publication")
+    expect(text).to_have_value(re.compile("^Il avait pourtant reçu le rappel"))
+    # Directement depuis l'idée.
+    p.goto(f"{SITE}/crm/reseaux")
+    p.get_by_role("button", name="Notre version").nth(1).click()
+    p.get_by_role("button", name="Préparer", exact=True).click()
+    expect(p.get_by_role("dialog", name="Nouvelle publication").get_by_label("Texte de la publication")).to_have_value(re.compile(r"Commentez «\sVeanio\s»"))

@@ -9,6 +9,7 @@ import { Alert, Badge, type BadgeTone, Button, ButtonLink, Card, Checkbox, Confi
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { CHANNELS, type Content, type Network } from "@/lib/pilot";
+import { captionOf } from "@/lib/trends";
 import { MAX_CAPTION, type Net, type PubFile, type PubState, type Publication, type Publications as List, SUBJECTS, TRADES, VISIBLE, checkVideo, isVideo, mb, review, suggest, title, toJpeg, upload } from "@/lib/publications";
 
 const STATE: Record<PubState, { label: string; tone: BadgeTone }> = {
@@ -21,9 +22,10 @@ const names = (l: { network: Net }[]) => l.map((t) => CHANNELS[t.network]).join(
 /** Heure locale au format des champs « date et heure ». */
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-type Start = { pub?: Publication; caption?: string; networks?: Net[]; contentId?: string; day?: string | null };
+export type Start = { pub?: Publication; caption?: string; networks?: Net[]; contentId?: string; day?: string | null };
 
-export function Publications({ networks }: { networks: Network[] }) {
+/** « wish » : publication à commencer, demandée par une idée de vidéo. */
+export function Publications({ networks, wish, onWish }: { networks: Network[]; wish?: Start | null; onWish?: () => void }) {
   const staff = useStaff(), toast = useToast();
   const { data: d, error, load } = useLoad<List>("/crm/publications");
   const [start, setStart] = useState<Start | null>(null);
@@ -43,9 +45,11 @@ export function Publications({ networks }: { networks: Network[] }) {
     if (pub) { if (toShare(pub)) setShare(pub.id); else if (pub.state === "brouillon" && staff.can.edit) setStart({ pub }); }
     if (line && staff.can.edit) api<{ items: Content[] }>("/crm/pilotage/marketing").then((m) => {
       const c = m.items.find((i) => i.id === line);
-      if (c) setStart({ caption: c.notes || c.title, networks: [c.channel === "tiktok" ? "tiktok" : "instagram"], contentId: c.id, day: c.planned_on });
+      if (c) setStart({ caption: c.notes ? captionOf(c.notes) : c.title, networks: [c.channel === "tiktok" ? "tiktok" : "instagram"], contentId: c.id, day: c.planned_on });
     }).catch(() => {});
   }, [d, staff.can.edit]);
+
+  useEffect(() => { if (wish) { setStart(wish); onWish?.(); } }, [wish, onWish]);
 
   const sending = !!d?.items.some((p) => p.state === "envoi");
   useEffect(() => {

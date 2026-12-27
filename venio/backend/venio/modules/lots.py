@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045 et 0046 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045, 0046 et 0047 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -15,6 +15,7 @@ CHECKS = {
     "0043": "to_regclass('prospect_stop') IS NOT NULL AND to_regprocedure('prospect_mail_actor()') IS NOT NULL",
     "0045": "to_regclass('site_contact') IS NOT NULL AND to_regprocedure('crm_internal_accounts()') IS NOT NULL",   # contacts du site
     "0046": "to_regclass('social_target') IS NOT NULL AND to_regclass('social_file') IS NOT NULL",   # publications Instagram et TikTok
+    "0047": "to_regclass('social_trend') IS NOT NULL",   # vidéos repérées
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -37,6 +38,10 @@ async def ready45(conn) -> bool:
 
 async def ready46(conn) -> bool:
     return await _passed(conn, "0046")
+
+
+async def ready47(conn) -> bool:
+    return await _passed(conn, "0047")
 
 
 async def ready(conn) -> bool:
@@ -75,6 +80,11 @@ async def need45(conn) -> None:
 
 async def need46(conn) -> None:
     if not await ready46(conn):
+        raise _late()
+
+
+async def need47(conn) -> None:
+    if not await ready47(conn):
         raise _late()
 
 

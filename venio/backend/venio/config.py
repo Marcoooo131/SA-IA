@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     instagram_app_secret: str = ""
     tiktok_client_key: str = ""
     tiktok_client_secret: str = ""
+    # Vidéos qui marchent (back-office) : clé gratuite « YouTube Data API v3 ». Sans elle, la sélection se complète en collant des liens.
+    youtube_key: str = ""
     # Cartes de fidélité Wallet (facultatives) : Google Wallet (émetteur + compte de service) et Apple Wallet (Pass Type ID).
     google_wallet_issuer_id: str = ""
     google_wallet_service_account: str = ""
