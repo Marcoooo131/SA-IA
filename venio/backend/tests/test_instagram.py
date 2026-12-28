@@ -21,16 +21,12 @@ API = f"{ROOT}/publications"
 class FakeClient(FakeInstagram):
     """Un compte d'entreprise : même Instagram simulé, avec des chiffres."""
     revoked = False
-    user = "app-1"
 
     async def __call__(self, method, url, **kw):
         path = httpx.URL(url).path
         if self.revoked:
             return httpx.Response(400, json={"error": {"code": 190}})
-        if url.endswith("api.instagram.com/oauth/access_token"):
-            assert kw["data"]["redirect_uri"].endswith("/api/instagram/callback")
-            return httpx.Response(200, json={"data": [{"access_token": "court", "user_id": self.user, "permissions": self.permissions}]})
-        if path.endswith("/me/insights"):
+        if path.endswith("/17841/insights"):
             return httpx.Response(200, json={"data": [{"name": "views", "total_value": {"value": 100}}, {"name": "reach", "total_value": {"value": 60}}]})
         if path.endswith("/insights"):
             return httpx.Response(200, json={"data": [{"name": "views", "values": [{"value": 340}]}]})
@@ -46,7 +42,7 @@ async def clean(database):
 @pytest.fixture
 def ig(monkeypatch):
     fake, s = FakeClient(), get_settings()
-    for k, v in {"instagram_app_id": "id", "instagram_app_secret": "secret", "instagram_open": True}.items():
+    for k, v in {"instagram_app_id": "id", "instagram_app_secret": "secret", "instagram_config_id": "conf", "instagram_open": True}.items():
         monkeypatch.setattr(s, k, v)
     monkeypatch.setattr(social, "_http", fake)
     return fake
@@ -59,8 +55,11 @@ def _at(**kw):
 async def _connect(c, result="ok"):
     r = await c.post(f"{ROOT}/connect")
     assert r.status_code == 200, r.text
-    state = httpx.URL(r.json()["url"]).params["state"]
-    r = await c.get(f"{ROOT}/callback", params={"code": "abc", "state": state}, follow_redirects=False)
+    url = httpx.URL(r.json()["url"])
+    assert url.host == "www.facebook.com" and url.params["config_id"] == "conf" and "scope" not in url.params
+    state = url.params["state"]
+    r = await c.get(url.params["redirect_uri"].split("localhost:3000")[1], params={"code": "abc", "state": state}, follow_redirects=False)
+    r = await c.get(r.headers["location"].split("localhost:3000")[1], follow_redirects=False)
     assert r.headers["location"].endswith(f"/app/instagram?retour={result}")
     return state
 
@@ -222,7 +221,7 @@ async def test_opening_is_reserved_until_meta_agrees(client_factory, database, i
     slug = (await _sql(database, "SELECT t.slug FROM tenant t ORDER BY t.created_at DESC LIMIT 1", fetch=True))[0]["slug"]
     monkeypatch.setattr(get_settings(), "instagram_pilots", f"autre, {slug.upper()}")
     assert (await c.get(ROOT)).json()["available"] is True
-    ig.permissions = "instagram_business_basic"
+    ig.permissions = ["instagram_basic"]
     state = await _connect(c, "lecture")                        # chiffres seulement : l'envoi reste à la main
     i = await _draft(c, scheduled_at=_at(days=1))
     assert (await c.post(f"{API}/{i}/valider", json={})).json()["targets"][0]["mode"] == "manuel"
@@ -283,3 +282,32 @@ async def test_files_are_erased_after_publication(client_factory, database):
     assert await instagram.clean_files() == 1
     p = await _get(c, i)
     assert p["files"] == [] and p["files_gone"] and p["caption"]
+
+
+async def test_which_account_is_linked(client_factory, database, ig):
+    """Liste vide alors que l'accès est donné, compte personnel, plusieurs comptes partagés."""
+    c = client_factory()
+    await signup(c, "coiffure")
+    ig.accounts = []                                             # Meta oublie parfois le compte : retrouvé par ses autorisations
+    await _connect(c)
+    assert (await c.get(ROOT)).json()["account"]["username"] == "veanio35"
+    ig.accounts = [{"id": "999", "username": "autre"}, {"id": "17841", "username": "veanio35"}]
+    await _connect(c)                                            # le compte déjà relié reste choisi
+    assert (await c.get(ROOT)).json()["account"]["username"] == "veanio35"
+    ig.accounts, ig.permissions = [], []
+    await _connect(c, "vide")
+    r = await c.get("/api/public/instagram/retour", params={"code": "abc", "state": "faux"}, follow_redirects=False)
+    assert r.headers["location"].endswith("/app/instagram?retour=expire")
+    r = await c.get("/api/public/instagram/retour", params={"error": "access_denied"}, follow_redirects=False)
+    assert r.status_code == 303
+
+
+async def test_expired_access_asks_to_reconnect(client_factory, database, ig):
+    c = client_factory()
+    await signup(c, "coiffure")
+    await _connect(c)
+    row = (await _sql(database, "SELECT expires_at, external_id, app_user_id FROM insta_account", fetch=True))[0]
+    assert row["expires_at"] > datetime.now(timezone.utc) + timedelta(days=3000) and row["external_id"] == "17841" and row["app_user_id"] == "app-1"
+    await _sql(database, "UPDATE insta_account SET expires_at = now() - interval '1 day'")
+    assert (await c.post(f"{ROOT}/sync")).status_code == 502
+    assert "Reconnectez" in (await c.get(ROOT)).json()["account"]["error"]

@@ -84,8 +84,8 @@ function ConnectSheet({ onClose }: { onClose: () => void }) {
   const toast = useToast(), [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); try { window.location.assign((await api<{ url: string }>("/instagram/connect", { method: "POST" })).url); } catch (e) { toast(errorMessage(e), "error"); setBusy(false); } };
   return (
-    <Sheet title="Relier Instagram" subtitle="Deux minutes, une seule fois" onClose={onClose} footer={<Button size="lg" className="w-full" loading={busy} onClick={go}>Continuer sur Instagram</Button>}>
-      <ol className="list-decimal space-y-3 pl-5 text-sm"><li>Votre compte doit être professionnel, c&apos;est gratuit : dans Instagram, Paramètres, puis Type de compte et outils.</li><li>Connectez-vous sur la page d&apos;Instagram qui va s&apos;ouvrir. Veanio ne voit jamais votre mot de passe.</li><li>Laissez les autorisations cochées : l&apos;une sert à publier, l&apos;autre à lire vos chiffres.</li></ol>
+    <Sheet title="Relier Instagram" subtitle="Deux minutes, une seule fois" onClose={onClose} footer={<Button size="lg" className="w-full" loading={busy} onClick={go}>Continuer</Button>}>
+      <ol className="list-decimal space-y-3 pl-5 text-sm"><li>Votre compte doit être professionnel, c&apos;est gratuit : dans Instagram, Paramètres, puis Type de compte et outils.</li><li>La page de Meta s&apos;ouvre. Connectez-vous avec Instagram ou Facebook, comme vous préférez. Veanio ne voit jamais votre mot de passe.</li><li>Si Meta vous le demande, créez le compte de votre entreprise (« portefeuille business »), puis choisissez un seul compte Instagram.</li><li>Laissez les autorisations cochées : elles servent à publier et à lire vos chiffres.</li></ol>
       <p className="mt-6 text-sm text-ink-muted">Veanio publie seulement ce que vous avez validé. Vos messages privés et vos abonnés ne sont pas lus. Vous pouvez tout déconnecter quand vous voulez.</p>
     </Sheet>
   );

@@ -21,7 +21,7 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request
@@ -56,10 +56,6 @@ PLANNED = 60                         # publications en attente, par entreprise
 
 def _base() -> str:
     return get_settings().public_base_url.rstrip("/")
-
-
-def redirect_uri() -> str:
-    return f"{_base()}{router.prefix}/callback"
 
 
 def _pilots() -> set[str]:
@@ -375,7 +371,7 @@ async def _settle(auth: Auth, pub_id: UUID) -> None:
     if p["status"] != "echec" or not p["container_id"]:
         return
     try:
-        _, token = await access_for(auth.tenant_id)
+        acc, token = await access_for(auth.tenant_id)
         code, _ = await _container(token, p["container_id"])
     except SocialError as e:
         if not e.reconnect and not e.temporary:   # Instagram ne connaît plus ce conteneur : il n'a pas été publié
@@ -383,7 +379,7 @@ async def _settle(auth: Auth, pub_id: UUID) -> None:
             return
         raise api_error(502, "social_error", "Instagram ne répond pas : impossible de savoir si la publication est déjà en ligne. " + str(e)) from None
     if code == "PUBLISHED":
-        await _published(p, await _find(token, p))
+        await _published(p, await _find(acc, token, p))
     elif code != "FINISHED":
         await _save(p, container_id=None, container_at=None)
 
@@ -464,9 +460,9 @@ async def _send(p: dict[str, Any]) -> None:
             return
         code, sub = await _container(token, p["container_id"])
         if code == "PUBLISHED":
-            await _published(p, await _find(token, p))
+            await _published(p, await _find(acc, token, p))
         elif code == "FINISHED":
-            done = await _ig("POST", f"{acc['external_id'] or 'me'}/media_publish", "Instagram publication", token, json={"creation_id": p["container_id"]})
+            done = await _ig("POST", f"{acc['external_id']}/media_publish", "Instagram publication", token, json={"creation_id": p["container_id"]})
             try:
                 found = await _ig("GET", str(done["id"]), "Instagram lien", token, params={"fields": "id,permalink"})
             except (SocialError, KeyError):
@@ -547,19 +543,15 @@ async def run_due() -> int:
 # ----------------------------------------------------------------------------- compte et résultats
 
 async def access_for(tenant_id: UUID) -> tuple[dict[str, Any], str]:
-    """Compte relié et jeton valable, renouvelé quand il lui reste moins de trente jours."""
+    """Compte relié et jeton valable."""
     secret = get_settings().secret_key
     async with tx(tenant_id=tenant_id) as conn:
         acc = await fetch_one(conn, "SELECT * FROM insta_account")
     access = decrypt_secret(secret, PURPOSE, acc["access_enc"]) if acc else None
     if not acc or not access:
         raise SocialError("Votre compte Instagram n'est plus relié.", reconnect=True)
-    now = datetime.now(timezone.utc)
-    if acc["expires_at"] - now < timedelta(days=30) and now - acc["refreshed_at"] > timedelta(days=1):
-        t = await social._renew("instagram", access, None)
-        access = t["access"]
-        async with tx(tenant_id=tenant_id) as conn:
-            await execute(conn, "UPDATE insta_account SET access_enc = :a, expires_at = :x, refreshed_at = now()", a=encrypt_secret(secret, PURPOSE, access), x=now + timedelta(seconds=t["expires_in"]))
+    if acc["expires_at"] <= datetime.now(timezone.utc) or not acc["external_id"]:
+        raise SocialError("L'accès a expiré ou a été retiré. Reconnectez le compte.", reconnect=True)
     return acc, access
 
 
@@ -571,7 +563,7 @@ async def _note_error(tenant_id: UUID, message: str) -> None:
 async def sync(tenant_id: UUID) -> None:
     """Relit le compte et enregistre les chiffres. SocialError si Instagram refuse."""
     acc, token = await access_for(tenant_id)
-    data = await social._read_instagram(token, 3 if acc["synced_at"] else 28)
+    data = await social._read_instagram(token, 3 if acc["synced_at"] else 28, acc["external_id"])
     today = social._today()
     async with tx(tenant_id=tenant_id) as conn:
         keep = ", ".join(f"{k} = coalesce(excluded.{k}, insta_day.{k})" for k in ("followers", *METRICS))
@@ -649,7 +641,7 @@ async def connect(auth: Auth = Depends(admin)) -> dict:
         await lots.need48(conn)
         if not await _available(conn, auth, await _tenant(conn, auth.tenant_id)):
             raise api_error(409, "not_open", "L'envoi automatique n'est pas encore ouvert. En attendant, programmez vos publications : vous recevez un rappel et vous partagez depuis votre téléphone.")
-    return {"url": social.authorize_url(redirect_uri(), signed_token(get_settings().secret_key, "insta-oauth", f"{auth.tenant_id}:{auth.user_id}:{int(time.time()) + STATE_SECONDS}"))}
+    return {"url": social.authorize_url(signed_token(get_settings().secret_key, "insta-oauth", f"{auth.tenant_id}:{auth.user_id}:{int(time.time()) + STATE_SECONDS}"))}
 
 
 @router.get("/callback", dependencies=[Depends(limit("insta_callback", 30, 600))])
@@ -668,19 +660,21 @@ async def callback(code: str = Query(default="", max_length=2000), state: str = 
         await lots.need48(conn)
         if not await _available(conn, auth, await _tenant(conn, auth.tenant_id)):
             return back("erreur")
+        old = await fetch_one(conn, "SELECT external_id FROM insta_account")
     try:
-        t = await social._exchange("instagram", code.removesuffix("#_"), redirect_uri())
+        t = await social._exchange("instagram", code.removesuffix("#_"), (old["external_id"],) if old else ())
+    except social.NoAccount:
+        return back("vide")
     except (SocialError, KeyError):
         return back("erreur")
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        old = await fetch_one(conn, "SELECT app_user_id FROM insta_account")
-        if old and old["app_user_id"] != t["user"]:   # un autre compte : les chiffres de l'ancien ne se mélangent pas
+        if old and old["external_id"] != t["account"]["id"]:   # un autre compte : les chiffres de l'ancien ne se mélangent pas
             await _erase(conn)
         await execute(
-            conn, "INSERT INTO insta_account (tenant_id, app_user_id, access_enc, expires_at, can_publish, connected_by, claimed_at) VALUES (:t, :i, :a, :x, :p, :u, now())"
-                  " ON CONFLICT (tenant_id) DO UPDATE SET app_user_id = excluded.app_user_id, access_enc = excluded.access_enc, expires_at = excluded.expires_at, can_publish = excluded.can_publish,"
+            conn, "INSERT INTO insta_account (tenant_id, app_user_id, external_id, username, access_enc, expires_at, can_publish, connected_by, claimed_at) VALUES (:t, :i, :e, :n, :a, :x, :p, :u, now())"
+                  " ON CONFLICT (tenant_id) DO UPDATE SET app_user_id = excluded.app_user_id, external_id = excluded.external_id, username = excluded.username, access_enc = excluded.access_enc, expires_at = excluded.expires_at, can_publish = excluded.can_publish,"
                   " refreshed_at = now(), connected_by = excluded.connected_by, connected_at = now(), claimed_at = now(), error = NULL",
-            t=auth.tenant_id, i=t["user"], a=encrypt_secret(get_settings().secret_key, PURPOSE, t["access"]), x=datetime.now(timezone.utc) + timedelta(seconds=t["expires_in"]),
+            t=auth.tenant_id, i=t["user"], e=t["account"]["id"], n=t["account"]["username"], a=encrypt_secret(get_settings().secret_key, PURPOSE, t["access"]), x=datetime.now(timezone.utc) + timedelta(seconds=t["expires_in"]),
             p=bool(t["publish"]), u=auth.user_id)
         # Déjà programmées, elles partiront maintenant toutes seules.
         if t["publish"]:
@@ -718,7 +712,16 @@ async def disconnect(auth: Auth = Depends(admin)) -> dict:
     return {"ok": True}
 
 
-# ----------------------------------------------------------------------------- demandes de Meta
+# ----------------------------------------------------------------------------- retour et demandes de Meta
+
+@public_router.get("/retour", dependencies=[Depends(limit("insta_return", 60, 600))])
+async def returned(code: str = Query(default="", max_length=2000), state: str = Query(default="", max_length=600), error: str = Query(default="", max_length=200)) -> RedirectResponse:
+    """Adresse de retour unique, enregistrée chez Meta. L'état signé dit d'où la personne est partie ; c'est là-bas que tout est vérifié."""
+    secret = get_settings().secret_key
+    to = next((path for purpose, path in (("social-oauth", "/api/crm/social/instagram/callback"), ("insta-oauth", f"{router.prefix}/callback")) if unsign_token(secret, purpose, state)), None)
+    query = urlencode({k: v for k, v in (("code", code), ("state", state), ("error", error)) if v})
+    return RedirectResponse(f"{_base()}{to}?{query}" if to else f"{_base()}/app/instagram?retour=expire", status_code=303, headers={"Cache-Control": "no-store"})
+
 
 def _signed_user(message: str) -> str | None:
     """Lit un « signed_request » de Meta : signature HMAC-SHA256 avec le secret de l'application, puis contenu en base64."""
@@ -772,5 +775,5 @@ async def clients(staff: Staff = Depends(require_staff("viewer"))) -> dict:
         rows = await fetch_all(conn, "SELECT * FROM crm_insta_clients()") if ready else []
         used = (await fetch_one(conn, "SELECT social_stored() AS n"))["n"] if ready else 0
     return {"ready": ready, "configured": social.configured("instagram"), "open": s.instagram_open, "pilots": sorted(_pilots()), "clients": rows,
-            "stored": used, "stored_max": MAX_STORED, "redirect_uri": redirect_uri(), "deauthorize_uri": f"{_base()}{public_router.prefix}/retrait", "deletion_uri": f"{_base()}{public_router.prefix}/suppression"}
+            "stored": used, "stored_max": MAX_STORED, "deauthorize_uri": f"{_base()}{public_router.prefix}/retrait", "deletion_uri": f"{_base()}{public_router.prefix}/suppression"}
 

@@ -19,29 +19,36 @@ async def clean(database):
 
 
 class FakeInstagram:
-    """Instagram simulé, aux formats de sa documentation."""
+    """Instagram simulé, aux formats de la connexion unifiée de Meta."""
+    user = "app-1"
 
     def __init__(self):
         self.containers, self.posted, self.bodies = {}, [], []
         self.state, self.status = "FINISHED", ""
         self.publish_error = None      # réponse au prochain media_publish
         self.lost_reply = False        # publié, mais la réponse se perd en route
-        self.permissions = "instagram_business_basic,instagram_business_content_publish"
+        self.permissions = ["instagram_basic", "instagram_content_publish", "instagram_manage_insights"]
+        self.accounts = [{"id": "17841", "username": "veanio35"}]
 
     async def __call__(self, method, url, **kw):
         path, body = httpx.URL(url).path, kw.get("json") or {}
-        if url.endswith("api.instagram.com/oauth/access_token"):
-            return httpx.Response(200, json={"data": [{"access_token": "court", "user_id": "1", "permissions": self.permissions}]})
-        if url.endswith("graph.instagram.com/access_token"):
-            return httpx.Response(200, json={"access_token": "secret-ig", "expires_in": 5183944})
+        assert httpx.URL(url).host == "graph.facebook.com"
+        if path.endswith("/oauth/access_token"):
+            p = kw["params"]
+            assert p["redirect_uri"].endswith("/api/public/instagram/retour") and p["client_id"] == "id" and p["client_secret"] == "secret"
+            return httpx.Response(200, json={"access_token": "secret-ig", "token_type": "bearer"})
+        if path.endswith("/debug_token"):
+            assert kw["params"]["input_token"] == "secret-ig" and kw["headers"]["Authorization"] == "Bearer id|secret"
+            return httpx.Response(200, json={"data": {"is_valid": True, "expires_at": 0, "user_id": self.user, "scopes": self.permissions, "granular_scopes": [{"scope": x, "target_ids": ["17841"]} for x in self.permissions]}})
+        assert kw["headers"]["Authorization"] == "Bearer secret-ig" and "access_token" not in (kw.get("params") or {})
+        if path.endswith("/me/assigned_instagram_accounts"):
+            return httpx.Response(200, json={"data": self.accounts})
         if path.endswith("/insights"):
             return httpx.Response(200, json={"data": []})
-        if path.endswith("/me"):
-            return httpx.Response(200, json={"user_id": "17841", "username": "veanio35", "followers_count": 10})
-        if path.endswith("/me/media"):
+        if path.endswith("/17841"):
+            return httpx.Response(200, json={"id": "17841", "username": "veanio35", "followers_count": 10})
+        if path.endswith("/17841/media") and method == "GET":
             return httpx.Response(200, json={"data": [{"id": m, "caption": c, "permalink": f"https://www.instagram.com/reel/{m}/", "timestamp": "2026-12-27T10:00:00+0000", "media_type": "VIDEO"} for m, c in self.posted]})
-        if method == "POST":
-            assert kw["headers"]["Authorization"] == "Bearer secret-ig"
         if path.endswith("/17841/media"):
             self.bodies.append(body)
             cid = f"c{len(self.containers) + 1}"
@@ -72,13 +79,14 @@ def ig(monkeypatch):
     fake, s = FakeInstagram(), get_settings()
     monkeypatch.setattr(s, "instagram_app_id", "id")
     monkeypatch.setattr(s, "instagram_app_secret", "secret")
+    monkeypatch.setattr(s, "instagram_config_id", "conf")
     monkeypatch.setattr(social, "_http", fake)
     return fake
 
 
 async def _connect(c):
     url = httpx.URL((await c.post("/api/crm/social/instagram/connect")).json()["url"])
-    assert "instagram_business_content_publish" in url.params["scope"]
+    assert url.params["config_id"] == "conf" and url.params["prompt"] == "login" and "scope" not in url.params
     r = await c.get("/api/crm/social/instagram/callback", params={"code": "abc", "state": url.params["state"]}, follow_redirects=False)
     assert r.headers["location"].endswith("retour=ok")
 
@@ -269,7 +277,7 @@ async def test_too_late_and_lost_access(client_factory, database, ig):
 
 
 async def test_read_only_access_stays_manual(client_factory, database, ig):
-    ig.permissions = "instagram_business_basic"
+    ig.permissions = ["instagram_basic"]
     c, _, _ = await _staff(client_factory, database)
     await _connect(c)
     assert (await c.get(API)).json()["auto"]["instagram"] is False

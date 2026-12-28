@@ -8,7 +8,7 @@ import { useLoad } from "@/components/pilot/common";
 import { Badge, Button, Card, useToast } from "@/components/ui";
 import { mb } from "@/lib/publications";
 
-type Data = { ready: boolean; configured: boolean; open: boolean; pilots: string[]; stored: number; stored_max: number; redirect_uri: string; deauthorize_uri: string; deletion_uri: string;
+type Data = { ready: boolean; configured: boolean; open: boolean; pilots: string[]; stored: number; stored_max: number; deauthorize_uri: string; deletion_uri: string;
   clients: { id: string; name: string; username: string | null; connected_at: string | null; error: string | null; published: number; planned: number }[] };
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
@@ -41,14 +41,13 @@ function Steps({ d, onClose }: { d: Data; onClose: () => void }) {
       <p className="mb-5 text-sm">Pour publier sur des comptes qui ne sont pas à vous, Meta vérifie votre entreprise et votre application.</p>
       <ol className="list-decimal space-y-5 pl-5 text-sm">
         <li>{d.configured ? "Votre application Meta est déjà reliée à Veanio." : "Reliez d'abord le compte Instagram de Veanio, plus bas sur cette page : cela crée l'application Meta."}</li>
-        <li>Dans l&apos;application, ouvrez Instagram, puis « Business login settings », et collez ces trois adresses.
-          <Line label="OAuth redirect URIs (à ajouter à celle qui existe)" t={d.redirect_uri} /><Line label="Deauthorize callback URL" t={d.deauthorize_uri} /><Line label="Data deletion request URL" t={d.deletion_uri} /></li>
-        <li>Dans les réglages de l&apos;application : une icône de 1024 pixels, la catégorie, une adresse e-mail, et la politique de confidentialité.<Line label="Privacy policy URL" t="https://veanio.fr/legal/confidentialite" /></li>
+        <li>Dans l&apos;application, ouvrez « Facebook Login for Business », Settings, et collez cette adresse. Meta s&apos;en sert quand quelqu&apos;un retire Veanio.<Line label="Deauthorize callback URL" t={d.deauthorize_uri} /></li>
+        <li>Dans les réglages de l&apos;application : une icône de 1024 pixels, la catégorie, une adresse e-mail, et ces deux adresses.<Line label="Privacy policy URL" t="https://veanio.fr/legal/confidentialite" /><Line label="Data deletion callback URL" t={d.deletion_uri} /></li>
         <li>Lancez la vérification de l&apos;entreprise (« Business verification ») avec vos papiers officiels.</li>
         <li>Demandez l&apos;accès avancé (« App Review », « Advanced Access ») pour ces trois autorisations. Meta veut une courte vidéo qui montre chacune en marche.
-          <Line label="Profil" t="instagram_business_basic" /><Line label="Publier" t="instagram_business_content_publish" /><Line label="Chiffres" t="instagram_business_manage_insights" /></li>
+          <Line label="Profil" t="instagram_basic" /><Line label="Publier" t="instagram_content_publish" /><Line label="Chiffres" t="instagram_manage_insights" /></li>
         <li>En attendant, un client pilote peut essayer : ajoutez son compte dans « App roles », puis écrivez le nom de sa page (après « /r/ ») sur Render.<Line label="Sur Render, service API" t="VENIO_INSTAGRAM_PILOTS" /></li>
-        <li>Une fois l&apos;accord reçu, mettez cette valeur à « true » sur Render : tous vos clients pourront relier leur compte.<Line label="Sur Render, service API" t="VENIO_INSTAGRAM_OPEN" /></li>
+        <li>Une fois l&apos;accord reçu, passez l&apos;application en mode « Live », puis mettez cette valeur à « true » sur Render : tous vos clients pourront relier leur compte.<Line label="Sur Render, service API" t="VENIO_INSTAGRAM_OPEN" /></li>
       </ol>
       <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2">Ouvrir Meta for Developers<ExternalLink aria-hidden className="h-4 w-4" /></a>
     </Sheet>
