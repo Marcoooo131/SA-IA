@@ -1,11 +1,12 @@
 "use client";
 // Réseaux sociaux : publications à préparer et à suivre, puis statistiques d'Instagram et de TikTok (connexion officielle ou saisie à la main).
 import { Copy, ExternalLink, PencilLine, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { LineChart } from "@/components/pilot/LineChart";
-import { Publications } from "@/components/pilot/Publications";
+import { Publications, type Start } from "@/components/pilot/Publications";
+import { Trends } from "@/components/pilot/Trends";
 import { Delta, Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -21,6 +22,8 @@ const BACK: Record<string, string> = { refuse: "Connexion annulée.", expire: "L
 export default function SocialPage() {
   const [days, setDays] = useState(28);
   const { data: d, error, load } = useLoad<Data>(`/crm/social?jours=${days}`);
+  const [wish, setWish] = useState<Start | null>(null);
+  const granted = useCallback(() => setWish(null), []);
   const [back, setBack] = useState<{ net: string; result: string } | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -33,7 +36,8 @@ export default function SocialPage() {
     <div className="space-y-6">
       <PageTitle title="Réseaux sociaux" sub="Préparez vos publications et voyez ce qui marche." />
       {back && (back.result === "ok" ? <Alert kind="success">{CHANNELS[back.net]} est relié. Les chiffres se mettent à jour tout seuls, toutes les 6 heures.</Alert> : <Alert>{BACK[back.result] ?? BACK.erreur}</Alert>)}
-      <Publications networks={d.networks} />
+      <Publications networks={d.networks} wish={wish} onWish={granted} />
+      <Trends onPrepare={setWish} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"><h2 className="text-xl font-semibold">Statistiques</h2><div className="w-full sm:w-72"><Segmented label="Période" value={days} onChange={setDays} options={[[7, "7 jours"], [28, "28 jours"], [90, "90 jours"]]} /></div></div>
       {d.networks.map((x, i) => <NetworkBlock first={!i} key={x.network} x={x} days={days} today={d.today} reload={load} />)}
     </div>
