@@ -165,5 +165,5 @@ export function colorOf(b: Booking, a: Agenda): string {
   for (const ch of b.service_id ?? b.service_name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
 }
-export const ORIGIN: Record<string, string> = { manual: "Ajouté par vous", online: "Réservé en ligne", google: "Réservé depuis Google", missed_call: "Récupéré après un appel manqué" };
+export const ORIGIN: Record<string, string> = { manual: "Ajouté par vous", online: "Réservé en ligne", google: "Réservé depuis Google", instagram: "Réservé depuis Instagram", missed_call: "Récupéré après un appel manqué" };
 export const smsHref = (phone: string, text: string) => `sms:${phone.replace(/[^\d+]/g, "")}?body=${encodeURIComponent(text)}`;

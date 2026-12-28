@@ -7,7 +7,7 @@ export type PubState = "brouillon" | "programme" | "envoi" | "a_faire" | "publie
 export type PubFile = { id: string; mime: string; bytes: number; ready: boolean; url: string | null };
 export type Target = { network: Net; mode: "auto" | "manuel"; status: PubState; url: string | null; error: string | null; published_at: string | null };
 export type Publication = {
-  id: string; caption: string; cover_ms: number; ai_label: boolean; scheduled_at: string | null; validated_at: string | null; created_at: string;
+  id: string; caption: string; brief?: string | null; cover_ms: number; ai_label: boolean; scheduled_at: string | null; validated_at: string | null; created_at: string;
   state: PubState; files: PubFile[]; files_gone: boolean; targets: Target[];
 };
 export type Publications = { ready: boolean; auto?: Record<Net, boolean>; items: Publication[] };
@@ -71,6 +71,7 @@ export function review(caption: string, networks: Net[]): { stop: boolean; text:
   if (!text) return out;
   const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [], max = networks.includes("instagram") ? 5 : 30, generic = tags.filter((t) => GENERIC.includes(t.toLowerCase()));
   if (tags.length > max) out.push({ stop: true, text: `${tags.length} mots-dièse : ${max} au maximum${max === 5 ? " sur Instagram" : ""}.` });
+  if (/\[[^\]\n]{2,120}\]/.test(text)) out.push({ stop: true, text: "Il reste un passage à compléter entre crochets." });
   if (/^[#@]/.test(text)) out.push({ stop: false, text: "Le texte commence par un # ou un @. Commencez par une phrase qui donne envie." });
   if (/https?:\/\/|\bwww\.|\bveanio\.fr\b/i.test(text)) out.push({ stop: false, text: "On ne peut pas toucher un lien dans le texte. Écrivez plutôt « lien dans la bio »." });
   if (generic.length) out.push({ stop: false, text: `${generic.join(" ")} : trop vague pour vous faire trouver. Préférez un métier ou une ville.` });

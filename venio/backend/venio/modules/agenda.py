@@ -52,6 +52,8 @@ def _source_label(source: dict | None) -> str | None:
         return "missed_call"
     if s.get("utm_source") == "google":
         return "google"
+    if s.get("utm_source") == "instagram":
+        return "instagram"
     return "online"
 
 

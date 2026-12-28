@@ -1,5 +1,5 @@
 // Rubriques de l'espace pro, rangées par usage. Une seule liste pour le menu, la barre du téléphone et la recherche.
-import { Building2, CalendarDays, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Clapperboard, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import type { Me } from "@/components/AppShell";
 import { DEMO } from "@/lib/routes";
 
@@ -14,6 +14,7 @@ export const NAV: { title: string | null; items: NavItem[] }[] = [
     { href: "/app/envois", label: "Envois", Icon: Send, hint: "sms emails rappels" }] },
   { title: "Ma vitrine", items: [
     { href: "/app/ma-page", label: "Ma page", Icon: Store, hint: "site photos couleurs studio" }, { href: "/app/promotions", label: "Promotions", Icon: Tag, hint: "remise offre" },
+    { href: "/app/instagram", label: "Instagram", Icon: Clapperboard, hint: "réseaux sociaux publication reel vidéo photo idées programmer" },
     { href: "/app/campagnes", label: "Campagnes", Icon: Megaphone, hint: "relance marketing groupe envoi" },
     { href: "/app/avis", label: "Avis", Icon: Star, hint: "notes" }, { href: "/app/fidelite", label: "Fidélité", Icon: Gift, hint: "cartes tampons" }, { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake, hint: "code mois offert" }] },
   { title: "Entreprise", items: [
@@ -40,7 +41,7 @@ const PLANITY_HIDDEN = ["/app/dossiers", "/app/parcours"];
 // La démonstration hors ligne n'a pas de serveur : ces rubriques n'y auraient rien à montrer.
 const ONLINE_ONLY = ["/app/assistant", "/app/campagnes", "/app/etablissements"];
 // Le serveur refuse aussi ces rubriques à l'accueil : elles ne lui sont pas montrées.
-const MANAGERS = ["/app/employes", "/app/campagnes", "/app/etablissements"];
+const MANAGERS = ["/app/employes", "/app/campagnes", "/app/instagram", "/app/etablissements"];
 
 /** Rubriques ouvertes à cette personne. */
 export function navFor(me: Me) {

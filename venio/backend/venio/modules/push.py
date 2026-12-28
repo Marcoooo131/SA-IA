@@ -180,17 +180,22 @@ async def send_booking(conn, booking_id: UUID) -> int:
                               " WHERE b.id = :b", b=booking_id)
     if not b or b["is_demo"]:
         return 0
+    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])} · avec {b['resource_name']}"
+    return await send_all(conn, "Nouveau rendez-vous", text, "/app/agenda", resource_user=b["resource_user"])
+
+
+async def send_all(conn, title: str, text: str, url: str, resource_user=None) -> int:
+    """Application Android et navigateurs de l'entreprise courante. Les salariés ne reçoivent que ce qui les concerne."""
     try:
         async with conn.begin_nested():
             subs = await fetch_all(conn, "SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscription p"
                                          " JOIN membership m ON m.user_id = p.user_id AND m.tenant_id = p.tenant_id"
                                          " WHERE m.role <> 'employee' OR p.user_id = CAST(:ru AS uuid)",
-                                   ru=str(b["resource_user"]) if b["resource_user"] else None)
+                                   ru=str(resource_user) if resource_user else None)
     except DBAPIError:
         return 0
-    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])} · avec {b['resource_name']}"
-    payload = json.dumps(ensure_ascii=False, obj={"title": "Nouveau rendez-vous", "body": text, "url": "/app/agenda"})
-    sent = await send_devices(conn, "Nouveau rendez-vous", text, resource_user=b["resource_user"])
+    payload = json.dumps(ensure_ascii=False, obj={"title": title, "body": text, "url": url})
+    sent = await send_devices(conn, title, text, url=url.removeprefix("/app/"), resource_user=resource_user)
     if not get_settings().vapid_private_key:
         return sent
     for sub in subs:
