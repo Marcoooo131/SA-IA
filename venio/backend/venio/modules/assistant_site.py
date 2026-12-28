@@ -20,7 +20,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import ROLE_LEVEL, Auth
 from ..errors import api_error
 from ..telephony import phone
-from . import billing, business, clients, employees, hours, instagram, lots, loyalty, missed_calls, promotions, referrals, reviews, settings_api, support, waitlist
+from . import billing, business, clients, employees, hours, instagram, lots, loyalty, missed_calls, promotions, referrals, reviews, settings_api, stock, support, waitlist
 from .understand import CALLED, COMMON, DAYS, MONTHS, TOLD, day_name, find_period, plain
 
 NOON = time(employees.NOON // 60)
@@ -51,6 +51,9 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("avis_repondre", r"^(?:reponds?|repondre|prepare une reponse|remercie)\b.*\bavis\b(?: (?:de |d'))?(.*)"),
     ("avis", r"\b(?:mes|les|derniers?|nouveaux|des) (?:derniers? |nouveaux )?avis\b|\bma note\b(?! )|\bquelle est ma note\b|\bmon dernier avis\b"),
     ("carte", rf"^(?:{CREATE}|donne|ouvre) (?:une |la )?(?:nouvelle )?carte (?:de |d')?fidelite (?:a|pour|de) (.+)"),
+    ("stock_bouger", r"^(?:ajoute|mets|rentre|enregistre) (\d+(?:[.,]\d+)?|une?|deux|trois|quatre|cinq|six|dix) (.+?) (?:au|en|dans le) stock$|^(?:retire|enleve|sors) (\d+(?:[.,]\d+)?|une?|deux|trois|quatre|cinq|six|dix) (.+?) (?:du|au) stock$"
+                     r"|^j'ai (recu|utilise|compte) (\d+(?:[.,]\d+)?|une?|deux|trois|quatre|cinq|six|dix) (.+?)(?: (?:en|au|dans le) stock)?$"),
+    ("stock", r"\b(?:mon|le|du|en) stock\b|\bstock (?:de|d')|\bil (?:me )?reste combien\b|\bcombien (?:il )?(?:me )?reste[- ]?(?:t[- ])?(?:il )?(?:de|d')|\bque (?:dois[- ]je|faut[- ]il) commander\b|\bqu'est[- ]ce (?:que je dois|qu'il faut) commander\b|\bcombien (?:de|d') .+ (?:en stock|il me reste|me reste)"),
     ("tampon", r"^(?:ajoute|mets|donne|valide|enregistre)(?:[- ]moi)? (?:un |le )?(?:tampon|passage) (?:a|pour|sur la carte de) (.+)|^(?:credite|enregistre (?:un )?achat de|ajoute) (\d+(?:[.,]\d{1,2})?) ?(?:€|euros?) (?:a|pour|sur la carte de|sur la cagnotte de) (.+)"),
     ("fidelite", r"\b(?:carte|solde|cagnotte|tampons?|fidelite)\b(?:.*\b(?:de|d'|pour)\b (.+))?"),
     ("promo_arreter", r"^(?:mets fin a|arrete|arreter|stoppe|coupe|supprime|termine|enleve|desactive) (?:la |les |ma |mes |l')?(?:promo|promotion|remise|reduction|offre)s?\b(.*)"),
@@ -84,6 +87,7 @@ PAGES: tuple[tuple[str, str, str, bool], ...] = (   # mots, adresse, ce qui est 
     (r"instagram|publications?|reseaux|posts?", "/app/instagram", "Instagram", True), (r"campagnes?|marketing", "/app/campagnes", "vos campagnes", True), (r"avis|notes", "/app/avis", "vos avis", False),
     (r"fidelite|cartes?|tampons?", "/app/fidelite", "la fidélité", False), (r"parrainage", "/app/parrainage", "le parrainage", False), (r"employes?|equipe|salaries?|conges?|heures", "/app/employes", "votre équipe", True),
     (r"etablissements?|salons", "/app/etablissements", "vos établissements", True), (r"parcours|questionnaire|questions", "/app/parcours", "votre parcours de réservation", False), (r"horaires?", "/app/parametres?onglet=horaires", "vos horaires", False),
+    (r"stock|fournisseurs?|commandes?|produits?", "/app/stock", "votre stock", False),
     (r"prestations?|tarifs?|prix", "/app/parametres?onglet=prestations", "vos prestations", False), (r"absences?|vacances|fermetures?", "/app/parametres?onglet=absences", "vos fermetures", False), (r"acomptes?", "/app/parametres?onglet=acomptes", "les acomptes", False),
     (r"google|outlook|synchronis\w+", "/app/parametres?onglet=agendas", "la liaison d'agendas", False), (r"parametres?|reglages?", "/app/parametres", "vos paramètres", False), (r"abonnement|factures?|forfait|paiement", "/app/abonnement", "votre abonnement", False),
     (r"profil|mot de passe|compte|securite", "/app/profil", "votre profil", False), (r"support|contact|aide", "/app/contact", "le contact avec Veanio", False), (r"autonomie|memoire|journal", "/app/assistant?reglages=1", "mes réglages", False),
@@ -289,9 +293,9 @@ async def _help(q: Say) -> dict:
     return _reply("Je peux presque tout faire ici. Dites-le avec vos mots ; je vous montre une carte avant chaque changement.", [
         _row("Agenda", "« Mets Nora jeudi à 14h », « Organise ma journée », « Nora n'est pas venue »"), _row("Horaires", "« Ferme vendredi », « Je suis en vacances du 3 au 10 janvier », « Ouvre samedi de 9h à 13h »"),
         _row("Prestations", "« Passe la coupe à 35 € », « Ajoute une prestation Brushing à 25 € 30 minutes »"), _row("Clients", "« Ajoute le client Paul Roy 06 12 34 56 78 », « Écris à Nora : à demain »"),
-        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Promotions", "« Lance une promo de 20 % sur la coupe jusqu'à dimanche »"),
+        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Stock", "« Que dois-je commander ? », « J'ai reçu 3 shampoings »"), _row("Promotions", "« Lance une promo de 20 % sur la coupe jusqu'à dimanche »"),
         _row("Équipe et appels", "« Accepte le congé de Sarah », « Coupe la réponse aux appels manqués »"), _row("Aller quelque part", "« Ouvre mes avis »")], ask=["Organise ma journée", "As-tu des idées ?"],
-        speech="Je peux gérer votre agenda, vos horaires, vos prix, vos clients, vos avis, la fidélité, vos promotions et votre équipe. Dites-le avec vos mots : je vous demande toujours avant de changer quelque chose.")
+        speech="Je peux gérer votre agenda, vos horaires, vos prix, vos clients, vos avis, la fidélité, vos promotions, votre stock et votre équipe. Dites-le avec vos mots : je vous demande toujours avant de changer quelque chose.")
 
 
 async def _money(q: Say) -> dict:
@@ -708,6 +712,58 @@ async def _stop_promo(q: Say) -> dict:
     return await q.card("promo_arreter", {"id": hit[0]["id"]}, f"Arrêter la promotion « {hit[0]['name']} ». Les rendez-vous déjà pris gardent leur prix.")
 
 
+# ---- stock
+
+COUNT = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "dix": 10}
+
+
+async def _product(q: Say, said: str) -> tuple[dict | None, dict | None]:
+    """Le produit nommé. Au singulier comme au pluriel : « 3 shampoings »."""
+    d = await stock.overview(q.auth)
+    if not d["ready"]:
+        raise api_error(503, "migration_missing", "Le stock sera disponible dans quelques minutes (mise à jour en cours).")
+    if not d["items"]:
+        return None, _reply("Votre stock est vide pour l'instant. Ajoutez un premier produit.", [_row("Stock", "Ajouter un produit", "/app/stock")])
+
+    def words(t: str) -> set[str]:
+        return {w.rstrip("sx") for w in re.findall(r"[a-z0-9]+", plain(t)) if len(w) > 2 and w not in COMMON and w not in ("stock", "commander", "tube", "tubes", "boite", "boites", "flacon", "flacons")}
+    want = words(said)
+    scored = [(len(want & words(i["name"])), i) for i in d["items"]]
+    top = max(n for n, _ in scored)
+    best = [i for n, i in scored if n == top]
+    if not top:
+        return None, None
+    return (best[0], None) if len(best) == 1 else (None, _reply("Lequel ? Dites son nom en entier.", [_row(i["name"], stock.amount(i["quantity"], i["unit"]), "/app/stock") for i in best[:6]]))
+
+
+async def _stock(q: Say) -> dict:
+    i, problem = await _product(q, q.text)
+    if problem:
+        return problem
+    if i:
+        return _reply(f"Il vous reste {stock.amount(i['quantity'], i['unit'])} de « {i['name']} »." + (f" À commander : {i['to_order']} {i['pack_label']}." if i["to_order"] else ""), [_row(i["name"], "Voir dans le stock", "/app/stock")])
+    items = (await stock.overview(q.auth))["items"]
+    need = [x for x in items if x["to_order"]]
+    return _reply(f"{len(need)} produit{_s(len(need))} à commander sur {len(items)}." if need else f"Rien à commander : vos {len(items)} produits suffisent pour les rendez-vous prévus." if len(items) > 1 else "Rien à commander.",
+                  [_row(x["name"], f"Il reste {stock.amount(x['quantity'], x['unit'])}, à commander : {x['to_order']} {x['pack_label']}", "/app/stock?onglet=commander") for x in need[:8]])
+
+
+async def _stock_move(q: Say) -> dict:
+    kind = {"recu": "reception", "utilise": "utilisation", "compte": "inventaire"}[q.m[5]] if q.m[5] else "reception" if q.m[1] else "utilisation"
+    n, said = q.m[1] or q.m[3] or q.m[6], q.part(2, 4, 7)
+    i, problem = await _product(q, said)
+    if not i:
+        return problem or _reply(f"Je ne trouve pas « {said} » dans votre stock.", [_row("Stock", "Vos produits", "/app/stock")])
+    count = float(COUNT.get(n) or n.replace(",", "."))
+    raw = re.match(r"(?:ml|g|cm|pieces?|utilisations?)\b", plain(said))   # « 30 ml de shampoing » ; sinon on compte en flacons, boîtes…
+    value = round(count if raw else count * i["per_pack"], 2)
+    after = value if kind == "inventaire" else i["quantity"] + value if kind == "reception" else max(0.0, i["quantity"] - value)
+    what = {"reception": "Ajouter", "utilisation": "Retirer", "inventaire": "Compter"}[kind]
+    packs = f"{count:g}".replace(".", ",") + f" {i['pack_label']}{'s' if count > 1 and not i['pack_label'].endswith('s') else ''}"
+    detail = stock.amount(value, i["unit"]) if raw or i["per_pack"] == 1 else f"{packs}, soit {stock.amount(value, i['unit'])}"
+    return await q.card("stock", {"id": str(i["id"]), "kind": kind, "quantity": value}, f"{what} « {i['name']} » : {detail}. Il en restera {stock.amount(after, i['unit'])}.")
+
+
 # ---- équipe, appels, liens, page
 
 async def _waiting(q: Say) -> dict:
@@ -829,7 +885,7 @@ async def _write_us(q: Say) -> dict:
 HANDLERS = {
     "aide": _help, "argent": _money, "aller": _go, "semaine": _week, "absence": _away, "fermer": _shut, "rouvrir": _reopen, "ouvrir": _open_day, "horaires": _hours, "prestations": _services, "prix": _set_price, "duree": _set_length,
     "prestation_cacher": _hide, "prestation_montrer": _hide, "prestation_nouvelle": _new_service, "client_nouveau": _new_client, "coordonnees": _contact, "note": _note, "absent": _came, "venu": _came, "avis": _reviews, "avis_repondre": _answer_review,
-    "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
+    "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
     "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
 }
 
@@ -906,6 +962,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
     if what == "avis":
         await reviews.reply(UUID(p["id"]), reviews.ReplyIn(reply=p["text"]), auth)
         return "/app/avis"
+    if what == "stock":
+        await stock.move(UUID(p["id"]), stock.MoveIn(kind=p["kind"], quantity=p["quantity"]), auth)
+        return "/app/stock"
     if what == "carte":
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
             k = await fetch_one(conn, "SELECT id FROM contact WHERE client_id = CAST(:c AS uuid) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", c=p["client"])

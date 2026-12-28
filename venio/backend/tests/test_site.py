@@ -48,6 +48,7 @@ def _kind(text):
     ("Ouvre mes avis", "aller"), ("va dans les paramètres", "aller"), ("ouvre l'agenda de vendredi", "aller"), ("ouvre la fiche de Nora", "aller"), ("qui est en liste d'attente ?", "attente"),
     ("on est fermé lundi", "fermer"), ("je prends des vacances du 1er au 15 février", "fermer"), ("je bosse pas samedi", "fermer"), ("la coupe homme passe à 22 euros", "prix"), ("ajoute Julien Petit comme client", "client_nouveau"),
     ("mets fin à la promo", "promo_arreter"), ("envoie mon lien à Nora", "lien_envoyer"), ("crée un devis pour Nora", "devis"), ("j'ai un problème avec le site", "support"), ("combien je facture un balayage", "prestations"),
+    ("Mon stock", "stock"), ("Qu'est-ce que je dois commander ?", "stock"), ("combien il me reste de shampoing", "stock"), ("J'ai reçu 3 shampoings", "stock_bouger"), ("retire 2 tubes de couleur du stock", "stock_bouger"), ("ouvre le stock", "aller"),
     # Ce qui marchait avant continue d'aller au même endroit.
     ("Mets Nora jeudi à 14h", None), ("Annule le rendez-vous de Nora", None), ("Déplace celui de 15h à demain", None), ("Mes rendez-vous de demain", None), ("Qui n'est pas revenu ?", None), ("Mes créneaux libres", None),
     ("Quels appels manqués dois-je rappeler ?", None), ("Mes chiffres du mois", None), ("Écris à Nora : voici mon lien de réservation", None), ("Dis à Nora que je ferme vendredi et que mes horaires changent", None), ("J'ai fini d'appeler le comptable", None),
@@ -224,6 +225,21 @@ async def test_leave_calls_page_and_draft(client_factory, db):
     await _yes(pro, await _ask(pro, "Prépare une publication : deux places samedi matin, qui vient ?"))
     [post] = (await pro.get("/api/instagram/publications")).json()["items"]
     assert post["state"] == "brouillon" and post["caption"].startswith("Deux places")
+
+
+async def test_stock_by_voice(client_factory):
+    pro, _ = await _pro(client_factory)
+    assert "vide" in (await _ask(pro, "Mon stock"))["text"]
+    r = await pro.post("/api/stock/items", json={"name": "Shampoing doux", "pack_label": "flacon", "unit": "ml", "per_pack": 500, "alert_at": 600, "quantity": 500})
+    assert r.status_code == 201, r.text
+    assert "1 produit à commander" in (await _ask(pro, "Que dois-je commander ?"))["text"] and "500 ml" in (await _ask(pro, "Combien il me reste de shampoing ?"))["text"]
+    left = lambda d: d["items"][0]["quantity"]   # noqa: E731
+    out = await _ask(pro, "J'ai reçu 3 shampoings")
+    assert "3 flacons, soit 1500 ml. Il en restera 2000 ml" in out["actions"][0]["summary"] and left((await pro.get("/api/stock")).json()) == 500
+    await _yes(pro, out)
+    await _yes(pro, await _ask(pro, "J'ai utilisé 30 ml de shampoing"))
+    assert left((await pro.get("/api/stock")).json()) == 1970
+    assert (await _ask(pro, "je dois commander du shampoing"))["text"].startswith("C'est noté")   # une tâche, pas une question
 
 
 # ------------------------------------------------------------------ limites

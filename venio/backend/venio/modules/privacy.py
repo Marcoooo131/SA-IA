@@ -137,6 +137,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["phone_device"] if await lots.ready44(conn) else []
         extra += ["insta_account", "insta_publication", "insta_day", "insta_post"] if await lots.ready48(conn) else []
         extra += ["veanio_initiative", "veanio_task"] if await lots.ready51(conn) else []   # la mémoire est personnelle : chacun la relit dans son espace
+        extra += ["stock_item", "stock_use", "stock_supplier", "stock_offer", "stock_order", "stock_order_line", "stock_move"] if await lots.ready52(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

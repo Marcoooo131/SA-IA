@@ -6,6 +6,7 @@ import { priceLabel, serviceLine } from "@/lib/format";
 import type { Answers, FlowDefinition } from "@/lib/flow";
 import { AnswerError, checkDefinition, isAnswered, resolveService, state, summarize, summaryText, validateAnswer, walk } from "./engine";
 import { type HrStore, registerHr } from "./hr";
+import { type StockStore, registerStock } from "./stock";
 import type { StaffChoice } from "../hr";
 import type { PageDesign } from "../page-design";
 import { type Promo, type Promotion, bestPromo, promoLabel, statusOf } from "../promotions";
@@ -44,7 +45,7 @@ export type Tenant = {
   analytics: { type: string; session_id: string | null; step: string | null; at: number }[];
   time_off: { id: string; resource_id: string | null; starts_at: number; ends_at: number; reason: string | null }[];
   directory_listed?: boolean; city?: string | null; postal_code?: string | null;
-  hr?: HrStore; promos?: Promotion[]; tickets?: DemoTicket[];
+  hr?: HrStore; stock?: StockStore; promos?: Promotion[]; tickets?: DemoTicket[];
   requests?: { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string;
     status: string; created_at: number; handled_at: number | null }[];
 };
@@ -1285,6 +1286,7 @@ on("POST", "/agenda/bookings/:id/notes", (db, req, [id]) => {
 });
 
 registerHr(on, { auth, err, teamView });
+registerStock(on, { auth, err });
 
 /** Point d'entrée : même signature logique que l'API HTTP. */
 export async function demoApi(method: string, pathWithQuery: string, body: unknown, form: FormData | undefined, headers: Record<string, string>) {

@@ -9,7 +9,7 @@
 | Comprendre une phrase (règles, sans IA) | `backend/venio/modules/understand.py` |
 | Répondre et préparer (agenda, clients, chiffres) | `assistant.py`, `assistant_local.py` |
 | Journée, créneau à remplir, appels, tâches, mémoire | `assistant_pilot.py` |
-| Tout le reste du site : fermetures, horaires, prestations, prix, clients, avis, fidélité, promotions, congés, appels, page, publications | `assistant_site.py` |
+| Tout le reste du site : fermetures, horaires, prestations, prix, clients, avis, fidélité, promotions, stock, congés, appels, page, publications | `assistant_site.py` |
 | Remarquer, préparer, agir seul, annuler, tracer | `autonomy.py` (tables : migration 0051) |
 | Tâche de fond | `notifications.worker_loop` → `autonomy.tick()` chaque minute, chaque entreprise toutes les dix minutes |
 | Orbe et voix | `web/src/components/ai/Orb.tsx`, `Voice.tsx`, `web/src/lib/voice.ts` |

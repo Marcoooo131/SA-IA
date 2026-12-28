@@ -728,3 +728,64 @@ def test_client_links_muse(open_page, tmp_path):
     p.get_by_role("dialog", name="Retirer l'accès de Muse ?").get_by_role("button", name="Retirer").click()
     expect(p.get_by_role("button", name="Relier Muse")).to_be_visible()
     assert httpx.post(f"{SITE}/api/mcp", headers={"Authorization": f"Bearer {key}"}, json={}).status_code == 401
+
+
+def test_stock_goes_down_after_a_visit_and_is_ordered_again(open_page):
+    """Un produit, la quantité par prestation, un rendez-vous terminé : le stock baisse, l'alerte apparaît, la commande est suivie puis reçue."""
+    p = open_page()
+    me = sign_up(p)
+    tenant, service, name = sql("SELECT t.id, s.id, s.name FROM tenant t JOIN service s ON s.tenant_id = t.id JOIN membership m ON m.tenant_id = t.id JOIN app_user u ON u.id = m.user_id WHERE u.email = %s ORDER BY s.created_at LIMIT 1", me["email"])[0]
+    p.goto(f"{SITE}/app/stock")
+    p.get_by_role("button", name="Ajouter un produit").click()
+    form = p.get_by_role("dialog", name="Nouveau produit")
+    form.get_by_label("Nom du produit").fill("Coloration 60 ml")
+    form.get_by_label("Contenu : 1 tube =").fill("60")
+    form.get_by_label("En stock aujourd'hui").fill("2,5")
+    form.get_by_label("M'alerter à").fill("2")
+    form.get_by_label("Stock voulu").fill("6")
+    form.get_by_label(name, exact=False).first.fill("45")
+    form.get_by_role("button", name="Ajouter un fournisseur").click()
+    form.get_by_label("Fournisseur", exact=True).fill("Grossiste")
+    form.get_by_label("Prix (€)").fill("8,90")
+    form.get_by_role("button", name="Enregistrer").click()
+    expect(p.get_by_text("Produit ajouté")).to_be_visible()
+    row = p.get_by_role("button", name="Coloration 60 ml")
+    expect(row).to_contain_text("2,5 tubes (150 ml)")
+    sql("UPDATE stock_use SET since = now() - interval '1 day' WHERE tenant_id = %s", tenant)
+    sql("INSERT INTO booking (tenant_id, service_id, resource_id, starts_at, ends_at, time_range, status) SELECT %s, %s, id, now() - interval '2 hours', now() - interval '1 hour',"
+        " tstzrange(now() - interval '2 hours', now() - interval '1 hour'), 'confirmed' FROM resource WHERE tenant_id = %s LIMIT 1", tenant, service, tenant)
+    sql("SELECT stock_settle()")
+    p.reload()
+    expect(row).to_contain_text("Stock bas")
+    row.click()
+    sheet = p.get_by_role("dialog", name="Coloration 60 ml")
+    expect(sheet.get_by_text("−45 ml")).to_be_visible()
+    sheet.get_by_role("button", name="Utilisé").click()
+    sheet.get_by_label("Quantité utilisée, hors rendez-vous").fill("5")
+    sheet.get_by_role("button", name="Enregistrer").click()
+    expect(sheet.get_by_text("100 ml").first).to_be_visible()
+    sheet.get_by_role("button", name="Fermer").click()
+    p.get_by_role("tab", name="À commander").click()
+    expect(p.get_by_label("Quantité de Coloration 60 ml")).to_have_text("5")      # 360 ml voulus, 100 restants : cinq tubes
+    p.get_by_role("button", name="J'ai commandé").click()
+    expect(p.get_by_text("En attente")).to_be_visible()
+    p.get_by_role("button", name="J'ai reçu").click()
+    p.get_by_role("dialog").get_by_label("Coloration 60 ml").fill("4")
+    p.get_by_role("button", name="Ajouter au stock").click()
+    expect(p.get_by_text("4 reçus sur 5")).to_be_visible()
+    p.get_by_role("tab", name="Produits").click()
+    expect(row).to_contain_text("(340 ml)")
+    p.get_by_role("tab", name="Prestations").click()
+    expect(p.get_by_role("button", name=name)).to_contain_text("6,68 €")          # 45 ml d'un tube de 60 ml à 8,90 €
+
+
+def test_a_promotion_can_be_deleted(open_page):
+    """Un bouton placé dans un formulaire fait son action, sans enregistrer le formulaire à la place."""
+    p = open_page()
+    sign_up(p)
+    assert p.request.post(f"{SITE}/api/promotions", data={"name": "Offre de Noël", "kind": "percent", "value": 20, "all_services": True}, headers={"Origin": SITE}).status == 201
+    p.goto(f"{SITE}/app/promotions")
+    p.get_by_role("button", name="Modifier").click()
+    p.get_by_role("button", name="Supprimer cette promotion").click()
+    p.get_by_role("button", name="Supprimer", exact=True).click()
+    expect(p.get_by_text("Aucune promotion pour le moment")).to_be_visible()
