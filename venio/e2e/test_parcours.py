@@ -406,7 +406,7 @@ def test_client_prepares_his_instagram(open_page, tmp_path):
     p = open_page()
     sign_up(p)
     p.goto(f"{SITE}/app/instagram")
-    expect(p.get_by_text("L'envoi automatique n'est pas encore ouvert")).to_be_visible()
+    expect(p.get_by_role("button", name="Relier Muse")).to_be_visible()
     p.get_by_role("button", name="Préparer ma semaine").click()
     week = p.get_by_role("dialog", name="Préparer ma semaine")
     expect(week.get_by_role("listitem")).to_have_count(3)
@@ -434,3 +434,53 @@ def test_client_prepares_his_instagram(open_page, tmp_path):
     assert sql("SELECT mode, status FROM insta_publication WHERE published_at IS NOT NULL") == [("manuel", "publie")]
     p.get_by_role("tab", name="Résultats").click()
     expect(p.get_by_text("utm_source=instagram")).to_be_visible()
+
+
+def test_client_links_muse(open_page, tmp_path):
+    """Espace client : relier Muse en deux copier-coller, puis Muse publie ce qui est validé. Le site relaie bien ses demandes."""
+    import httpx
+    from PIL import Image
+    photo = tmp_path / "coupe.png"
+    Image.new("RGB", (900, 1200), (242, 140, 40)).save(photo)
+    sql("TRUNCATE insta_publication, insta_file, insta_account")
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/instagram")
+    with p.expect_response(lambda r: r.url.endswith("/api/instagram/muse") and r.request.method == "POST") as made:
+        p.get_by_role("button", name="Relier Muse").click()
+    key = made.value.json()["key"]
+    sheet = p.get_by_role("dialog", name="Relier Muse")
+    expect(sheet.get_by_text("Ajoute un connecteur personnalisé nommé Veanio")).to_be_visible()
+    expect(sheet.get_by_text(key)).to_have_count(0)      # jamais affichée, seulement copiée
+
+    def muse(name, **args):
+        r = httpx.post(f"{SITE}/api/mcp", headers={"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"},
+                       json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})
+        assert r.status_code == 200, r.text
+        return r.json()["result"]["structuredContent"]
+
+    assert muse("publications_a_publier") == {"a_publier": [], "a_venir": []}
+    expect(sheet.get_by_text("Muse est relié à Veanio.")).to_be_visible(timeout=15_000)
+    sheet.get_by_role("button", name="Terminé").click()
+    expect(p.get_by_text("Dernier passage le")).to_be_visible()
+    p.get_by_role("button", name="Nouvelle publication").click()
+    sheet = p.get_by_role("dialog", name="Nouvelle publication")
+    sheet.get_by_label("Choisir une vidéo ou des photos", exact=True).set_input_files(photo)
+    expect(sheet.get_by_alt_text("Photo 1")).to_be_visible()
+    sheet.get_by_label("Texte de la publication").fill("Avant, après.")
+    sheet.get_by_role("radio", name="Maintenant").click()
+    sheet.get_by_role("button", name="Publier").click()
+    p.get_by_role("dialog", name="Publier maintenant ?").get_by_role("button", name="Publier").click()
+    expect(p.get_by_role("dialog", name="Partager sur Instagram")).to_be_visible()
+    todo = muse("publications_a_publier")["a_publier"]
+    assert [x["texte"] for x in todo] == ["Avant, après."]
+    assert muse("commencer_publication", id=todo[0]["id"])["fichiers"][0]["format"] == "image/jpeg"
+    p.reload()
+    expect(p.get_by_text("Confiée à Muse le")).to_be_visible()
+    muse("marquer_publiee", id=todo[0]["id"], lien="https://www.instagram.com/p/abc/")
+    p.reload()
+    expect(p.get_by_role("link", name="Voir sur Instagram")).to_have_attribute("href", "https://www.instagram.com/p/abc/")
+    p.get_by_role("button", name="Retirer l'accès").click()
+    p.get_by_role("dialog", name="Retirer l'accès de Muse ?").get_by_role("button", name="Retirer").click()
+    expect(p.get_by_role("button", name="Relier Muse")).to_be_visible()
+    assert httpx.post(f"{SITE}/api/mcp", headers={"Authorization": f"Bearer {key}"}, json={}).status_code == 401

@@ -61,7 +61,7 @@ function Board({ wish, onWish, onChange, aside }: { wish?: Start | null; onWish?
 
   useEffect(() => { if (wish) { setStart(wish); onWish?.(); } }, [wish, onWish]);
 
-  const sending = !!d?.items.some((p) => p.state === "envoi");
+  const sending = !!d?.items.some((p) => p.state === "envoi" || p.muse_at);
   useEffect(() => {
     if (!sending) return;
     const t = setInterval(load, 15_000);
@@ -92,6 +92,7 @@ function Board({ wish, onWish, onChange, aside }: { wish?: Start | null; onWish?
                 <p className="line-clamp-2 text-sm font-medium">{title(p.caption)}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted"><Badge tone={STATE[p.state].tone}>{STATE[p.state].label}</Badge>{p.state === "brouillon" && !p.files.some((f) => f.ready) && <span>{p.files_gone ? "Fichier effacé, à remettre" : "Photo ou vidéo à ajouter"}</span>}{desk.nets.length > 1 && <span>{names(p.targets)}</span>}{p.scheduled_at && p.state !== "envoi" && <span>{fmtDateTime(p.scheduled_at)}</span>}</p>
                 {p.targets.filter((t) => t.error).map((t) => <p key={t.network} className="mt-1.5 text-sm text-danger">{t.error}</p>)}
+                {p.muse_at && <p className="mt-1.5 text-sm">Confiée à Muse le {fmtDateTime(p.muse_at)}. Regardez sur Instagram avant de la partager vous-même.</p>}
                 <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
                   {toShare(p) && desk.edit && <Button size="sm" icon={<Share2 className="h-4 w-4" />} onClick={() => setShare(p.id)}>Partager</Button>}
                   {p.state === "brouillon" && desk.edit && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setStart({ pub: p })}>Continuer</Button>}

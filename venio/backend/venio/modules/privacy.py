@@ -49,6 +49,8 @@ ACTION_LABELS = {
     "instagram.validate": "Publication Instagram validée",
     "instagram.unvalidate": "Publication Instagram repassée en brouillon",
     "instagram.disconnect": "Compte Instagram déconnecté",
+    "muse.connect": "Clé créée pour Muse",
+    "muse.disconnect": "Accès de Muse retiré",
 }
 
 

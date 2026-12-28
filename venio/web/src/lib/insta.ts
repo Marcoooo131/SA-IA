@@ -9,6 +9,13 @@ export type InstaData = { ready: false } | {
   ready: true; available: boolean; connected: boolean; link: string; results: Results; trends: Trend[]; facts: Facts;
   account: { username: string | null; can_publish: boolean; synced_at: string | null; error: string | null } | null;
 };
+export type Muse = { linked: boolean; created_at: string | null; last_at: string | null; url: string };
+export type MuseKey = { key: string; url: string };
+export const MUSE_ASK = "Publie mes publications Veanio";
+/** Message à envoyer à Muse. La clé n'y figure jamais : il la demande dans sa fenêtre sécurisée. */
+export const museMessage = (url: string) => `Ajoute un connecteur personnalisé nommé Veanio. C'est un serveur MCP à l'adresse ${url}, en Streamable HTTP, avec une clé envoyée dans l'en-tête Authorization: Bearer.
+Demande-moi la clé dans ta fenêtre sécurisée, pas dans la conversation.
+Quand c'est relié, montre-moi mes publications à publier, sans rien publier.`;
 /** Retour d'Instagram après la connexion. */
 export const BACK: Record<string, { ok: boolean; text: string }> = {
   ok: { ok: true, text: "Votre compte est relié. Vos publications programmées partiront toutes seules." },

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, agenda, employees, page_design, promotions, support, social, pilotage, publications, trends
+from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, muse, agenda, employees, page_design, promotions, support, social, pilotage, publications, trends
 from .modules.notifications import worker_loop
 from .modules import phone_app
 
@@ -52,8 +52,9 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):
         """Protection CSRF en plus des cookies SameSite : une écriture envoyée depuis un autre site est refusée.
-        Les webhooks (Stripe, téléphonie) n'envoient pas d'en-tête Origin et ne sont pas concernés."""
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
+        Les webhooks (Stripe, téléphonie) n'envoient pas d'en-tête Origin et ne sont pas concernés. L'adresse de Muse non plus :
+        elle ignore les cookies et n'accepte qu'une clé dans l'en-tête Authorization."""
+        if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path != muse.mcp_router.prefix:
             site = request.headers.get("sec-fetch-site", "")
             origin = request.headers.get("origin")
             hosts = trusted_hosts | {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")}
@@ -119,6 +120,8 @@ def create_app() -> FastAPI:
     app.include_router(referrals.crm_router)
     app.include_router(google_business.crm_router)
     app.include_router(instagram.crm_router)
+    app.include_router(muse.mcp_router)
+    app.include_router(muse.router)
     app.include_router(support.crm_router)
     app.include_router(alerts.router)
     app.include_router(audience.public_router)
