@@ -25,7 +25,7 @@ from ..errors import api_error
 from ..telephony import phone
 from . import assistant_site, autonomy, clients, computers, inbox, lots
 from .notifications import sms_stopped
-from .understand import plain, understand
+from .understand import SPAN, plain, understand
 
 router = APIRouter(prefix="/api/assistant/missions", tags=["missions"])
 member = require_role("member")
@@ -98,6 +98,7 @@ def summary(m: dict) -> str:
 VERBS = r"(?:ajoute|annule|accepte|accorde|affiche|appelle|arrete|baisse|bloque|change|cree|debloque|decale|deplace|donne|ecris|enleve|enregistre|envoie|fais|ferme|lance|marque|masque|mets|montre|note|ouvre|passe|prepare|previens|programme|rappelle|refuse|remercie|reponds|reserve|retire|retiens|rouvre|valide|cale)(?:[- ](?:moi|lui|le|la|les))?"
 STRONG = re.compile(r"\s*(?:,|;|\.)?\s*(?:\bet\s+)?\b(?:puis|ensuite|apres ca|apres cela|et apres(?![- ]demain))\b\s*,?\s*(?:ensuite\s+)?|\s*;\s*")
 SOFT = re.compile(rf"\s*(?:,\s*(?:et\s+)?|\s+et\s+(?:aussi\s+)?|\.\s+)(?={VERBS}\b)")
+LEAD = re.compile(rf"(?i)^\s*{SPAN}\s*$")
 CALLS = re.compile(r"^(?:gere|traite|occupe[- ]toi|regle|rattrape|reponds? (?:a|aux)|rappelle)\b.*\b(?:mes|les|aux|des) (?:appels?(?: manques?)?|personnes? qui (?:attendent|ont appele)|messages? (?:en attente|sans reponse))\b")
 MINE = re.compile(r"\b(?:mes|les) missions?\b|\bou en (?:est|es[- ]tu|sont)\b.*\bmissions?\b")
 HERE = r"(?:(?:sur|dans|de|depuis) )?(?:mon|l'|le|cet) ?(?:ordinateur|ordi|pc|mac)\b"
@@ -118,9 +119,10 @@ def split(raw: str) -> list[str]:
     if len(low) != len(head):   # accents composés ou espaces doubles : on coupe le texte simplifié
         head = low
     cuts = [(m.start(), m.end()) for m in STRONG.finditer(low)]
-    if not cuts and not re.match(rf"{VERBS}\b", low):
+    if not cuts and not re.match(rf"(?:{SPAN}(?:\s*,\s*|\s+))?{VERBS}\b", low):
         return [raw.strip()]
-    cuts += [(m.start(), m.end()) for m in SOFT.finditer(low) if not any(a <= m.start() < b or a < m.end() <= b for a, b in cuts)]
+    cuts += [(m.start(), m.end()) for m in SOFT.finditer(low) if not any(a <= m.start() < b or a < m.end() <= b for a, b in cuts)
+             and not LEAD.search(low[max([0, *[b for _, b in cuts if b <= m.start()]]):m.start()])]   # « Demain, rappelle-moi de… » reste entier
     parts, at = [], 0
     for a, b in sorted(cuts):
         parts.append(head[at:a])
@@ -173,7 +175,7 @@ async def answer(auth: Auth, t: dict, tools, found: tuple[str, Any], raw: str, c
 
 async def chain(auth: Auth, t: dict, tools, parts: list[str], raw: str, client_id: str | None) -> dict:
     from . import assistant_local
-    done, steps, rows, ctx, people = [], [], [], None, []
+    done, steps, rows, ctx, people, noted = [], [], [], None, [], []
     for k, said in enumerate(parts):
         a = await assistant_local.answer(auth, t, tools, said[0].upper() + said[1:], client_id, ctx, solo=True)
         ctx, acts = a.get("context"), a.get("actions") or []
@@ -186,17 +188,19 @@ async def chain(auth: Auth, t: dict, tools, parts: list[str], raw: str, client_i
             done.append({"key": key, "said": said, "action": None})
             steps.append(step(key, a["text"] or said, "fait"))
             rows += a["rows"][:4]
+            noted += [a["text"]] if a["text"].startswith("C'est noté") else []   # écrit tout de suite, sans accord : c'est dit
         else:   # une information manque, ou ce n'est pas compris : dit franchement, sans bloquer le reste
             done.append({"key": key, "said": said, "action": None, "missing": True})
             steps.append(step(key, said, "passe", a["text"]))
     ready, missing = [p for p in done if p["action"]], [(p, s) for p, s in zip(done, steps) if p.get("missing")]
+    first = " ".join(noted) + " Pour le reste, rien ne change tant que vous ne confirmez pas." if noted else "Voici ce que je propose. Rien ne change tant que vous ne confirmez pas."
     told = "".join(f"\n« {p['said']} » n'en fait pas partie : {s['detail']}" for p, s in missing)
     if not ready:
         return _reply((f"{len(parts) - len(missing)} réponse{_s(len(parts) - len(missing))} ci-dessous." if rows else "Il me manque des informations.") + told, rows)
     if len(ready) == 1:
-        return _reply("Voici ce que je propose. Rien ne change tant que vous ne confirmez pas." + told, rows, [ready[0]["action"]])
+        return _reply(first + told, rows, [ready[0]["action"]])
     m = await _create(auth, "enchainement", raw, "validation", steps, {"parts": done}, [c for c in people if _uuid(c)])
-    return _reply(f"Mission prête : {len(ready)} étapes, faites dans l'ordre après votre accord. Si l'une échoue, je m'arrête là." + told, rows, [card(m)])
+    return _reply(f"{' '.join([*noted, ''])}Mission prête : {len(ready)} étapes, faites dans l'ordre après votre accord. Si l'une échoue, je m'arrête là." + told, rows, [card(m)])
 
 
 def _uuid(v: Any) -> bool:

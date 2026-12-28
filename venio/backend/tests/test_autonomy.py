@@ -1,5 +1,6 @@
 """Veanio Autonome : remarquer, préparer, faire dans la limite choisie, revenir en arrière, tout tracer. Et la conversation qui suit son fil."""
 from datetime import date, datetime, time, timezone
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 import asyncpg
@@ -8,7 +9,7 @@ import pytest
 from conftest import next_open_day
 from test_lots import _call, _pro, _t, _visit, said
 from venio.modules import autonomy
-from venio.modules.understand import understand, without_when
+from venio.modules.understand import remind, understand, without_when
 
 WED, PARIS = date(2026, 12, 23), ZoneInfo("Europe/Paris")
 PILOT = "/api/assistant/pilot"
@@ -74,6 +75,33 @@ def test_new_orders_are_understood_without_breaking_the_old_ones(text, kind, kep
 def test_task_title_loses_its_date():
     w = understand("Rappelle-moi d'appeler le comptable vendredi à 14h, c'est urgent", WED)
     assert (w.kind, w.day, w.at, w.urgent, without_when(w.text)) == ("tache", date(2026, 12, 25), time(14), True, "Appeler le comptable")
+
+
+@pytest.mark.parametrize("raw,title,day,at", [
+    ("Rappelle-moi demain de commander du shampoing", "Commander du shampoing", 24, None), ("Demain, rappelle-moi de commander du shampoing", "Commander du shampoing", 24, None),
+    ("Demain rappelle-moi d'appeler Nora", "Appeler Nora", 24, None), ("Rappelle-moi vendredi à 14h d'appeler le comptable", "Appeler le comptable", 25, time(14)),
+    ("Rappelle-moi ce soir de fermer la caisse", "Fermer la caisse", 23, None), ("Rappelle-moi dans deux jours de relancer le fournisseur", "Relancer le fournisseur", 25, None),
+    ("Rappelle-moi dans une semaine de relancer le fournisseur", "Relancer le fournisseur", 30, None), ("Rappelle-moi demain matin à 9h qu'il faut appeler Nora", "Appeler Nora", 24, time(9)),
+    ("Tu peux me rappeler demain de commander du shampoing ?", "Commander du shampoing", 24, None), ("Peux-tu me rappeler de commander du shampoing demain ?", "Commander du shampoing", 24, None),
+    ("Fais-moi penser demain à commander du shampoing", "Commander du shampoing", 24, None), ("N'oublie pas demain de commander du shampoing", "Commander du shampoing", 24, None),
+    ("Rappelle-moi demain : appeler Nora", "Appeler Nora", 24, None), ("Rappelle-moi : appeler Nora demain", "Appeler Nora", 24, None),
+])
+def test_a_reminder_is_understood_in_any_order(raw, title, day, at):
+    w = understand(raw, WED)
+    assert (w.kind, without_when(w.text), w.day, w.at) == ("tache", title, date(2026, 12, day), at)
+
+
+@pytest.mark.parametrize("raw", ["Rappelle-moi le numéro de Nora", "Rappelle-moi le rendez-vous de Nora", "Rappelle Nora demain", "Rappelle-moi de quoi on a parlé", "Rappelle-moi d'où vient Nora", "Rappelle-moi ce que j'avais décidé", "N'oublie pas que je ne travaille pas le mercredi"])
+def test_what_is_not_a_reminder_stays_so(raw):
+    assert remind(raw) == raw and understand(raw, WED).kind != "tache"
+
+
+def test_a_long_run_of_dates_stays_fast():
+    from venio.modules import automations, missions
+    start = monotonic()
+    for raw in ("demain " * 140, "Rappelle-moi " + "demain , " * 110, "tous les lundis " * 60, "Rappelle-moi " + "à 14h " * 160, "demain" + " " * 900 + "x", "rappelle-moi demain" + " ," * 400):
+        remind(raw[:1000]), understand(raw[:1000], WED), missions.recognise(raw[:1000]), automations.recognise(raw[:1000])
+    assert monotonic() - start < 2
 
 
 # ------------------------------------------------------------------ créneau libéré

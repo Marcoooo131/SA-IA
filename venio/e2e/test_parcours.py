@@ -382,6 +382,17 @@ def test_brain_missions_rules_and_connections(open_page):
     expect(p.get_by_text("WhatsApp Business")).to_be_visible()
 
 
+def test_the_confirm_button_shows_above_the_typing_area(open_page):
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant")
+    p.get_by_label("Votre demande").fill("Rappelle-moi demain de commander du shampoing, puis ferme le 14 juillet")
+    p.get_by_role("button", name="Envoyer", exact=True).click()
+    expect(p.get_by_text("C'est noté : Commander du shampoing.")).to_be_visible(timeout=20_000)
+    p.wait_for_function("""() => { const b = [...document.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Confirmer').pop(), f = document.querySelector('form:has(textarea)');
+        return b && f && b.getBoundingClientRect().bottom <= f.getBoundingClientRect().top; }""", timeout=5_000)
+
+
 def test_veanio_local_for_real(open_page, tmp_path):
     """Le vrai programme, contre le vrai site : code, recherche dans un dossier choisi, fichier écrit, puis accès retiré."""
     import os
