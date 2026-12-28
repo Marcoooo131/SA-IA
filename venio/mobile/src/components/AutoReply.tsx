@@ -3,7 +3,7 @@ import { Check, CircleAlert, FileText, MessageSquare, Phone, PhoneMissed, PhoneO
 import { useState } from "react";
 import { Alert, Linking, Text, TextInput, View } from "react-native";
 import { api, errorMessage } from "../api";
-import { outcome, VeanioCalls, type Call, type Check as Point, type PhoneState } from "../calls";
+import { outcome, VeanioCalls, whyNot, type Call, type Check as Point, type PhoneState } from "../calls";
 import { ago, C, fmtDate, fmtTime } from "../theme";
 import { Drop } from "./gestes";
 import { Button, Card, Divider, Empty, LinkText, Loading, Rise, Section, Sheet, Touch, s, useToast } from "./ui";
@@ -11,19 +11,19 @@ import { Button, Card, Divider, Empty, LinkText, Loading, Rise, Section, Sheet, 
 const TONE = { good: [C.good, C.goodSoft], bad: [C.danger, C.dangerSoft], warn: [C.signalStrong, C.signalSoft], neutral: [C.muted, C.sunken] } as const;
 const Tag = ({ label, tone }: { label: string; tone: keyof typeof TONE }) => <View style={{ alignSelf: "flex-start", borderRadius: 13, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: TONE[tone][1] }}><Text style={{ color: TONE[tone][0], fontSize: 13, fontWeight: "700" }}>{label}</Text></View>;
 
-export function ReplyHistory({ calls, reload, open }: { calls: Call[] | null; reload: () => Promise<void>; open: (path: string, title?: string) => void }) {
+export function ReplyHistory({ calls, reload, open, onSettings }: { calls: Call[] | null; reload: () => Promise<void>; open: (path: string, title?: string) => void; onSettings?: (part: string) => void }) {
   const [pick, setPick] = useState<Call | null>(null), [add, setAdd] = useState<Call | null>(null);
   if (!calls) return <Loading rows={5} />;
   if (!calls.length) return <Empty>Vos appels manqués et les SMS envoyés apparaîtront ici.</Empty>;
   return (
     <>
-      <Card>{calls.map((c, i) => { const o = outcome(c), Icon = c.kind === "rejected" ? PhoneOff : PhoneMissed; return (
+      <Card>{calls.map((c, i) => { const o = outcome(c), why = whyNot(c), Icon = c.kind === "rejected" ? PhoneOff : PhoneMissed; return (
         <View key={c.call_id}>{i > 0 && <Divider />}
-          <Touch haptic="tap" depth={0.98} onPress={() => setPick(c)} accessibilityLabel={`${c.client_name ?? c.number_display}, ${o.label}`} style={[s.row, { minHeight: 76, gap: 13 }]}>
+          <Touch haptic="tap" depth={0.98} onPress={() => setPick(c)} accessibilityLabel={`${c.client_name ?? c.number_display}, ${o.label}${why ? `. ${why.short}` : ""}`} style={[s.row, { minHeight: 76, gap: 13 }]}>
             <View style={[s.round, { width: 40, height: 40, backgroundColor: C.sunken }]}><Icon size={19} color={C.ink} strokeWidth={1.9} /></View>
-            <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}><Text style={[s.title, { flex: 1 }]} numberOfLines={1}>{c.client_name ?? c.number_display}</Text><Text style={{ fontSize: 13, color: C.subtle }}>{ago(c.started_at)}</Text></View><Tag {...o} /></View></Touch>
+            <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}><Text style={[s.title, { flex: 1 }]} numberOfLines={1}>{c.client_name ?? c.number_display}</Text><Text style={{ fontSize: 13, color: C.subtle }}>{ago(c.started_at)}</Text></View><Tag {...o} />{why && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{why.short}</Text>}</View></Touch>
         </View>); })}</Card>
-      {pick && <CallSheet call={pick} onClose={() => setPick(null)} onAdd={() => { setPick(null); setAdd(pick); }} reload={reload} open={open} />}
+      {pick && <CallSheet call={pick} onClose={() => setPick(null)} onAdd={() => { setPick(null); setAdd(pick); }} reload={reload} open={open} onSettings={onSettings} />}
       {add && <NewClient call={add} onClose={() => setAdd(null)} reload={reload} />}
     </>
   );
@@ -48,15 +48,16 @@ function NewClient({ call: c, onClose, reload }: { call: Call; onClose: () => vo
   );
 }
 
-function CallSheet({ call: c, onClose, onAdd, reload, open }: { call: Call; onClose: () => void; onAdd: () => void; reload: () => Promise<void>; open: (path: string, title?: string) => void }) {
-  const toast = useToast(), o = outcome(c);
+function CallSheet({ call: c, onClose, onAdd, reload, open, onSettings }: { call: Call; onClose: () => void; onAdd: () => void; reload: () => Promise<void>; open: (path: string, title?: string) => void; onSettings?: (part: string) => void }) {
+  const toast = useToast(), o = outcome(c), no = whyNot(c);
   const todo = c.phone_status === "prepared" || c.phone_status === "failed" || c.phone_status === "unknown";
-  const why = c.decision === "pending" && c.deferred_until ? `Appel reçu hors horaires : le SMS partira ${fmtDate(c.deferred_until)} à ${fmtTime(c.deferred_until)}.` : c.decision === "not_sent" ? c.reason_label : c.phone_error ?? c.sms_error;
+  const why = c.decision === "pending" && c.deferred_until ? `Appel reçu hors horaires : le SMS partira ${fmtDate(c.deferred_until)} à ${fmtTime(c.deferred_until)}.` : c.decision === "not_sent" ? no && `${no.short}.` : c.phone_error ?? c.sms_error;
   const act = async (run: () => Promise<unknown>, done: string) => { try { await run(); toast(done); await reload(); onClose(); } catch (e) { toast(errorMessage(e), true); } };
   const stop = () => Alert.alert("Ne plus envoyer de SMS ?", `${c.client_name ?? c.number_display} ne recevra plus aucun SMS de votre part, y compris les rappels de rendez-vous.`, [{ text: "Annuler", style: "cancel" }, { text: "Ne plus envoyer", style: "destructive", onPress: () => act(() => api("/missed-calls/exclusions", { method: "POST", body: { number: c.number_tel, kind: "opt_out", label: "Demandé par la personne" } }), "C'est noté : plus de SMS à ce numéro") }]);
   return (
     <Sheet title={c.client_name ?? c.number_display} subtitle={`${c.kind === "rejected" ? "Appel refusé" : "Appel manqué"} ${fmtDate(c.started_at)} à ${fmtTime(c.started_at)}`} onClose={onClose}>
-      <View style={{ gap: 8 }}><Tag {...o} />{!!why && <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>{why}</Text>}</View>
+      <View style={{ gap: 8 }}><Tag {...o} />{!!why && <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>{why}</Text>}
+        {no?.setting && onSettings && <Touch haptic="tap" onPress={() => { onClose(); onSettings(no.setting!); }} style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}><Text style={{ color: C.signalStrong, fontWeight: "700", fontSize: 15 }}>{`Changer dans « ${no.setting} »`}</Text></Touch>}</View>
       {!!c.sms_body && c.decision === "sent" && <View style={{ alignSelf: "flex-start", backgroundColor: C.sunken, borderRadius: 18, borderBottomLeftRadius: 5, padding: 13 }}><Text selectable style={{ fontSize: 16, lineHeight: 23, color: C.ink }}>{c.sms_body}</Text></View>}
       {c.number_tel && <View style={{ gap: 8 }}>
         <Button title="Rappeler" Icon={Phone} onPress={() => Linking.openURL(`tel:${c.number_tel}`)} />
