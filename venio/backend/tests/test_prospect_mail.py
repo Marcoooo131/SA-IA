@@ -358,3 +358,55 @@ def test_only_replies_are_read_in_the_mailbox(monkeypatch):
     p = prospect_box.poll(7, 42, known)
     assert [(i.prospect_id, i.kind) for i in p.items] == [(a, "reponse"), (a, "reponse"), (b, "auto"), (b, "retour")] and p.last_uid == 47
     assert p.items[0].body == "Oui, avec plaisir." and 43 not in FakeImap.bodies_read
+
+
+# ----------------------------------------------------------------------------- modèles de mail
+
+async def test_template_can_be_changed_for_one_mail(ready):
+    c, uid, sent, _ = ready
+    m, other = await _explore(c, uid)
+    r = await c.post(f"/api/crm/prospect-mails/messages/{m['id']}/template", json={"template": "presentation"})
+    assert r.status_code == 200, r.text
+    new = r.json()
+    assert "Plus de chiffre d'affaires.\nUn exemple" in new["body"] and "Plus de temps.\nUn exemple" in new["body"] and new["subject"] != m["subject"]
+    rows = {x["id"]: x for x in (await c.get("/api/crm/prospect-mails/messages")).json()["messages"]}
+    assert rows[m["id"]]["template"] == "presentation" and rows[other["id"]]["template"] == "direct" and rows[other["id"]]["body"] == other["body"]
+    p = (await c.post(f"/api/crm/prospect-mails/messages/{m['id']}/preview", json={"body": new["body"], "template": "presentation"})).json()["html"]
+    assert "Voir la démo en 2 minutes</a>" in p and "STOP" in p and "unsubscribe?t=" not in p
+    # Retour au premier modèle : le même texte qu'au départ.
+    assert (await c.post(f"/api/crm/prospect-mails/messages/{m['id']}/template", json={"template": "direct"})).json()["body"] == m["body"]
+    await c.post(f"/api/crm/prospect-mails/messages/{m['id']}/template", json={"template": "presentation"})
+    await _approve(c, {**m, **new})
+    assert (await c.post(f"/api/crm/prospect-mails/messages/{m['id']}/template", json={"template": "direct"})).status_code == 409   # déjà validé
+    assert await prospect_mail.send_next(uid, MONDAY) is True
+    assert "border-radius:999px" in sent[0]["html"] and "STOP" in sent[0]["text"] and "https://veanio.fr/demo" in sent[0]["text"]
+
+
+async def test_template_for_all_waiting_mails_and_the_next_ones(ready, database, client_factory):
+    c, uid, sent, _ = ready
+    first, second = await _explore(c, uid)
+    await _approve(c, first)
+    assert (await c.put("/api/crm/prospect-mails/template", json={"template": "presentation"})).json() == {"ok": True, "rewritten": 1}
+    assert (await c.get("/api/crm/prospect-mails")).json()["templates"]["choice"] == "presentation"
+    [left] = (await c.get("/api/crm/prospect-mails/messages")).json()["messages"]
+    assert left["id"] == second["id"] and left["template"] == "presentation"
+    await _sql(database, "DELETE FROM prospect_message WHERE status = 'a_valider'")
+    assert (await c.post("/api/crm/prospect-mails/prepare", json={"ids": [second["prospect_id"]]})).json()["prepared"] == 1
+    assert (await c.get("/api/crm/prospect-mails/messages")).json()["messages"][0]["template"] == "presentation"
+    await prospect_mail.send_next(uid, MONDAY)
+    assert "border-radius:999px" not in sent[0]["html"]   # validé avant le changement : il part tel qu'il a été relu
+    v, _, _ = await _staff(client_factory, database, role="viewer")
+    assert (await v.put("/api/crm/prospect-mails/template", json={"template": "direct"})).status_code == 403
+    assert (await c.put("/api/crm/prospect-mails/template", json={"template": "autre"})).status_code == 422
+
+
+@pytest.mark.parametrize("trade", sorted(prospect_mail.TRADES))
+def test_presentation_for_every_trade(trade):
+    p = {"trade": trade, "name": "SARL DURAND", "public_name": None, "city": "Mordelles", "website": None, "booking_tool": None}
+    subject, body = prospect_mail.compose(p, "presentation")
+    assert "Durand" in subject and "None" not in body and body.count("Plus de ") == 2
+
+
+def test_presentation_layout_escapes_what_is_typed():
+    page = prospect_mail.prospect_keynote.to_html("Un titre.\nUne explication <b>.\n\n<script>x</script>\n\nLa démo : https://veanio.fr/demo?a=1&b=2")
+    assert "<script>" not in page and "&lt;b&gt;" in page and 'href="https://veanio.fr/demo?a=1&amp;b=2"' in page

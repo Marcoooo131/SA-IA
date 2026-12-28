@@ -33,7 +33,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Staff, require_staff
 from ..errors import api_error
 from ..scheduling.holidays import is_holiday
-from . import account_mail, alerts, lots, prospect_box, prospect_sources, prospection
+from . import account_mail, alerts, lots, prospect_box, prospect_keynote, prospect_sources, prospection
 from .prospection import TRADES
 
 log = logging.getLogger("venio.prospect_mail")
@@ -97,7 +97,13 @@ def observation(p: dict[str, Any]) -> str | None:
     return None
 
 
-def compose(p: dict[str, Any]) -> tuple[str, str]:
+TEMPLATES = {"direct": "Simple", "presentation": "Présentation"}
+Template = Literal["direct", "presentation"]
+
+
+def compose(p: dict[str, Any], template: str = "direct") -> tuple[str, str]:
+    if template == "presentation":
+        return prospect_keynote.compose(p, display_name(p), observation(p), MOMENT.get(p["trade"]))
     name, has_tool = display_name(p), bool(p.get("booking_tool"))
     offer = ("Veanio peut s'utiliser à côté : quand vous manquez un appel, la personne reçoit tout de suite un SMS avec un lien pour réserver." if has_tool else
              "Avec Veanio, la personne dont vous manquez l'appel reçoit tout de suite un SMS avec un lien, et choisit elle-même un créneau que vous avez laissé libre.")
@@ -138,15 +144,22 @@ def footer(p: dict[str, Any]) -> tuple[str, str]:
     return text, body
 
 
-def build(p: dict[str, Any], sig: dict[str, str], body: str, *, prospecting: bool) -> tuple[str, str]:
+def build(p: dict[str, Any], sig: dict[str, str], body: str, *, prospecting: bool, template: str = "direct") -> tuple[str, str]:
     foot = footer(p) if prospecting else ("", "")
+    layout = prospect_keynote.to_html if template == "presentation" else to_html
     return (body.strip() + prospection.signature_text(sig) + foot[0],
-            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#141a2e;max-width:600px;">' + to_html(body) + prospection.signature_html(sig) + foot[1] + "</div>")
+            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#141a2e;max-width:600px;">' + layout(body) + prospection.signature_html(sig) + foot[1] + "</div>")
 
 
 # ----------------------------------------------------------------------------- étape 1 : explorer un code postal
 
 PROSPECT = "id, siret, name, public_name, trade, city, postal_code, email, email_source, email_invalid, website, booking_tool, status, emailed_at"
+
+
+async def default_template(conn) -> str:
+    if not await lots.ready48(conn):
+        return "direct"
+    return (await fetch_one(conn, "SELECT template FROM prospect_mailbox WHERE id = 1"))["template"]
 
 
 async def draft(conn, prospect_id: UUID) -> bool:
@@ -159,9 +172,13 @@ async def draft(conn, prospect_id: UUID) -> bool:
     if await fetch_one(conn, "SELECT 1 AS x FROM prospect q WHERE lower(q.email) = lower(:e) AND q.id <> :i AND (q.emailed_at IS NOT NULL"
                              " OR EXISTS (SELECT 1 FROM prospect_message m WHERE m.prospect_id = q.id)) LIMIT 1", e=p["email"], i=p["id"]):
         return False
-    subject, body = compose(p)
-    return bool(await fetch_one(conn, "INSERT INTO prospect_message (prospect_id, kind, status, subject, body) VALUES (:p, 'premier', 'a_valider', :s, :b)"
-                                      " ON CONFLICT DO NOTHING RETURNING id", p=p["id"], s=subject, b=body))
+    template = await default_template(conn)
+    subject, body = compose(p, template)
+    row = await fetch_one(conn, "INSERT INTO prospect_message (prospect_id, kind, status, subject, body) VALUES (:p, 'premier', 'a_valider', :s, :b)"
+                                " ON CONFLICT DO NOTHING RETURNING id", p=p["id"], s=subject, b=body)
+    if row and template != "direct":
+        await execute(conn, "UPDATE prospect_message SET template = :t WHERE id = :i", t=template, i=row["id"])
+    return bool(row)
 
 
 async def _companies(postal_code: str, trades: list[str]) -> list[dict[str, Any]]:
@@ -297,7 +314,8 @@ async def send_next(actor: UUID, now: datetime | None = None) -> bool:
         if box["paused"] or (last and now - last < GAP) or await _sent_today(conn, now) >= box["daily_cap"]:
             return False
         m = await fetch_one(conn, "UPDATE prospect_message SET status = 'envoi', at = :n WHERE id = (SELECT id FROM prospect_message WHERE status = 'en_file' AND approved_by IS NOT NULL"
-                                  " ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, prospect_id, kind, subject, body, approved_by", n=now)
+                                  " ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, prospect_id, kind, subject, body, approved_by,"
+                                  " to_jsonb(prospect_message)->>'template' AS template", n=now)   # to_jsonb : la colonne n'existe pas avant la migration 0048
         if not m:
             return False
         p = await fetch_one(conn, f"SELECT {PROSPECT} FROM prospect WHERE id = :i", i=m["prospect_id"])
@@ -311,7 +329,7 @@ async def send_next(actor: UUID, now: datetime | None = None) -> bool:
             return False
         ids = [r["message_id"] for r in await fetch_all(conn, "SELECT message_id FROM prospect_message WHERE prospect_id = :p AND message_id IS NOT NULL ORDER BY at", p=p["id"])]
         sig = await _signature(conn, m["approved_by"])
-    text, body = build(p, sig, m["body"], prospecting=True)
+    text, body = build(p, sig, m["body"], prospecting=True, template=m["template"] or "direct")
     try:
         mid = await asyncio.to_thread(prospect_box.send, p["id"], p["email"], m["subject"], text, body, sender=f"{sig['name']}, Veanio", answer_to=ids,
                                       unsubscribe=prospection._unsub_link(p["id"]))
@@ -446,7 +464,7 @@ def _out(r: dict[str, Any]) -> dict[str, Any]:
 
 
 CARD = ("m.id, m.prospect_id, m.kind, m.status, m.subject, m.body, m.error, m.at, m.created_at, p.name, p.public_name, p.trade, p.city, p.postal_code, p.email, p.email_source, p.website, p.booking_tool,"
-        " p.address")
+        " p.address, coalesce(to_jsonb(m)->>'template', 'direct') AS template")
 
 
 @router.get("")
@@ -455,13 +473,14 @@ async def overview(staff: Staff = Depends(viewer)) -> dict:
     async with tx(user_id=staff.user_id) as conn:
         await lots.need43(conn)
         box = await fetch_one(conn, "SELECT paused, daily_cap, checked_at, error FROM prospect_mailbox WHERE id = 1")
+        templates = {"choice": await default_template(conn), "ready": await lots.ready48(conn), "items": [{"key": k, "label": v} for k, v in TEMPLATES.items()]}
         zones = await fetch_all(conn, "SELECT id, postal_code, trades, status, companies, with_email, detail, done_at FROM prospect_zone ORDER BY created_at DESC")
         counts = {r["status"]: r["n"] for r in await fetch_all(conn, "SELECT status, count(*)::int AS n FROM prospect_message WHERE kind IN ('premier', 'relance') GROUP BY status")}
         unread = (await fetch_one(conn, "SELECT count(DISTINCT prospect_id)::int AS n FROM prospect_message WHERE kind = 'recu' AND NOT automatic AND read_at IS NULL"))["n"]
         today = await _sent_today(conn, now)
     return {"mailbox": {**{k: prospection._iso(v) for k, v in box.items()}, "configured": prospect_box.configured(), "address": get_settings().prospect_mailbox or None,
                         "sent_today": today, "in_hours": in_hours(now)},
-            "zones": [_out(z) for z in zones], "unread": unread,
+            "zones": [_out(z) for z in zones], "unread": unread, "templates": templates,
             "counts": {"a_valider": counts.get("a_valider", 0), "en_file": counts.get("en_file", 0) + counts.get("envoi", 0), "envoye": counts.get("envoye", 0), "echec": counts.get("echec", 0)},
             "trades": [{"key": k, "label": label} for k, (label, _) in TRADES.items()]}
 
@@ -544,6 +563,61 @@ async def approve(message_id: UUID, body: MessageIn, staff: Staff = Depends(supp
     if not row:
         raise api_error(409, "already_done", "Ce message n'est plus à valider.")
     return {"ok": True}
+
+
+class TemplateIn(BaseModel):
+    template: Template
+
+
+async def _rewrite(conn, where: str, template: str, **params) -> list[dict[str, Any]]:
+    """Réécrit des premiers messages pas encore validés avec un autre modèle."""
+    rows = await fetch_all(conn, f"SELECT m.id AS message_id, {', '.join('p.' + c.strip() for c in PROSPECT.split(','))} FROM prospect_message m JOIN prospect p ON p.id = m.prospect_id"
+                                 f" WHERE m.kind = 'premier' AND m.status = 'a_valider' AND {where} FOR UPDATE OF m", **params)
+    out = []
+    for p in rows:
+        subject, body = compose(p, template)
+        await execute(conn, "UPDATE prospect_message SET subject = :s, body = :b, template = :t WHERE id = :i", s=subject, b=body, t=template, i=p["message_id"])
+        out.append({"id": str(p["message_id"]), "subject": subject, "body": body, "template": template})
+    return out
+
+
+@router.post("/messages/{message_id}/template")
+async def change_template(message_id: UUID, body: TemplateIn, staff: Staff = Depends(support)) -> dict:
+    """Ce mail seulement : même entreprise, autre modèle."""
+    async with tx(user_id=staff.user_id) as conn:
+        await lots.need48(conn)
+        rows = await _rewrite(conn, "m.id = :i", body.template, i=message_id)
+    if not rows:
+        raise api_error(409, "already_done", "Ce message n'est plus à valider.")
+    return rows[0]
+
+
+@router.put("/template")
+async def choose_template(body: TemplateIn, staff: Staff = Depends(support)) -> dict:
+    """Le modèle des prochains mails, et de tous ceux qui attendent encore d'être relus."""
+    async with tx(user_id=staff.user_id) as conn:
+        await lots.need48(conn)
+        await execute(conn, "UPDATE prospect_mailbox SET template = :t WHERE id = 1", t=body.template)
+        n = len(await _rewrite(conn, "m.template <> :t", body.template, t=body.template))
+    return {"ok": True, "rewritten": n}
+
+
+class PreviewIn(BaseModel):
+    body: str = Field(max_length=5000)
+    template: Template
+
+
+@router.post("/messages/{message_id}/preview")
+async def preview(message_id: UUID, body: PreviewIn, staff: Staff = Depends(viewer)) -> dict:
+    """Le mail tel que l'entreprise le verra, signature et désinscription comprises."""
+    async with tx(user_id=staff.user_id) as conn:
+        await lots.need43(conn)
+        p = await fetch_one(conn, f"SELECT {', '.join('p.' + c.strip() for c in PROSPECT.split(','))} FROM prospect_message m JOIN prospect p ON p.id = m.prospect_id WHERE m.id = :i", i=message_id)
+    if not p:
+        raise api_error(404, "not_found", "Message introuvable.")
+    # Le vrai lien de désinscription ne sort pas de l'aperçu : un appui dessus effacerait l'entreprise.
+    page = build(p, await prospection.signature_of(staff), body.body, prospecting=True, template=body.template)[1]
+    return {"html": page.replace(html.escape(prospection._unsub_link(p["id"])), "#")}
 
 
 @router.post("/messages/{message_id}/skip")

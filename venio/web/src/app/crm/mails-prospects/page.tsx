@@ -1,7 +1,7 @@
 "use client";
 // Mails de prospection par code postal : on donne des codes postaux, on relit chaque message, on lit les réponses.
-import { ArrowLeft, ChevronDown, ExternalLink, Mail, MapPin, Pause, Play, RotateCcw, Send, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, ChevronDown, ExternalLink, LayoutTemplate, Mail, MapPin, Pause, Play, RotateCcw, Send, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { PageSkeleton } from "@/components/motion";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Select, Tabs, Textarea, cx, useToast } from "@/components/ui";
@@ -9,11 +9,14 @@ import type { BadgeTone } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
 import { sinceLabel } from "@/lib/crm";
 
+type Template = "direct" | "presentation";
+type Templates = { choice: Template; ready: boolean; items: { key: Template; label: string }[] };
+type Text = { subject: string; body: string };
 type Zone = { id: string; postal_code: string; trades: string[]; status: "attente" | "en_cours" | "termine" | "erreur"; companies: number; with_email: number; detail: string | null };
 type Overview = { mailbox: { configured: boolean; address: string | null; paused: boolean; daily_cap: number; sent_today: number; in_hours: boolean; checked_at: string | null; error: string | null };
-  zones: Zone[]; unread: number; counts: { a_valider: number; en_file: number; envoye: number; echec: number }; trades: { key: string; label: string }[] };
+  zones: Zone[]; unread: number; counts: { a_valider: number; en_file: number; envoye: number; echec: number }; trades: { key: string; label: string }[]; templates?: Templates };
 type Msg = { id: string; prospect_id: string; kind: "premier" | "relance"; status: string; subject: string; body: string; error: string | null; at: string | null; display_name: string; trade_label: string;
-  city: string | null; postal_code: string | null; email: string; email_source: string | null; website: string | null; observation: string | null; answered: boolean };
+  city: string | null; postal_code: string | null; email: string; email_source: string | null; website: string | null; observation: string | null; answered: boolean; template?: Template };
 type ThreadRow = { id: string; display_name: string; trade_label: string; city: string | null; status: string; preview: string; at: string; automatic: boolean; unread: boolean; answered: boolean };
 type Conversation = { prospect: { id: string; display_name: string; trade_label: string; city: string | null; email: string | null; phone: string | null; website: string | null; status: string };
   messages: { id: string; kind: "premier" | "relance" | "reponse" | "recu"; subject: string; body: string; automatic: boolean; at: string; author: string | null }[]; can_reply: boolean };
@@ -43,6 +46,7 @@ function Home({ open }: { open: (id: string) => void }) {
   const [o, setO] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("a_valider");
+  const [round, setRound] = useState(0);   // les mails à relire ont été réécrits
   const load = useCallback(() => api<Overview>(PATH).then((r) => { setO(r); setError(""); }).catch((e) => setError(errorMessage(e))), []);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("vue") === "reponses") setView("reponses"); load(); }, [load]);
   const working = o?.zones.some((z) => z.status === "attente" || z.status === "en_cours");
@@ -51,6 +55,14 @@ function Home({ open }: { open: (id: string) => void }) {
   if (!o) return <PageSkeleton rows={4} />;
   const box = o.mailbox;
   const setBox = async (body: { paused?: boolean; daily_cap?: number }) => { try { await api(`${PATH}/mailbox`, { method: "PATCH", body }); await load(); } catch (e) { toast(errorMessage(e), "error"); } };
+  const templates = o.templates?.ready ? o.templates : undefined;
+  const setTemplate = async (template: Template) => {
+    try {
+      const { rewritten } = await api<{ rewritten: number }>(`${PATH}/template`, { method: "PUT", body: { template } });
+      toast(rewritten ? `Modèle changé, ${plural(rewritten, "mail réécrit", "mails réécrits")}` : "Modèle changé pour les prochains mails");
+      setRound((n) => n + 1); await load();
+    } catch (e) { toast(errorMessage(e), "error"); }
+  };
   return (
     <div className="space-y-6">
       <PageTitle title="Mails prospects" sub="Donnez un code postal : Veanio trouve les adresses, prépare un mail par entreprise, vous relisez, il part, et les réponses arrivent ici." />
@@ -62,10 +74,11 @@ function Home({ open }: { open: (id: string) => void }) {
         {o.counts.en_file > 0 && <span>{o.counts.en_file} en file{box.paused ? " (en pause)" : !box.in_hours ? ", départ en semaine de 9 h à 18 h" : ""}</span>}
         {me.can.edit && <>
           <Select aria-label="Mails par jour au plus" className="!w-auto" value={box.daily_cap} onChange={(e) => setBox({ daily_cap: Number(e.target.value) })}>{[5, 10, 15, 20, 25].map((n) => <option key={n} value={n}>{n} par jour</option>)}</Select>
+          {templates && <Select aria-label="Modèle de tous les mails à relire et des prochains" className="!w-auto" value={templates.choice} onChange={(e) => setTemplate(e.target.value as Template)}>{templates.items.map((t) => <option key={t.key} value={t.key}>Modèle : {t.label}</option>)}</Select>}
           <Button size="sm" variant="secondary" icon={box.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />} onClick={() => setBox({ paused: !box.paused })}>{box.paused ? "Reprendre" : "Tout mettre en pause"}</Button></>}
       </div>
       <Tabs label="Mails" value={view} onChange={setView} items={[{ value: "a_valider", label: "À valider", count: o.counts.a_valider }, { value: "reponses", label: "Réponses", count: o.unread }, { value: "envoyes", label: "Envoyés", count: o.counts.envoye + o.counts.en_file }]} />
-      {view === "a_valider" && <ToApprove canEdit={me.can.edit} version={o.counts.a_valider} left={Math.max(0, box.daily_cap - box.sent_today - o.counts.en_file)} reload={load} />}
+      {view === "a_valider" && <ToApprove key={round} canEdit={me.can.edit} templates={templates?.items ?? []} version={o.counts.a_valider} left={Math.max(0, box.daily_cap - box.sent_today - o.counts.en_file)} reload={load} />}
       {view === "reponses" && <Replies open={open} version={o.unread} />}
       {view === "envoyes" && <SentList version={o.counts.envoye + o.counts.en_file + o.counts.echec} canEdit={me.can.edit} reload={load} />}
       <p className="text-xs text-ink-muted">Adresses publiées par les entreprises : leur site, la liste des entreprises RGE (ADEME, Licence Ouverte) et OpenStreetMap (© les contributeurs d&apos;OpenStreetMap, licence ODbL). Une réponse « STOP » efface l&apos;entreprise et bloque son adresse.</p>
@@ -117,13 +130,14 @@ function Zones({ o, canEdit, reload }: { o: Overview; canEdit: boolean; reload: 
   );
 }
 
-function ToApprove({ canEdit, version, left, reload }: { canEdit: boolean; version: number; left: number; reload: () => Promise<void> }) {
+function ToApprove({ canEdit, templates, version, left, reload }: { canEdit: boolean; templates: Templates["items"]; version: number; left: number; reload: () => Promise<void> }) {
   const toast = useToast();
   const [quick, setQuick] = useState(true);
   const [more, setMore] = useState(false);   // continuer au-delà des mails du jour
   const [list, setList] = useState<Msg[] | null>(null);
   useEffect(() => { api<{ messages: Msg[] }>(`${PATH}/messages`).then((r) => setList(r.messages)).catch((e) => toast(errorMessage(e), "error")); }, [version, toast]);
   const done = (id: string) => { setList((l) => l?.filter((m) => m.id !== id) ?? null); reload(); };
+  const changed = (id: string, v: Partial<Msg>) => setList((l) => l?.map((m) => (m.id === id ? { ...m, ...v } : m)) ?? null);
   if (!list) return <PageSkeleton rows={2} />;
   if (!list.length) return <EmptyState title="Rien à valider" icon={<Mail className="h-6 w-6" />}>Ajoutez un code postal ci-dessus pour préparer de nouveaux mails.</EmptyState>;
   const todo = more ? list.length : Math.min(list.length, left);
@@ -132,17 +146,66 @@ function ToApprove({ canEdit, version, left, reload }: { canEdit: boolean; versi
       {canEdit && <div className="flex items-center justify-between gap-3 text-sm">
         <span className="text-ink-muted">{quick ? (todo ? `Encore ${plural(todo, "mail")} à relire${more ? "" : " aujourd'hui"}` : "") : plural(list.length, "mail préparé", "mails préparés")}</span>
         <button type="button" className="min-h-11 font-medium text-signal-strong underline underline-offset-2" onClick={() => setQuick(!quick)}>{quick ? "Voir la liste" : "Relecture rapide"}</button></div>}
-      {!canEdit || !quick ? <ul className="space-y-4">{list.map((m, i) => <Draft key={m.id} m={m} first={i === 0} canEdit={canEdit} done={done} />)}</ul>
-        : todo ? <Quick key={list[0].id} m={list[0]} done={done} />
+      {!canEdit || !quick ? <ul className="space-y-4">{list.map((m, i) => <Draft key={m.id} m={m} first={i === 0} canEdit={canEdit} templates={templates} changed={changed} done={done} />)}</ul>
+        : todo ? <Quick key={list[0].id} m={list[0]} templates={templates} changed={changed} done={done} />
         : <EmptyState title="C'est bon pour aujourd'hui" icon={<Send className="h-6 w-6" />} action={<Button variant="secondary" onClick={() => setMore(true)}>Avancer sur demain</Button>}>Vos mails du jour partent un par un. {plural(list.length, "autre attend", "autres attendent")} pour la suite.</EmptyState>}
     </div>
   );
 }
 
-/** Un mail à la fois, en entier : un appui pour l'envoyer ou le passer, le suivant arrive. */
-function Quick({ m, done }: { m: Msg; done: (id: string) => void }) {
+/** Le texte d'un mail et son modèle. Changer de modèle garde ce qui a été écrit à la main : on le retrouve en revenant. */
+function useDraft(m: Msg, changed: (id: string, v: Partial<Msg>) => void) {
   const toast = useToast();
-  const [f, setF] = useState({ subject: m.subject, body: m.body });
+  const [f, setF] = useState<Text>({ subject: m.subject, body: m.body });
+  const [template, setT] = useState<Template>(m.template ?? "direct");
+  const [changing, setChanging] = useState(false);
+  const kept = useRef<Partial<Record<Template, Text>>>({});
+  const change = async (to: Template) => {
+    if (to === template) return;
+    setChanging(true);
+    try {
+      const r = await api<Text>(`${PATH}/messages/${m.id}/template`, { method: "POST", body: { template: to } });
+      kept.current[template] = f;
+      const text = kept.current[to] ?? { subject: r.subject, body: r.body };
+      setF(text); setT(to); changed(m.id, { ...text, template: to });
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setChanging(false);
+  };
+  return { f, setF, template, change, changing };
+}
+
+/** « Changer de modèle » : chaque appui passe au modèle suivant. */
+function TemplateButton({ m, templates, d }: { m: Msg; templates: Templates["items"]; d: ReturnType<typeof useDraft> }) {
+  if (m.kind !== "premier" || templates.length < 2) return null;
+  const at = templates.findIndex((t) => t.key === d.template), next = templates[(at + 1) % templates.length];
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <Button size="sm" variant="secondary" loading={d.changing} icon={<LayoutTemplate className="h-4 w-4" />} onClick={() => d.change(next.key)}>Changer de modèle</Button>
+    <span className="text-ink-muted">Modèle : {templates[at]?.label}</span></div>;
+}
+
+/** Le mail mis en page, tel que l'entreprise le verra. Aucun script n'y tourne. */
+function Preview({ id, body, template }: { id: string; body: string; template: Template }) {
+  const [page, setPage] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [height, setHeight] = useState(900);
+  useEffect(() => {
+    let on = true;
+    setPage(null); setError("");
+    api<{ html: string }>(`${PATH}/messages/${id}/preview`, { method: "POST", body: { body, template } }).then((r) => on && setPage(r.html)).catch((e) => on && setError(errorMessage(e)));
+    return () => { on = false; };
+  }, [id, body, template]);
+  if (error) return <><Alert>{error}</Alert><p className="mt-3 whitespace-pre-line break-words">{body}</p></>;
+  if (page === null) return <PageSkeleton rows={3} />;
+  return <iframe title="Aperçu du mail" sandbox="allow-same-origin" className="w-full rounded-card border border-line bg-white" style={{ height }}
+    onLoad={(e) => setHeight((e.currentTarget.contentDocument?.documentElement.scrollHeight ?? 900) + 2)}
+    srcDoc={`<!doctype html><meta charset="utf-8"><style>html{height:auto}body{margin:0;padding:20px 16px;background:#fff;overflow-wrap:anywhere}a{pointer-events:none}</style>${page}`} />;
+}
+
+/** Un mail à la fois, en entier : un appui pour l'envoyer ou le passer, le suivant arrive. */
+type DraftProps = { m: Msg; templates: Templates["items"]; changed: (id: string, v: Partial<Msg>) => void; done: (id: string) => void };
+function Quick({ m, templates, changed, done }: DraftProps) {
+  const toast = useToast();
+  const d = useDraft(m, changed), { f, setF } = d;
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState<"" | "ok" | "skip">("");
   const act = async (what: "ok" | "skip") => {
@@ -155,23 +218,26 @@ function Quick({ m, done }: { m: Msg; done: (id: string) => void }) {
         <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">{m.display_name}{m.kind === "relance" && <Badge tone="warning">Relance</Badge>}</p>
         <p className="text-sm text-ink-muted">{m.trade_label}{m.city && `, ${m.city}`}</p>
         <p className="flex flex-wrap gap-x-4 text-sm text-ink-muted"><span className="break-all">{m.email}</span>{m.website && <a className={link} href={m.website} target="_blank" rel="noreferrer"><ExternalLink aria-hidden className="h-4 w-4" />Voir son site</a>}</p>
+        <div className="mt-3 empty:hidden"><TemplateButton m={m} templates={templates} d={d} /></div>
       </div>
       {edit ? <div className="grid gap-4 px-5 py-4"><Field label="Objet"><Input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
-        <Field label="Message"><Textarea className="min-h-80" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field></div>
-        : <div className="px-5 py-4 text-sm"><p className="mb-3 font-medium">{f.subject}</p><p className="whitespace-pre-line break-words">{f.body}</p>
+        <Field label="Message"><Textarea className="min-h-80" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+        {d.template === "presentation" && <div><Button size="sm" variant="secondary" onClick={() => setEdit(false)}>Voir l&apos;aperçu</Button></div>}</div>
+        : <div className="px-5 py-4 text-sm"><p className="mb-3 font-medium">{f.subject}</p>{d.template === "presentation" ? <Preview id={m.id} body={f.body} template={d.template} /> : <p className="whitespace-pre-line break-words">{f.body}</p>}
           <button type="button" className="mt-2 min-h-11 font-medium text-signal-strong underline underline-offset-2" onClick={() => setEdit(true)}>Modifier</button></div>}
       <div className="sticky bottom-0 grid grid-cols-2 gap-3 rounded-b-card border-t border-line bg-surface px-5 py-3">
-        <Button variant="secondary" loading={busy === "skip"} disabled={!!busy} onClick={() => act("skip")}>Passer</Button>
-        <Button loading={busy === "ok"} disabled={!!busy} icon={<Send className="h-4 w-4" />} onClick={() => act("ok")}>Envoyer</Button></div>
+        <Button variant="secondary" loading={busy === "skip"} disabled={!!busy || d.changing} onClick={() => act("skip")}>Passer</Button>
+        <Button loading={busy === "ok"} disabled={!!busy || d.changing} icon={<Send className="h-4 w-4" />} onClick={() => act("ok")}>Envoyer</Button></div>
     </Card>
   );
 }
 
-function Draft({ m, first, canEdit, done }: { m: Msg; first: boolean; canEdit: boolean; done: (id: string) => void }) {
+function Draft({ m, first, canEdit, templates, changed, done }: DraftProps & { first: boolean; canEdit: boolean }) {
   const toast = useToast();
   const [open, setOpen] = useState(first);
   useEffect(() => { if (first) setOpen(true); }, [first]);
-  const [f, setF] = useState({ subject: m.subject, body: m.body });
+  const d = useDraft(m, changed), { f, setF } = d;
+  const [look, setLook] = useState(false);
   const [busy, setBusy] = useState<"" | "ok" | "skip">("");
   const act = async (what: "ok" | "skip") => {
     setBusy(what);
@@ -193,9 +259,12 @@ function Draft({ m, first, canEdit, done }: { m: Msg; first: boolean; canEdit: b
           {m.email_source && m.email_source !== m.website && <a className={link} href={m.email_source} target="_blank" rel="noreferrer"><ExternalLink aria-hidden className="h-4 w-4" />Où l&apos;adresse est publiée</a>}
         </div>
         {m.observation && m.kind === "premier" && <p className="text-sm text-ink-muted">Le mail parle de son site : jetez-y un œil pour vérifier.</p>}
+        {canEdit && <TemplateButton m={m} templates={templates} d={d} />}
         <Field label="Objet"><Input value={f.subject} disabled={!canEdit} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
         <Field label="Message" hint="Ajoutez une phrase à vous, c'est ce qui fait répondre. Signature et désinscription s'ajoutent toutes seules."><Textarea className="min-h-80" value={f.body} disabled={!canEdit} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
-        {canEdit && <div className="flex flex-wrap gap-2"><Button loading={busy === "ok"} disabled={!!busy} icon={<Send className="h-4 w-4" />} onClick={() => act("ok")}>Valider l&apos;envoi</Button><Button variant="secondary" loading={busy === "skip"} disabled={!!busy} onClick={() => act("skip")}>Ne pas écrire</Button></div>}
+        {d.template === "presentation" && <div className="grid gap-3"><div><Button size="sm" variant="secondary" onClick={() => setLook(!look)}>{look ? "Masquer l'aperçu" : "Voir l'aperçu"}</Button></div>
+          {look && <Preview id={m.id} body={f.body} template={d.template} />}</div>}
+        {canEdit && <div className="flex flex-wrap gap-2"><Button loading={busy === "ok"} disabled={!!busy || d.changing} icon={<Send className="h-4 w-4" />} onClick={() => act("ok")}>Valider l&apos;envoi</Button><Button variant="secondary" loading={busy === "skip"} disabled={!!busy} onClick={() => act("skip")}>Ne pas écrire</Button></div>}
       </div>}
     </Card></li>
   );

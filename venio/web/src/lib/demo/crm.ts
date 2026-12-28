@@ -1,5 +1,6 @@
 // Démonstration du back-office (GitHub Pages, sans serveur) : comptes fictifs générés de façon déterministe,
 // mêmes réponses que l'API /api/crm (calculs simplifiés). Rien n'est enregistré.
+import { DEMO_KEYNOTE, DEMO_KEYNOTE_HTML } from "./mails";
 import { demoPilot } from "./pilot";
 import { demoPublications } from "./publications";
 import { demoTrends } from "./trends";
@@ -209,6 +210,8 @@ const DEMO_TICKETS = (a: Raw, b: Raw) => {
 };
 
 /** Réponses simulées de /api/crm/* ; les écritures répondent « ok » sans rien modifier. */
+const DEMO_DIRECT = { subject: "L'Atelier de Sophie : quand vous ne pouvez pas décrocher", body: "Bonjour,\n\nJ'ai regardé votre site atelier-sophie.example et je n'y ai pas vu de prise de rendez-vous en ligne. En pleine coupe ou en pleine couleur, on ne peut pas s'arrêter à chaque appel.\n\nAvec Veanio, la personne dont vous manquez l'appel reçoit tout de suite un SMS avec un lien, et choisit elle-même un créneau que vous avez laissé libre.\n\nC'est 39 € par mois, sans engagement, et l'essai de 14 jours se fait sans carte bancaire. La démo prend 2 minutes : https://veanio.fr/demo\n\nEst-ce que les appels manqués sont un vrai sujet pour vous, à Mordelles ?" };
+
 export function demoCrm(method: string, path: string, qs?: string, body?: unknown): unknown {
   cache ??= build();
   if (path.startsWith("/crm/tendances")) return demoTrends(method, path, body);
@@ -216,6 +219,9 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
   if (/^\/crm\/(pilotage|social|pannes|audience)/.test(path)) return demoPilot(method, path, new URLSearchParams(qs), body, cache, overview(cache).series);
   const gone = method === "POST" && path.match(/^\/crm\/accounts\/([^/]+)\/delete$/);
   if (gone) cache = cache.filter((a) => a.id !== gone[1]);   // jusqu'au rechargement de la page
+  if (method === "POST" && /^\/crm\/prospect-mails\/messages\/[^/]+\/preview$/.test(path)) return { html: DEMO_KEYNOTE_HTML };
+  if (method === "POST" && /^\/crm\/prospect-mails\/messages\/[^/]+\/template$/.test(path)) return (body as { template: string }).template === "presentation" ? DEMO_KEYNOTE : { ...DEMO_DIRECT, template: "direct" };
+  if (method === "PUT" && path === "/crm/prospect-mails/template") return { ok: true, rewritten: 1 };
   if (method !== "GET") return { ok: true, stripe_managed: true, revoked: 1 };
   if (path === "/crm/me") return DEMO_STAFF;
   if (path === "/crm/overview") return overview(cache);
@@ -238,7 +244,7 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
   if (path.startsWith("/crm/prospect-mails")) {
     const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
     const base = { trade_label: "Coiffeur", city: "Mordelles", postal_code: "35310" };
-    const body = "Bonjour,\n\nJ'ai regardé votre site atelier-sophie.example et je n'y ai pas vu de prise de rendez-vous en ligne. En pleine coupe ou en pleine couleur, on ne peut pas s'arrêter à chaque appel.\n\nAvec Veanio, la personne dont vous manquez l'appel reçoit tout de suite un SMS avec un lien, et choisit elle-même un créneau que vous avez laissé libre.\n\nC'est 39 € par mois, sans engagement, et l'essai de 14 jours se fait sans carte bancaire. La démo prend 2 minutes : https://veanio.fr/demo\n\nEst-ce que les appels manqués sont un vrai sujet pour vous, à Mordelles ?";
+    const body = DEMO_DIRECT.body;
     if (path.endsWith("/unread")) return { unread: 1 };
     if (path.endsWith("/threads")) return { threads: [
       { id: "t1", display_name: "Salon Belle Mèche", ...base, status: "rappeler", preview: "Bonjour, oui ça m'intéresse. Vous pouvez m'appeler mardi après 14 h ?", at: ago(2), automatic: false, unread: true, answered: false },
@@ -250,9 +256,10 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
     if (path.includes("/messages")) return { signature: "Camille Dupont", messages: qs?.includes("vue=envoyes") ? [
       { ...m, id: "e1", prospect_id: "t3", status: "en_file", subject: "", body: "", at: null, display_name: "Coiffure du Bourg", email: "bourg@coiffure.example", email_source: null, website: null, observation: null },
       { ...m, id: "e2", prospect_id: "t1", status: "envoye", subject: "", body: "", at: ago(50), display_name: "Salon Belle Mèche", email: "contact@belle-meche.example", email_source: null, website: null, observation: null, answered: true }] : [
-      { ...m, id: "v1", prospect_id: "t4", status: "a_valider", subject: "L'Atelier de Sophie : quand vous ne pouvez pas décrocher", body, at: null, display_name: "L'Atelier de Sophie", email: "contact@atelier-sophie.example", email_source: "https://atelier-sophie.example/contact", website: "https://atelier-sophie.example", observation: "x" },
+      { ...m, id: "v1", prospect_id: "t4", status: "a_valider", ...DEMO_DIRECT, template: "direct", at: null, display_name: "L'Atelier de Sophie", email: "contact@atelier-sophie.example", email_source: "https://atelier-sophie.example/contact", website: "https://atelier-sophie.example", observation: "x" },
       { ...m, id: "v2", prospect_id: "t5", status: "a_valider", kind: "relance", subject: "Re: Barbier du Centre", body: "Bonjour,\n\nJe reviens une seule fois vers vous.", at: null, display_name: "Barbier du Centre", email: "barbier@centre.example", email_source: null, website: null, observation: null }] };
     return { mailbox: { configured: true, address: "equipe@veanio.example", paused: false, daily_cap: 15, sent_today: 4, in_hours: true, checked_at: iso, error: null }, unread: 1, counts: { a_valider: 2, en_file: 1, envoye: 1, echec: 0 },
+      templates: { choice: "direct", ready: true, items: [{ key: "direct", label: "Simple" }, { key: "presentation", label: "Présentation" }] },
       zones: [{ id: "z1", postal_code: "35650", trades: ["plombier"], status: "en_cours", companies: 0, with_email: 0, detail: null }, { id: "z2", postal_code: "35310", trades: ["coiffure"], status: "termine", companies: 23, with_email: 5, detail: null }],
       trades: [{ key: "plombier", label: "Plombier, chauffagiste" }, { key: "electricien", label: "Électricien" }, { key: "coiffure", label: "Coiffeur" }, { key: "beaute", label: "Esthétique, ongles" }, { key: "garage", label: "Garage automobile" }] };
   }
