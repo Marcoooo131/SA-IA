@@ -344,6 +344,93 @@ def test_veanio_notices_prepares_and_remembers(open_page):
     expect(sheet.get_by_text("Message envoyé à Rita.")).to_be_visible()
 
 
+def test_brain_missions_rules_and_connections(open_page):
+    """Le cerveau montre l'état réel, une mission se valide une fois, une règle s'essaie à blanc puis s'arrête, et ce qui n'est pas relié est dit."""
+    p = open_page()
+    me = sign_up(p)
+    name = p.request.get(f"{SITE}/api/settings/services").json()[0]["name"]
+    p.goto(f"{SITE}/app/assistant")
+    core = p.get_by_role("region", name="Cerveau de Veanio")
+    expect(core.get_by_role("button", name="Agenda : 0 rendez-vous aujourd'hui")).to_be_visible()
+    core.get_by_role("button", name=re.compile("^Ordinateur : Aucun allumé")).click()
+    expect(core.get_by_role("link", name="Ouvrir")).to_have_attribute("href", "/app/assistant?vue=connexions#ordinateur")
+    expect(core.locator("canvas")).to_be_visible()
+
+    def ask(text: str) -> None:
+        p.get_by_label("Votre demande").fill(text)
+        p.get_by_role("button", name="Envoyer", exact=True).click()
+    ask(f"Passe {name} à 37 €, puis ferme le 14 juillet")
+    expect(p.get_by_text("Mission prête : 2 étapes")).to_be_visible()
+    p.get_by_role("tab", name="Missions").click()
+    mission = p.get_by_role("listitem").filter(has_text="Attend votre accord").first
+    mission.get_by_role("button", name="Valider la mission").click()
+    expect(p.get_by_text("2 étapes faites sur 2.").first).to_be_visible()
+    assert p.request.get(f"{SITE}/api/settings/services").json()[0]["price_cents"] == 3700
+    p.get_by_role("tab", name="Automatisations").click()
+    p.get_by_role("button", name="Quand un client annule, préviens-moi").click()
+    expect(p.get_by_text("Voici la règle que j'ai comprise.")).to_be_visible()
+    p.get_by_role("button", name="Confirmer", exact=True).click()   # la mission validée dans l'autre onglet n'attend plus rien ici
+    rule = p.get_by_role("switch", name=re.compile("^Mettre en pause : Quand un rendez-vous est annulé"))
+    expect(rule).to_be_visible()
+    p.get_by_role("button", name="Essayer à blanc").click()
+    expect(p.get_by_text("Essai à blanc, rien n'est parti")).to_be_visible()
+    rule.click()
+    expect(p.get_by_role("switch", name=re.compile("^Remettre en route"))).to_be_visible()
+    assert sql("SELECT active FROM veanio_automation a JOIN tenant t ON t.id = a.tenant_id WHERE t.slug = %s", me["slug"]) == [(False,)]
+    p.get_by_role("tab", name="Connexions").click()
+    expect(p.get_by_role("button", name=re.compile("^Stripe"))).to_contain_text("À relier")
+    expect(p.get_by_text("WhatsApp Business")).to_be_visible()
+
+
+def test_veanio_local_for_real(open_page, tmp_path):
+    """Le vrai programme, contre le vrai site : code, recherche dans un dossier choisi, fichier écrit, puis accès retiré."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    docs = tmp_path / "Documents"
+    docs.mkdir()
+    (tmp_path / "ailleurs.txt").write_text("devis secret")
+    (docs / "devis-morel.txt").write_text("Devis pour Madame Morel, 85 euros")
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant?vue=connexions")
+    with p.expect_download() as got:
+        p.get_by_role("button", name="Relier un ordinateur").click()
+        p.get_by_role("link", name="Veanio Local").click()
+    code = p.locator("p.font-mono").inner_text()
+    prog = tmp_path / "veanio_local.py"
+    got.value.save_as(prog)
+    run = subprocess.Popen([sys.executable, str(prog), "--terminal", "--site", SITE, "--dossier", str(docs), "--code", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           env={**os.environ, "VEANIO_LOCAL_HOME": str(tmp_path / "reglages"), "VEANIO_LOCAL_TEST": "1", "no_proxy": "*"})
+    try:
+        expect(p.get_by_text("Allumé")).to_be_visible(timeout=20_000)
+        expect(p.get_by_text("Dossiers ouverts : Documents.")).to_be_visible()
+
+        def ask(text: str) -> None:
+            p.get_by_label("Votre demande").fill(text)
+            p.get_by_role("button", name="Envoyer", exact=True).click()
+        ask("Retrouve le dernier devis sur mon ordinateur")
+        expect(p.get_by_text("Le plus récent : « devis-morel.txt ».")).to_be_visible(timeout=20_000)
+        expect(p.get_by_text("ailleurs")).to_have_count(0)
+        p.get_by_role("button", name="Confirmer", exact=True).click()
+        expect(p.get_by_text("Fait", exact=True)).to_be_visible(timeout=20_000)
+        ask("Mets mes rendez-vous de demain sur mon ordinateur")
+        expect(p.get_by_text("Je peux y copier une liste")).to_be_visible(timeout=20_000)   # aucun rendez-vous : rien à copier, et c'est dit
+        ask("Mets mes chiffres du mois sur mon ordinateur")
+        p.get_by_role("button", name="Confirmer", exact=True).click()
+        expect(p.get_by_text("Fait", exact=True)).to_have_count(2, timeout=20_000)
+        [written] = list((docs / "Veanio").iterdir())
+        assert "Rendez-vous" in written.read_text("utf-8")
+        p.get_by_role("button", name=re.compile("^Retirer ")).click()
+        p.get_by_role("dialog").get_by_role("button", name="Retirer", exact=True).click()
+        run.wait(timeout=40)   # son jeton ne vaut plus rien : il s'arrête de lui-même
+        out = run.stdout.read()
+        assert "n'est plus relié" in out and "Recherche" in Path(tmp_path / "reglages/journal.txt").read_text("utf-8")
+    finally:
+        run.kill()
+
+
 def test_open_one_sunday(open_page):
     from datetime import date, timedelta
     p = open_page()

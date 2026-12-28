@@ -63,6 +63,20 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "claude-haiku-5-5"
     ai_monthly_questions: int = 300   # plafond par entreprise et par mois
+    ai_model_strong: str = "claude-sonnet-5-6"   # demandes complexes (comparer, expliquer, enchaîner)
+    ai_monthly_usd: float = 1.0       # coût maximal par entreprise et par mois ; à 80 %, seul le modèle économique répond
+    # Autres fournisseurs, facultatifs : sans clé, ils n'apparaissent pas. Chaque propriétaire accepte chacun d'eux séparément.
+    openai_api_key: str = ""
+    openai_url: str = "https://api.openai.com/v1"
+    openai_model: str = "gpt-6-luna"
+    openai_model_strong: str = "gpt-6-sol"
+    # Tout service qui parle le format « Chat Completions » (Mistral, serveur à vous…) : adresse, clé, modèle, nom affiché, pays, tarif par million de jetons.
+    other_ai_url: str = ""
+    other_ai_key: str = ""
+    other_ai_model: str = ""
+    other_ai_place: str = ""
+    other_ai_usd_in: float | None = None
+    other_ai_usd_out: float | None = None
     # Bouton « Publier sur ma fiche Google » : client OAuth du projet Google Cloud autorisé par Google pour les API
     # Business Profile. Sans ces valeurs, seul le bouton guidé est proposé. Tant que google_business_open vaut False,
     # le bouton automatique n'apparaît que pour l'équipe Veanio (essais, vidéo demandée par Google).
