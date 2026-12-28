@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import fetch_all, tx
 from ..deps import Auth
 from ..telephony import phone
-from . import agenda, assistant_pilot, assistant_site, clients, promotions
+from . import agenda, assistant_pilot, assistant_site, automations, clients, connect, missions, promotions
 from .understand import DAYS, Wish, day_name, plain, understand
 
 EXAMPLES = [("Fais-moi mon brief", "brief"), ("Mes rendez-vous de demain", "demain"), ("Qui attend une réponse ?", "a_traiter"), ("Qui n'est pas revenu ?", "relances"), ("Mes créneaux libres", "creneaux")]
@@ -211,13 +211,31 @@ async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "
                     "href": f"/app/agenda?nouveau=1{link}" if c else f"/app/agenda?jour={x['date']}"} for x in days])
 
 
+def bigger(raw: str) -> bool:
+    """Automatisation, mission, ordinateur ou connexion : compris ici par des règles, sans IA."""
+    return bool(automations.recognise(raw) or missions.recognise(raw)) or connect.recognise(raw) is not None
+
+
+async def larger(auth: Auth, t: dict, tools, raw: str, client_id: str | None) -> dict | None:
+    try:
+        if found := automations.recognise(raw):
+            return await automations.answer(auth, t, tools, found)
+        if found := missions.recognise(raw):
+            return await missions.answer(auth, t, tools, found, raw, client_id)
+        if (what := connect.recognise(raw)) is not None:
+            return await connect.answer(auth, what)
+    except HTTPException as exc:
+        return _reply(exc.detail.get("message", "Action impossible.") if isinstance(exc.detail, dict) else "Action impossible.")
+    return None
+
+
 def _follow(w: Wish, ctx: dict) -> bool:
     """« 10 h », « plutôt jeudi », « le premier » : la suite de la question que Veanio vient de poser."""
     return bool(ctx.get("intent")) and w.kind in ("jour", "inconnu", "libres") and not w.names and bool(w.at or w.rank is not None or (w.day and w.day == w.until))
 
 
-async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = None, ctx: dict | None = None) -> dict:
-    """`ctx` : de quoi on parlait (client, rendez-vous, question posée). Il ne donne aucun droit : tout est relu dans l'entreprise courante."""
+async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = None, ctx: dict | None = None, solo: bool = False) -> dict:
+    """`solo` : un morceau d'une demande plus grande, ni mission ni automatisation. `ctx` : de quoi on parlait (client, rendez-vous, question posée). Il ne donne aucun droit : tout est relu dans l'entreprise courante."""
     today, ctx = datetime.now(ZoneInfo(t["timezone"])).date(), ctx or {}
     known = await tools.services(auth, t)
     w = understand(raw, today, [s["nom"] for s in known["prestations"]])
@@ -232,6 +250,8 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         if not site and ctx.get("said") and w.kind in ("jour", "inconnu", "libres", "client", "chiffres"):
             site, w.kind = assistant_site.recognise(assistant_site.complete(ctx["said"], raw)), "inconnu"
         ctx = {k: v for k, v in ctx.items() if k == "client_id"}
+    if not solo and not ctx.get("intent") and (more := await larger(auth, t, tools, raw, client_id)):
+        return more
     if site and (w.kind not in assistant_pilot.KINDS or site[0] == "aide"):
         return await assistant_site.answer(auth, t, tools, site, today, client_id or ctx.get("client_id"))
     if _follow(w, ctx):

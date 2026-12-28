@@ -12,7 +12,7 @@ export type AssistantStatus = { available: boolean; enabled: boolean; can_enable
 export type AssistantClient = { id: string; name: string };
 export type Row = { title: string; sub: string; href: string | null };
 export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; error?: boolean };
+export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; error?: boolean; model?: { name: string | null; place: string | null; why: string } };
 export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
 type Quick = readonly [string, string, LucideIcon];
 
@@ -70,15 +70,17 @@ export function useConversation(client?: AssistantClient | null, off = false) {
     if (status?.available && status.enabled) setStatus((x) => x && { ...x, used: x.used + 1 });
     return r;
   });
+  /** Une carte décidée ailleurs (l'onglet Missions) ne reste pas « à confirmer » ici. */
+  const mark = (id: string, p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === id ? { ...x, ...p } : x)) })));
   /** Rend un message si l'action n'a pas pu se faire, sinon rien. */
   const decide = async (a: Action, ok: boolean, quiet = false): Promise<string | null> => {
-    const set = (p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === a.id ? { ...x, ...p } : x)) })));
+    const set = (p: Partial<Action>) => mark(a.id, p);
     set({ state: "busy" });
     try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) { announce(); if (!quiet) toast("C'est fait"); } return null; }
     catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
   const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
-  return { status, error, turns, busy, load, quick, ask, decide, reopen, clear: () => setTurns([]) };
+  return { status, error, turns, busy, load, quick, ask, decide, mark, reopen, clear: () => setTurns([]) };
 }
 export type Talk = ReturnType<typeof useConversation>;
 
@@ -106,6 +108,7 @@ export function Turns({ talk, onNavigate, className, still, onDecide, onAsk }: {
               <p className={cx("whitespace-pre-line", t.error && "text-danger")}>{t.text}</p>
               {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span><RowIcon href={r.href} className="text-ink-subtle" /></>;
                 return <li key={k}><RowLink href={r.href} onNavigate={onNavigate} className="flex items-center gap-3 px-4 py-3" hover="hover:bg-sunken/70">{inner}</RowLink></li>; })}</ul>}
+              {t.model && <p className="text-xs text-ink-muted">{t.model.name ? `${t.model.name}, ${t.model.place}. ${t.model.why[0].toUpperCase()}${t.model.why.slice(1)}.` : t.model.why}</p>}
               {t.actions?.map((a) => { const open = isOpen(a); return (
                 <Card key={a.id} className={cx("border", open ? "border-signal/40" : "border-line")}>
                   <p className="text-sm font-semibold">{STATE[a.state ?? "pending"]}</p>

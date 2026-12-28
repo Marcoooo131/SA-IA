@@ -293,7 +293,8 @@ async def _help(q: Say) -> dict:
     return _reply("Je peux presque tout faire ici. Dites-le avec vos mots ; je vous montre une carte avant chaque changement.", [
         _row("Agenda", "« Mets Nora jeudi à 14h », « Organise ma journée », « Nora n'est pas venue »"), _row("Horaires", "« Ferme vendredi », « Je suis en vacances du 3 au 10 janvier », « Ouvre samedi de 9h à 13h »"),
         _row("Prestations", "« Passe la coupe à 35 € », « Ajoute une prestation Brushing à 25 € 30 minutes »"), _row("Clients", "« Ajoute le client Paul Roy 06 12 34 56 78 », « Écris à Nora : à demain »"),
-        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Stock", "« Que dois-je commander ? », « J'ai reçu 3 shampoings »"), _row("Promotions", "« Lance une promo de 20 % sur la coupe jusqu'à dimanche »"),
+        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Stock", "« Que dois-je commander ? », « J'ai reçu 3 shampoings »"), _row("Plusieurs choses à la suite", "« Ferme le 2 janvier, puis passe la coupe à 30 € »", "/app/assistant?vue=missions"),
+             _row("Faire tout seul", "« Quand un client annule, préviens-moi »", "/app/assistant?vue=automatisations"), _row("Votre ordinateur", "« Retrouve le dernier devis sur mon ordinateur »", "/app/assistant?vue=connexions"), _row("Promotions", "« Lance une promo de 20 % sur la coupe jusqu'à dimanche »"),
         _row("Équipe et appels", "« Accepte le congé de Sarah », « Coupe la réponse aux appels manqués »"), _row("Aller quelque part", "« Ouvre mes avis »")], ask=["Organise ma journée", "As-tu des idées ?"],
         speech="Je peux gérer votre agenda, vos horaires, vos prix, vos clients, vos avis, la fidélité, vos promotions, votre stock et votre équipe. Dites-le avec vos mots : je vous demande toujours avant de changer quelque chose.")
 
@@ -962,6 +963,12 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
     if what == "avis":
         await reviews.reply(UUID(p["id"]), reviews.ReplyIn(reply=p["text"]), auth)
         return "/app/avis"
+    if what in ("ouvrir_fichier", "ecrire_fichier"):
+        from . import missions
+        return await missions.on_computer(auth, p)
+    if what in ("automatisation", "automatisation_changer"):
+        from . import automations
+        return await (automations.create(auth, p) if what == "automatisation" else automations.change(auth, p["id"], p["to"]))
     if what == "stock":
         await stock.move(UUID(p["id"]), stock.MoveIn(kind=p["kind"], quantity=p["quantity"]), auth)
         return "/app/stock"

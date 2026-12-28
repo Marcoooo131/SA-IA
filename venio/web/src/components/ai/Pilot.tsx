@@ -27,7 +27,7 @@ export function usePilot(every = 120_000) {
 }
 type Pilot = ReturnType<typeof usePilot>;
 
-const VERB: Record<string, string> = { creneau: "Envoyer", relance: "Envoyer", reponse: "Envoyer", bilan: "Marquer « terminé »", tache: "Remettre à aujourd'hui", avis: "Publier la réponse", conge: "Accepter", tampon: "Ajouter les tampons" };
+const VERB: Record<string, string> = { automatisation: "Envoyer", creneau: "Envoyer", relance: "Envoyer", reponse: "Envoyer", bilan: "Marquer « terminé »", tache: "Remettre à aujourd'hui", avis: "Publier la réponse", conge: "Accepter", tampon: "Ajouter les tampons" };
 
 export function Noticed({ pilot, className }: { pilot: Pilot; className?: string }) {
   const s = pilot.state;
@@ -105,8 +105,8 @@ export function Tasks({ pilot, className }: { pilot: Pilot; className?: string }
   );
 }
 
-export function PilotSheet({ pilot, onClose }: { pilot: Pilot; onClose: () => void }) {
-  const [tab, setTab] = useState("autonomie");
+export function PilotSheet({ pilot, first = "autonomie", onClose }: { pilot: Pilot; first?: string; onClose: () => void }) {
+  const [tab, setTab] = useState(first);
   return (
     <Sheet title="Autonomie et mémoire" subtitle="Vous décidez de ce que Veanio fait, et de ce qu'il retient" onClose={onClose}>
       <Tabs label="Réglages de Veanio" value={tab} onChange={setTab} items={[{ value: "autonomie", label: "Autonomie" }, { value: "memoire", label: "Mémoire" }, { value: "journal", label: "Journal" }]} />

@@ -120,8 +120,8 @@ async def _fcm_access_token(sa: dict) -> str:
     return _fcm_cache["token"]
 
 
-async def send_devices(conn, title: str, body: str, url: str = "agenda", resource_user=None) -> int:
-    """Envoie la notification à tous les téléphones connectés de l'entreprise courante (contexte de la transaction)."""
+async def send_devices(conn, title: str, body: str, url: str = "agenda", resource_user=None, only=None) -> int:
+    """Envoie la notification à tous les téléphones connectés de l'entreprise courante (contexte de la transaction), ou à ceux d'une seule personne."""
     sa = _fcm_account()
     if not sa:
         return 0
@@ -130,8 +130,8 @@ async def send_devices(conn, title: str, body: str, url: str = "agenda", resourc
             # Les salariés ne reçoivent que leurs propres rendez-vous.
             devices = await fetch_all(conn, "SELECT d.id, d.token FROM device_token d"
                                             " JOIN membership m ON m.user_id = d.user_id AND m.tenant_id = d.tenant_id"
-                                            " WHERE m.role <> 'employee' OR d.user_id = CAST(:ru AS uuid)",
-                                      ru=str(resource_user) if resource_user else None)
+                                            " WHERE (m.role <> 'employee' OR d.user_id = CAST(:ru AS uuid)) AND (CAST(:me AS uuid) IS NULL OR d.user_id = CAST(:me AS uuid))",
+                                      ru=str(resource_user) if resource_user else None, me=str(only) if only else None)
     except DBAPIError:
         return 0   # migration pas encore passée
     if not devices:
@@ -184,18 +184,23 @@ async def send_booking(conn, booking_id: UUID) -> int:
     return await send_all(conn, "Nouveau rendez-vous", text, "/app/agenda", resource_user=b["resource_user"])
 
 
-async def send_all(conn, title: str, text: str, url: str, resource_user=None) -> int:
+async def send_mine(conn, user_id, title: str, text: str, url: str) -> int:
+    """Les appareils d'une seule personne."""
+    return await send_all(conn, title, text, url, only=user_id)
+
+
+async def send_all(conn, title: str, text: str, url: str, resource_user=None, only=None) -> int:
     """Application Android et navigateurs de l'entreprise courante. Les salariés ne reçoivent que ce qui les concerne."""
     try:
         async with conn.begin_nested():
             subs = await fetch_all(conn, "SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscription p"
                                          " JOIN membership m ON m.user_id = p.user_id AND m.tenant_id = p.tenant_id"
-                                         " WHERE m.role <> 'employee' OR p.user_id = CAST(:ru AS uuid)",
-                                   ru=str(resource_user) if resource_user else None)
+                                         " WHERE (m.role <> 'employee' OR p.user_id = CAST(:ru AS uuid)) AND (CAST(:me AS uuid) IS NULL OR p.user_id = CAST(:me AS uuid))",
+                                   ru=str(resource_user) if resource_user else None, me=str(only) if only else None)
     except DBAPIError:
         return 0
     payload = json.dumps(ensure_ascii=False, obj={"title": title, "body": text, "url": url})
-    sent = await send_devices(conn, title, text, url=url.removeprefix("/app/"), resource_user=resource_user)
+    sent = await send_devices(conn, title, text, url=url.removeprefix("/app/"), resource_user=resource_user, only=only)
     if not get_settings().vapid_private_key:
         return sent
     for sub in subs:

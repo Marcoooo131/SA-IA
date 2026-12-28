@@ -59,6 +59,7 @@ KINDS: dict[str, Kind] = {
     "avis": Kind("Avis sans réponse", "Un client a laissé un avis : je prépare une réponse, publique une fois envoyée.", 3, 3, "Tout le monde peut la lire : chaque réponse garde votre accord.", boss=True),
     "conge": Kind("Demande de congé", "Quelqu'un de l'équipe demande une absence : je vérifie ses rendez-vous et je prépare votre accord.", 3, 3, "C'est à vous de décider des congés.", boss=True),
     "tampon": Kind("Tampons oubliés", "Des clients passés ces derniers jours n'ont pas eu leur tampon de fidélité : je l'ajoute.", 4, 3),
+    "automatisation": Kind("Vos automatisations", "Une de vos règles a préparé un message : je vous le montre avant de l'envoyer.", 3, 3),
     "brief": Kind("Brief du matin", "Vers 8 h, une notification résume la journée.", 4, 0),
 }
 LEVELS = {0: "Ne rien me dire", 1: "Me le signaler", 2: "Préparer", 3: "Préparer, et faire quand je dis oui", 4: "Faire seul"}
@@ -66,7 +67,7 @@ SHORT = {0: "Coupé", 1: "Signale", 2: "Prépare", 3: "Demande", 4: "Fait seul"}
 
 
 def choices(key: str) -> list[int]:
-    return [0, 4] if key == "brief" else list(range(KINDS[key].top + 1))
+    return [0, 4] if key == "brief" else [3] if key == "automatisation" else list(range(KINDS[key].top + 1))
 
 
 def policy(settings: dict | None) -> dict[str, Any]:
@@ -378,6 +379,9 @@ async def run(auth: Auth, ini_id, auto: bool = False) -> dict:
             result, undo = await _move_tasks(auth, i["payload"]["tasks"])
         elif i["payload"].get("stamps"):
             result, undo = await _add_stamps(auth, i)
+        elif i["payload"].get("run"):
+            from . import automations
+            result = await automations.approved(auth, i)
         elif i["payload"].get("site"):
             from . import assistant_site
             later = BackgroundTasks()
@@ -603,7 +607,7 @@ async def open_cards(conn, auth: Auth, t: dict, limit: int = 12) -> list[dict]:
     if p["pause"]:
         return []
     rows = await fetch_all(conn, "SELECT * FROM veanio_initiative WHERE status = 'open' AND expires_at > now() AND (user_id IS NULL OR user_id = :u)"
-                                 " ORDER BY array_position(ARRAY['creneau', 'reponse', 'conge', 'avis', 'sans_rappel', 'tache', 'tampon', 'journee', 'bilan', 'relance'], kind), created_at DESC LIMIT :n", u=auth.user_id, n=limit)
+                                 " ORDER BY array_position(ARRAY['automatisation', 'creneau', 'reponse', 'conge', 'avis', 'sans_rappel', 'tache', 'tampon', 'journee', 'bilan', 'relance'], kind), created_at DESC LIMIT :n", u=auth.user_id, n=limit)
     return [card(i, p["levels"][i["kind"]]) for i in rows if p["levels"][i["kind"]] and allowed(auth, i["kind"])]
 
 
@@ -627,7 +631,7 @@ async def read(auth: Auth = Depends(member)) -> dict:
         p = policy(t["settings"])
         by = await fetch_one(conn, "SELECT full_name FROM app_user WHERE id = CAST(:u AS uuid)", u=p["by"]) if p["by"] else None
         return {"ready": True, "pause": p["pause"], "can_set": auth.role in ("owner", "admin"), "by": by["full_name"] if by else None, "initiatives": await open_cards(conn, auth, t), "tasks": await tasks(conn, auth),
-                "levels": [{"key": k, "label": v.label, "what": v.what, "level": p["levels"][k], "choices": [{"level": n, "label": LEVELS[n], "short": SHORT[n]} for n in choices(k)], "limit": v.limit} for k, v in KINDS.items()]}
+                "levels": [{"key": k, "label": v.label, "what": v.what, "level": p["levels"][k], "choices": [{"level": n, "label": LEVELS[n], "short": SHORT[n]} for n in choices(k)], "limit": v.limit} for k, v in KINDS.items() if k != "automatisation"]}
 
 
 @router.get("/journal")

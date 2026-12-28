@@ -9,6 +9,7 @@ from PIL import Image
 
 from conftest import next_open_day
 from test_lots import _pro, _t, _visit, db, paid, said  # noqa: F401
+from venio.brain import adapters
 from venio.config import get_settings
 from venio.modules import assistant, campaigns
 from venio.modules.understand import understand
@@ -92,7 +93,7 @@ async def test_brief_names_who_comes_next(monkeypatch):
 async def test_free_assistant_books_only_after_confirmation(client_factory, db, monkeypatch):
     async def never(*a, **k):
         raise AssertionError("aucun appel extérieur sans accord")
-    monkeypatch.setattr(assistant, "_model", never)
+    monkeypatch.setattr(adapters, "_post", never)
     pro, slug = await _pro(client_factory)
     t = await _t(db, slug)
     await _visit(db, t, "Noralie", -100, "noralie@exemple.fr", "06 39 98 11 22")

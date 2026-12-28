@@ -12,6 +12,14 @@
 | Tout le reste du site : fermetures, horaires, prestations, prix, clients, avis, fidélité, promotions, stock, congés, appels, page, publications | `assistant_site.py` |
 | Remarquer, préparer, agir seul, annuler, tracer | `autonomy.py` (tables : migration 0051) |
 | Tâche de fond | `notifications.worker_loop` → `autonomy.tick()` chaque minute, chaque entreprise toutes les dix minutes |
+| Choisir un modèle d'IA, changer en cas de panne, compter le coût | `backend/venio/brain/adapters.py`, `brain/router.py` |
+| Missions en plusieurs étapes | `missions.py` (migration 0053) |
+| Automatisations « Quand… » et « Tous les… » | `automations.py` ; tâche de fond `automations.tick()` chaque minute |
+| Registre des connexions, connecteurs personnalisés, modules du cerveau | `connect.py` |
+| Ordinateurs reliés, côté serveur | `computers.py` |
+| Veanio Local, le programme de l'ordinateur | `local/veanio_local.py` (copie servie par le site : `web/public/veanio-local/`) |
+| Le cerveau en 3D | `web/src/components/ai/core/scene.ts` (Three.js), `Core.tsx` |
+| Écrans Missions, Automatisations, Connexions | `web/src/components/ai/Missions.tsx`, `Automations.tsx`, `Connect.tsx` |
 | Orbe et voix | `web/src/components/ai/Orb.tsx`, `Voice.tsx`, `web/src/lib/voice.ts` |
 | Tour de parole, commun au plein écran et à l'icône | `web/src/components/ai/useVoice.ts` |
 | Petite icône et panneau sur toutes les pages | `web/src/components/ai/Companion.tsx` |
@@ -26,7 +34,7 @@ Le passage `open` → `running` se fait en une seule requête : une action ne pa
 ## Niveaux
 
 0 coupé · 1 signale · 2 prépare · 3 demande (par défaut) · 4 fait seul. `KINDS[...].top` est le niveau le plus haut réellement construit ; l'écran ne montre pas les autres.
-Le niveau 5 de la vision (« processus complets ») n'existe pas encore.
+Le niveau 5 de la vision (enchaîner plusieurs missions) existe avec un accord par mission, jamais sans accord.
 
 | Sujet | Maximum | Pourquoi |
 |---|---|---|
@@ -64,3 +72,82 @@ Le niveau 5 de la vision (« processus complets ») n'existe pas encore.
 2. Une entrée dans `KINDS`, avec un `top` honnête, et le `CHECK` de la table.
 3. Si une action existe : une branche dans `run()`, un retour arrière quand c'est possible.
 4. Un test : ce qui est remarqué, ce qui n'est pas fait sans accord, ce qui se passe quand la situation a changé.
+
+---
+
+# Veanio Autonome 4.0 : le socle
+
+```
+Phrase ou voix
+   │
+   ├─ règles (understand, assistant_site, missions, automations, connect)   gratuit, rien ne sort
+   │
+   └─ sinon : routeur (brain/router.py)
+          accord du propriétaire → budget du mois → difficulté → pannes récentes
+          ├─ Claude          (adaptateur claude)
+          ├─ OpenAI          (adaptateur openai)
+          ├─ autre service   (même format : Mistral, serveur à soi…)
+          └─ modèle local    (par Veanio Local, rien ne sort de l'ordinateur)
+                 │
+                 └─ outils : lectures, préparations, « demander_a_veanio » (toutes les règles)
+   │
+Carte à confirmer, ou mission (un accord pour toutes les étapes)
+   │
+Exécution par la fonction de l'écran habituel → vérification de l'envoi réel → journal
+```
+
+## Tableau de suivi
+
+| Fonctionnalité | Statut | Testée | Limites | Prochaine étape |
+|---|---|---|---|---|
+| Cerveau 3D et modules à l'état réel | Opérationnelle | navigateur, téléphone et ordinateur | WebGL requis, sinon l'orbe dessinée ; jamais mesuré sur un vieux téléphone | essai sur l'appareil de Marco |
+| Missions : enchaînement, appels en attente | Opérationnelle | serveur et navigateur | 6 étapes et 8 personnes par mission | relances et préparation de semaine |
+| Automatisations | Opérationnelle | serveur et navigateur | 9 événements et l'heure fixe ; une action par règle ; pas de branches | plusieurs actions par règle |
+| Registre des connexions | Opérationnelle | serveur et navigateur | dit l'état, renvoie à l'écran de réglage | — |
+| Connecteur personnalisé (webhook signé) | Opérationnelle | serveur, avec un service de remplacement | sortant seulement ; jamais essayé avec un vrai compte Make ou Zapier | essai avec un compte réel |
+| Veanio Local : chercher, ouvrir, écrire | Opérationnelle | le vrai programme contre le vrai serveur, sous Linux ; ses règles aussi sous Windows (CI) | ouverture réelle d'un document non vérifiée sur un vrai PC ; programme Windows non signé | signature, installation en un clic |
+| Cerveau multi-modèles, repli, budget | Partiellement opérationnelle | serveur, avec des réponses écrites par les tests | aucune clé n'est configurée ici : aucun vrai modèle n'a répondu | une clé Claude ou OpenAI |
+| Modèle local (Ollama) | Prototype | avec un serveur de remplacement au même format | aucun vrai Ollama essayé | essai sur un PC équipé |
+| Voix | Partiellement opérationnelle | navigateur, micro simulé | reconnaissance du navigateur ; pas dans l'application Android | micro natif dans l'application |
+| Mémoire | Partiellement opérationnelle | serveur et navigateur | recherche par mots, pas par sens | recherche sémantique quand une clé d'IA existera |
+| Multi-agents | Non connectée, exprès | — | une mission suffit : même travail, un seul endroit où les droits sont vérifiés | à revoir si une mission dépasse ce modèle |
+| Gmail, Outlook, WhatsApp, Notion, HubSpot | Non connectée | — | validations et comptes nécessaires, expliqués à l'écran | choix de la première liaison |
+| Rendu RayScale | Bloquée, exprès | essais ci-dessous | voir la décision | Blender ou Three.js pour les visuels |
+
+## Règles du routeur
+
+- Les phrases comprises par des règles n'atteignent jamais un modèle : ni coût, ni donnée transmise.
+- Un fournisseur sans clé n'apparaît pas. Avec une clé, il reste coupé jusqu'à l'accord du propriétaire, fournisseur par fournisseur.
+- « Mon ordinateur seulement » : aucune question ne sort, même si le modèle local est éteint (les règles répondent).
+- À 80 % du budget du mois, seul le modèle économique répond ; à 100 %, seul l'ordinateur ou les règles.
+- Une panne écarte le modèle cinq minutes. La question repart au suivant, et les cartes préparées par l'essai raté sont abandonnées.
+- Un modèle reçoit prénom et initiale. Quand il passe par « demander_a_veanio », il sait qu'une carte est prête, pas ce qu'elle contient.
+
+## Veanio Local : ce qui est garanti par le code
+
+- Quatre tâches, pas une de plus : `chercher`, `ouvrir`, `ecrire`, `modele`. Ni commande, ni script, ni suppression, ni remplacement.
+- La liste des dossiers est sur l'ordinateur. Le serveur demande « Documents/x.pdf » ; le programme vérifie le vrai chemin, liens compris.
+- Aucun port ouvert : c'est l'ordinateur qui appelle Veanio. Un code de dix minutes, à usage unique, donne un jeton ; le retirer dans Veanio le rend inutile.
+- Les modèles qu'Ollama exécute sur internet sont écartés : la question sortirait de l'ordinateur.
+- Le texte d'un document n'est jamais transmis à un modèle d'IA distant.
+
+## Décision : pas de RayScale dans Veanio
+
+Dépôt `benc-uk/rayscale`, licence MIT, version 2.0.1, dernière modification le 30 juin 2023. Compilé et lancé ici le 28 décembre 2026 : un contrôleur, deux moteurs, deux cœurs.
+
+| Essai | Résultat |
+|---|---|
+| Une image 1280 × 720 d'une scène simple (79 sphères) | 21,5 secondes. Dix secondes de vidéo à 25 images par seconde demanderaient environ une heure et demie |
+| Un moteur arrêté pendant le rendu | bloqué à 7 tâches sur 8, sans erreur, une minute plus tard ; tout nouveau rendu refusé jusqu'à une annulation à la main |
+| Contrôleur redémarré | rendu oublié, zéro moteur : il faut tous les relancer |
+| Accès | aucune authentification ; la route de suppression efface un dossier situé hors du sien (vérifié sur un dossier jetable) |
+| Dépendances | 13 alertes de sécurité connues côté contrôleur, 20 côté moteur, dont 1 et 5 critiques |
+
+Conclusion : pas d'adaptateur, pas de bouton. L'interface vivante est faite en temps réel avec Three.js, sans serveur. Pour un visuel de présentation, Blender (déjà utilisé pour la vidéo principale) fait mieux.
+
+## Mise en ligne
+
+1. Fusionner la PR, puis appliquer `0051_autonomie.sql`, `0052_stock.sql` si elle manque, et `0053_cerveau.sql`. Le code tolère leur absence : les écrans disent « dans quelques minutes ».
+2. Déployer l'API, puis le site. La tâche de fond suffit : pas de nouveau service.
+3. Facultatif, pour les questions libres : `VENIO_AI_API_KEY` (Claude), `VENIO_OPENAI_API_KEY`, ou `VENIO_OTHER_AI_URL`, `_KEY`, `_MODEL`, `_PLACE`. Budget par entreprise : `VENIO_AI_MONTHLY_USD` (1 dollar par défaut).
+4. Vérifier : une mission, une automatisation d'essai, un ordinateur relié. Retour arrière : redéployer la version d'avant ; les nouvelles tables ne gênent pas l'ancien code.

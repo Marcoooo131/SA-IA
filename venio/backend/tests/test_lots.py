@@ -7,8 +7,10 @@ import asyncpg
 import pytest
 
 from conftest import next_open_day, signup
+from venio.brain import adapters
+from venio.brain import router as brain
 from venio.config import get_settings
-from venio.modules import assistant, calendars, campaigns, notifications, organisation, second_factor
+from venio.modules import calendars, campaigns, notifications, organisation, second_factor
 
 
 async def _pro(client_factory):
@@ -217,7 +219,11 @@ async def _ai(pro, monkeypatch, *steps):
     monkeypatch.setattr(get_settings(), "ai_api_key", "cle-de-test")
     assert (await pro.put("/api/assistant/settings", json={"enabled": True})).status_code == 200
     fake = FakeModel(*steps)
-    monkeypatch.setattr(assistant, "_model", fake)
+
+    async def post(url, headers, body):
+        return await fake(body["messages"], body["system"])
+    monkeypatch.setattr(adapters, "_post", post)
+    monkeypatch.setattr(brain, "_state", {})
     return fake
 
 
@@ -288,10 +294,11 @@ async def test_assistant_guards(client_factory, db, monkeypatch):
     assert (await two.post("/api/assistant/ask", json=said("Encore"))).status_code == 429
     monkeypatch.setattr(get_settings(), "ai_monthly_questions", 300)
 
-    async def broken(messages, system):
-        raise RuntimeError("panne")
-    monkeypatch.setattr(assistant, "_model", broken)
-    assert (await two.post("/api/assistant/ask", json=said("Bonjour"))).status_code == 502
+    async def broken(*_):
+        raise adapters.Down("panne")
+    monkeypatch.setattr(adapters, "_post", broken)
+    r = await two.post("/api/assistant/ask", json=said("Bonjour"))
+    assert r.status_code == 200 and r.json()["model"]["name"] is None   # les règles prennent le relais, et c'est dit
     assert (await one.get("/api/assistant")).json()["enabled"] is False
 
 

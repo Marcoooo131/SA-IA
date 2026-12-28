@@ -1,0 +1,41 @@
+# Veanio Local : le programme de l'ordinateur, testé sous Windows et Linux, puis empaqueté pour Windows (sans Python à installer).
+name: Veanio Local
+
+on:
+  push:
+    paths: ["venio/local/**", ".github/workflows/veanio-local.yml"]
+  pull_request:
+    paths: ["venio/local/**", ".github/workflows/veanio-local.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: venio/local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pypdf
+      - run: pytest -q tests
+      - name: Programme Windows
+        if: matrix.os == 'windows-latest'
+        run: |
+          pip install pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name "Veanio Local" --hidden-import pypdf veanio_local.py
+      - if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: veanio-local-windows
+          path: venio/local/dist/Veanio Local.exe
+          if-no-files-found: error
+          retention-days: 30
