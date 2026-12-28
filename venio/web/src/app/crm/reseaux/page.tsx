@@ -1,6 +1,6 @@
 "use client";
 // Réseaux sociaux : publications à préparer et à suivre, puis statistiques d'Instagram et de TikTok (connexion officielle ou saisie à la main).
-import { Copy, ExternalLink, PencilLine, RefreshCw } from "lucide-react";
+import { Copy, ExternalLink, ImageUp, PencilLine, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
@@ -14,7 +14,7 @@ import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, cx
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { percent } from "@/lib/crm";
-import { CHANNELS, type Network, dayShort } from "@/lib/pilot";
+import { CHANNELS, type Network, addDays, dayShort } from "@/lib/pilot";
 import { PageSkeleton } from "@/components/motion";
 
 type Data = { ready: boolean; today: string; networks: Network[] };
@@ -90,6 +90,7 @@ function NetworkBlock({ x, days, today, reload, first }: { x: Network; days: num
                 <p className="mt-0.5 text-xs text-ink-muted">{dayShort(q.posted_at)}{q.kind && `, ${q.kind}`}{q.likes !== null && `, ${n(q.likes)} j'aime`}{q.comments !== null && `, ${n(q.comments)} commentaire${q.comments > 1 ? "s" : ""}`}{q.engagement !== null && `, ${percent(q.engagement)} de réactions`}</p></li>)}</ol>}</Card>
         </div>
       </>}
+      {!x.connected && any && <p className="text-xs text-ink-muted">Chiffres saisis à la main : les totaux sont répartis à parts égales sur les jours de la période donnée.</p>}
       {x.connected && <p className="text-xs text-ink-muted">{x.synced_at ? `Dernier relevé : ${fmtDateTime(x.synced_at)}. ` : ""}{staff.can.manage_access && <button type="button" className="underline underline-offset-2" onClick={() => setAsk(true)}>Déconnecter</button>}</p>}
       {sheet === "manual" && <ManualSheet x={x} today={today} onClose={() => setSheet(null)} onDone={() => { setSheet(null); toast("Chiffres enregistrés"); reload(); }} />}
       {sheet === "setup" && <SetupSheet x={x} onClose={() => setSheet(null)} />}
@@ -98,21 +99,49 @@ function NetworkBlock({ x, days, today, reload, first }: { x: Network; days: num
   );
 }
 
+type Read = { state: "reading" } | { state: "done"; found: number; rounded: boolean; period: boolean } | { state: "failed"; text: string };
+const FIELDS = [["followers", "Abonnés", "Nombre total le dernier jour"], ["views", "Vues", ""], ["likes", "J'aime", ""], ["comments", "Commentaires", ""], ["shares", "Partages", ""]] as const;
+
 function ManualSheet({ x, today, onClose, onDone }: { x: Network; today: string; onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState<Record<string, string>>({ day: today });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [v, setV] = useState<Record<string, string>>({ start: addDays(today, -6), day: today }), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [read, setRead] = useState<Read | null>(null);
   const save = async () => {
     setBusy(true); setError("");
-    const body = Object.fromEntries(["followers", "views", "likes", "comments", "shares"].map((k) => [k, v[k] ? Number(v[k]) : null]));
-    try { await api(`/crm/social/${x.network}/releve`, { method: "PUT", body: { day: v.day, ...body } }); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(false); }
+    const body = Object.fromEntries(FIELDS.map(([k]) => [k, v[k] ? Number(v[k]) : null]));
+    try { await api(`/crm/social/${x.network}/releve`, { method: "PUT", body: { start: v.start, day: v.day, ...body } }); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(false); }
   };
+  // Capture ou PDF : lu ici même, dans le navigateur. On vérifie toujours avant d'enregistrer.
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setRead({ state: "reading" }); setError("");
+    try {
+      const { readFigures } = await import("@/lib/figures"), r = await readFigures(file, today), found = Object.keys(r.values).length;
+      if (!found) { setRead({ state: "failed", text: "Aucun chiffre reconnu. Donnez une capture nette de vos statistiques, ou remplissez les cases." }); return; }
+      setV((o) => ({ ...Object.fromEntries(Object.entries(r.values).map(([k, n]) => [k, String(n)])), start: r.start ?? o.start, day: r.end ?? o.day }));
+      setRead({ state: "done", found, rounded: r.rounded, period: !!r.start });
+    } catch (e) { setRead({ state: "failed", text: e instanceof Error && /^(Ce |La lecture)/.test(e.message) ? e.message : "La lecture n'a pas marché sur cet appareil. Remplissez les cases à la main." }); }
+  };
+  const reading = read?.state === "reading";
   return (
-    <Sheet title={`Chiffres ${CHANNELS[x.network]}`} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="man" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
+    <Sheet title={`Chiffres ${CHANNELS[x.network]}`} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="man" type="submit" size="lg" className="w-full" loading={busy} disabled={reading}>Enregistrer</Button></div>}>
       <form id="man" className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="text-sm text-ink-muted">{x.network === "tiktok" ? "Dans TikTok : Profil, menu, TikTok Studio, Données analytiques." : "Dans Instagram : Profil, Tableau de bord professionnel."} Choisissez « 7 derniers jours » et recopiez une fois par semaine.</p>
-        <Field label="Jour du relevé"><Input type="date" required max={today} value={v.day} onChange={(e) => setV({ ...v, day: e.target.value })} /></Field>
-        {([["followers", "Abonnés", "Nombre total ce jour-là"], ["views", "Vues", "Depuis votre dernier relevé"], ["likes", "J'aime", ""], ["comments", "Commentaires", ""], ["shares", "Partages", ""]] as const).map(([k, label, hint]) => <Field key={k} label={label} hint={hint || undefined} optional={k !== "followers"}><Input type="number" inputMode="numeric" min={0} value={v[k] ?? ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></Field>)}
+        <div className="rounded-card border border-dashed border-line-strong p-4">
+          <label className={cx("relative flex min-h-11 cursor-pointer items-center gap-3 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-ink", reading && "pointer-events-none")}>
+            <ImageUp aria-hidden className="h-6 w-6 shrink-0" />
+            <span><span className="block font-medium">{reading ? "Lecture en cours…" : read?.state === "done" ? "Donner un autre fichier" : "Donner une capture ou un PDF"}</span><span className="block text-sm text-ink-muted">{reading ? "Quelques secondes." : "Veanio lit vos chiffres et remplit les cases."}</span></span>
+            <input type="file" accept="image/*,application/pdf" disabled={reading} aria-label="Donner une capture ou un PDF" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+        </div>
+        <div aria-live="polite">
+          {read?.state === "done" && <Alert kind="success">{read.found === 1 ? "1 chiffre lu" : `${read.found} chiffres lus`}. Vérifiez{read.period ? "" : " aussi les dates"} avant d&apos;enregistrer.{read.rounded && ` ${CHANNELS[x.network]} arrondit les grands nombres : « 7,1 K » devient 7 100.`}</Alert>}
+          {read?.state === "failed" && <Alert kind="warning">{read.text}</Alert>}
+        </div>
+        <p className="text-sm text-ink-muted">Ou à la main. {x.network === "tiktok" ? "Dans TikTok : Profil, menu, TikTok Studio, Données analytiques." : "Dans Instagram : Profil, Tableau de bord professionnel."} Choisissez « 7 derniers jours », une fois par semaine.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Du"><Input type="date" required max={v.day} min={addDays(v.day || today, -91)} value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} /></Field>
+          <Field label="Au"><Input type="date" required max={today} value={v.day} onChange={(e) => setV({ ...v, day: e.target.value, start: e.target.value && e.target.value < v.start ? e.target.value : v.start })} /></Field>
+        </div>
+        {FIELDS.map(([k, label, hint]) => <Field key={k} label={label} hint={hint || undefined} optional={k !== "followers"}><Input type="number" inputMode="numeric" min={0} value={v[k] ?? ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></Field>)}
       </form>
     </Sheet>
   );

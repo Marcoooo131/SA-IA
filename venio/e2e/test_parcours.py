@@ -397,6 +397,45 @@ def test_team_turns_a_viral_video_into_our_own(open_page):
     expect(p.get_by_role("dialog", name="Nouvelle publication").get_by_label("Texte de la publication")).to_have_value(re.compile(r"Commentez «\sVeanio\s»"))
 
 
+def test_team_gives_a_pdf_or_a_screenshot_of_the_figures(open_page, tmp_path):
+    """Back-office : les statistiques Instagram en PDF ou en capture remplissent les cases, dans le navigateur, sans rien envoyer."""
+    from PIL import Image, ImageDraw, ImageFont
+    lines = [(40, 740, 14, "@veanio35"), (40, 722, 10, "31 followers"), (300, 740, 14, "27 nov. - 27 dec. 2026"), (40, 640, 10, "Vues de reel"), (40, 590, 44, "7,1 K"),
+             (300, 640, 10, "Spectateurs"), (300, 590, 44, "5,9 K"), (40, 540, 10, "J'aime"), (40, 510, 28, "156"), (160, 540, 10, "Commentaires"), (160, 510, 28, "4"), (400, 540, 10, "Partages"), (400, 510, 28, "71")]
+    text = "".join(f"BT /F {s} Tf {x} {y} Td ({t}) Tj ET\n" for x, y, s, t in lines)
+    parts = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
+             f"<</Length {len(text)}>>stream\n{text}endstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    (tmp_path / "stats.pdf").write_text("%PDF-1.4\n" + "".join(f"{i} 0 obj{o}endobj\n" for i, o in enumerate(parts, 1)) + "trailer<</Root 1 0 R>>\n%%EOF", encoding="latin-1")
+    im = Image.new("RGB", (1080, 1300), "#000")                                 # capture en mode sombre
+    d, font = ImageDraw.Draw(im), ImageFont.load_default(44)
+    d.text((60, 60), "7 derniers jours", font=font, fill="#fff")
+    for i, (a, b) in enumerate([("Vues", "2 480"), ("Followers", "35"), ("J'aime", "93"), ("Partages", "28")]):
+        d.text((60, 220 + i * 160), a, font=font, fill="#fff")
+        d.text((900 - d.textlength(b, font=font), 220 + i * 160), b, font=font, fill="#fff")
+    im.save(tmp_path / "capture.png")
+    sql("TRUNCATE social_day")
+    p = open_page()
+    me = sign_up(p)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    p.goto(f"{SITE}/crm/reseaux")
+    outside = []
+    p.on("request", lambda r: outside.append(r.url) if r.method != "GET" or not r.url.startswith((SITE, "blob:", "data:")) else None)
+    p.get_by_role("button", name="Saisir les chiffres").first.click()
+    sheet = p.get_by_role("dialog", name="Chiffres Instagram")
+    sheet.get_by_label("Donner une capture ou un PDF").set_input_files(tmp_path / "stats.pdf")
+    expect(sheet.get_by_text("5 chiffres lus.")).to_be_visible(timeout=30_000)
+    read = lambda: [sheet.get_by_label(x).input_value() for x in ("Du", "Au", "Abonnés", "Vues", "J'aime", "Commentaires", "Partages")]   # noqa: E731
+    assert read() == ["2026-11-27", "2026-12-27", "31", "7100", "156", "4", "71"]
+    sheet.get_by_label("Donner une capture ou un PDF").set_input_files(tmp_path / "capture.png")
+    expect(sheet.get_by_text("4 chiffres lus.")).to_be_visible(timeout=60_000)
+    assert read()[2:] == ["35", "2480", "93", "", "28"]
+    assert not outside, outside                                                 # rien n'est parti avant d'enregistrer
+    sheet.get_by_role("button", name="Enregistrer").click()
+    expect(p.get_by_text("Chiffres enregistrés")).to_be_visible()
+    assert sql("SELECT count(*), sum(views), max(followers) FROM social_day WHERE network = 'instagram'") == [(7, 2480, 35)]
+    expect(p.get_by_text("répartis à parts égales")).to_be_visible()
+
+
 def test_client_prepares_his_instagram(open_page, tmp_path):
     """Espace client : une semaine d'idées en une touche, un texte à compléter, une photo, puis le partage à la main et le lien de la bio."""
     from PIL import Image
