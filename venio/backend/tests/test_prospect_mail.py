@@ -404,7 +404,10 @@ async def test_template_for_all_waiting_mails_and_the_next_ones(ready, database,
 def test_presentation_for_every_trade(trade):
     p = {"trade": trade, "name": "SARL DURAND", "public_name": None, "city": "Mordelles", "website": None, "booking_tool": None}
     subject, body = prospect_mail.compose(p, "presentation")
-    assert "Durand" in subject and "None" not in body and body.count("Plus de ") == 2
+    assert "Durand" in subject and "secrétaire digitale" in subject and "None" not in body and body.count("Plus de ") == 2
+    assert all(x in body for x in ("SMS :", "Planning :", "Réseaux sociaux :")) and ("Fidélité :" in body) != ("Avis :" in body)
+    page = prospect_mail.prospect_keynote.to_html(body)
+    assert "SMS</p>" in page and "Réseaux sociaux</p>" in page
 
 
 def test_presentation_layout_escapes_what_is_typed():
