@@ -50,11 +50,11 @@ async def _host_is_public(host: str) -> bool:
     return bool(infos)
 
 
-async def fetch(url: str, *, kinds: tuple[str, ...] = ("html",)) -> tuple[str, str]:
+async def fetch(url: str, *, kinds: tuple[str, ...] = ("html",), ua: str = UA) -> tuple[str, str]:
     """Renvoie (url finale, contenu). Suit au plus 3 redirections, chacune revérifiée."""
     current = _check_url(url)
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False,
-                                 headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"}) as client:
+                                 headers={"User-Agent": ua, "Accept-Language": "fr-FR,fr;q=0.9"}) as client:
         for _ in range(4):
             host = urlparse(current).hostname or ""
             if not await _host_is_public(host):

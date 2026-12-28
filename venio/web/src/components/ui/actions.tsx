@@ -24,12 +24,12 @@ export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize
   cx("inline-flex select-none items-center justify-center rounded-control font-medium press",
     "disabled:cursor-not-allowed disabled:opacity-50", VARIANTS[variant], SIZES[size], className);
 
-/** `loading` : le bouton s'aplatit en barre de progression. `done` : il se rouvre en vert avec ce texte. */
+/** Avec `onClick`, un bouton n'envoie jamais le formulaire qui l'entoure (sauf `type="submit"` écrit). `loading` : le bouton s'aplatit en barre de progression. `done` : il se rouvre en vert avec ce texte. */
 export function Button({ variant = "primary", size = "md", className, loading, done, icon, children, ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; loading?: boolean; done?: string | false; icon?: ReactNode }) {
   const waits = loading !== undefined;
   return (
-    <button {...p} disabled={p.disabled || loading || !!done} aria-busy={loading || undefined} data-loading={(loading && !done) || undefined} data-done={!!done || undefined}
+    <button type={p.onClick ? "button" : undefined} {...p} disabled={p.disabled || loading || !!done} aria-busy={loading || undefined} data-loading={(loading && !done) || undefined} data-done={!!done || undefined}
       className={buttonClass(variant, size, cx(waits && "loadable relative", className))}>
       {loading ? <span className="load-calm"><ThreadWait /></span> : icon}{children}
       {waits && <span aria-hidden className="load-bar" />}{done && <span role="status" className="load-done rounded-control">{done}</span>}

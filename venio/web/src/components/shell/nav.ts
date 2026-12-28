@@ -1,5 +1,5 @@
 // Rubriques de l'espace pro, rangées par usage. Une seule liste pour le menu, la barre du téléphone et la recherche.
-import { Building2, CalendarDays, Clapperboard, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Clapperboard, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Package, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import type { Me } from "@/components/AppShell";
 import { DEMO } from "@/lib/routes";
 
@@ -18,7 +18,7 @@ export const NAV: { title: string | null; items: NavItem[] }[] = [
     { href: "/app/campagnes", label: "Campagnes", Icon: Megaphone, hint: "relance marketing groupe envoi" },
     { href: "/app/avis", label: "Avis", Icon: Star, hint: "notes" }, { href: "/app/fidelite", label: "Fidélité", Icon: Gift, hint: "cartes tampons" }, { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake, hint: "code mois offert" }] },
   { title: "Entreprise", items: [
-    { href: "/app/employes", label: "Employés", Icon: IdCard, hint: "équipe congés heures activité droits" }, { href: "/app/etablissements", label: "Établissements", Icon: Building2, hint: "plusieurs lieux salons ajouter" }, { href: "/app/parcours", label: "Parcours", Icon: Workflow, hint: "questions formulaire" },
+    { href: "/app/stock", label: "Stock", Icon: Package, hint: "produits fournisseurs commandes achats inventaire alerte prix" }, { href: "/app/employes", label: "Employés", Icon: IdCard, hint: "équipe congés heures activité droits" }, { href: "/app/etablissements", label: "Établissements", Icon: Building2, hint: "plusieurs lieux salons ajouter" }, { href: "/app/parcours", label: "Parcours", Icon: Workflow, hint: "questions formulaire" },
     { href: "/app/parametres", label: "Paramètres", Icon: Settings, hint: "horaires prestations" }] },
 ];
 /** Hors menu principal : compte, abonnement et aide. */
