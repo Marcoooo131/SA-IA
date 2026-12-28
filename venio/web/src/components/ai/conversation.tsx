@@ -1,6 +1,6 @@
 "use client";
 // Conversation de l'assistant, commune à la page et au panneau. Une action préparée attend toujours une confirmation.
-import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Phone, Route, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, cx, useToast } from "@/components/ui";
@@ -9,13 +9,13 @@ import { api, errorMessage } from "@/lib/api";
 export type AssistantStatus = { available: boolean; enabled: boolean; can_enable: boolean; used: number; limit: number; numbers: boolean };
 export type AssistantClient = { id: string; name: string };
 export type Row = { title: string; sub: string; href: string | null };
-export type Action = { id: string; summary: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; error?: boolean };
+export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
+export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; error?: boolean };
 export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
 type Quick = readonly [string, string, LucideIcon];
 
 const ALL: Record<string, Quick> = {
-  brief: ["brief", "Fais-moi mon brief", Sun],
+  brief: ["brief", "Fais-moi mon brief", Sun], organiser: ["organiser", "Organise ma journée", Route],
   aujourdhui: ["aujourdhui", "Mes rendez-vous du jour", CalendarDays], demain: ["demain", "Et demain ?", CalendarClock], a_traiter: ["a_traiter", "Qui attend une réponse ?", Inbox],
   relances: ["relances", "Qui n'est pas revenu ?", HeartHandshake], creneaux: ["creneaux", "Mes créneaux libres", CalendarClock], chiffres: ["chiffres", "Mes 30 derniers jours", TrendingUp],
 };
@@ -48,12 +48,14 @@ export function useConversation(client?: AssistantClient | null) {
     setTurns((t) => [...t, turn]); setBusy(false);
     return turn;
   };
-  const quick = (key: string, label: string) => run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
+  const quick = (key: string, label: string) => key === "organiser" ? ask(label) : run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
   const ask = (q: string) => run(q, async (next) => {
     // Les derniers échanges seulement ; la conversation doit commencer par une question.
     const history = next.filter((t) => !t.error).slice(-11).map(({ role, text, rows }) => ({ role, text: (rows?.length ? `${text} ${rows.map((r) => r.title).join(" ; ")}` : text).slice(0, 2000) }));
     while (history[0]?.role !== "user") history.shift();
-    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null } });
+    // Ce dont on parlait (client, rendez-vous, heures proposées) repart avec la question : « le premier », « annule-le ».
+    const context = [...turns].reverse().find((t) => t.role === "assistant" && !t.error)?.context ?? null;
+    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null, context } });
     if (status?.available && status.enabled) setStatus((x) => x && { ...x, used: x.used + 1 });
     return r;
   });
@@ -61,13 +63,20 @@ export function useConversation(client?: AssistantClient | null) {
   const decide = async (a: Action, ok: boolean, quiet = false): Promise<string | null> => {
     const set = (p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === a.id ? { ...x, ...p } : x)) })));
     set({ state: "busy" });
-    try { const r = await api<{ href?: string | null }>(`/assistant/actions/${a.id}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok && !quiet) toast("C'est fait"); return null; }
+    try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok && !quiet) toast("C'est fait"); return null; }
     catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
   const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
   return { status, error, turns, busy, load, quick, ask, decide, reopen, clear: () => setTurns([]) };
 }
 export type Talk = ReturnType<typeof useConversation>;
+
+/** Une ligne de réponse : un écran de Veanio, un numéro à composer, ou une simple information. */
+export function RowLink({ href, onNavigate, className, hover, children }: { href: string | null; onNavigate?: () => void; className: string; hover: string; children: React.ReactNode }) {
+  if (!href) return <div className={className}>{children}</div>;
+  return href.startsWith("tel:") ? <a href={href} className={cx(className, hover)}>{children}</a> : <Link href={href} onClick={onNavigate} className={cx(className, hover)}>{children}</Link>;
+}
+export const RowIcon = ({ href, className }: { href: string | null; className: string }) => (!href ? null : href.startsWith("tel:") ? <Phone aria-hidden className="h-5 w-5 shrink-0 text-signal" /> : <ChevronRight aria-hidden className={cx("h-4 w-4 shrink-0", className)} />);
 
 export const isOpen = (a: Action) => !a.state || a.state === "pending" || a.state === "busy";
 export const STATE = { done: "Fait", cancelled: "Abandonné", failed: "Pas fait", expired: "Expirée, redemandez-la", pending: "À confirmer", busy: "À confirmer" };
@@ -82,8 +91,8 @@ export function Turns({ talk, onNavigate, className }: { talk: Talk; onNavigate?
           {t.role === "user" ? <p className="max-w-[85%] break-words rounded-card bg-ink px-4 py-2.5 text-white">{t.text}</p> : (
             <div className="fade-in w-full max-w-[95%] space-y-3">
               <p className={cx("whitespace-pre-line", t.error && "text-danger")}>{t.text}</p>
-              {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span>{r.href && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-subtle" />}</>;
-                return <li key={k}>{r.href ? <Link href={r.href} onClick={onNavigate} className="flex items-center gap-3 px-4 py-3 hover:bg-sunken/70">{inner}</Link> : <div className="flex px-4 py-3">{inner}</div>}</li>; })}</ul>}
+              {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span><RowIcon href={r.href} className="text-ink-subtle" /></>;
+                return <li key={k}><RowLink href={r.href} onNavigate={onNavigate} className="flex items-center gap-3 px-4 py-3" hover="hover:bg-sunken/70">{inner}</RowLink></li>; })}</ul>}
               {t.actions?.map((a) => { const open = isOpen(a); return (
                 <Card key={a.id} className={cx("border", open ? "border-signal/40" : "border-line")}>
                   <p className="text-sm font-semibold">{STATE[a.state ?? "pending"]}</p>

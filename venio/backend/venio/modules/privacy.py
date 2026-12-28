@@ -37,6 +37,10 @@ ACTION_LABELS = {
     "client.split": "Fiche client séparée",
     "campaign.send": "Campagne envoyée",
     "assistant.action": "Action confirmée depuis l'assistant",
+    "autonomie.action": "Proposition de Veanio acceptée",
+    "autonomie.seul": "Action faite seul par Veanio, dans la limite autorisée",
+    "autonomie.retour": "Action de Veanio annulée",
+    "autonomie.reglage": "Autonomie de Veanio modifiée",
     "team.role": "Droits d'une personne modifiés",
     "phone.connect": "Réponse automatique activée sur un téléphone",
     "employee.erase": "Données RH d'une personne effacées",
@@ -132,6 +136,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["special_hours"] if await lots.ready40(conn) else []
         extra += ["phone_device"] if await lots.ready44(conn) else []
         extra += ["insta_account", "insta_publication", "insta_day", "insta_post"] if await lots.ready48(conn) else []
+        extra += ["veanio_initiative", "veanio_task"] if await lots.ready51(conn) else []   # la mémoire est personnelle : chacun la relit dans son espace
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)
@@ -163,6 +168,8 @@ async def purge(conn) -> int:
         await fetch_all(conn, "SELECT purge_2030()")   # questions à l'assistant : 30 jours
     if await staffing.ready(conn):
         await fetch_all(conn, "SELECT purge_hr()")   # absences et heures : 5 ans
+    if await lots.ready51(conn):
+        await fetch_all(conn, "SELECT purge_autonomie()")   # journal de Veanio : 90 jours, tâches faites : 12 mois
     if keys:
         await asyncio.to_thread(_delete_files, keys)
     return len(keys)

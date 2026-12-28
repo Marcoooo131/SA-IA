@@ -82,21 +82,27 @@ export function aloud(t: string): string {
 }
 
 /** La question posée avant d'agir, selon ce qui est préparé. */
-export const demand = (summary: string) => (/^(SMS|E-mail)/.test(summary) ? "J'envoie ?" : /^Annuler/.test(summary) ? "J'annule ?" : /^Déplacer/.test(summary) ? "Je déplace ?" : "Je réserve ?");
+export const demand = (summary: string) => (/^(SMS|E-mail)/.test(summary) ? "J'envoie ?" : /^Annuler/.test(summary) ? "J'annule ?" : /^Déplacer/.test(summary) ? "Je déplace ?" : /^Rendez-vous/.test(summary) ? "Je réserve ?" : "Je m'en occupe ?");
 
 type Line = { title: string; sub: string };
 /** Ce que Veanio dit : la réponse et les premières lignes, ou l'action préparée suivie de la question. */
 export function spoken(a: { text: string; speech?: string; rows?: Line[]; actions?: { summary: string }[] }): string {
   const rows = a.rows ?? [], card = a.actions?.[0];
-  if (card) return aloud(`${card.summary.replace(/[.\s]+$/, "")}. ${demand(card.summary)}`);
+  if (card) return aloud(`${a.speech ?? ""} ${card.summary.replace(/[.\s]+$/, "")}. ${demand(card.summary)}`);
   if (a.speech) return aloud(a.speech);
   const more = rows.length - 3, brief = (t: string) => t.replace(/, dont (.+)$/, (_, l: string) => `, dont ${l.split(", ").slice(0, 2).join(" et ")}`);   // deux heures suffisent, le reste est à l'écran
   return aloud([a.text, ...rows.slice(0, 3).map((r) => `${r.title}${r.sub ? `, ${brief(r.sub)}` : ""}.`), more > 0 ? `Et ${more} autre${more > 1 ? "s" : ""}, à l'écran.` : ""].filter(Boolean).join(" "));
 }
 
+/** « Veanio, … », tel que les navigateurs l'écrivent quand on le dit. Rend la suite, ou rien si on ne lui parle pas. */
+export function called(t: string): string | null {
+  const m = t.match(/^\s*(?:(?:dis|ok|okay|hey|hé|eh|salut|bonjour|bonsoir)[ ,]+)?(?:v[ée]a?[ -]?n[iée]o|v[ie]anio|viano|b[ée]anio)s?(?![\p{L}])[\s,.!:]*(.*)$/iu);
+  return m ? m[1].trim() : null;
+}
+
 const bare = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
 const YES = /^(oui|ouais|ok|okay|d'accord|vas y|allez y|allez|c'est bon|c'est ok|parfait|tres bien|je confirme|confirme|confirmez|tu confirmes|envoie|envoyez)( (oui|vas y|allez y|c'est bon|je confirme|confirme|confirmez|envoie|envoie le|merci|parfait|s'il te plait|s'il vous plait|veanio))*$/;
-const NO = /^(non|nan|pas maintenant|laisse|laisse tomber|laissez tomber|annule|annulez|abandonne|surtout pas)( (non|merci|pas maintenant|laisse|laisse tomber|annule|c'est bon|veanio))*$/;
-/** Oui, non, ou autre chose. Toute la phrase compte : « oui mais plutôt vendredi » ne confirme rien. */
+const NO = /^(non|nan|pas maintenant|laisse|laisse tomber|laissez tomber|annule|annulez|annule (?:le|la|ca|cela|tout)|abandonne|surtout pas|n'envoie (?:rien|pas))( (non|merci|pas maintenant|laisse|laisse tomber|annule|c'est bon|veanio))*$/;
+/** Oui, non, ou autre chose, quand une carte attend. Toute la phrase compte : « oui mais plutôt vendredi » ne confirme rien, « annule-le » abandonne la carte. */
 export const yesNo = (t: string): boolean | null => (YES.test(bare(t)) ? true : NO.test(bare(t)) ? false : null);
 export const isBye = (t: string) => /^(merci|merci beaucoup|c'est tout|ce sera tout|stop|au revoir|a plus tard|merci (veanio|c'est tout|au revoir|a plus tard)|non merci|bonne journee|ferme|fermer)$/.test(bare(t));

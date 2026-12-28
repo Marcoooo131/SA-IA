@@ -246,6 +246,48 @@ def test_talking_to_veanio(open_page):
     expect(voice).to_have_count(0)
 
 
+def test_veanio_notices_prepares_and_remembers(open_page):
+    """Un rendez-vous s'annule : Veanio le remarque, prépare, attend le oui, et note ce qu'il a fait. Puis tâche, réglage, mémoire."""
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    me = sign_up(p)
+    api = lambda method, path, **data: p.request.fetch(f"{SITE}/api{path}", method=method, headers={"Origin": SITE}, **({"data": data} if data else {}))   # noqa: E731
+    t = sql("SELECT id FROM tenant WHERE slug = %s", me["slug"])[0][0]
+    # Rita est venue il y a deux mois ; Yanis a rendez-vous et annule.
+    api("POST", "/clients", first_name="Rita", last_name="Costa", email="rita@exemple.fr")
+    c = sql("SELECT id FROM contact WHERE tenant_id = %s", t)[0][0]
+    svc, res = sql("SELECT id FROM service WHERE tenant_id = %s ORDER BY created_at LIMIT 1", t)[0][0], sql("SELECT id FROM resource WHERE tenant_id = %s LIMIT 1", t)[0][0]
+    for days, status in ((-60, "completed"), (3, "confirmed")):
+        cf = sql("INSERT INTO case_file (tenant_id, contact_id, service_id, status) VALUES (%s, %s, %s, 'done') RETURNING id", t, c, svc)[0][0] if days < 0 else None
+        b = sql("INSERT INTO booking (tenant_id, case_file_id, service_id, resource_id, starts_at, ends_at, time_range, status) SELECT %s, %s, %s, %s, s, s + interval '30 min', tstzrange(s, s + interval '30 min'), %s"
+                " FROM (SELECT date_trunc('day', now()) + make_interval(days => %s, hours => 9) AS s) x RETURNING id", t, cf, svc, res, status, days)[0][0]
+    assert api("PATCH", f"/bookings/{b}", status="cancelled").ok
+    p.goto(f"{SITE}/app")
+    p.get_by_role("link", name=re.compile("Veanio a remarqué")).click()
+    card = p.get_by_role("listitem").filter(has_text="Créneau libéré")
+    expect(card.get_by_text("E-mail à Rita Costa")).to_be_visible()
+    sent = lambda: sql("SELECT count(*) FROM notification WHERE tenant_id = %s AND template_key = 'campaign'", t)[0][0]   # noqa: E731
+    assert sent() == 0
+    card.get_by_role("button", name="Envoyer").click()
+    expect(p.get_by_text("Message envoyé à Rita.")).to_be_visible()
+    assert sent() == 1
+    p.get_by_label("Nouvelle tâche").fill("Commander du shampoing")
+    p.get_by_role("button", name="Ajouter la tâche").click()
+    p.get_by_role("checkbox", name="Commander du shampoing").click()
+    expect(p.get_by_role("checkbox", name="Commander du shampoing")).to_have_attribute("aria-checked", "true")
+    p.get_by_role("button", name="Autonomie et mémoire").click()
+    sheet = p.get_by_role("dialog", name="Autonomie et mémoire")
+    sheet.get_by_role("radiogroup", name="Rendez-vous passés").get_by_role("radio", name="Fait seul").click()
+    expect(sheet.get_by_role("radiogroup", name="Rendez-vous passés").get_by_role("radio", name="Fait seul")).to_have_attribute("aria-checked", "true")
+    expect(sheet.get_by_role("radiogroup", name="Journée trop chargée").get_by_role("radio")).to_have_count(2)   # pas de niveau qui n'existe pas
+    sheet.get_by_role("tab", name="Mémoire").click()
+    sheet.get_by_label("Nouvelle note").fill("Le fournisseur passe le mardi")
+    sheet.get_by_role("button", name="Retenir").click()
+    expect(sheet.get_by_role("button", name="Le fournisseur passe le mardi", exact=True)).to_be_visible()
+    sheet.get_by_role("tab", name="Journal").click()
+    expect(sheet.get_by_text("Message envoyé à Rita.")).to_be_visible()
+
+
 def test_open_one_sunday(open_page):
     from datetime import date, timedelta
     p = open_page()

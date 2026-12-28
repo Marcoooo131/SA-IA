@@ -485,7 +485,7 @@ async def run_due_jobs(batch: int = 20) -> int:
 
 async def worker_loop(interval_s: float = 10.0) -> None:
     turns = 0
-    prospecting = publishing = looking = sharing = None
+    prospecting = publishing = looking = sharing = watching = None
     while True:
         try:
             await run_due_jobs()
@@ -509,6 +509,9 @@ async def worker_loop(interval_s: float = 10.0) -> None:
             if turns % 6 == 2:  # chaque minute, sans attendre la fin : Instagram des entreprises (envois, rappels, chiffres)
                 from .instagram import tick as share
                 sharing = asyncio.create_task(share(turns // 6))  # noqa: F841 (référence gardée)
+            if turns % 6 == 4:  # chaque minute, sans attendre la fin : Veanio Autonome (chaque entreprise toutes les dix minutes)
+                from .autonomy import tick as look_after
+                watching = asyncio.create_task(look_after())  # noqa: F841 (référence gardée)
             if turns % 360 == 77:  # chaque heure : vidéos qui marchent (une recherche par semaine)
                 from .trends import tick as look
                 looking = asyncio.create_task(look())  # noqa: F841 (référence gardée)

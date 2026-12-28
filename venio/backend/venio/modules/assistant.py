@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Literal
@@ -20,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
@@ -28,8 +29,9 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, business, clients, inbox, lots
+from . import agenda, assistant_local, assistant_pilot, business, clients, inbox, lots
 from .notifications import fr_datetime
+from .understand import understand
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 member, owner = require_role("member"), require_role("owner")
@@ -321,6 +323,9 @@ async def history(auth: Auth = Depends(member)) -> list[dict]:
         ids = [a["id"] for r in rows for a in r["answer"].get("actions", [])]
         states = {str(a["id"]): a["status"] if a["status"] != "pending" or a["fresh"] else "expired" for a in await fetch_all(
             conn, "SELECT id, status, created_at > now() - make_interval(mins => :m) AS fresh FROM assistant_action WHERE user_id = :u AND id = ANY(CAST(:i AS uuid[]))", u=auth.user_id, i=ids, m=CONFIRM_MIN)}
+        if await lots.ready51(conn):
+            states |= {str(i["id"]): {"open": "pending", "done": "done", "undone": "done", "dismissed": "cancelled", "failed": "failed"}.get(i["status"], "expired")
+                       for i in await fetch_all(conn, "SELECT id, status FROM veanio_initiative WHERE id = ANY(CAST(:i AS uuid[]))", i=ids)}
     for r in rows:
         for a in r["answer"].get("actions", []):
             a["state"] = states.get(a["id"], "expired")
@@ -354,7 +359,25 @@ class TurnIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class Context(BaseModel):
+    """De quoi on parlait. Rendu avec la réponse précédente, renvoyé par l'écran : relu et vérifié ici, il ne donne aucun droit."""
+    intent: Literal["rdv", "deplacer", "idees"] | None = None
+    client_id: str | None = Field(default=None, max_length=60)
+    booking_id: UUID | None = None
+    service_id: UUID | None = None
+    day: date | None = None
+    times: list[str] = Field(default_factory=list, max_length=6)
+
+    @field_validator("times")
+    @classmethod
+    def hours(cls, v: list[str]) -> list[str]:
+        if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in v):
+            raise ValueError("heure invalide")
+        return v
+
+
 class AskIn(BaseModel):
+    context: Context | None = None
     turns: list[TurnIn] = Field(min_length=1, max_length=12)
     client_id: str | None = Field(default=None, max_length=60)   # fiche ouverte à l'écran
 
@@ -404,8 +427,10 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     if body.turns[-1].role != "user" or body.turns[0].role != "user":
         raise api_error(422, "validation", "Posez une question.")
     question = body.turns[-1].text
-    if not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
-        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id)
+    ctx = body.context.model_dump(mode="json", exclude_none=True) if body.context else None
+    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in assistant_pilot.KINDS or (ctx or {}).get("intent") == "idees"   # tâches, mémoire, journée : jamais confiées à un prestataire
+    if own or not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
+        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
         await _remember(auth, question, out, ai=False)
         return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:

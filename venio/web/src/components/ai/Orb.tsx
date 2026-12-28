@@ -1,10 +1,10 @@
 "use client";
 // L'orbe de Veanio : une pelote de fil lumineuse, faite des trois signes du logo. Le point orange est au cœur, le fil s'enroule autour,
-// l'anneau se ferme quand une action est faite. Le fil vibre à gauche quand on lui parle, à droite quand Veanio répond.
+// l'anneau tourne pendant une action et se ferme quand elle est faite. Le fil vibre à gauche quand on lui parle, à droite quand Veanio répond.
 import { useEffect, useRef, type RefObject } from "react";
 import { calm } from "@/lib/motion";
 
-export type Mood = "idle" | "listen" | "think" | "speak" | "done";
+export type Mood = "idle" | "listen" | "think" | "speak" | "act" | "done" | "trouble";
 /** Force de la voix, de 0 à 1 : écrite par le micro et la parole, lue à chaque image, sans redessiner la page. */
 export type Signal = { level: number };
 
@@ -22,13 +22,15 @@ const turnsOf = (n: number) => Array.from({ length: n }, (_, i) => {
 });
 const DUST = Array.from({ length: 76 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 76, th = i * 2.39996, w = Math.sqrt(1 - y * y); return { p: [Math.cos(th) * w, y, Math.sin(th) * w] as V3, r: 1.12 + ((i * 37) % 60) / 85, warm: i % 5 === 0 }; });
 
-type Look = { amp: number; voice: number; spin: number; light: number; left: number; right: number; size: number; pulse: number };
+type Look = { amp: number; voice: number; spin: number; light: number; left: number; right: number; size: number; pulse: number; ill: number };
 const LOOKS: Record<Mood, Look> = {
-  idle: { amp: 0.035, voice: 0, spin: 0.16, light: 0.72, left: 0.12, right: 0.12, size: 1, pulse: 0.25 },
-  listen: { amp: 0.045, voice: 0.17, spin: 0.24, light: 1, left: 1, right: 0.08, size: 1.03, pulse: 0.4 },
-  think: { amp: 0.03, voice: 0, spin: 1.9, light: 0.95, left: 0.05, right: 0.05, size: 0.86, pulse: 1 },
-  speak: { amp: 0.05, voice: 0.2, spin: 0.38, light: 1, left: 0.08, right: 1, size: 1.05, pulse: 0.5 },
-  done: { amp: 0.015, voice: 0, spin: 0.5, light: 1.1, left: 0.05, right: 0.05, size: 1.02, pulse: 0.2 },
+  idle: { amp: 0.035, voice: 0, spin: 0.16, light: 0.72, left: 0.12, right: 0.12, size: 1, pulse: 0.25, ill: 0 },
+  listen: { amp: 0.045, voice: 0.17, spin: 0.24, light: 1, left: 1, right: 0.08, size: 1.03, pulse: 0.4, ill: 0 },
+  think: { amp: 0.03, voice: 0, spin: 1.9, light: 0.95, left: 0.05, right: 0.05, size: 0.86, pulse: 1, ill: 0 },
+  speak: { amp: 0.05, voice: 0.2, spin: 0.38, light: 1, left: 0.08, right: 1, size: 1.05, pulse: 0.5, ill: 0 },
+  act: { amp: 0.02, voice: 0, spin: 1.1, light: 1.1, left: 0.5, right: 0.5, size: 0.94, pulse: 0.9, ill: 0 },
+  trouble: { amp: 0.15, voice: 0, spin: 0.07, light: 0.66, left: 0.03, right: 0.03, size: 0.96, pulse: 0.05, ill: 1 },
+  done: { amp: 0.015, voice: 0, spin: 0.5, light: 1.1, left: 0.05, right: 0.05, size: 1.02, pulse: 0.2, ill: 0 },
 };
 
 function halo(rgb: string) {
@@ -126,7 +128,8 @@ export function Orb({ mood, signal, slot, turns = 28, threads = true }: { mood: 
           }
           const near = (depth / (CHUNK + 1) + 1) / 2, d = Math.abs(((c + 0.5) / PARTS - pulse + 1.5) % 1 - 0.5), spark = Math.max(0, 1 - d * 7) * look.pulse;
           const al = Math.min(1, (0.06 + 0.42 * near * near + spark * 0.55) * look.light * (s.warm ? 1.35 : 1));
-          g.strokeStyle = s.warm ? `rgb(255 ${Math.round(158 + 50 * near)} ${Math.round(66 + 70 * near)} / ${al})` : `rgb(${Math.round(120 + 100 * near)} ${Math.round(168 + 66 * near)} 255 / ${al})`;
+          const dull = 1 - look.ill * 0.72;   // un souci : le fil se détend et perd ses couleurs
+          g.strokeStyle = s.warm ? `rgb(255 ${Math.round((158 + 50 * near) * (1 - look.ill * 0.42))} ${Math.round((66 + 70 * near) * (1 - look.ill * 0.1))} / ${al})` : `rgb(${Math.round(120 + 100 * near)} ${Math.round((168 + 66 * near) * (1 - look.ill * 0.16))} ${Math.round(255 * (0.62 + 0.38 * dull))} / ${al * (0.7 + 0.3 * dull)})`;
           g.lineWidth = (0.7 + near * 0.95) * (s.warm ? 1.25 : 1) * Math.max(0.75, Math.min(1.35, R / 120));
           g.stroke();
         }
@@ -141,6 +144,9 @@ export function Orb({ mood, signal, slot, turns = 28, threads = true }: { mood: 
       glow(orange, core * 5.5, 0.9); g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over"; g.fillStyle = "#f28c28"; g.beginPath(); g.arc(at.x, at.y, core, 0, 7); g.fill();
       g.fillStyle = "rgb(255 226 190 / .9)"; g.beginPath(); g.arc(at.x - core * 0.22, at.y - core * 0.24, core * 0.42, 0, 7); g.fill();
+      if (now.current === "act") {   // l'action est en cours : l'anneau cherche à se fermer
+        g.strokeStyle = "rgb(255 176 92 / .95)"; g.lineCap = "round"; g.lineWidth = Math.max(2.5, R * 0.03); g.beginPath(); g.arc(at.x, at.y, R * 1.2, t * 4.2, t * 4.2 + 1.5 + Math.sin(t * 2.4) * 0.9); g.stroke(); g.lineCap = "butt";
+      }
       // L'anneau : il se ferme quand c'est fait.
       if (ring) {
         const e = 1 - (1 - ring) ** 3;
