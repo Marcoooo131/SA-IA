@@ -36,7 +36,6 @@ log = logging.getLogger("venio.publications")
 router = APIRouter(prefix="/api/crm/publications", tags=["back-office"])
 viewer, support, admin = (require_staff(r) for r in ("viewer", "support", "admin"))
 
-IG_API = f"{social.IG}/v27.0"
 Network = Literal["instagram", "tiktok"]
 NAMES = {"instagram": "Instagram", "tiktok": "TikTok"}
 HOSTS = {"instagram": "instagram.com", "tiktok": "tiktok.com"}
@@ -400,7 +399,7 @@ async def _settle(actor: UUID, pub_id: UUID) -> None:
                 continue
             raise api_error(502, "social_error", "Instagram ne répond pas : impossible de savoir si la publication est déjà en ligne. " + str(e)) from None
         if code == "PUBLISHED":
-            await _published(actor, p, t, await _find(token, p))
+            await _published(actor, p, t, await _find(acc, token, p))
         elif code != "FINISHED":
             await _save(actor, t, container_id=None, container_at=None)
 
@@ -475,7 +474,7 @@ async def _published(actor: UUID, p: dict[str, Any], t: dict[str, Any], found: d
 
 
 async def _ig(method: str, path: str, what: str, token: str, **kw: Any) -> dict[str, Any]:
-    return await social._json(method, f"{IG_API}/{path}", what, headers={"Authorization": f"Bearer {token}"}, **kw)
+    return await social._json(method, f"{social.IG_API}/{path}", what, headers={"Authorization": f"Bearer {token}"}, **kw)
 
 
 async def _container(token: str, container: str) -> tuple[str, int | None]:
@@ -485,10 +484,10 @@ async def _container(token: str, container: str) -> tuple[str, int | None]:
     return str(d.get("status_code") or ""), int(m.group()) if m else None
 
 
-async def _find(token: str, p: dict[str, Any]) -> dict[str, Any]:
+async def _find(acc: dict[str, Any], token: str, p: dict[str, Any]) -> dict[str, Any]:
     """Retrouve la publication qui vient de sortir (son lien), sans certitude : jamais bloquant."""
     try:
-        rows = (await _ig("GET", "me/media", "Instagram dernières publications", token, params={"fields": "id,caption,permalink", "limit": "5"})).get("data") or []
+        rows = (await _ig("GET", f"{acc['external_id']}/media", "Instagram dernières publications", token, params={"fields": "id,caption,permalink", "limit": "5"})).get("data") or []
     except SocialError:
         return {}
     return next((m for m in rows if (m.get("caption") or "").strip() == p["caption"].strip()), {})
@@ -496,7 +495,7 @@ async def _find(token: str, p: dict[str, Any]) -> dict[str, Any]:
 
 async def _prepare(acc: dict[str, Any], token: str, p: dict[str, Any], root: str = router.prefix) -> str:
     """Crée le conteneur Instagram : reel, photo, ou carrousel."""
-    ig = acc["external_id"] or str((await _ig("GET", "me", "Instagram profil", token, params={"fields": "user_id"})).get("user_id") or "me")
+    ig = acc["external_id"]
     files = [f for f in p["files"] if f["uploaded_at"]]
     urls = await _urls(files, 7200, root)
     if not files or len(urls) < len(files):
@@ -531,9 +530,9 @@ async def _send(actor: UUID, pub_id: UUID) -> None:
             return
         code, sub = await _container(token, t["container_id"])
         if code == "PUBLISHED":
-            await _published(actor, p, t, await _find(token, p))
+            await _published(actor, p, t, await _find(acc, token, p))
         elif code == "FINISHED":
-            done = await _ig("POST", f"{acc['external_id'] or 'me'}/media_publish", "Instagram publication", token, json={"creation_id": t["container_id"]})
+            done = await _ig("POST", f"{acc['external_id']}/media_publish", "Instagram publication", token, json={"creation_id": t["container_id"]})
             try:
                 found = await _ig("GET", str(done["id"]), "Instagram lien", token, params={"fields": "id,permalink"})
             except (SocialError, KeyError):

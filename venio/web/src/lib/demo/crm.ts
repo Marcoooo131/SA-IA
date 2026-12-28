@@ -213,7 +213,7 @@ export function demoCrm(method: string, path: string, qs?: string, body?: unknow
   cache ??= build();
   if (path.startsWith("/crm/tendances")) return demoTrends(method, path, body);
   if (path.startsWith("/crm/publications")) return demoPublications(method, path, body);
-  if (path === "/crm/instagram-clients") return { ready: true, configured: true, open: false, pilots: [], stored: 41_000_000, stored_max: 838_860_800, redirect_uri: "https://veanio.fr/api/instagram/callback", deauthorize_uri: "https://veanio.fr/api/public/instagram/retrait", deletion_uri: "https://veanio.fr/api/public/instagram/suppression",
+  if (path === "/crm/instagram-clients") return { ready: true, configured: true, open: false, pilots: [], stored: 41_000_000, stored_max: 838_860_800, deauthorize_uri: "https://veanio.fr/api/public/instagram/retrait", deletion_uri: "https://veanio.fr/api/public/instagram/suppression",
     clients: [{ id: "i1", name: "Salon Exemple", username: null, connected_at: null, error: null, published: 3, planned: 2 }] };
   if (/^\/crm\/(pilotage|social|pannes|audience)/.test(path)) return demoPilot(method, path, new URLSearchParams(qs), body, cache, overview(cache).series);
   const gone = method === "POST" && path.match(/^\/crm\/accounts\/([^/]+)\/delete$/);

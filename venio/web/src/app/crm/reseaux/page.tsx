@@ -19,7 +19,7 @@ import { PageSkeleton } from "@/components/motion";
 
 type Data = { ready: boolean; today: string; networks: Network[] };
 const n = (v: number | null) => (v === null ? "—" : v.toLocaleString("fr-FR"));
-const BACK: Record<string, string> = { refuse: "Connexion annulée.", expire: "Le délai est dépassé. Relancez la connexion.", erreur: "Le réseau n'a pas donné l'accès. Vérifiez les identifiants sur Render et l'adresse de retour." };
+const BACK: Record<string, string> = { vide: "Meta n'a montré aucun compte Instagram. Vérifiez qu'il est professionnel et ajouté à votre entreprise dans Meta Business, puis réessayez.", refuse: "Connexion annulée.", expire: "Le délai est dépassé. Relancez la connexion.", erreur: "Le réseau n'a pas donné l'accès. Vérifiez les identifiants sur Render et l'adresse de retour." };
 
 export default function SocialPage() {
   const [days, setDays] = useState(28);
@@ -119,13 +119,14 @@ function ManualSheet({ x, today, onClose, onDone }: { x: Network; today: string;
 }
 
 const SETUP = {
-  instagram: { site: "https://developers.facebook.com/apps", name: "Meta for Developers", keys: ["VENIO_INSTAGRAM_APP_ID", "VENIO_INSTAGRAM_APP_SECRET"], steps: [
-    "Dans l'app Instagram, passez le compte en professionnel : Paramètres, Type de compte et outils.",
-    "Sur Meta for Developers, créez une application de type Business et ajoutez le produit Instagram.",
-    "Ouvrez « API setup with Instagram login » et vérifiez que l'autorisation instagram_business_content_publish est ajoutée : c'est elle qui permet de publier.",
-    "Ajoutez votre compte Instagram, puis ouvrez « Set up Instagram business login ».",
-    "Collez l'adresse de retour ci-dessous dans « OAuth redirect URIs »."] },
-  tiktok: { site: "https://developers.tiktok.com/apps", name: "TikTok for Developers", keys: ["VENIO_TIKTOK_CLIENT_KEY", "VENIO_TIKTOK_CLIENT_SECRET"], steps: [
+  instagram: { site: "https://developers.facebook.com/apps", name: "Meta for Developers", steps: [
+    "Dans Meta Business, ouvrez Paramètres de l'entreprise, Comptes, Comptes Instagram, et ajoutez votre compte. Il doit être public et professionnel.",
+    "Sur Meta for Developers, créez une application avec le cas d'usage « Manage messaging & content on Instagram », et choisissez votre entreprise à l'étape Business.",
+    "Ouvrez Use cases, Customize, « API setup with Unified login », puis « Create new configuration ».",
+    "Dans « Edit permissions », gardez instagram_basic et instagram_content_publish, ajoutez instagram_manage_insights, et retirez celles des publicités (ads).",
+    "Touchez « Use this configuration », collez l'adresse ci-dessous dans « Redirect URL » et enregistrez. Si Meta la réclame ailleurs, c'est dans Facebook Login for Business, Settings, « Valid OAuth Redirect URIs »."],
+    keys: [["VENIO_INSTAGRAM_APP_ID", "App ID (App settings, Basic)"], ["VENIO_INSTAGRAM_APP_SECRET", "App secret (App settings, Basic)"], ["VENIO_INSTAGRAM_CONFIG_ID", "Numéro de la configuration (config_id)"]] },
+  tiktok: { site: "https://developers.tiktok.com/apps", name: "TikTok for Developers", keys: [["VENIO_TIKTOK_CLIENT_KEY", "Client key"], ["VENIO_TIKTOK_CLIENT_SECRET", "Client secret"]], steps: [
     "Sur TikTok for Developers, ouvrez Manage apps et créez une application.",
     "Passez l'interrupteur sur Sandbox, créez un bac à sable et ajoutez votre compte dans Target users.",
     "Ajoutez le produit Login Kit et les autorisations user.info.profile, user.info.stats et video.list.",
@@ -139,8 +140,8 @@ function SetupSheet({ x, onClose }: { x: Network; onClose: () => void }) {
     <Sheet title={`Relier ${CHANNELS[x.network]}`} subtitle="À faire une seule fois, plutôt sur ordinateur" onClose={onClose}>
       <ol className="list-decimal space-y-3 pl-5 text-sm">{s.steps.map((t) => <li key={t}>{t}</li>)}</ol>
       <div className="mt-3"><Line t={x.redirect_uri} /></div>
-      <p className="mt-6 text-sm">Copiez ensuite l&apos;identifiant et le secret de l&apos;application sur <strong>Render</strong>, service API, onglet Environment, sous ces deux noms :</p>
-      <div className="mt-3 space-y-2">{s.keys.map((k) => <Line key={k} t={k} />)}</div>
+      <p className="mt-6 text-sm">Copiez ensuite ces valeurs sur <strong>Render</strong>, service API, onglet Environment, sous ces noms :</p>
+      <div className="mt-3 space-y-2">{s.keys.map(([k, label]) => <div key={k}><p className="mb-1 text-xs text-ink-muted">{label}</p><Line t={k} /></div>)}</div>
       <p className="mt-4 text-sm text-ink-muted">Ne les envoyez à personne, ni par message. Une fois Render redémarré, revenez ici et touchez « Relier {CHANNELS[x.network]} ».</p>
       <a href={s.site} target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2">Ouvrir {s.name}<ExternalLink aria-hidden className="h-4 w-4" /></a>
     </Sheet>

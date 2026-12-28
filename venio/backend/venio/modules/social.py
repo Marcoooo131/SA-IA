@@ -2,7 +2,9 @@
 
 Connexion officielle (OAuth), sur les comptes de l'équipe uniquement : profil, publications, statistiques. L'autorisation de
 publier sur Instagram est demandée en même temps ; elle ne sert qu'aux publications validées (voir publications.py).
-- Instagram : « API avec connexion Instagram », compte professionnel (VENIO_INSTAGRAM_APP_ID / _SECRET).
+- Instagram : « connexion unifiée » de Meta (Unified Login), la seule proposée aux applications créées depuis fin octobre 2026.
+  Compte professionnel, sans page Facebook. Réglages : VENIO_INSTAGRAM_APP_ID / _SECRET (identifiant et clé de l'application Meta)
+  et VENIO_INSTAGRAM_CONFIG_ID (la configuration créée dans « API setup with Unified login », qui porte les autorisations).
 - TikTok : Login Kit et Display API (VENIO_TIKTOK_CLIENT_KEY / _SECRET).
 Sans ces réglages, les chiffres se saisissent à la main : les écrans et la synthèse fonctionnent de la même façon.
 
@@ -36,6 +38,7 @@ from . import lots
 from .crm import _audit
 
 log = logging.getLogger("venio.social")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # ses messages d'information écriraient les adresses complètes, secrets compris
 router = APIRouter(prefix="/api/crm/social", tags=["back-office"])
 viewer, support, admin = (require_staff(r) for r in ("viewer", "support", "admin"))
 
@@ -43,11 +46,12 @@ Network = Literal["instagram", "tiktok"]
 NETWORKS: tuple[Network, ...] = ("instagram", "tiktok")
 PURPOSE = "social"
 PARIS = ZoneInfo("Europe/Paris")
-IG = "https://graph.instagram.com"
-IG_API = f"{IG}/v25.0"
+IG_API = "https://graph.facebook.com/v27.0"
 TT = "https://open.tiktokapis.com/v2"
-IG_PUBLISH = "instagram_business_content_publish"
-IG_SCOPES = f"instagram_business_basic,instagram_business_manage_insights,{IG_PUBLISH}"
+IG_PUBLISH = "instagram_content_publish"
+# Une seule adresse de retour, celle enregistrée dans la configuration de Meta : elle renvoie vers le back-office ou l'espace client (voir instagram.py).
+IG_RETURN = "/api/public/instagram/retour"
+NEVER = 10 * 365 * 86_400   # jeton sans date de fin : dix ans dans la base
 TT_SCOPES = "user.info.basic,user.info.profile,user.info.stats,video.list"
 METRICS = ("views", "reach", "likes", "comments", "shares")
 _state: dict[str, float | bool] = {"ok": False, "checked": float("-inf")}
@@ -60,6 +64,10 @@ class SocialError(Exception):
     def __init__(self, message: str, reconnect: bool = False, temporary: bool = False, sub: int | None = None):
         super().__init__(message)
         self.reconnect, self.temporary, self.sub = reconnect, temporary, sub
+
+
+class NoAccount(SocialError):
+    """La personne s'est connectée, mais aucun compte Instagram professionnel n'a été partagé."""
 
 
 async def ready(conn) -> bool:
@@ -77,7 +85,7 @@ async def need_ready(conn) -> None:
 
 def configured(network: str) -> bool:
     s = get_settings()
-    return bool(s.instagram_app_id and s.instagram_app_secret) if network == "instagram" else bool(s.tiktok_client_key and s.tiktok_client_secret)
+    return bool(s.instagram_app_id and s.instagram_app_secret and s.instagram_config_id) if network == "instagram" else bool(s.tiktok_client_key and s.tiktok_client_secret)
 
 
 def _base() -> str:
@@ -85,7 +93,7 @@ def _base() -> str:
 
 
 def redirect_uri(network: str) -> str:
-    return f"{_base()}/api/crm/social/{network}/callback"
+    return f"{_base()}{IG_RETURN}" if network == "instagram" else f"{_base()}/api/crm/social/{network}/callback"
 
 
 def _today() -> date:
@@ -123,24 +131,46 @@ def _int(v: Any) -> int | None:
     return max(0, int(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-async def _exchange(network: str, code: str, back_to: str | None = None) -> dict[str, Any]:
+def _bearer(token: str) -> dict[str, dict[str, str]]:
+    return {"headers": {"Authorization": f"Bearer {token}"}}
+
+
+async def _accounts(token: str, rights: dict[str, Any]) -> list[dict[str, str]]:
+    """Comptes Instagram partagés. Quand le compte et l'application appartiennent à la même entreprise, Meta rend parfois une liste
+    vide : on relit alors les comptes désignés par les autorisations elles-mêmes."""
+    try:
+        rows = (await _json("GET", f"{IG_API}/me/assigned_instagram_accounts", "Instagram comptes", params={"fields": "id,username", "limit": "50"}, **_bearer(token))).get("data") or []
+    except SocialError as e:
+        if e.reconnect or e.temporary:
+            raise
+        rows = []
+    if not rows:
+        ids = dict.fromkeys(str(i) for g in rights.get("granular_scopes") or [] if str(g.get("scope", "")).startswith("instagram_") for i in g.get("target_ids") or [])
+        for i in list(ids)[:10]:
+            try:
+                rows.append(await _json("GET", f"{IG_API}/{i}", "Instagram compte", params={"fields": "id,username"}, **_bearer(token)))
+            except SocialError:
+                continue
+    return [{"id": str(r["id"])[:100], "username": str(r["username"])[:100]} for r in rows if r.get("id") and r.get("username")]
+
+
+async def _exchange(network: str, code: str, prefer: tuple[str | None, ...] = ()) -> dict[str, Any]:
     """Code d'autorisation → jeton durable : accès, renouvellement éventuel, durée en secondes.
-    « back_to » : adresse de retour utilisée, si ce n'est pas celle du back-office (comptes des entreprises, voir instagram.py)."""
+    « prefer » : identifiant ou nom du compte Instagram à choisir si la personne en partage plusieurs."""
     s = get_settings()
     if network == "instagram":
-        short = await _json("POST", "https://api.instagram.com/oauth/access_token", "Instagram jeton", data={
-            "client_id": s.instagram_app_id, "client_secret": s.instagram_app_secret, "grant_type": "authorization_code",
-            "redirect_uri": back_to or redirect_uri(network), "code": code})
-        rows = short.get("data")
-        first = rows[0] if isinstance(rows, list) and rows else short
-        token = first.get("access_token")
+        t = await _json("GET", f"{IG_API}/oauth/access_token", "Instagram jeton", params={
+            "client_id": s.instagram_app_id, "client_secret": s.instagram_app_secret, "redirect_uri": redirect_uri(network), "code": code})
+        token = t.get("access_token")
         if not token:
             raise SocialError("Instagram n'a pas donné d'accès.")
-        long = await _json("GET", f"{IG}/access_token", "Instagram jeton durable",
-                           params={"grant_type": "ig_exchange_token", "client_secret": s.instagram_app_secret, "access_token": token})
-        granted = first.get("permissions") or ""
-        return {"access": long["access_token"], "refresh": None, "expires_in": int(long.get("expires_in") or 5_184_000), "user": str(first.get("user_id") or "")[:100] or None,
-                "publish": IG_PUBLISH in (granted if isinstance(granted, list) else str(granted).split(","))}
+        rights = (await _json("GET", f"{IG_API}/debug_token", "Instagram droits", params={"input_token": token}, **_bearer(f"{s.instagram_app_id}|{s.instagram_app_secret}"))).get("data") or {}
+        accounts = await _accounts(token, rights)
+        if not accounts:
+            raise NoAccount("Aucun compte Instagram professionnel n'a été partagé.")
+        until = _int(rights.get("expires_at")) or 0
+        return {"access": token, "refresh": None, "expires_in": int(t.get("expires_in") or (until - int(time.time()) if until else NEVER)), "user": str(rights.get("user_id") or "")[:100] or None,
+                "publish": IG_PUBLISH in (rights.get("scopes") or []), "account": next((a for a in accounts if a["id"] in prefer or a["username"] in prefer), accounts[0])}
     data = await _json("POST", f"{TT}/oauth/token/", "TikTok jeton", data={
         "client_key": s.tiktok_client_key, "client_secret": s.tiktok_client_secret, "code": code, "grant_type": "authorization_code",
         "redirect_uri": redirect_uri(network)})
@@ -149,11 +179,9 @@ async def _exchange(network: str, code: str, back_to: str | None = None) -> dict
     return {"access": data["access_token"], "refresh": data.get("refresh_token"), "expires_in": int(data.get("expires_in") or 86_400)}
 
 
-async def _renew(network: str, access: str, refresh: str | None) -> dict[str, Any]:
+async def _renew(refresh: str | None) -> dict[str, Any]:
+    """TikTok seulement : l'accès Instagram n'a pas de date de fin, ou se redemande à la personne."""
     s = get_settings()
-    if network == "instagram":
-        d = await _json("GET", f"{IG}/refresh_access_token", "Instagram renouvellement", params={"grant_type": "ig_refresh_token", "access_token": access})
-        return {"access": d["access_token"], "refresh": None, "expires_in": int(d.get("expires_in") or 5_184_000)}
     d = await _json("POST", f"{TT}/oauth/token/", "TikTok renouvellement", data={
         "client_key": s.tiktok_client_key, "client_secret": s.tiktok_client_secret, "grant_type": "refresh_token", "refresh_token": refresh or ""})
     if not d.get("access_token"):
@@ -161,16 +189,16 @@ async def _renew(network: str, access: str, refresh: str | None) -> dict[str, An
     return {"access": d["access_token"], "refresh": d.get("refresh_token") or refresh, "expires_in": int(d.get("expires_in") or 86_400)}
 
 
-async def _read_instagram(token: str, days: int) -> dict[str, Any]:
-    auth = {"access_token": token}
-    me = await _json("GET", f"{IG_API}/me", "Instagram profil", params={**auth, "fields": "user_id,username,followers_count,media_count"})
-    media = await _json("GET", f"{IG_API}/me/media", "Instagram publications", params={
-        **auth, "limit": "30", "fields": "id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count"})
+async def _read_instagram(token: str, days: int, account: str) -> dict[str, Any]:
+    auth, root = _bearer(token), f"{IG_API}/{account}"
+    me = await _json("GET", root, "Instagram profil", params={"fields": "id,username,followers_count,media_count"}, **auth)
+    media = await _json("GET", f"{root}/media", "Instagram publications", **auth, params={
+        "limit": "30", "fields": "id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count"})
     posts = []
     for m in media.get("data") or []:
         stats: dict[str, Any] = {}
         try:
-            ins = await _json("GET", f"{IG_API}/{m['id']}/insights", "Instagram publication", params={**auth, "metric": "views,reach,saved,shares"})
+            ins = await _json("GET", f"{IG_API}/{m['id']}/insights", "Instagram publication", params={"metric": "views,reach,saved,shares"}, **auth)
             stats = {x["name"]: _int(((x.get("values") or [{}])[0]).get("value")) for x in ins.get("data") or []}
         except SocialError as e:
             if e.reconnect:
@@ -184,15 +212,15 @@ async def _read_instagram(token: str, days: int) -> dict[str, Any]:
         d = _today() - timedelta(days=back)
         start = datetime(d.year, d.month, d.day, tzinfo=PARIS)
         try:
-            ins = await _json("GET", f"{IG_API}/me/insights", "Instagram journée", params={
-                **auth, "metric": ",".join(METRICS), "period": "day", "metric_type": "total_value",
+            ins = await _json("GET", f"{root}/insights", "Instagram journée", **auth, params={
+                "metric": ",".join(METRICS), "period": "day", "metric_type": "total_value",
                 "since": str(int(start.timestamp())), "until": str(int((start + timedelta(days=1)).timestamp()) - 1)})
         except SocialError as e:
             if e.reconnect:
                 raise
             break
         daily[d] = {x["name"]: _int((x.get("total_value") or {}).get("value")) for x in ins.get("data") or [] if x.get("name") in METRICS}
-    return {"external_id": str(me.get("user_id") or me.get("id") or ""), "username": me.get("username"), "followers": _int(me.get("followers_count")), "posts": posts, "daily": daily}
+    return {"external_id": account, "username": me.get("username"), "followers": _int(me.get("followers_count")), "posts": posts, "daily": daily}
 
 
 async def _read_tiktok(token: str) -> dict[str, Any]:
@@ -248,10 +276,11 @@ async def access_for(network: str, actor: UUID) -> tuple[dict[str, Any], str]:
     if not access:
         raise SocialError("L'accès enregistré est illisible. Reconnectez le compte.", reconnect=True)
     now = datetime.now(timezone.utc)
-    # Instagram : jeton de 60 jours, renouvelé dès qu'il en reste moins de 30. TikTok : jeton de 24 h.
-    margin = timedelta(days=30) if network == "instagram" else timedelta(minutes=30)
-    if acc["expires_at"] - now < margin and now - acc["refreshed_at"] > (timedelta(days=1) if network == "instagram" else timedelta(0)):
-        t = await _renew(network, access, refresh)
+    if network == "instagram":
+        if acc["expires_at"] <= now or not acc["external_id"]:
+            raise SocialError("L'accès a expiré ou a été retiré. Reconnectez le compte.", reconnect=True)
+    elif acc["expires_at"] - now < timedelta(minutes=30):   # TikTok : jeton de 24 h
+        t = await _renew(refresh)
         access = t["access"]
         # Enregistré aussitôt : TikTok peut changer le jeton de renouvellement à chaque appel.
         async with tx(user_id=actor) as conn:
@@ -262,7 +291,7 @@ async def access_for(network: str, actor: UUID) -> tuple[dict[str, Any], str]:
 async def sync(network: str, actor: UUID) -> None:
     """Relit le compte et enregistre les chiffres du jour. SocialError si le réseau refuse."""
     acc, access = await access_for(network, actor)
-    data = await _read_instagram(access, 3 if acc["synced_at"] else 28) if network == "instagram" else await _read_tiktok(access)
+    data = await _read_instagram(access, 3 if acc["synced_at"] else 28, acc["external_id"]) if network == "instagram" else await _read_tiktok(access)
     async with tx(user_id=actor) as conn:
         old = {r["external_id"]: r for r in await fetch_all(conn, "SELECT external_id, views, likes, comments, shares FROM social_post WHERE network = :n", n=network)}
         empty = dict.fromkeys(METRICS)
@@ -322,9 +351,12 @@ def span(rows: list[dict[str, Any]], start: date, end: date) -> dict[str, Any]:
     return out
 
 
-def authorize_url(back_to: str, state: str) -> str:
-    return "https://www.instagram.com/oauth/authorize?" + urlencode({
-        "client_id": get_settings().instagram_app_id, "redirect_uri": back_to, "response_type": "code", "scope": IG_SCOPES, "state": state})
+def authorize_url(state: str) -> str:
+    """Page de connexion de Meta. Les autorisations viennent de la configuration ; « prompt » propose toujours Facebook et Instagram."""
+    st = get_settings()
+    return "https://www.facebook.com/dialog/oauth?" + urlencode({
+        "client_id": st.instagram_app_id, "config_id": st.instagram_config_id, "redirect_uri": redirect_uri("instagram"), "response_type": "code",
+        "override_default_response_type": "true", "prompt": "login", "state": state})
 
 
 def score(p: dict[str, Any]) -> int:
@@ -402,7 +434,7 @@ async def connect(network: Network, staff: Staff = Depends(admin)) -> dict:
     s = get_settings()
     state = signed_token(s.secret_key, "social-oauth", f"{network}:{staff.user_id}:{int(time.time()) + 900}")
     if network == "instagram":
-        url = authorize_url(redirect_uri(network), state)
+        url = authorize_url(state)
     else:
         url = "https://www.tiktok.com/v2/auth/authorize/?" + urlencode({
             "client_key": s.tiktok_client_key, "redirect_uri": redirect_uri(network), "response_type": "code", "scope": TT_SCOPES, "state": state})
@@ -425,7 +457,9 @@ async def callback(network: Network, code: str = Query(default="", max_length=20
     if not configured(network):
         return back("erreur")
     try:
-        t = await _exchange(network, code.removesuffix("#_"))
+        t = await _exchange(network, code.removesuffix("#_"), (HANDLES[network][0],))
+    except NoAccount:
+        return back("vide")
     except (SocialError, KeyError):
         return back("erreur")
     secret = get_settings().secret_key
@@ -437,6 +471,8 @@ async def callback(network: Network, code: str = Query(default="", max_length=20
                   " refreshed_at = now(), connected_by = excluded.connected_by, connected_at = now(), error = NULL",
             n=network, a=encrypt_secret(secret, PURPOSE, t["access"]), r=encrypt_secret(secret, PURPOSE, t["refresh"]) if t["refresh"] else None,
             x=datetime.now(timezone.utc) + timedelta(seconds=t["expires_in"]), u=staff.user_id)
+        if t.get("account"):
+            await execute(conn, "UPDATE social_account SET external_id = :e, username = :n2 WHERE network = :n", e=t["account"]["id"], n2=t["account"]["username"], n=network)
         if await lots.ready46(conn):
             await execute(conn, "UPDATE social_account SET can_publish = :p WHERE network = :n", p=bool(t.get("publish")), n=network)
     await _audit(staff, "social_connect", None, {"network": network})

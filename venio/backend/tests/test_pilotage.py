@@ -167,22 +167,21 @@ class FakeNet:
         p = kw.get("params") or {}
         if self.fail:
             return httpx.Response(self.fail, json={"error": {"code": 190, "message": "expired"}})
-        if url.endswith("api.instagram.com/oauth/access_token"):
-            return httpx.Response(200, json={"data": [{"access_token": "court", "user_id": "1", "permissions": "x"}]})
-        if url.endswith("graph.instagram.com/access_token"):
-            assert p["access_token"] == "court"
-            return httpx.Response(200, json={"access_token": "secret-ig", "token_type": "bearer", "expires_in": 5183944})
-        if url.endswith("/refresh_access_token"):
-            self.renewed += 1
-            return httpx.Response(200, json={"access_token": "secret-ig-2", "expires_in": 5183944})
-        if url.endswith("/me"):
-            return httpx.Response(200, json={"user_id": "1", "username": "veanio35", "followers_count": 210, "media_count": 1})
-        if url.endswith("/me/media"):
+        if url.endswith("/v27.0/oauth/access_token"):
+            assert p["code"] == "abc" and p["client_secret"] == "test-instagram_app_secret"
+            return httpx.Response(200, json={"access_token": "secret-ig", "token_type": "bearer"})
+        if url.endswith("/debug_token"):
+            return httpx.Response(200, json={"data": {"user_id": "9", "expires_at": 0, "scopes": ["instagram_basic"]}})
+        if url.endswith("/me/assigned_instagram_accounts"):
+            return httpx.Response(200, json={"data": [{"id": "5", "username": "autre_compte"}, {"id": "1784", "username": "veanio35"}]})
+        if url.endswith("/1784"):
+            return httpx.Response(200, json={"id": "1784", "username": "veanio35", "followers_count": 210, "media_count": 1})
+        if url.endswith("/1784/media"):
             return httpx.Response(200, json={"data": [{"id": "m1", "caption": "Un reel", "media_type": "VIDEO", "media_product_type": "REELS", "permalink": "https://www.instagram.com/reel/x/",
                                                        "timestamp": NOW.strftime("%Y-%m-%dT%H:%M:%S+0000"), "like_count": 8, "comments_count": 2}]})
         if url.endswith("/m1/insights"):
             return httpx.Response(200, json={"data": [{"name": "views", "values": [{"value": 400}]}, {"name": "saved", "values": [{"value": 5}]}]})
-        if url.endswith("/me/insights"):
+        if url.endswith("/1784/insights"):
             return httpx.Response(200, json={"data": [{"name": "views", "total_value": {"value": 50}}, {"name": "reach", "total_value": {"value": 30}}]})
         if url.endswith("/oauth/token/"):
             self.renewed += kw["data"]["grant_type"] == "refresh_token"
@@ -198,7 +197,7 @@ class FakeNet:
 @pytest.fixture
 def net(monkeypatch):
     fake, s = FakeNet(), get_settings()
-    for k in ("instagram_app_id", "instagram_app_secret", "tiktok_client_key", "tiktok_client_secret"):
+    for k in ("instagram_app_id", "instagram_app_secret", "instagram_config_id", "tiktok_client_key", "tiktok_client_secret"):
         monkeypatch.setattr(s, k, f"test-{k}")
     monkeypatch.setattr(social, "_http", fake)
     return fake
@@ -206,7 +205,10 @@ def net(monkeypatch):
 
 async def _connect(c, network):
     url = httpx.URL((await c.post(f"/api/crm/social/{network}/connect")).json()["url"])
-    assert url.params["redirect_uri"].endswith(f"/api/crm/social/{network}/callback")
+    assert url.params["redirect_uri"].endswith("/api/public/instagram/retour" if network == "instagram" else f"/api/crm/social/{network}/callback")
+    if network == "instagram":   # adresse de retour unique : elle renvoie vers le back-office
+        r = await c.get("/api/public/instagram/retour", params={"code": "abc", "state": url.params["state"]}, follow_redirects=False)
+        assert "/api/crm/social/instagram/callback?" in r.headers["location"]
     return await c.get(f"/api/crm/social/{network}/callback", params={"code": "abc", "state": url.params["state"]}, follow_redirects=False)
 
 
@@ -232,8 +234,7 @@ async def test_instagram(client_factory, database, net):
     # Les jetons sont chiffrés en base et jamais renvoyés.
     row = (await _sql(database, "SELECT access_enc FROM social_account", fetch=True))[0]
     assert "secret-ig" not in row["access_enc"] and "secret-ig" not in d.text and "enc" not in json.dumps(d.json())
-    await _sql(database, "UPDATE social_account SET expires_at = now() + interval '10 days', refreshed_at = now() - interval '50 days'")
-    assert (await c.post("/api/crm/social/instagram/sync")).status_code == 200 and net.renewed == 1
+    assert (await c.post("/api/crm/social/instagram/sync")).status_code == 200 and net.renewed == 0   # accès sans date de fin
     net.fail = 400
     assert (await c.post("/api/crm/social/instagram/sync")).status_code == 502
     assert "Reconnectez" in _net((await c.get("/api/crm/social")).json(), "instagram")["error"]
