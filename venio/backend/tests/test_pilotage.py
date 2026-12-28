@@ -271,3 +271,41 @@ def test_best_moments_need_enough_posts():
     assert social.best_moments(posts[:7]) is None
     assert social.best_moments(posts)["day"] == "jeudi"
     assert social.best_moments([post(d, 19, 100) for d in (1, 8, 15, 22)] + [post(d, 9, 5) for d in (2, 9, 16, 23)]) == {"day": "lundi", "slot": "le soir", "posts": 8}
+
+
+def test_share_out_keeps_the_exact_total():
+    assert social.share_out(7100, [0] * 31) and sum(social.share_out(7100, [0] * 31)) == 7100
+    assert social.share_out(10, [1, 0, 3]) == [2, 0, 8] and social.share_out(2, [0, 0, 0]) == [0, 1, 1]
+
+
+async def test_period_totals_are_spread_and_never_counted_twice(client_factory, database):
+    """Statistiques données pour 30 jours (capture ou PDF) : réparties, sans double compte quand deux périodes se chevauchent."""
+    c, _, _ = await _staff(client_factory, database)
+    await _sql(database, "DELETE FROM social_day")
+    url, today = "/api/crm/social/instagram/releve", _today()
+    ago = lambda n: (today - timedelta(days=n)).isoformat()   # noqa: E731
+
+    async def total(a, b, k="views"):
+        rows = await _sql(database, f"SELECT coalesce(sum({k}), 0) AS n FROM social_day WHERE network = 'instagram' AND day BETWEEN $1 AND $2",
+                          today - timedelta(days=a), today - timedelta(days=b), fetch=True)
+        return int(rows[0]["n"])
+
+    first = {"start": ago(31), "day": ago(1), "followers": 31, "views": 7100, "likes": 156, "comments": 4, "shares": 71}
+    assert (await c.put(url, json=first)).status_code == 200
+    assert (await total(31, 1), await total(31, 1, "likes"), await total(31, 1, "comments")) == (7100, 156, 4)
+    x = next(n for n in (await c.get("/api/crm/social", params={"jours": 7})).json()["networks"] if n["network"] == "instagram")
+    assert 1300 < x["current"]["views"] < 1450 and x["current"]["followers"] == 31 and x["previous"]["views"] > 1300
+    x = next(n for n in (await c.get("/api/crm/social")).json()["networks"] if n["network"] == "instagram")
+    assert x["previous"]["views"] is None                    # quatre jours seulement avant : pas de comparaison trompeuse
+    await c.put(url, json=first)                             # le même fichier une seconde fois
+    assert await total(31, 1) == 7100
+    await c.put(url, json={"start": ago(10), "day": ago(0), "views": 3000})   # chevauchement : seul le jour nouveau reçoit le reste
+    assert await total(10, 0) == 3000 and await total(31, 11) == 7100 - await total(10, 1)
+    await c.put(url, json={"start": ago(10), "day": ago(0), "views": 1000})   # correction à la baisse
+    assert await total(10, 0) == 1000
+    await _sql(database, "UPDATE social_day SET source = 'api', views = 50 WHERE day = $1", today)
+    await c.put(url, json={"start": ago(1), "day": ago(0), "views": 80})
+    assert await total(0, 0) == 50 and await total(1, 1) == 30                # le chiffre venu d'Instagram ne bouge pas
+    for bad in ({"start": ago(0), "day": ago(1)}, {"start": ago(120), "day": ago(1)}):
+        assert (await c.put(url, json={**bad, "views": 5})).status_code == 422
+    await _sql(database, "DELETE FROM social_day")

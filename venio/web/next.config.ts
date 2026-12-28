@@ -7,10 +7,11 @@ import type { NextConfig } from "next";
 const DEMO = process.env.NEXT_PUBLIC_VENIO_DEMO === "1";
 // Politique de sécurité du contenu : tout est servi par notre domaine (polices auto-hébergées, aucune ressource tierce).
 // Les scripts en ligne restent permis pour l'amorçage de Next.js ; les images https:// externes (logo d'une entreprise) aussi.
+// « wasm-unsafe-eval » : lecture des captures d'écran dans le navigateur (WebAssembly), sans autoriser eval.
 // Seule exception : le stockage privé des vidéos à publier (back-office), déposées et relues par adresses signées.
 const STORAGE = (process.env.VENIO_SUPABASE_URL ?? "https://ycmtyvcftzmnsezueykf.supabase.co").replace(/\/$/, "");
 const CSP = [
-  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+  "default-src 'self'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:", `media-src 'self' blob: ${STORAGE}`, "font-src 'self' data:", `connect-src 'self' ${STORAGE}`,
   "frame-src 'self'", "frame-ancestors 'self'", "object-src 'none'", "base-uri 'self'",
   "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",

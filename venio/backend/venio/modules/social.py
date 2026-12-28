@@ -371,6 +371,7 @@ async def overview(jours: int = Query(default=28, ge=7, le=180), staff: Staff = 
             return {"ready": False, "networks": []}
         accounts = {a["network"]: a for a in await fetch_all(conn, "SELECT * FROM social_account")}
         data = await load(conn, today - timedelta(days=jours * 2 + 7))
+        oldest = {r["network"]: r["day"] for r in await fetch_all(conn, "SELECT network, min(day) AS day FROM social_day WHERE views IS NOT NULL GROUP BY network")}
     out = []
     for n in NETWORKS:
         acc, days, posts = accounts.get(n), data[n]["days"], data[n]["posts"]
@@ -378,11 +379,14 @@ async def overview(jours: int = Query(default=28, ge=7, le=180), staff: Staff = 
         first = datetime(start.year, start.month, start.day, tzinfo=PARIS)
         recent = [p for p in posts if p["posted_at"] >= first]
         prev_first = first - timedelta(days=jours)
+        before = span(days, start - timedelta(days=jours), start - timedelta(days=1))
+        if n not in oldest or oldest[n] > start - timedelta(days=jours):   # premiers chiffres en cours de route : comparer serait trompeur
+            before.update(dict.fromkeys(METRICS))
         out.append({
             "network": n, "configured": configured(n), "connected": bool(acc), "can_publish": bool(acc and acc.get("can_publish")), "handle": acc["username"] if acc and acc["username"] else HANDLES[n][0], "url": HANDLES[n][1],
             "synced_at": acc["synced_at"] if acc else None, "error": acc["error"] if acc else None, "redirect_uri": redirect_uri(n),
             "current": {**span(days, start, today), "posts": len(recent)},
-            "previous": {**span(days, start - timedelta(days=jours), start - timedelta(days=1)), "posts": sum(1 for p in posts if prev_first <= p["posted_at"] < first)},
+            "previous": {**before, "posts": sum(1 for p in posts if prev_first <= p["posted_at"] < first)},
             "days": [{"day": r["day"], **{k: r[k] for k in ("followers", *METRICS)}, "source": r["source"]} for r in days if r["day"] >= start],
             "posts": [{**{k: p[k] for k in ("external_id", "posted_at", "kind", "caption", "url", *METRICS, "saves")}, "engagement": engagement(p)}
                       for p in sorted(recent, key=score, reverse=True)[:20]],
@@ -470,7 +474,8 @@ async def disconnect(network: Network, staff: Staff = Depends(admin)) -> dict:
 
 
 class ManualIn(BaseModel):
-    day: date
+    day: date                  # dernier jour couvert ; le nombre d'abonnés est celui de ce jour-là
+    start: date | None = None  # premier jour couvert par les totaux (vues, j'aime…). Absent : tout compte pour « day ».
     followers: int | None = Field(default=None, ge=0, le=1_000_000_000)
     views: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
     likes: int | None = Field(default=None, ge=0, le=1_000_000_000)
@@ -478,18 +483,60 @@ class ManualIn(BaseModel):
     shares: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
+def share_out(total: int, weights: list[int]) -> list[int]:
+    """Partage un total en entiers, selon des poids (à parts égales s'ils sont tous nuls). La somme est toujours exacte."""
+    if not any(weights):
+        weights = [1] * len(weights)
+    whole, out, done, given = sum(weights), [], 0, 0
+    for w in weights:
+        done += w
+        out.append(total * done // whole - given)
+        given += out[-1]
+    return out
+
+
+def spread(rows: list[dict[str, Any]], start: date, end: date, totals: dict[str, int | None]) -> dict[date, dict[str, int]]:
+    """Totaux d'une période → jours à enregistrer. Les jours déjà connus sont déduits, pour que deux périodes qui se chevauchent ne
+    comptent pas deux fois ; le reste va, à parts égales, aux jours sans chiffre. Une correction refait le partage des jours saisis à la main ;
+    les chiffres venus du réseau lui-même ne changent jamais."""
+    days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    known = {r["day"]: r for r in rows}
+    out: dict[date, dict[str, int]] = defaultdict(dict)
+    for k, total in totals.items():
+        if total is None:
+            continue
+        has = {d: known[d][k] for d in days if d in known and known[d][k] is not None}
+        empty, rest = [d for d in days if d not in has], total - sum(has.values())
+        if not empty or rest < 0:
+            empty = [d for d in days if d not in known or known[d]["source"] == "manual"]
+            rest = max(0, total - sum(v for d, v in has.items() if d not in empty))
+        if empty:
+            for d, v in zip(empty, share_out(rest, [has.get(d, 0) for d in empty]), strict=True):
+                out[d][k] = v
+    return out
+
+
 @router.put("/{network}/releve")
 async def manual(network: Network, body: ManualIn, staff: Staff = Depends(support)) -> dict:
     """Relevé saisi à la main, tant que le compte n'est pas relié. Un champ vide garde la valeur déjà connue."""
     if body.day > _today():
         raise api_error(422, "future_day", "Choisissez aujourd'hui ou un jour passé.")
-    values = body.model_dump(exclude={"day"})
+    if body.start and not timedelta(0) <= body.day - body.start <= timedelta(days=91):
+        raise api_error(422, "bad_period", "La période doit commencer avant sa fin, et durer trois mois au plus.")
+    values = body.model_dump(exclude={"day", "start"})
     if all(v is None for v in values.values()):
         raise api_error(422, "empty", "Indiquez au moins un chiffre.")
     async with tx(user_id=staff.user_id) as conn:
         await need_ready(conn)
-        await execute(
-            conn, "INSERT INTO social_day (network, day, followers, views, likes, comments, shares, source) VALUES (:n, :d, :followers, :views, :likes, :comments, :shares, 'manual')"
-                  " ON CONFLICT (network, day) DO UPDATE SET updated_at = now(), "
-                  + ", ".join(f"{k} = coalesce(excluded.{k}, social_day.{k})" for k in values), n=network, d=body.day, **values)
+        per_day: dict[date, dict[str, int]] = {body.day: {k: v for k, v in values.items() if v is not None}}
+        if body.start:
+            rows = await fetch_all(conn, "SELECT * FROM social_day WHERE network = :n AND day BETWEEN :a AND :b FOR UPDATE", n=network, a=body.start, b=body.day)
+            per_day = spread(rows, body.start, body.day, {k: v for k, v in values.items() if k != "followers"})
+            if body.followers is not None:
+                per_day.setdefault(body.day, {})["followers"] = body.followers
+        for d, v in sorted(per_day.items()):
+            await execute(
+                conn, "INSERT INTO social_day (network, day, followers, views, likes, comments, shares, source) VALUES (:n, :d, :followers, :views, :likes, :comments, :shares, 'manual')"
+                      " ON CONFLICT (network, day) DO UPDATE SET updated_at = now(), "
+                      + ", ".join(f"{k} = coalesce(excluded.{k}, social_day.{k})" for k in values), n=network, d=d, **{**dict.fromkeys(values), **v})
     return {"ok": True}
