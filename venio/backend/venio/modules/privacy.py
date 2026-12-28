@@ -45,6 +45,10 @@ ACTION_LABELS = {
     "google.publish": "Lien de réservation publié sur la fiche Google",
     "google.unpublish": "Lien de réservation retiré de la fiche Google",
     "google.disconnect": "Déconnexion de la fiche Google",
+    "instagram.connect": "Compte Instagram relié",
+    "instagram.validate": "Publication Instagram validée",
+    "instagram.unvalidate": "Publication Instagram repassée en brouillon",
+    "instagram.disconnect": "Compte Instagram déconnecté",
 }
 
 
@@ -101,7 +105,7 @@ async def delete_contact(contact_id: UUID, auth: Auth = Depends(admin)) -> dict:
 EXPORT_TABLES = ["tenant", "service", "resource", "availability_rule", "time_off", "flow", "flow_version", "contact",
                  "case_file", "intake_session", "booking", "booking_event", "note", "consent", "notification", "file_object",
                  "call", "missed_call_settings", "phone_exclusion", "subscription", "sms_credit_grant", "audit_log", "contact_request"]
-SECRET_COLUMNS = {"resume_token_hash", "token_hash", "stripe_customer_id", "stripe_subscription_id"}
+SECRET_COLUMNS = {"resume_token_hash", "token_hash", "stripe_customer_id", "stripe_subscription_id", "access_enc"}
 
 
 def _json(v: Any) -> Any:
@@ -125,6 +129,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["exchange", "message_template", "marketing_choice", "campaign", "campaign_recipient"] if await lots.ready(conn) else []
         extra += ["special_hours"] if await lots.ready40(conn) else []
         extra += ["phone_device"] if await lots.ready44(conn) else []
+        extra += ["insta_account", "insta_publication", "insta_day", "insta_post"] if await lots.ready48(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

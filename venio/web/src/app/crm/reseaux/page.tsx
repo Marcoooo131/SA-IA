@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { PageTitle, useStaff } from "@/components/crm/CrmShell";
 import { LineChart } from "@/components/pilot/LineChart";
-import { Publications, type Start } from "@/components/pilot/Publications";
+import type { Start } from "@/components/pilot/Publications";
+import { InstaClients } from "@/components/pilot/InstaClients";
+import { TeamPublications } from "@/components/pilot/TeamPublications";
 import { Trends } from "@/components/pilot/Trends";
 import { Delta, Figure, NotReady, Segmented, useLoad } from "@/components/pilot/common";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, cx, useToast } from "@/components/ui";
@@ -36,8 +38,9 @@ export default function SocialPage() {
     <div className="space-y-6">
       <PageTitle title="Réseaux sociaux" sub="Préparez vos publications et voyez ce qui marche." />
       {back && (back.result === "ok" ? <Alert kind="success">{CHANNELS[back.net]} est relié. Les chiffres se mettent à jour tout seuls, toutes les 6 heures.</Alert> : <Alert>{BACK[back.result] ?? BACK.erreur}</Alert>)}
-      <Publications networks={d.networks} wish={wish} onWish={granted} />
+      <TeamPublications networks={d.networks} wish={wish} onWish={granted} />
       <Trends onPrepare={setWish} />
+      <InstaClients />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"><h2 className="text-xl font-semibold">Statistiques</h2><div className="w-full sm:w-72"><Segmented label="Période" value={days} onChange={setDays} options={[[7, "7 jours"], [28, "28 jours"], [90, "90 jours"]]} /></div></div>
       {d.networks.map((x, i) => <NetworkBlock first={!i} key={x.network} x={x} days={days} today={d.today} reload={load} />)}
     </div>

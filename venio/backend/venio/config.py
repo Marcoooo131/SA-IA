@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     # Meta for Developers et TikTok for Developers. Sans eux, les chiffres se saisissent à la main et les publications se partagent depuis le téléphone.
     instagram_app_id: str = ""
     instagram_app_secret: str = ""
+    # Instagram dans l'espace des entreprises : Meta doit d'abord valider l'application (App Review et vérification de l'entreprise).
+    # En attendant, la connexion n'est proposée qu'à l'équipe Veanio et aux entreprises pilotes (adresses « /r/… » séparées par des virgules), dont le
+    # compte Instagram a été ajouté comme testeur chez Meta. Les autres préparent et programment tout pareil, et partagent depuis leur téléphone.
+    instagram_open: bool = False
+    instagram_pilots: str = ""
     tiktok_client_key: str = ""
     tiktok_client_secret: str = ""
     # Vidéos qui marchent (back-office) : clé gratuite « YouTube Data API v3 ». Sans elle, la sélection se complète en collant des liens.

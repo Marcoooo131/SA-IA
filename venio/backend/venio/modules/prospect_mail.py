@@ -157,7 +157,7 @@ PROSPECT = "id, siret, name, public_name, trade, city, postal_code, email, email
 
 
 async def default_template(conn) -> str:
-    if not await lots.ready48(conn):
+    if not await lots.ready49(conn):
         return "direct"
     return (await fetch_one(conn, "SELECT template FROM prospect_mailbox WHERE id = 1"))["template"]
 
@@ -315,7 +315,7 @@ async def send_next(actor: UUID, now: datetime | None = None) -> bool:
             return False
         m = await fetch_one(conn, "UPDATE prospect_message SET status = 'envoi', at = :n WHERE id = (SELECT id FROM prospect_message WHERE status = 'en_file' AND approved_by IS NOT NULL"
                                   " ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, prospect_id, kind, subject, body, approved_by,"
-                                  " to_jsonb(prospect_message)->>'template' AS template", n=now)   # to_jsonb : la colonne n'existe pas avant la migration 0048
+                                  " to_jsonb(prospect_message)->>'template' AS template", n=now)   # to_jsonb : la colonne n'existe pas avant la migration 0049
         if not m:
             return False
         p = await fetch_one(conn, f"SELECT {PROSPECT} FROM prospect WHERE id = :i", i=m["prospect_id"])
@@ -473,7 +473,7 @@ async def overview(staff: Staff = Depends(viewer)) -> dict:
     async with tx(user_id=staff.user_id) as conn:
         await lots.need43(conn)
         box = await fetch_one(conn, "SELECT paused, daily_cap, checked_at, error FROM prospect_mailbox WHERE id = 1")
-        templates = {"choice": await default_template(conn), "ready": await lots.ready48(conn), "items": [{"key": k, "label": v} for k, v in TEMPLATES.items()]}
+        templates = {"choice": await default_template(conn), "ready": await lots.ready49(conn), "items": [{"key": k, "label": v} for k, v in TEMPLATES.items()]}
         zones = await fetch_all(conn, "SELECT id, postal_code, trades, status, companies, with_email, detail, done_at FROM prospect_zone ORDER BY created_at DESC")
         counts = {r["status"]: r["n"] for r in await fetch_all(conn, "SELECT status, count(*)::int AS n FROM prospect_message WHERE kind IN ('premier', 'relance') GROUP BY status")}
         unread = (await fetch_one(conn, "SELECT count(DISTINCT prospect_id)::int AS n FROM prospect_message WHERE kind = 'recu' AND NOT automatic AND read_at IS NULL"))["n"]
@@ -585,7 +585,7 @@ async def _rewrite(conn, where: str, template: str, **params) -> list[dict[str, 
 async def change_template(message_id: UUID, body: TemplateIn, staff: Staff = Depends(support)) -> dict:
     """Ce mail seulement : même entreprise, autre modèle."""
     async with tx(user_id=staff.user_id) as conn:
-        await lots.need48(conn)
+        await lots.need49(conn)
         rows = await _rewrite(conn, "m.id = :i", body.template, i=message_id)
     if not rows:
         raise api_error(409, "already_done", "Ce message n'est plus à valider.")
@@ -596,7 +596,7 @@ async def change_template(message_id: UUID, body: TemplateIn, staff: Staff = Dep
 async def choose_template(body: TemplateIn, staff: Staff = Depends(support)) -> dict:
     """Le modèle des prochains mails, et de tous ceux qui attendent encore d'être relus."""
     async with tx(user_id=staff.user_id) as conn:
-        await lots.need48(conn)
+        await lots.need49(conn)
         await execute(conn, "UPDATE prospect_mailbox SET template = :t WHERE id = 1", t=body.template)
         n = len(await _rewrite(conn, "m.template <> :t", body.template, t=body.template))
     return {"ok": True, "rewritten": n}
