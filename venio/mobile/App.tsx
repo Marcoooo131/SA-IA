@@ -72,11 +72,14 @@ function Root() {
   // Une fois connecté : autoriser les notifications et enregistrer ce téléphone.
   const connected = !!me;
   useEffect(() => { if (connected) { registerDevice(); wakeReply(); } }, [connected]);
-  // Toucher une notification « Nouveau rendez-vous » ouvre l'agenda.
+  // Toucher une notification ouvre la page dont elle parle : le stock, sinon l'agenda (« Nouveau rendez-vous »).
   useEffect(() => {
-    const openAgenda = () => { setOver(null); setTab("agenda"); };
-    Notifications.getLastNotificationResponseAsync().then((r) => { if (r) openAgenda(); }).catch(() => {});
-    const sub = Notifications.addNotificationResponseReceivedListener(openAgenda);
+    const openIt = (r: Notifications.NotificationResponse) => {
+      if (String(r.notification.request.content.data?.url ?? "").startsWith("stock")) setOver({ kind: "web", path: "/app/stock", title: "Stock" });
+      else { setOver(null); setTab("agenda"); }
+    };
+    Notifications.getLastNotificationResponseAsync().then((r) => { if (r) openIt(r); }).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(openIt);
     return () => sub.remove();
   }, [setTab]);
   const feed = useActivity(connected && !(me && me.access?.public_blocked));

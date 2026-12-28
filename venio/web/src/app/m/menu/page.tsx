@@ -1,5 +1,5 @@
 "use client";
-import { HeartHandshake, CreditCard, ExternalLink, Gift, Headset, Tag, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store } from "lucide-react";
+import { Package, HeartHandshake, CreditCard, ExternalLink, Gift, Headset, Tag, IdCard, LifeBuoy, LogOut, MessageSquare, Monitor, Palmtree, PhoneMissed, Settings, Star, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMe } from "@/components/AppShell";
 import { LinkItem, List, Section } from "@/components/mobile/parts";
@@ -31,6 +31,7 @@ export default function MobileMenu() {
           <LinkItem href="/app/appels" icon={<PhoneMissed className={ic} />} title="Appels manqués" />
           <LinkItem href="/app/messages" icon={<MessageSquare className={ic} />} title="Messages" />
           <LinkItem href="/app/promotions" icon={<Tag className={ic} />} title="Promotions" text="Remises sur vos prestations" />
+          <LinkItem href="/app/stock" icon={<Package className={ic} />} title="Stock" text="Produits, commandes, alertes" />
           <LinkItem href="/app/fidelite" icon={<Gift className={ic} />} title="Fidélité" text="Scanner une carte, ajouter des points" />
           <LinkItem href="/app/avis" icon={<Star className={ic} />} title="Avis clients" />
         </List>

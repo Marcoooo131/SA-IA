@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049 et 0050 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050 et 0052 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -19,6 +19,7 @@ CHECKS = {
     "0048": "to_regclass('insta_post') IS NOT NULL AND to_regprocedure('insta_forget(text)') IS NOT NULL",   # Instagram des entreprises
     "0049": "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('prospect_mailbox') AND attname = 'template' AND NOT attisdropped)",   # modèle des mails
     "0050": "to_regclass('linkedin_contact') IS NOT NULL AND to_regprocedure('linkedin_on_prospect_stop()') IS NOT NULL",   # prospection LinkedIn
+    "0052": "to_regclass('stock_move') IS NOT NULL AND to_regprocedure('stock_offers_due()') IS NOT NULL",   # stock
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -57,6 +58,10 @@ async def ready49(conn) -> bool:
 
 async def ready50(conn) -> bool:
     return await _passed(conn, "0050")
+
+
+async def ready52(conn) -> bool:
+    return await _passed(conn, "0052")
 
 
 async def ready(conn) -> bool:
@@ -130,4 +135,9 @@ async def need49(conn) -> None:
 
 async def need50(conn) -> None:
     if not await ready50(conn):
+        raise _late()
+
+
+async def need52(conn) -> None:
+    if not await ready52(conn):
         raise _late()
