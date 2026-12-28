@@ -1,20 +1,23 @@
 "use client";
 // Conversation de l'assistant, commune à la page et au panneau. Une action préparée attend toujours une confirmation.
-import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Sparkles, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Phone, Route, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { announce } from "@/lib/veanio";
 
 export type AssistantStatus = { available: boolean; enabled: boolean; can_enable: boolean; used: number; limit: number; numbers: boolean };
 export type AssistantClient = { id: string; name: string };
-type Row = { title: string; sub: string; href: string | null };
-type Action = { id: string; summary: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; error?: boolean };
+export type Row = { title: string; sub: string; href: string | null };
+export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
+export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; error?: boolean };
 export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
 type Quick = readonly [string, string, LucideIcon];
 
 const ALL: Record<string, Quick> = {
+  brief: ["brief", "Fais-moi mon brief", Sun], organiser: ["organiser", "Organise ma journée", Route],
   aujourdhui: ["aujourdhui", "Mes rendez-vous du jour", CalendarDays], demain: ["demain", "Et demain ?", CalendarClock], a_traiter: ["a_traiter", "Qui attend une réponse ?", Inbox],
   relances: ["relances", "Qui n'est pas revenu ?", HeartHandshake], creneaux: ["creneaux", "Mes créneaux libres", CalendarClock], chiffres: ["chiffres", "Mes 30 derniers jours", TrendingUp],
 };
@@ -28,47 +31,72 @@ export function quickFor(path: string, client: AssistantClient | null | undefine
   return [...first, ...Object.keys(ALL).filter((k) => !first.includes(k))].filter((k) => k !== "chiffres" || numbers).map((k) => ALL[k]);
 }
 
-export function useConversation(client?: AssistantClient | null) {
-  const toast = useToast();
+/** Une seule conversation pour tout l'espace : commencée dans la petite icône, elle continue sur la page de l'assistant et en plein écran. */
+export const TalkContext = createContext<Talk | null>(null);
+export function useTalk(): Talk {
+  const shared = useContext(TalkContext), own = useConversation(null, !!shared);
+  return shared ?? own;
+}
+
+export function useConversation(client?: AssistantClient | null, off = false) {
+  const toast = useToast(), router = useRouter();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [error, setError] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => api<AssistantStatus>("/assistant").then(setStatus).catch((e) => setError(errorMessage(e))), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!off) load(); }, [load, off]);
 
-  const run = async (label: string, call: (next: Turn[]) => Promise<Omit<Turn, "role">>) => {
-    if (busy) return;
+  /** Ajoute la question, puis la réponse, et rend celle-ci pour qu'elle puisse aussi être dite à voix haute. */
+  const run = async (label: string, call: (next: Turn[]) => Promise<Omit<Turn, "role">>): Promise<Turn | null> => {
+    if (busy) return null;
     const next: Turn[] = [...turns.map((t) => ({ ...t, suggestions: undefined })), { role: "user", text: label }];
     setTurns(next); setBusy(true);
-    try { const r = await call(next); setTurns((t) => [...t, { role: "assistant", ...r }]); } catch (e) { setTurns((t) => [...t, { role: "assistant", text: errorMessage(e), error: true }]); }
-    setBusy(false);
+    let turn: Turn;
+    try { turn = { role: "assistant", ...await call(next) }; } catch (e) { turn = { role: "assistant", text: errorMessage(e), error: true }; }
+    setTurns((t) => [...t, turn]); setBusy(false);
+    if (turn.go) router.push(turn.go);   // « Ouvre mes avis » : l'adresse vient du serveur, toujours une page de l'espace
+    else if (!turn.error) announce();   // une tâche notée, un brief relu : l'écran ouvert suit
+    return turn;
   };
-  const quick = (key: string, label: string) => run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
+  const quick = (key: string, label: string) => key === "organiser" ? ask(label) : run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
   const ask = (q: string) => run(q, async (next) => {
     // Les derniers échanges seulement ; la conversation doit commencer par une question.
     const history = next.filter((t) => !t.error).slice(-11).map(({ role, text, rows }) => ({ role, text: (rows?.length ? `${text} ${rows.map((r) => r.title).join(" ; ")}` : text).slice(0, 2000) }));
     while (history[0]?.role !== "user") history.shift();
-    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null } });
+    // Ce dont on parlait (client, rendez-vous, heures proposées) repart avec la question : « le premier », « annule-le ».
+    const context = [...turns].reverse().find((t) => t.role === "assistant" && !t.error)?.context ?? null;
+    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null, context } });
     if (status?.available && status.enabled) setStatus((x) => x && { ...x, used: x.used + 1 });
     return r;
   });
-  const decide = async (a: Action, ok: boolean) => {
+  /** Rend un message si l'action n'a pas pu se faire, sinon rien. */
+  const decide = async (a: Action, ok: boolean, quiet = false): Promise<string | null> => {
     const set = (p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === a.id ? { ...x, ...p } : x)) })));
     set({ state: "busy" });
-    try { const r = await api<{ href?: string | null }>(`/assistant/actions/${a.id}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) toast("C'est fait"); }
-    catch (e) { set({ state: "failed", error: errorMessage(e) }); }
+    try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) { announce(); if (!quiet) toast("C'est fait"); } return null; }
+    catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
   const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
   return { status, error, turns, busy, load, quick, ask, decide, reopen, clear: () => setTurns([]) };
 }
-type Talk = ReturnType<typeof useConversation>;
+export type Talk = ReturnType<typeof useConversation>;
 
-const STATE = { done: "Fait", cancelled: "Abandonné", failed: "Pas fait", expired: "Expirée, redemandez-la", pending: "À confirmer", busy: "À confirmer" };
+/** Une ligne de réponse : un écran de Veanio, un numéro à composer, ou une simple information. */
+export function RowLink({ href, onNavigate, className, hover, children }: { href: string | null; onNavigate?: () => void; className: string; hover: string; children: React.ReactNode }) {
+  if (!href) return <div className={className}>{children}</div>;
+  if (href.startsWith("http")) return <a href={href} target="_blank" rel="noreferrer" className={cx(className, hover)}>{children}</a>;
+  return href.startsWith("tel:") ? <a href={href} className={cx(className, hover)}>{children}</a> : <Link href={href} onClick={onNavigate} className={cx(className, hover)}>{children}</Link>;
+}
+export const RowIcon = ({ href, className }: { href: string | null; className: string }) => (!href ? null : href.startsWith("tel:") ? <Phone aria-hidden className="h-5 w-5 shrink-0 text-signal" /> : <ChevronRight aria-hidden className={cx("h-4 w-4 shrink-0", className)} />);
 
-export function Turns({ talk, onNavigate, className }: { talk: Talk; onNavigate?: () => void; className?: string }) {
-  const { turns, busy, decide, ask } = talk, end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, busy]);
+export const isOpen = (a: Action) => !a.state || a.state === "pending" || a.state === "busy";
+export const STATE = { done: "Fait", cancelled: "Abandonné", failed: "Pas fait", expired: "Expirée, redemandez-la", pending: "À confirmer", busy: "À confirmer" };
+
+/** `still` : le parent fait défiler lui-même. `onDecide` et `onAsk` : la voix suit ce qui est touché. */
+export function Turns({ talk, onNavigate, className, still, onDecide, onAsk }: { talk: Talk; onNavigate?: () => void; className?: string; still?: boolean; onDecide?: (a: Action, ok: boolean) => void; onAsk?: (q: string) => void }) {
+  const { turns, busy } = talk, decide = onDecide ?? talk.decide, ask = onAsk ?? talk.ask, end = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (turns.length && !still) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, busy, still]);
   return (
     <div className={className}>
       <ol aria-live="polite" className="space-y-4">{turns.map((t, i) => (
@@ -76,9 +104,9 @@ export function Turns({ talk, onNavigate, className }: { talk: Talk; onNavigate?
           {t.role === "user" ? <p className="max-w-[85%] break-words rounded-card bg-ink px-4 py-2.5 text-white">{t.text}</p> : (
             <div className="fade-in w-full max-w-[95%] space-y-3">
               <p className={cx("whitespace-pre-line", t.error && "text-danger")}>{t.text}</p>
-              {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span>{r.href && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-subtle" />}</>;
-                return <li key={k}>{r.href ? <Link href={r.href} onClick={onNavigate} className="flex items-center gap-3 px-4 py-3 hover:bg-sunken/70">{inner}</Link> : <div className="flex px-4 py-3">{inner}</div>}</li>; })}</ul>}
-              {t.actions?.map((a) => { const open = !a.state || a.state === "pending" || a.state === "busy"; return (
+              {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span><RowIcon href={r.href} className="text-ink-subtle" /></>;
+                return <li key={k}><RowLink href={r.href} onNavigate={onNavigate} className="flex items-center gap-3 px-4 py-3" hover="hover:bg-sunken/70">{inner}</RowLink></li>; })}</ul>}
+              {t.actions?.map((a) => { const open = isOpen(a); return (
                 <Card key={a.id} className={cx("border", open ? "border-signal/40" : "border-line")}>
                   <p className="text-sm font-semibold">{STATE[a.state ?? "pending"]}</p>
                   <p className="mt-1 whitespace-pre-line text-sm">{a.summary}</p>
@@ -106,13 +134,14 @@ export function QuickChips({ list, busy, onPick }: { list: Quick[]; busy: boolea
   return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-9 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
 }
 
-export function Composer({ talk, client, className }: { talk: Talk; client?: AssistantClient | null; className?: string }) {
+export function Composer({ talk, client, className, onVoice }: { talk: Talk; client?: AssistantClient | null; className?: string; onVoice?: () => void }) {
   const [text, setText] = useState("");
   const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText(""); talk.ask(q); };
   return (
     <form onSubmit={send} className={cx("flex items-end gap-2 rounded-frame border border-line bg-surface p-2", className)}>
       <textarea rows={1} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Votre demande"
         placeholder={client ? "Mets-le jeudi à 14h" : "Mets Nora jeudi à 14h"} className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 !outline-none placeholder:text-ink-subtle" />
+      {onVoice && !text.trim() && <button type="button" onClick={onVoice} aria-label="Parler à Veanio" title="Parler à Veanio" className="press grid h-11 w-11 place-items-center rounded-full bg-signal text-ink"><Mic aria-hidden className="h-5 w-5" /></button>}
       <button type="submit" disabled={!text.trim() || talk.busy} aria-label="Envoyer" className="press grid h-11 w-11 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><ArrowUp aria-hidden className="h-5 w-5" /></button>
     </form>
   );

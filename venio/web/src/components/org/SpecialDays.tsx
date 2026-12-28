@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { withBase } from "@/lib/routes";
 
 type Range = { start: string; end: string };
@@ -20,6 +21,7 @@ export function SpecialDays({ people }: { people: { id: string; name: string }[]
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => api<Special[]>("/settings/special-days").then(setList).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   if (!list) return null;
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError("");

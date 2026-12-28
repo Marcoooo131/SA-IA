@@ -8,6 +8,7 @@ import { Sheet } from "@/components/agenda/Sheet";
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Tabs, Td, Th, Table, cx, useToast } from "@/components/ui";
 import { dayOf, shortDay, spanLabel } from "@/lib/agenda";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { type Absence, type AbsenceType, type Member, type Overview, type RecapRow, TYPES, counterLabel, daysLabel, monthDays, periodLabel } from "@/lib/hr";
 import { DEMO } from "@/lib/routes";
 import { Access } from "@/components/org/Access";
@@ -34,6 +35,7 @@ export function EmployeesView() {
   const load = useCallback(() => api<Overview>(`/hr/overview?month=${month}`).then((x) => { setD(x); setError(null); setVersion((v) => v + 1); })
     .catch((e) => setError({ code: e instanceof ApiError ? e.code : "", text: errorMessage(e) })), [month]);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("fiche")) setOpen(q.get("fiche")); const t = q.get("onglet"); if (t === "planning" || t === "heures" || t === "activite" || t === "acces" || t === "reglages") setTab(t); }, []);
   const show = (id: string | null) => { setOpen(id); window.history.replaceState(null, "", `${window.location.pathname}${id ? `?fiche=${id}` : ""}`); window.scrollTo({ top: 0 }); };
 

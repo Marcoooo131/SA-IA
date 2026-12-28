@@ -4,7 +4,7 @@ L'assistant n'a aucun accès à la base. Il ne peut appeler que les outils de ce
 fonctions que les écrans, avec les droits de la personne connectée.
 - Consulter : lecture seule.
 - Préparer : enregistre une action « en attente ». Rien ne change et rien ne part.
-- Exécuter : seulement quand la personne touche « Confirmer » sur la carte, dans les 15 minutes. Le modèle ne peut pas confirmer.
+- Exécuter : seulement quand la personne touche « Confirmer » sur la carte, ou répond « oui » à voix haute après l'avoir entendue, dans les 15 minutes. Le modèle ne peut pas confirmer.
 Le fournisseur d'IA ne reçoit ni téléphone ni e-mail ni note privée : les clients y apparaissent par prénom et initiale.
 Sans clé (VENIO_AI_API_KEY) ou sans accord du propriétaire, `assistant_local` répond gratuitement : mots reconnus et mêmes outils.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Literal
@@ -19,8 +20,8 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
@@ -28,8 +29,9 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, business, clients, inbox, lots
+from . import agenda, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
 from .notifications import fr_datetime
+from .understand import understand
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 member, owner = require_role("member"), require_role("owner")
@@ -215,7 +217,33 @@ def _day(d: date) -> str:
     return f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]}"
 
 
+async def brief(auth: Auth, t: dict) -> dict:
+    """Le point de la journée : ce qui vient, qui attend, qui n'est pas revenu. Mêmes lectures que les écrans."""
+    tz = ZoneInfo(t["timezone"])
+    now = datetime.now(tz)
+    booked = [b for b in (await day_bookings(auth, t, now.date().isoformat()))["rendez_vous"] if b["statut"] == "confirmed"]
+    left = [b for b in booked if b["heure"] >= f"{now:%H:%M}"]
+    wait = await inbox.list_items("a_traiter", None, auth)
+    lost, n = await clients.list_clients(None, "inactifs", 1, 0, False, auth), wait["counts"]["a_traiter"]
+    first = lambda b: b["client"].rsplit(" ", 1)[0] if b["client"].endswith(".") else b["client"]   # noqa: E731
+    said = [f"{len(left)} rendez-vous {'encore ' if len(left) < len(booked) else ''}aujourd'hui, le prochain à {left[0]['heure']} avec {first(left[0])}." if left
+            else "Plus de rendez-vous aujourd'hui." if booked else "Aucun rendez-vous aujourd'hui."]
+    said.append(f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Personne n'attend de réponse.")
+    rows = [{"title": f"{b['heure']} {b['client']}", "sub": f"{b['prestation']}, avec {b['avec']}", "href": f"/app/agenda?rdv={b['id']}"} for b in left[:3]]
+    if n:
+        i = wait["items"][0]
+        rows.append({"title": f"À répondre : {i['name']}", "sub": f"{i['title']} : {i['preview'][:90]}", "href": f"/app/messages?id={i['id']}"})
+    if lost["total"]:
+        rows.append({"title": f"{lost['total']} client{'s' if lost['total'] > 1 else ''} à relancer", "sub": "Pas revenus depuis plus de 3 mois" if lost["total"] > 1 else "Pas revenu depuis plus de 3 mois", "href": "/app/clients"})
+    # À voix haute, sans répéter ce que l'écran montre deux fois.
+    aloud = [*said, *([f"Ensuite, {', '.join(first(b) + ' à ' + b['heure'] for b in left[1:3])}."] if left[1:] else []), *([f"À répondre en premier : {wait['items'][0]['name']}."] if n else []),
+             *([f"Et {lost['total']} client{'s' if lost['total'] > 1 else ''} à relancer."] if lost["total"] else [])]
+    return {"text": " ".join(said), "rows": rows, "speech": " ".join(aloud)}
+
+
 async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | None = None) -> dict:
+    if key == "brief":
+        return await brief(auth, t)
     tz = ZoneInfo(t["timezone"])
     today = datetime.now(tz).date()
     if key in ("aujourdhui", "demain"):
@@ -250,12 +278,12 @@ async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | No
     return {"text": "Vos 30 derniers jours, comparés aux 30 jours d'avant.", "rows": [{"title": f"{names[k]} : {a[k]}", "sub": f"{b[k]} sur la période d'avant", "href": None} for k in names]}
 
 
-QUICK = {"aujourdhui": "Mes rendez-vous du jour", "demain": "Et demain ?", "a_traiter": "Qui attend une réponse ?", "relances": "Qui n'est pas revenu ?", "creneaux": "Mes créneaux libres",
+QUICK = {"brief": "Fais-moi mon brief", "aujourdhui": "Mes rendez-vous du jour", "demain": "Et demain ?", "a_traiter": "Qui attend une réponse ?", "relances": "Qui n'est pas revenu ?", "creneaux": "Mes créneaux libres",
          "chiffres": "Mes 30 derniers jours", "client_resume": "Que dois-je savoir ?", "client_creneaux": "Quel créneau lui proposer ?", "client_message": "Prépare-lui un message"}
 
 
 class QuickIn(BaseModel):
-    key: Literal["aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres", "client_resume", "client_creneaux", "client_message"]
+    key: Literal["brief", "aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres", "client_resume", "client_creneaux", "client_message"]
     client_id: str | None = Field(default=None, max_length=60)
 
 
@@ -295,6 +323,9 @@ async def history(auth: Auth = Depends(member)) -> list[dict]:
         ids = [a["id"] for r in rows for a in r["answer"].get("actions", [])]
         states = {str(a["id"]): a["status"] if a["status"] != "pending" or a["fresh"] else "expired" for a in await fetch_all(
             conn, "SELECT id, status, created_at > now() - make_interval(mins => :m) AS fresh FROM assistant_action WHERE user_id = :u AND id = ANY(CAST(:i AS uuid[]))", u=auth.user_id, i=ids, m=CONFIRM_MIN)}
+        if await lots.ready51(conn):
+            states |= {str(i["id"]): {"open": "pending", "done": "done", "undone": "done", "dismissed": "cancelled", "failed": "failed"}.get(i["status"], "expired")
+                       for i in await fetch_all(conn, "SELECT id, status FROM veanio_initiative WHERE id = ANY(CAST(:i AS uuid[]))", i=ids)}
     for r in rows:
         for a in r["answer"].get("actions", []):
             a["state"] = states.get(a["id"], "expired")
@@ -328,7 +359,26 @@ class TurnIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class Context(BaseModel):
+    """De quoi on parlait. Rendu avec la réponse précédente, renvoyé par l'écran : relu et vérifié ici, il ne donne aucun droit."""
+    intent: Literal["rdv", "deplacer", "idees", "site"] | None = None
+    said: str | None = Field(default=None, max_length=200)   # la demande à compléter, quand il manquait une information
+    client_id: str | None = Field(default=None, max_length=60)
+    booking_id: UUID | None = None
+    service_id: UUID | None = None
+    day: date | None = None
+    times: list[str] = Field(default_factory=list, max_length=6)
+
+    @field_validator("times")
+    @classmethod
+    def hours(cls, v: list[str]) -> list[str]:
+        if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in v):
+            raise ValueError("heure invalide")
+        return v
+
+
 class AskIn(BaseModel):
+    context: Context | None = None
     turns: list[TurnIn] = Field(min_length=1, max_length=12)
     client_id: str | None = Field(default=None, max_length=60)   # fiche ouverte à l'écran
 
@@ -378,8 +428,11 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     if body.turns[-1].role != "user" or body.turns[0].role != "user":
         raise api_error(422, "validation", "Posez une question.")
     question = body.turns[-1].text
-    if not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
-        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id)
+    ctx = body.context.model_dump(mode="json", exclude_none=True) if body.context else None
+    # Tâches, mémoire, journée et réglages du site : compris ici par des règles, jamais confiés à un prestataire.
+    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in assistant_pilot.KINDS or (ctx or {}).get("intent") in ("idees", "site") or bool(assistant_site.recognise(question))
+    if own or not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
+        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
         await _remember(auth, question, out, ai=False)
         return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
@@ -431,7 +484,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
 # ----------------------------------------------------------------------------- confirmation
 
 @router.post("/actions/{action_id}/confirm")
-async def confirm(action_id: UUID, auth: Auth = Depends(member)) -> dict:
+async def confirm(action_id: UUID, background: BackgroundTasks, auth: Auth = Depends(member)) -> dict:
     """Exécute l'action par la fonction habituelle, qui revérifie droits, conflits et crédits. Une seule fois."""
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         await lots.need(conn)
@@ -459,12 +512,14 @@ async def confirm(action_id: UUID, auth: Auth = Depends(member)) -> dict:
         elif a["kind"] == "cancel":
             await business.patch_booking(UUID(p["booking_id"]), business.BookingPatch(status="cancelled"), auth)
             href = f"/app/agenda?rdv={p['booking_id']}"
+        elif a["kind"] == "site":
+            href = await assistant_site.run(auth, action_id, p, background)
     except (HTTPException, ValidationError):
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
             await execute(conn, "UPDATE assistant_action SET status = 'failed' WHERE id = :i", i=action_id)
         raise
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        await clients._audit(conn, auth, "assistant.action", action_id, {"type": a["kind"]})
+        await clients._audit(conn, auth, "assistant.action", action_id, {"type": p["do"] if a["kind"] == "site" else a["kind"]})
     return {"ok": True, "href": href}
 
 

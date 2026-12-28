@@ -12,6 +12,7 @@ import { FillSheet, SearchSheet, TimeOffSheet } from "@/components/agenda/Tools"
 import { ListView, MonthView } from "@/components/agenda/Views";
 import { Alert, Button, IconButton, Skeleton, cx, useToast } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { type Agenda, type Booking, type Service, type TimeOff, clientName, dayOf, hm, longDay, minutesOf, monday, monthName, plusDays, plusMonths, rangeLabel, shortDay, spanLabel, stats, withColors } from "@/lib/agenda";
 import { euros } from "@/lib/format";
 
@@ -88,6 +89,7 @@ export function AgendaView() {
     try { const a = await api<Agenda>(`/agenda?${range}`); setData({ key: range, a: withColors(a) }); setError(""); } catch (e) { setError(errorMessage(e)); }
   }, [range]);
   useEffect(() => { if (view) reload(); }, [reload, view]);
+  useVeanio(reload);
   useEffect(() => { if (!employee) api<Service[]>("/settings/services").then(setServices).catch(() => {}); }, [employee]);
   // Les réservations en ligne apparaissent toutes seules.
   useEffect(() => {

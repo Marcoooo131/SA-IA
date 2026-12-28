@@ -6,6 +6,7 @@ import { useMe } from "@/components/AppShell";
 import { PageSkeleton } from "@/components/motion";
 import { Alert, Badge, Button, Card, EmptyState, Input, Tabs, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { euros } from "@/lib/format";
 import { type Item, type Stock, best, drop, inPacks, inUnits, packPrice, plain, serviceCost } from "@/lib/stock";
 import { ItemForm } from "./ItemForm";
@@ -57,6 +58,7 @@ export function StockView() {
   const [q, setQ] = useState("");
   const load = useCallback(() => api<Stock>("/stock").then((x) => { setD(x); setError(""); }).catch((e) => setError(errorMessage(e))), []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   useEffect(() => { const t = new URLSearchParams(window.location.search).get("onglet"); if (t === "commander" || t === "prestations" || t === "commandes") setTab(t); }, []);
   const go = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `${window.location.pathname}${t === "produits" ? "" : `?onglet=${t}`}`); };
   const done = async (text: string) => { toast(text); await load(); };

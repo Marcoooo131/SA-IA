@@ -6,6 +6,7 @@ import {
   Alert, Badge, Button, ButtonLink, Card, CardHeader, Checkbox, Field, IconButton, Input, PhoneFrame, Select, SmsBubble, Switch, Textarea, cx, useToast,
 } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McPhone, type McSettings, type SmsPreview } from "@/lib/missedCalls";
 import { DEMO } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
@@ -31,6 +32,7 @@ export function MissedCallSettings() {
     api<McPhone>("/missed-calls/phone").then(setPhone).catch(() => {});
   }, []);
   useEffect(() => { if (!DEMO) load().catch((e) => setError(errorMessage(e))); }, [load]);
+  useVeanio(() => { if (!DEMO) api<McSettings>("/missed-calls/settings").then((st) => setEnabled(st.enabled)).catch(() => {}); });
 
   // Aperçu calculé par le serveur (même calcul de segments que l'envoi réel).
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

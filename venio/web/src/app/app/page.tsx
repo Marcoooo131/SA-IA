@@ -3,6 +3,7 @@ import { ArrowRight, CalendarPlus, Link2, Palmtree, Phone, SlidersHorizontal, Ta
 import Link from "next/link";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
+import { PilotTeaser } from "@/components/ai/Pilot";
 import { BookingRow, type Row } from "@/components/BookingRow";
 import { Customize } from "@/components/dashboard/Customize";
 import { DayThread } from "@/components/dashboard/DayThread";
@@ -13,8 +14,9 @@ import { ActivityRow } from "@/components/shell/ActivityList";
 import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { fmtTime, pct } from "@/lib/format";
-import { bookingPath, caseFilePath } from "@/lib/routes";
+import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -40,6 +42,7 @@ export default function DashboardPage() {
     api<Status>("/activity/status").then(setSt).catch(() => {});
   }, []);
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, [load]);
+  useVeanio(load);
   // Une nouveauté dans le fil d'activité rafraîchit les chiffres sans recharger la page.
   const latest = activity?.[0]?.id;
   useEffect(() => { if (latest) load(); }, [latest, load]);
@@ -86,6 +89,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {!DEMO && me.role !== "employee" && <PilotTeaser />}
       {shortcuts.length > 0 && (
         <nav aria-label="Mes raccourcis"><ul className="stagger grid grid-cols-3 gap-2.5 lg:grid-cols-6">{shortcuts.map(({ href, label, Icon }) => (
           <li key={href}><Link href={href} className="press-soft icon-live flex h-full min-h-20 flex-col items-center justify-center gap-2 rounded-card bg-surface px-2 py-3 text-center text-sm font-medium leading-tight shadow-card"><Icon aria-hidden className="h-5 w-5 text-signal-strong" strokeWidth={1.9} />{label}</Link></li>))}</ul></nav>)}

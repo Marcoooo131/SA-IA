@@ -14,6 +14,14 @@ DAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MONTHS = ("janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre")
 
 
+ACCENTS = {"fevrier": "février", "aout": "août", "decembre": "décembre"}
+
+
+def day_name(d: date) -> str:
+    m = MONTHS[d.month - 1]
+    return f"{DAYS[d.weekday()]} {'1er' if d.day == 1 else d.day} {ACCENTS.get(m, m)}"
+
+
 def plain(text: str) -> str:
     t = unicodedata.normalize("NFKD", text.lower().replace("’", "'").replace("œ", "oe"))
     return " ".join("".join(c for c in t if not unicodedata.combining(c)).split())
@@ -21,7 +29,7 @@ def plain(text: str) -> str:
 
 @dataclass
 class Wish:
-    kind: str                                   # rdv, deplacer, annuler, ecrire, groupe, jour, libres, annulations, chiffres, repondre, relances, client, inconnu
+    kind: str                                   # rdv, deplacer, annuler, ecrire, groupe, brief, organiser, remplir, appeler, idees, journal, pause, tache, taches, tache_faite, retenir, memoire, oublier, jour, libres, annulations, chiffres, repondre, relances, client, inconnu
     day: date | None = None
     until: date | None = None                   # fin de période, comprise
     at: time | None = None
@@ -30,6 +38,9 @@ class Wish:
     text: str = ""                              # message dicté après « : »
     channel: str | None = None
     away: tuple[int, str] | None = None         # sans visite depuis : jours, et la durée en clair
+    urgent: bool = False
+    said_at: time | None = None                 # « celui de 15h » : l'heure du rendez-vous dont on parle
+    rank: int | None = None                     # « le premier », « le dernier » (-1)
 
 
 NUMBERS = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "douze": 12}
@@ -102,10 +113,16 @@ def _date(today: date, day: int, month: int) -> tuple[date | None, date | None, 
 
 
 def find_time(t: str) -> time | None:
+    """L'heure, écrite ou dite : « 14h », « 9 heures et demie », « 3 heures de l'après-midi »."""
     if re.search(r"\bmidi\b", t) and not re.search(r"apres[- ]midi", t):
-        return time(12)
-    m = re.search(r"\b([01]?\d|2[0-3]) ?(?:h|heures?|:) ?([0-5]\d)?\b", t)
-    return time(int(m[1]), int(m[2] or 0)) if m else None
+        return time(12, 30 if re.search(r"\bmidi et demie?\b", t) else 0)
+    m = re.search(r"\b([01]?\d|2[0-3]) ?(?:h|heures?|:) ?([0-5]\d)?\b(?: ?(et demie?|et quart|moins le quart)\b)?", t)
+    if not m:
+        return None
+    total = int(m[1]) * 60 + int(m[2] or 0) + {"et quart": 15, "moins le quart": -15}.get(m[3] or "", 30 if m[3] else 0)
+    if total < 12 * 60 and re.search(r"\bapres[- ]midi\b|\bsoir\b", t[m.end():]) and total < 11 * 60:
+        total += 12 * 60
+    return time(total // 60 % 24, total % 60) if total >= 0 else None
 
 
 # Mots qui ne peuvent pas être un nom de client dans une demande.
@@ -116,7 +133,7 @@ quoi rappelle rappeler rdv relance relancer rendez reporte reporter reserve rese
 toutes tu un une va vers veux vient venir viens voudrais vous vos votre y annule annuler annulation annulations deplace deplacer decale decaler cree creer ajoute ajouter ecris ecrire redige rediger email e aujourd hui apres midi matin
 soir cale caler mets mettre met place libre libres dispo disponible disponibles planning agenda appel appels manque manques manquee repondre reponse attente attend etablissement salon entreprise activite numero telephone adresse historique visite visites venu venue
 lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre h ete sans rien nouveau nouveaux nouvelle nouvelles veut faut besoin dossier infos info
-information informations resume resumer savoir connaitre parle depuis trois deux quatre cinq six longtemps chiffre chiffres resultat resultats bilan statistiques""".split())
+information informations resume resumer savoir connaitre parle depuis trois deux quatre cinq six longtemps trouve trouver remplis organise occupe appelle appeler appelez telephone coche oublie retiens urgent urgente important importante idee idees tache taches dis previens prevenir reponds demie quart neuf brief briefing point chiffre chiffres resultat resultats bilan statistiques""".split())
 
 
 CUES = {"pour", "avec", "de", "a", "relance", "relancer", "est", "client", "cliente", "fiche", "appelle", "appeler", "previens", "prevenir", "sur", "et"}
@@ -140,28 +157,79 @@ def names_in(raw: str, services: list[str] = ()) -> list[str]:
     return out
 
 
+# « Veanio, … » : on l'appelle par son nom. Les navigateurs l'écrivent de plusieurs façons quand on le dit.
+CALLED = re.compile(r"(?i)^\s*(?:(?:dis|ok|okay|hey|hé|eh|salut|bonjour|bonsoir)[ ,]+)?(?:v[ée]a?[ -]?n[iée]o|v[ie]anio|viano|b[ée]anio)s?\b[\s,.!:]*")
+# À voix haute, personne ne dit les deux-points : « Dis à Nora que j'ai dix minutes de retard ».
+TOLD = re.compile(r"(?is)^((?:(?:[ée]cris|dis|r[ée]ponds|envoie\b[^,:]{0,25}?)\s+(?:à|a|au)|pr[ée]viens)\s+\S.{0,40}?)(?:\s+pour\s+(?:lui\s+)?dire)?\s+(?:que\s+|qu['’])(.{3,})$")
+YOURS = {"son": "votre", "sa": "votre", "ses": "vos"}   # « que son rendez-vous est prêt » s'écrit « Votre rendez-vous est prêt »
+BRIEF = r"\bbrief\w*\b|\bfais[- ](?:moi )?(?:le|un) point\b|\bquoi de (?:neuf|prevu)\b|\bresume[- ](?:moi )?(?:ma|la) journee\b|\bcommen\w+ (?:ma|la) journee\b"
+# Tâches, mémoire, initiatives. Lues sur la demande sans accents, dans l'ordre ; le premier groupe est ce qu'il faut retenir ou faire.
+ORDERS: tuple[tuple[str, str], ...] = (
+    ("memoire", r"^rappelle[- ]moi (?:ce que|ce qu')(.*)|^qu'est[- ]ce que (?:j'avais|j'ai|tu as|tu sais|tu retiens)(?: (?:decide|dit|note|retenu))?\b(?! fait| remarque| a faire| de prevu| prevu)(.*)|\b(?:ta|la) memoire\b(.*)|^de quoi te souviens[- ]tu(.*)"),
+    ("retenir", r"^(?:retiens|memorise|souviens[- ]toi|note bien|note|garde en memoire|n'oublie pas)(?: bien)?(?: que |[- ]?qu'| ?: ?)(.+)"),
+    ("oublier", r"^oublie(?:s)? (?:que |qu'|ce que je t'ai dit (?:sur|a propos de|concernant) |la note (?:sur |de |que )?)?(.+)"),
+    ("tache_faite", r"^(?:j'ai (?:fini|fait|termine)(?: de| d')?|c'est fait pour|coche|termine la tache|enleve la tache|barre) (.+)|^la tache (.+) est (?:faite|terminee|finie)"),
+    ("tache", r"^(?:rappelle[- ]moi|fais[- ]moi penser|pense a me rappeler|n'oublie pas)(?: aussi)? (?:de |d'|a |que je dois )(.+)|^(?:ajoute|cree|note|mets)(?:[- ]moi)? (?:une |la |comme )?(?:nouvelle )?tache ?:? ?(?:de |d'|pour )?(.+)|^(?:il faut que je|je dois) (.+)"),
+    ("taches", r"\b(?:mes|quelles?|les|liste des|la liste de mes) taches?\b(.*)|\bqu'est[- ]ce que (?:j'ai|je dois|il me reste)(?: encore)? (?:a )?faire\b(.*)|\bquoi a faire\b(.*)"),
+    ("journal", r"\bqu'(?:as[- ]tu|est[- ]ce que tu as) fait\b(.*)|\bce que tu as fait\b(.*)|\bton (?:journal|historique)\b(.*)"),
+    ("idees", r"\b(?:as[- ]tu|tu as) (?:des |une )?(?:idees?|propositions?|suggestions?|remarques?)\b(.*)|\bqu'(?:as[- ]tu|est[- ]ce que tu as) (?:remarque|a me proposer|a me dire)\b(.*)|\btes (?:idees|propositions|suggestions)\b(.*)"),
+    ("pause", r"^(?:mets[- ]toi en pause|arrete tout|stoppe tout|arrete les automatisations|ne fais plus rien)\b(.*)"),
+    ("organiser", r"\b(?:organise|organiser|planifie|prepare|optimise|gere|occupe[- ]toi de)[- ]?(?:moi )?(?:bien )?((?:ma|la) (?:journee|matinee|semaine)|mon apres[- ]midi|mon planning)\b"),
+    ("remplir", r"\b(?:trouve|cherche|propose|appelle|contacte)(?:[- ]moi)? (?:quelqu'un|un client|des clients|une personne)\b(.*)|\b(?:remplis|remplir|comble|combler|recupere|recuperer|rattrape)\b.*\b(?:creneau|creneaux|place|trou|annulation|heure)s?\b(.*)"),
+    ("appeler", r"^(?:appelle|appeler|telephone a|passe un coup de fil a|je veux appeler)(?:[- ]moi)? (.+)"),
+)
+RANKS = {"premier": 0, "premiere": 0, "1er": 0, "deuxieme": 1, "second": 1, "seconde": 1, "troisieme": 2, "dernier": -1, "derniere": -1}
+# Ce qui dit quand, retiré du titre d'une tâche : « appeler le comptable demain à 14h » devient « Appeler le comptable ».
+WHEN = re.compile(r"(?i)\s*,?\s*\b(?:apr[èe]s-demain|demain(?: matin| soir| apr[èe]s-midi)?|aujourd['’]hui|ce soir|ce matin|cet apr[èe]s-midi|(?:(?:ce|le|pour) )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain| matin| soir| apr[èe]s-midi)?"
+                  r"|(?:pour |avant )?le \d{1,2}(?:er)?(?:/\d{1,2}| (?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre))?|(?:à|a|vers|pour|avant) \d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|à midi|(?:c'est )?(?:tr[èe]s )?urgent)(?![\w/])")
+
+
+def without_when(text: str) -> str:
+    out = re.sub(r"\s+", " ", WHEN.sub(" ", text)).strip(" ,.;:!")
+    return (out[0].upper() + out[1:]) if out else text.strip()
+
+
 RDV = r"\b(rendez[- ]?vous|rdv|creneau|reservation)\b"
 
 
 def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     body = ""
-    ask = raw.strip()
+    ask = CALLED.sub("", raw).strip() or raw.strip()
     if m := re.match(r"(?s)(.{4,160}?) ?: (.{2,})$", ask):   # « Écris à Nora : à demain »
         if re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond)", plain(m[1])):
             ask, body = m[1], m[2].strip()
+    elif m := TOLD.match(ask):
+        first, _, rest = m[2].strip().partition(" ")
+        body = f"{YOURS.get(first.lower(), first)} {rest}".strip()
+        ask, body = m[1], body[0].upper() + body[1:] + ("" if body[-1] in ".!?" else ".")
     t = plain(ask)
     day, until, label = find_period(t, today)
     w = Wish("inconnu", day, until, find_time(t), label, names_in(ask, list(services)), body, "sms" if re.search(r"\bsms\b|\btexto\b", t) else "email" if re.search(r"\be?-?mail\b|\bcourriel\b", t) else None)
+    for kind, rule in ORDERS:   # tâches, mémoire et initiatives : reconnues d'abord, elles commencent autrement que les demandes d'agenda
+        if body or not (m := re.search(rule, t)):
+            continue
+        w.kind, w.names = kind, w.names if kind in ("appeler", "remplir", "tache") else []
+        n = next((i for i, g in enumerate(m.groups(), 1) if g is not None), 0)
+        w.text = ask[m.start(n):m.end(n)].strip(" .!?") if n and len(ask) == len(t) else (m[n] if n else "").strip(" .!?")   # avec ses accents quand la longueur n'a pas changé
+        w.urgent = bool(re.search(r"\burgent|\bimportant|\bpriorit", t))
+        return w
+    if m := re.search(r"\b(?:celui|celle|le rendez[- ]vous|le rdv) (?:de |d'|a )(\d{1,2} ?(?:h|heures?|:) ?(?:[0-5]\d)?|midi)\b", t):
+        w.said_at, rest = find_time(m[1]), t[:m.start()] + t[m.end():]
+        w.at = find_time(rest)
+        w.day, w.until, w.label = find_period(rest, today)
+    w.rank = next((n for word, n in RANKS.items() if re.search(rf"\b(?:le |la )?{word}\b", t)), None)
     group = re.search(r"\b(aux|les|des|mes|tous|toutes)( mes| les)? clients?\b|\bceux qui\b|\bcelles qui\b", t)
     lost = re.search(r"\b(pas|plus|jamais) (re)?ven|\bperdus? de vue\b|\binactifs?\b|\babsents? depuis\b", t)
 
-    if re.search(r"\b(annule|annuler|supprime|supprimer|enleve)\b", t) and re.search(RDV, t) and not re.search(r"\b(combien|quels?|qui|liste)\b", t):
+    if re.search(BRIEF, t):
+        w.kind = "brief"
+    elif re.search(r"\b(annule|annuler|supprime|supprimer|enleve)\b", t) and (re.search(RDV, t) or w.said_at or re.search(r"\b(annule|supprime)[- ](le|la)\b|\b(celui|celle)\b", t)) and not re.search(r"\b(combien|quels?|qui|liste)\b", t):
         w.kind = "annuler"
     elif re.search(r"\b(deplace|deplacer|decale|decaler|reporte|reporter|avance|avancer|bouge)\b", t):
         w.kind = "deplacer"
     elif body or (re.search(r"\b(ecris|ecrire|envoie|envoyer|redige|prepare|preparer)\b", t) and re.search(r"\b(message|sms|texto|e?-?mail|mot|courriel)s?\b|\becri", t)):
         w.kind = "groupe" if (group or lost) and not w.names else "ecrire"
-    elif re.search(r"\b(cree|creer|ajoute|ajouter|prends|prendre|reserve|reserver|cale|caler|mets|mettre|note|programme|planifie)\b", t) and (re.search(RDV, t) or (w.names and w.at)):
+    elif re.search(r"\b(cree|creer|ajoute|ajouter|prends|prendre|reserve|reserver|cale|caler|mets|mettre|note|programme|planifie)\b", t) and (re.search(RDV, t) or (w.names and (w.at or (w.day and w.day == w.until)))):
         w.kind = "rdv"
     elif re.search(r"\bannul", t):
         w.kind = "annulations"
@@ -173,7 +241,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
         w.kind = "repondre"
     elif re.search(r"\b(libres?|dispo\w*|creneaux?|place|trous?)\b", t):
         w.kind = "libres"
-    elif re.search(r"\b(chiffres?|resultats?|bilan|statistiques?|stats|performances?|nouveaux clients|activite|comment va)\b", t):
+    elif re.search(r"\b(chiffres?|ventes?|baisse|baisses|resultats?|bilan|statistiques?|stats|performances?|nouveaux clients|activite|comment va)\b", t):
         w.kind = "chiffres"
     elif re.search(RDV + r"|\b(planning|agenda|journee|programme|prevu)\b", t) and not w.names:
         w.kind = "jour"

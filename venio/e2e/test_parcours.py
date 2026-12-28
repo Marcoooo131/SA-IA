@@ -179,7 +179,7 @@ def test_assistant_waits_for_the_confirmation(open_page):
     assert r.ok, r.text()
     count = lambda: sql("SELECT count(*) FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s", me["slug"])[0][0]   # noqa: E731
     p.goto(f"{SITE}/app/agenda")
-    p.get_by_role("button", name="Demander à l'assistant").click()
+    p.get_by_role("button", name="Parler à Veanio").click()   # la petite icône, présente sur toutes les pages
     p.get_by_label("Votre demande").fill("Mets Nora mercredi à 14h")
     p.get_by_role("button", name="Envoyer", exact=True).click()
     expect(p.get_by_text("À confirmer")).to_be_visible()
@@ -187,6 +187,161 @@ def test_assistant_waits_for_the_confirmation(open_page):
     p.get_by_role("button", name="Confirmer", exact=True).click()
     expect(p.get_by_text("Fait", exact=True)).to_be_visible()
     assert count() == 1
+
+
+# Un micro et une voix de théâtre : __dit("…") parle dans le micro ouvert, __voix garde ce que Veanio a dit.
+VOICE = """
+window.__voix = []; window.__micro = null;
+window.SpeechRecognition = window.webkitSpeechRecognition = class {
+  start() { window.__micro = this; } stop() { this.end(); } abort() { this.end(); }
+  end() { if (window.__micro === this) { window.__micro = null; this.onend && this.onend(); } }
+};
+window.__dit = (t) => { const m = window.__micro; m.onresult({ results: [Object.assign([{ transcript: t }], { isFinal: true })] }); m.end(); };
+Object.defineProperty(window, "speechSynthesis", { value: { speaking: false, getVoices: () => [], cancel() {},
+  speak(u) { if (u.text.trim()) window.__voix.push(u.text); setTimeout(() => { u.onstart && u.onstart(); u.onend && u.onend(); }, 20); } } });
+"""
+
+
+def test_talking_to_veanio(open_page):
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    me = sign_up(p)
+    r = p.request.post(f"{SITE}/api/clients", data={"first_name": "Nora", "last_name": "Benali", "phone": "06 39 98 00 22", "email": "nora@exemple.fr"}, headers={"Origin": SITE})
+    assert r.ok, r.text()
+    count = lambda: sql("SELECT count(*) FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s AND b.status = 'confirmed'", me["slug"])[0][0]   # noqa: E731
+
+    def until(js: str) -> None:   # la politique de sécurité du site interdit wait_for_function
+        for _ in range(100):
+            if p.evaluate(js):
+                return
+            p.wait_for_timeout(100)
+        raise AssertionError(f"jamais vrai : {js}")
+
+    def say(text: str) -> None:
+        until("!!window.__micro")
+        p.evaluate("(t) => window.__dit(t)", text)
+    answer = p.request.get(f"{SITE}/app/assistant")
+    assert "microphone=(self)" in answer.headers["permissions-policy"]
+    p.goto(f"{SITE}/app/assistant")
+    p.get_by_role("button", name="Parler à Veanio").first.click()
+    voice = p.get_by_role("dialog", name="Parler à Veanio")
+    expect(voice.get_by_text("Veanio ne garde aucun enregistrement")).to_be_visible()
+    assert p.evaluate("window.__micro") is None   # le micro ne s'ouvre qu'après un toucher
+    voice.get_by_role("button", name="Parler", exact=True).click()
+    say("Veanio fais-moi mon brief")
+    expect(voice.get_by_text("Aucun rendez-vous aujourd'hui.")).to_be_visible()
+    say("Mets Nora mercredi à 14 heures")
+    expect(voice.get_by_text("À confirmer")).to_be_visible()
+    until("window.__voix.join(' ').includes('Je réserve ?')")
+    say("oui mais plutôt jeudi")   # ce n'est pas un oui
+    until("!!window.__micro")
+    assert count() == 0
+    say("Mets Nora mercredi à 14 heures")
+    expect(voice.get_by_text("À confirmer")).to_be_visible()
+    say("oui vas-y")
+    expect(voice.get_by_text("Fait", exact=True)).to_be_visible()
+    until("window.__voix.includes(\"C'est fait.\")")
+    assert count() == 1
+    say("merci")
+    expect(voice).to_have_count(0)
+
+
+def test_small_icon_helps_without_interrupting(open_page):
+    """Veanio dans un coin : la page reste utilisable, suit ce qu'il change, garde ce qu'on écrivait, et la conversation continue ailleurs."""
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    sign_up(p)
+    name = p.request.get(f"{SITE}/api/settings/services").json()[0]["name"]
+    p.goto(f"{SITE}/app/parametres?onglet=prestations")
+    p.get_by_label("Description").first.fill("Texte pas encore enregistré")
+    p.get_by_role("button", name="Parler à Veanio").click()
+    box = p.get_by_role("region", name="Veanio")
+
+    def until(js: str) -> None:
+        for _ in range(100):
+            if p.evaluate(js):
+                return
+            p.wait_for_timeout(100)
+        raise AssertionError(f"jamais vrai : {js}")
+
+    def write(text: str) -> None:
+        box.get_by_label("Votre demande").fill(text)
+        box.get_by_role("button", name="Envoyer").click()
+    write(f"Passe {name} à 35 €")
+    expect(box.get_by_text("À confirmer")).to_be_visible()
+    price = p.get_by_label("Prix (€)").nth(1)   # le premier champ est celui d'une nouvelle prestation
+    expect(price).not_to_have_value("35")
+    box.get_by_role("button", name="Confirmer", exact=True).click()
+    expect(price).to_have_value("35")
+    expect(p.get_by_label("Description").first).to_have_value("Texte pas encore enregistré")
+    p.get_by_label("Nom", exact=True).fill("Essai")   # le panneau ouvert ne bloque pas la page
+    # À la voix : rien entendu, il le dit ; puis une phrase, et un « oui ».
+    box.get_by_role("button", name="Dicter").click()
+    until("!!window.__micro")
+    p.evaluate("window.__micro.end()")
+    expect(box.get_by_text("Je n'ai rien entendu.")).to_be_visible()
+    box.get_by_role("button", name="Dicter").click()
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "Ferme demain")
+    until("window.__voix.join(' ').includes('Je m\\'en occupe ?')")
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "oui")
+    until("window.__voix.includes(\"C'est fait.\")")
+    assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "Ouvre mes avis")
+    p.wait_for_url("**/app/avis")
+    expect(box).to_have_count(0)   # au téléphone, le panneau se range pour laisser voir la page demandée
+    p.get_by_role("button", name="Parler à Veanio").click()
+    expect(box.get_by_text("J'ouvre vos avis.")).to_be_visible()   # la conversation a suivi
+    box.get_by_role("button", name="Réduire Veanio").click()
+    expect(box).to_have_count(0)
+    expect(p.get_by_role("button", name="Parler à Veanio")).to_be_visible()
+    p.goto(f"{SITE}/app/assistant")
+    expect(p.get_by_role("heading", name="Veanio, votre assistant")).to_be_visible()
+    expect(p.locator(".companion")).to_have_count(0)   # ici, il est déjà en grand
+
+
+def test_veanio_notices_prepares_and_remembers(open_page):
+    """Un rendez-vous s'annule : Veanio le remarque, prépare, attend le oui, et note ce qu'il a fait. Puis tâche, réglage, mémoire."""
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    me = sign_up(p)
+    api = lambda method, path, **data: p.request.fetch(f"{SITE}/api{path}", method=method, headers={"Origin": SITE}, **({"data": data} if data else {}))   # noqa: E731
+    t = sql("SELECT id FROM tenant WHERE slug = %s", me["slug"])[0][0]
+    # Rita est venue il y a deux mois ; Yanis a rendez-vous et annule.
+    api("POST", "/clients", first_name="Rita", last_name="Costa", email="rita@exemple.fr")
+    c = sql("SELECT id FROM contact WHERE tenant_id = %s", t)[0][0]
+    svc, res = sql("SELECT id FROM service WHERE tenant_id = %s ORDER BY created_at LIMIT 1", t)[0][0], sql("SELECT id FROM resource WHERE tenant_id = %s LIMIT 1", t)[0][0]
+    for days, status in ((-60, "completed"), (3, "confirmed")):
+        cf = sql("INSERT INTO case_file (tenant_id, contact_id, service_id, status) VALUES (%s, %s, %s, 'done') RETURNING id", t, c, svc)[0][0] if days < 0 else None
+        b = sql("INSERT INTO booking (tenant_id, case_file_id, service_id, resource_id, starts_at, ends_at, time_range, status) SELECT %s, %s, %s, %s, s, s + interval '30 min', tstzrange(s, s + interval '30 min'), %s"
+                " FROM (SELECT date_trunc('day', now()) + make_interval(days => %s, hours => 9) AS s) x RETURNING id", t, cf, svc, res, status, days)[0][0]
+    assert api("PATCH", f"/bookings/{b}", status="cancelled").ok
+    p.goto(f"{SITE}/app")
+    p.get_by_role("link", name=re.compile("Veanio a remarqué")).click()
+    card = p.get_by_role("listitem").filter(has_text="Créneau libéré")
+    expect(card.get_by_text("E-mail à Rita Costa")).to_be_visible()
+    sent = lambda: sql("SELECT count(*) FROM notification WHERE tenant_id = %s AND template_key = 'campaign'", t)[0][0]   # noqa: E731
+    assert sent() == 0
+    card.get_by_role("button", name="Envoyer").click()
+    expect(p.get_by_text("Message envoyé à Rita.")).to_be_visible()
+    assert sent() == 1
+    p.get_by_label("Nouvelle tâche").fill("Commander du shampoing")
+    p.get_by_role("button", name="Ajouter la tâche").click()
+    p.get_by_role("checkbox", name="Commander du shampoing").click()
+    expect(p.get_by_role("checkbox", name="Commander du shampoing")).to_have_attribute("aria-checked", "true")
+    p.get_by_role("button", name="Autonomie et mémoire").click()
+    sheet = p.get_by_role("dialog", name="Autonomie et mémoire")
+    sheet.get_by_role("radiogroup", name="Rendez-vous passés").get_by_role("radio", name="Fait seul").click()
+    expect(sheet.get_by_role("radiogroup", name="Rendez-vous passés").get_by_role("radio", name="Fait seul")).to_have_attribute("aria-checked", "true")
+    expect(sheet.get_by_role("radiogroup", name="Journée trop chargée").get_by_role("radio")).to_have_count(2)   # pas de niveau qui n'existe pas
+    sheet.get_by_role("tab", name="Mémoire").click()
+    sheet.get_by_label("Nouvelle note").fill("Le fournisseur passe le mardi")
+    sheet.get_by_role("button", name="Retenir").click()
+    expect(sheet.get_by_role("button", name="Le fournisseur passe le mardi", exact=True)).to_be_visible()
+    sheet.get_by_role("tab", name="Journal").click()
+    expect(sheet.get_by_text("Message envoyé à Rita.")).to_be_visible()
 
 
 def test_open_one_sunday(open_page):
@@ -407,7 +562,9 @@ def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
     expect(share.get_by_role("button", name="Télécharger")).to_be_enabled()
     share.get_by_label("Lien TikTok").fill("https://www.tiktok.com/@veanio588/video/1")
     share.get_by_role("button", name="C'est en ligne sur TikTok").click()
-    p.get_by_role("dialog", name="Partager sur Instagram").get_by_role("button", name="C'est en ligne sur Instagram").click()
+    last = p.get_by_role("dialog", name="Partager sur Instagram")
+    last.get_by_role("button", name="C'est en ligne sur Instagram").click()
+    expect(last).to_be_hidden()                                                # se ferme une fois enregistrée : pas avant
     expect(p.get_by_role("link", name="Voir sur TikTok")).to_be_visible()
     assert sql("SELECT status, count(*) FROM social_target GROUP BY 1") == [("publie", 2)]
     p.goto(f"{SITE}/crm/marketing")                                            # le calendrier suit tout seul

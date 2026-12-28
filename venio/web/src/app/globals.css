@@ -214,6 +214,30 @@ body {
 
 ::selection { background: var(--color-signal-soft); color: var(--color-ink); }
 
+/* ----------------------------------------------------------------- Veanio à la voix : plein écran, l'orbe se range quand la réponse arrive */
+.voice { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; overflow: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.voice[open] { display: grid; grid-template: "head" auto "orb" minmax(0, 1fr) "say" auto "foot" auto / minmax(0, 1fr); }
+.voice[data-full][open] { grid-template-rows: auto clamp(110px, 25dvh, 260px) minmax(0, 1fr) auto; }
+.voice::backdrop { background: #040814; }
+.voice-head { grid-area: head; padding: 13px 13px 0 21px; } .voice-orb { grid-area: orb; } .voice-say { grid-area: say; padding: 13px 21px 21px; } .voice[data-full] .voice-say { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } .voice-foot { grid-area: foot; padding: 13px 21px 21px; }
+@media (min-width: 900px) {
+  .voice[data-full][open] { grid-template: "head head" auto "say orb" minmax(0, 1fr) "foot foot" auto / minmax(0, 1.05fr) minmax(0, 1fr); }
+  .voice[data-full] .voice-say { align-self: center; max-height: 100%; padding-left: 55px; }
+  .voice-head { padding: 21px 34px 0; }
+}
+
+/* ----------------------------------------------------------------- Veanio sur toutes les pages : une icône, et un panneau qui laisse travailler */
+.companion { position: fixed; right: 1rem; bottom: calc(var(--tabbar, 0px) + 1rem); z-index: 29; width: 60px; height: 60px; border-radius: 50%; box-shadow: var(--shadow-float), 0 0 0 3px rgb(255 255 255 / .9); }
+.companion[data-mood="listen"], .companion[data-mood="speak"] { box-shadow: var(--shadow-float), 0 0 0 3px var(--color-signal); }
+:root:has(.fab) .companion { bottom: calc(var(--tabbar, 0px) + 5.75rem); }
+.companion-panel { position: fixed; z-index: 31; inset: auto 8px calc(var(--tabbar, 0px) + 8px); display: flex; flex-direction: column; max-height: min(58dvh, 520px); border-radius: var(--radius-frame); background: var(--color-paper); box-shadow: var(--shadow-float), 0 0 0 1px var(--color-line); animation: companion-in .28s cubic-bezier(.2, .8, .3, 1); }
+@keyframes companion-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@media (min-width: 768px) {
+  .companion { right: 1.5rem; bottom: 1.5rem; }
+  .companion-panel { inset: auto 1.5rem 1.5rem auto; width: 390px; max-height: min(620px, calc(100dvh - 6.5rem)); }
+}
+@media (prefers-reduced-motion: reduce) { .companion-panel { animation: none; } }
+
 /* ----------------------------------------------------------------- agenda du pro */
 .agenda-sheet {
   position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: 100%; height: auto; max-height: 92dvh;

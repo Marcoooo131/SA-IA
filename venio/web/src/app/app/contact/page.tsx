@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type ThreadData, type Ticket, TOPICS, Thread, TicketBadge } from "@/components/support/Thread";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { fmtDate } from "@/lib/format";
 import { PageSkeleton } from "@/components/motion";
 
@@ -28,7 +29,9 @@ function Home({ open }: { open: (id: string) => void }) {
   const [f, setF] = useState({ topic: "question", subject: "", body: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { api<{ ready: boolean; tickets: Ticket[] }>("/support").then((r) => { setReady(r.ready); setTickets(r.tickets); }).catch((e) => setError(errorMessage(e))); }, []);
+  const load = useCallback(() => api<{ ready: boolean; tickets: Ticket[] }>("/support").then((r) => { setReady(r.ready); setTickets(r.tickets); }).catch((e) => setError(errorMessage(e))), []);
+  useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError("");
