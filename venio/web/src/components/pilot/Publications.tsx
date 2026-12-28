@@ -1,16 +1,16 @@
 "use client";
 // Publications Instagram et TikTok : préparer, valider, suivre, partager depuis le téléphone.
+// Le même écran sert au back-office (comptes de Veanio) et à chaque entreprise (son compte Instagram) : voir « Desk ».
 import { CalendarClock, Check, Copy, Download, ExternalLink, Film, Pencil, Plus, RotateCw, Share2, Sparkles, Trash2, Upload, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
-import { useStaff } from "@/components/crm/CrmShell";
 import { Segmented, useLoad } from "@/components/pilot/common";
-import { Alert, Badge, type BadgeTone, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, Field, IconButton, Input, Select, Switch, Textarea, cx, useToast } from "@/components/ui";
+import { Alert, Badge, type BadgeTone, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, Field, IconButton, Input, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { CHANNELS, type Content, type Network } from "@/lib/pilot";
 import { captionOf } from "@/lib/trends";
-import { MAX_CAPTION, type Net, type PubFile, type PubState, type Publication, type Publications as List, SUBJECTS, TRADES, VISIBLE, checkVideo, isVideo, mb, review, suggest, title, toJpeg, upload } from "@/lib/publications";
+import { MAX_CAPTION, type Net, type PubFile, type PubState, type Publication, type Publications as List, VISIBLE, checkVideo, isVideo, mb, review, title, toJpeg, upload } from "@/lib/publications";
 
 const STATE: Record<PubState, { label: string; tone: BadgeTone }> = {
   brouillon: { label: "Brouillon", tone: "neutral" }, programme: { label: "Programmée", tone: "info" }, envoi: { label: "Envoi en cours", tone: "info" },
@@ -22,12 +22,22 @@ const names = (l: { network: Net }[]) => l.map((t) => CHANNELS[t.network]).join(
 /** Heure locale au format des champs « date et heure ». */
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-export type Start = { pub?: Publication; caption?: string; networks?: Net[]; contentId?: string; day?: string | null };
+export type Start = { pub?: Publication; caption?: string; brief?: string; networks?: Net[]; contentId?: string; day?: string | null };
+export type Helper = (p: { caption: string; use: (text: string, brief?: string) => void }) => ReactNode;
+/** Qui publie, et où : adresse de l'API, réseaux proposés, droits, aide à l'écriture, moments qui marchent. */
+export type Desk = { base: string; nets: Net[]; edit: boolean; approve: boolean; helper: Helper; best: Partial<Record<Net, Network["best"]>>; team?: boolean };
+const DeskContext = createContext<Desk | null>(null);
+const useDesk = () => useContext(DeskContext)!;
 
 /** « wish » : publication à commencer, demandée par une idée de vidéo. */
-export function Publications({ networks, wish, onWish }: { networks: Network[]; wish?: Start | null; onWish?: () => void }) {
-  const staff = useStaff(), toast = useToast();
-  const { data: d, error, load } = useLoad<List>("/crm/publications");
+export function Publications(p: { desk: Desk; wish?: Start | null; onWish?: () => void; onChange?: (l: Publication[]) => void; aside?: ReactNode }) {
+  return <DeskContext.Provider value={p.desk}><Board {...p} /></DeskContext.Provider>;
+}
+
+function Board({ wish, onWish, onChange, aside }: { wish?: Start | null; onWish?: () => void; onChange?: (l: Publication[]) => void; aside?: ReactNode }) {
+  const desk = useDesk(), toast = useToast();
+  const { data: d, error, load } = useLoad<List>(desk.base);
+  useEffect(() => { if (d) onChange?.(d.items); }, [d, onChange]);
   const [start, setStart] = useState<Start | null>(null);
   const [share, setShare] = useState<string | null>(null);
   const [gone, setGone] = useState<Publication | null>(null);
@@ -42,12 +52,12 @@ export function Publications({ networks, wish, onWish }: { networks: Network[]; 
     if (!id && !line) return;
     window.history.replaceState(null, "", window.location.pathname);
     const pub = d.items.find((p) => p.id === id);
-    if (pub) { if (toShare(pub)) setShare(pub.id); else if (pub.state === "brouillon" && staff.can.edit) setStart({ pub }); }
-    if (line && staff.can.edit) api<{ items: Content[] }>("/crm/pilotage/marketing").then((m) => {
+    if (pub) { if (toShare(pub)) setShare(pub.id); else if (pub.state === "brouillon" && desk.edit) setStart({ pub }); }
+    if (line && desk.team && desk.edit) api<{ items: Content[] }>("/crm/pilotage/marketing").then((m) => {
       const c = m.items.find((i) => i.id === line);
       if (c) setStart({ caption: c.notes ? captionOf(c.notes) : c.title, networks: [c.channel === "tiktok" ? "tiktok" : "instagram"], contentId: c.id, day: c.planned_on });
     }).catch(() => {});
-  }, [d, staff.can.edit]);
+  }, [d, desk.edit, desk.team]);
 
   useEffect(() => { if (wish) { setStart(wish); onWish?.(); } }, [wish, onWish]);
 
@@ -70,7 +80,7 @@ export function Publications({ networks, wish, onWish }: { networks: Network[]; 
     <section aria-label="Publications" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-semibold">Publications</h2><p className="mt-0.5 text-sm text-ink-muted">Rien ne part sans votre validation.</p></div>
-        {staff.can.edit && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setStart({})}>Nouvelle publication</Button>}
+        {desk.edit && <div className="flex flex-wrap gap-2"><Button icon={<Plus className="h-4 w-4" />} onClick={() => setStart({})}>Nouvelle publication</Button>{aside}</div>}
       </div>
       {d.items.length === 0 && <EmptyState title="Aucune publication pour l'instant" icon={<Film className="h-7 w-7" />}>Ajoutez une vidéo, choisissez un texte et une heure. Vous recevez un rappel, ou la publication part toute seule si Instagram est relié.</EmptyState>}
       {groups.filter(([, l]) => l.length).map(([name, list]) => (
@@ -80,22 +90,22 @@ export function Publications({ networks, wish, onWish }: { networks: Network[]; 
               <Thumb p={p} />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-medium">{title(p.caption)}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted"><Badge tone={STATE[p.state].tone}>{STATE[p.state].label}</Badge><span>{names(p.targets)}</span>{p.scheduled_at && p.state !== "envoi" && <span>{fmtDateTime(p.scheduled_at)}</span>}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted"><Badge tone={STATE[p.state].tone}>{STATE[p.state].label}</Badge>{p.state === "brouillon" && !p.files.some((f) => f.ready) && <span>{p.files_gone ? "Fichier effacé, à remettre" : "Photo ou vidéo à ajouter"}</span>}{desk.nets.length > 1 && <span>{names(p.targets)}</span>}{p.scheduled_at && p.state !== "envoi" && <span>{fmtDateTime(p.scheduled_at)}</span>}</p>
                 {p.targets.filter((t) => t.error).map((t) => <p key={t.network} className="mt-1.5 text-sm text-danger">{t.error}</p>)}
                 <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
-                  {toShare(p) && staff.can.edit && <Button size="sm" icon={<Share2 className="h-4 w-4" />} onClick={() => setShare(p.id)}>Partager</Button>}
-                  {p.state === "brouillon" && staff.can.edit && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setStart({ pub: p })}>Continuer</Button>}
-                  {staff.can.manage_access && p.targets.filter((t) => t.status === "echec").map((t) => <Button key={t.network} size="sm" loading={busy === `r${p.id}`} icon={<RotateCw className="h-4 w-4" />} onClick={() => act(`r${p.id}`, () => api(`/crm/publications/${p.id}/${t.network}/reessayer`, { method: "POST" }), "Nouvel essai lancé")}>Réessayer</Button>)}
-                  {staff.can.manage_access && ["programme", "a_faire", "echec"].includes(p.state) && !p.targets.some((t) => t.status === "publie") && <Button size="sm" variant="secondary" loading={busy === `b${p.id}`} icon={<Pencil className="h-4 w-4" />}
-                    onClick={() => act(`b${p.id}`, async () => { const pub = await api<Publication>(`/crm/publications/${p.id}/reprendre`, { method: "POST" }); if (pub.state === "brouillon") setStart({ pub }); }, "Repassée en brouillon")}>Modifier</Button>}
+                  {toShare(p) && desk.edit && <Button size="sm" icon={<Share2 className="h-4 w-4" />} onClick={() => setShare(p.id)}>Partager</Button>}
+                  {p.state === "brouillon" && desk.edit && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setStart({ pub: p })}>Continuer</Button>}
+                  {desk.approve && p.targets.filter((t) => t.status === "echec").map((t) => <Button key={t.network} size="sm" loading={busy === `r${p.id}`} icon={<RotateCw className="h-4 w-4" />} onClick={() => act(`r${p.id}`, () => api(`${desk.base}/${p.id}/${t.network}/reessayer`, { method: "POST" }), "Nouvel essai lancé")}>Réessayer</Button>)}
+                  {desk.approve && ["programme", "a_faire", "echec"].includes(p.state) && !p.targets.some((t) => t.status === "publie") && <Button size="sm" variant="secondary" loading={busy === `b${p.id}`} icon={<Pencil className="h-4 w-4" />}
+                    onClick={() => act(`b${p.id}`, async () => { const pub = await api<Publication>(`${desk.base}/${p.id}/reprendre`, { method: "POST" }); if (pub.state === "brouillon") setStart({ pub }); }, "Repassée en brouillon")}>Modifier</Button>}
                   {p.targets.filter((t) => t.url).map((t) => <ButtonLink key={t.network} size="sm" variant="secondary" href={t.url!} target="_blank" rel="noreferrer">Voir sur {CHANNELS[t.network]}<ExternalLink aria-hidden className="h-3.5 w-3.5" /></ButtonLink>)}
                 </div>
               </div>
-              {staff.can.edit && p.state !== "envoi" && (!p.validated_at || staff.can.manage_access) && <IconButton label={`Supprimer ${title(p.caption)}`} onClick={() => setGone(p)}><Trash2 className="h-4 w-4" /></IconButton>}
+              {desk.edit && p.state !== "envoi" && (!p.validated_at || desk.approve) && <IconButton label={`Supprimer ${title(p.caption)}`} onClick={() => setGone(p)}><Trash2 className="h-4 w-4" /></IconButton>}
             </li>))}</ul></Card>))}
-      {start && <Composer start={start} auto={!!d.auto?.instagram} networks={networks} onClose={() => { setStart(null); load(); }} onLaunched={(p) => { setStart(null); load(); if (toShare(p)) setShare(p.id); }} />}
+      {start && <Composer start={start} auto={!!d.auto?.instagram} onClose={() => { setStart(null); load(); }} onLaunched={(p) => { setStart(null); load(); if (toShare(p)) setShare(p.id); }} />}
       {shared && toShare(shared) && <ShareSheet p={shared} onClose={() => setShare(null)} reload={load} />}
-      <ConfirmDialog open={!!gone} busy={busy === "off"} title="Supprimer cette publication ?" confirmLabel="Supprimer" onCancel={() => setGone(null)} onConfirm={() => act("off", () => api(`/crm/publications/${gone!.id}`, { method: "DELETE" }), "Supprimée").then(() => setGone(null))}>
+      <ConfirmDialog open={!!gone} busy={busy === "off"} title="Supprimer cette publication ?" confirmLabel="Supprimer" onCancel={() => setGone(null)} onConfirm={() => act("off", () => api(`${desk.base}/${gone!.id}`, { method: "DELETE" }), "Supprimée").then(() => setGone(null))}>
         {gone?.targets.some((t) => t.status === "publie") ? "Elle disparaît d'ici avec son fichier. Ce qui est en ligne sur les réseaux y reste." : "Le texte et le fichier sont effacés."}</ConfirmDialog>
     </section>
   );
@@ -110,12 +120,13 @@ function Thumb({ p }: { p: Publication }) {
 
 // ------------------------------------------------------------------ préparer
 
-function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start; auto: boolean; networks: Network[]; onClose: () => void; onLaunched: (p: Publication) => void }) {
-  const staff = useStaff(), toast = useToast(), pub = start.pub;
+function Composer({ start, auto, onClose, onLaunched }: { start: Start; auto: boolean; onClose: () => void; onLaunched: (p: Publication) => void }) {
+  const desk = useDesk(), toast = useToast(), pub = start.pub, Help = desk.helper;
   const [id, setId] = useState(pub?.id ?? "");
   const [files, setFiles] = useState<PubFile[]>(pub?.files.filter((f) => f.ready) ?? []);
   const [caption, setCaption] = useState(pub?.caption ?? start.caption ?? "");
-  const [nets, setNets] = useState<Net[]>(pub?.targets.map((t) => t.network) ?? start.networks ?? ["instagram", "tiktok"]);
+  const [brief, setBrief] = useState(pub?.brief ?? start.brief ?? "");
+  const [nets, setNets] = useState<Net[]>(pub?.targets.map((t) => t.network) ?? start.networks ?? desk.nets);
   const [cover, setCover] = useState(pub?.cover_ms ?? 0);
   const [ai, setAi] = useState(pub?.ai_label ?? false);
   const [when, setWhen] = useState<"plus_tard" | "maintenant">("plus_tard");
@@ -125,17 +136,16 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
   const [busy, setBusy] = useState("");
   const [ask, setAsk] = useState(false);
   const [helper, setHelper] = useState(false);
-  const [idea, setIdea] = useState({ subject: "appel", trade: "tous", n: 0 });
   const video = useRef<HTMLVideoElement>(null), picker = useRef<HTMLInputElement>(null), dirty = useRef(false);
   const touch = <T,>(set: (v: T) => void) => (v: T) => { dirty.current = true; set(v); };
   const film = files.find(isVideo), points = review(caption, nets), stop = points.some((x) => x.stop);
-  const best = networks.find((x) => nets.includes(x.network) && x.best)?.best;
+  const best = nets.map((x) => desk.best[x]).find(Boolean);
 
-  const body = () => ({ caption, networks: nets, cover_ms: cover, ai_label: ai, scheduled_at: at ? new Date(at).toISOString() : null });
+  const body = () => ({ caption, brief: brief || null, networks: nets, cover_ms: cover, ai_label: ai, scheduled_at: at ? new Date(at).toISOString() : null });
   const save = async (): Promise<string> => {
-    if (id) await api(`/crm/publications/${id}`, { method: "PUT", body: body() });
+    if (id) await api(`${desk.base}/${id}`, { method: "PUT", body: body() });
     else {
-      const p = await api<Publication>("/crm/publications", { method: "POST", body: { ...body(), content_id: start.contentId ?? null } });
+      const p = await api<Publication>(desk.base, { method: "POST", body: { ...body(), content_id: start.contentId ?? null } });
       setId(p.id); dirty.current = false;
       return p.id;
     }
@@ -155,9 +165,9 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
       const pubId = id || (await save());
       for (const [i, f] of chosen.entries()) {
         const data = movie ? f : await toJpeg(f), mime = movie ? f.type : "image/jpeg";
-        const slot = await api<{ id: string; upload_url: string }>(`/crm/publications/${pubId}/fichiers`, { method: "POST", body: { mime, bytes: data.size } });
+        const slot = await api<{ id: string; upload_url: string }>(`${desk.base}/${pubId}/fichiers`, { method: "POST", body: { mime, bytes: data.size } });
         await upload(slot.upload_url, slot.id, data, mime, (v) => setProgress((i + v) / chosen.length));
-        const p = await api<Publication>(`/crm/publications/${pubId}/fichiers/${slot.id}/recu`, { method: "POST" });
+        const p = await api<Publication>(`${desk.base}/${pubId}/fichiers/${slot.id}/recu`, { method: "POST" });
         setFiles(p.files.filter((x) => x.ready));
       }
       if (movie) setCover(0);
@@ -167,7 +177,7 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
   };
   const drop = async (f: PubFile) => {
     setBusy(f.id);
-    try { const p = await api<Publication>(`/crm/publications/${id}/fichiers/${f.id}`, { method: "DELETE" }); setFiles(p.files.filter((x) => x.ready)); setCover(0); } catch (e) { setError(errorMessage(e)); }
+    try { const p = await api<Publication>(`${desk.base}/${id}/fichiers/${f.id}`, { method: "DELETE" }); setFiles(p.files.filter((x) => x.ready)); setCover(0); } catch (e) { setError(errorMessage(e)); }
     setBusy("");
   };
   const check = (): string => {
@@ -183,7 +193,7 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
     setBusy("go"); setError("");
     try {
       const pubId = await save();
-      const p = await api<Publication>(`/crm/publications/${pubId}/valider`, { method: "POST", body: { now: when === "maintenant" } });
+      const p = await api<Publication>(`${desk.base}/${pubId}/valider`, { method: "POST", body: { now: when === "maintenant" } });
       toast(p.state === "programme" ? "Publication programmée" : p.state === "a_faire" ? "Prête à partager" : "Envoi lancé");
       onLaunched(p);
     } catch (e) { setError(errorMessage(e)); setAsk(false); }
@@ -203,11 +213,12 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
         {error && <Alert>{error}</Alert>}
         <div className="flex gap-2">
           <Button variant="secondary" size="lg" className="flex-1 !px-3" loading={busy === "save"} disabled={progress !== null} onClick={async () => { setBusy("save"); setError(""); try { await save(); toast("Brouillon enregistré"); onClose(); } catch (e) { setError(errorMessage(e)); setBusy(""); } }}>Brouillon</Button>
-          {staff.can.manage_access && <Button size="lg" className="flex-[1.6] !px-3" disabled={progress !== null} onClick={() => { if (problem) setError(problem); else { setError(""); setAsk(true); } }}>{when === "maintenant" ? "Publier" : "Programmer"}</Button>}
+          {desk.approve && <Button size="lg" className="flex-[1.6] !px-3" disabled={progress !== null} onClick={() => { if (problem) setError(problem); else { setError(""); setAsk(true); } }}>{when === "maintenant" ? "Publier" : "Programmer"}</Button>}
         </div>
-        {!staff.can.manage_access && <p className="text-center text-xs text-ink-muted">Un administrateur validera la publication.</p>}
+        {!desk.approve && <p className="text-center text-xs text-ink-muted">Un administrateur validera la publication.</p>}
       </div>}>
         <div className="space-y-7">
+          {brief && <details open={!files.length} className="rounded-card bg-sunken px-4 py-3"><summary className="cursor-pointer font-semibold">Ce qu&apos;il faut filmer</summary><p className="mt-3 whitespace-pre-line break-words text-sm">{brief}</p></details>}
           <div className="space-y-3">
             <h3 className="font-semibold">Vidéo ou photos</h3>
             {film && <div className="space-y-2">
@@ -225,19 +236,14 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
               : !film && files.length < 10 && <button type="button" onClick={() => picker.current?.click()} className="press flex min-h-24 w-full flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-line-strong px-4 py-5 text-sm hover:bg-sunken/60"><Upload aria-hidden className="h-5 w-5 text-ink-muted" /><span className="font-medium">{files.length ? "Ajouter une photo" : "Choisir une vidéo ou des photos"}</span><span className="text-xs text-ink-muted">Vidéo MP4 ou MOV, 50 Mo au maximum. Ou jusqu&apos;à 10 photos.</span></button>}
           </div>
 
-          <fieldset className="space-y-3"><legend className="mb-3 font-semibold">Où</legend>
-            {(["instagram", "tiktok"] as const).map((x) => <Checkbox key={x} checked={nets.includes(x)} onChange={(e) => { const l = (["instagram", "tiktok"] as Net[]).filter((k) => (k === x ? e.target.checked : nets.includes(k))); if (l.length) touch(setNets)(l); }} label={CHANNELS[x]}
+          {desk.nets.length > 1 && <fieldset className="space-y-3"><legend className="mb-3 font-semibold">Où</legend>
+            {desk.nets.map((x) => <Checkbox key={x} checked={nets.includes(x)} onChange={(e) => { const l = desk.nets.filter((k) => (k === x ? e.target.checked : nets.includes(k))); if (l.length) touch(setNets)(l); }} label={CHANNELS[x]}
               description={x === "instagram" && auto ? "Part tout seul à l'heure choisie" : x === "instagram" ? "Rappel à l'heure choisie, vous partagez en deux touches. Reliez Instagram plus bas pour l'envoi automatique." : "Rappel à l'heure choisie, vous partagez en deux touches"} />)}
-          </fieldset>
+          </fieldset>}
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Texte</h3><Button size="sm" variant="ghost" icon={<Sparkles className="h-4 w-4" />} aria-expanded={helper} onClick={() => setHelper(!helper)}>Proposer un texte</Button></div>
-            {helper && <div className="space-y-3 rounded-card bg-sunken p-3">
-              <div className="grid grid-cols-2 gap-3"><Field label="Sujet"><Select value={idea.subject} onChange={(e) => setIdea({ ...idea, subject: e.target.value, n: 0 })}>{Object.entries(SUBJECTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</Select></Field>
-                <Field label="Métier"><Select value={idea.trade} onChange={(e) => setIdea({ ...idea, trade: e.target.value })}>{Object.entries(TRADES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</Select></Field></div>
-              <p className="whitespace-pre-line text-sm">{suggest(idea.subject, idea.trade, idea.n)}</p>
-              <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => { touch(setCaption)(suggest(idea.subject, idea.trade, idea.n)); setHelper(false); }}>{caption.trim() ? "Remplacer mon texte" : "Utiliser ce texte"}</Button>
-                {SUBJECTS[idea.subject].texts.length > 1 && <Button size="sm" variant="secondary" onClick={() => setIdea({ ...idea, n: idea.n + 1 })}>Une autre</Button>}</div></div>}
+            {helper && <Help caption={caption} use={(t, plan) => { touch(setCaption)(t); if (plan) setBrief(plan); setHelper(false); }} />}
             <Field label="Texte de la publication"><Textarea rows={8} maxLength={MAX_CAPTION} value={caption} onChange={(e) => touch(setCaption)(e.target.value)} placeholder="Commencez par la phrase qui donne envie de regarder" /></Field>
             {caption.trim() && <p className="rounded-control bg-sunken px-3 py-2 text-sm"><span className="mb-1 block text-xs text-ink-muted">Ce qu&apos;on voit avant de toucher « plus »</span>{caption.trim().slice(0, VISIBLE)}{caption.trim().length > VISIBLE && <span className="text-ink-muted">… plus</span>}</p>}
             {points.map((x) => <p key={x.text} className={cx("text-sm", x.stop ? "font-medium text-danger" : "text-warning")}>{x.text}</p>)}
@@ -246,6 +252,7 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
           <div className="space-y-3"><h3 className="font-semibold">Quand</h3>
             <Segmented label="Quand" value={when} onChange={setWhen} options={[["plus_tard", "Choisir l'heure"], ["maintenant", "Maintenant"]]} />
             {when === "plus_tard" && <Field label="Date et heure" hint={best ? `Vos publications marchent mieux le ${best.day}, ${best.slot}.` : undefined}><Input type="datetime-local" min={local(new Date())} value={at} onChange={(e) => touch(setAt)(e.target.value)} /></Field>}
+            {desk.nets.length === 1 && when === "plus_tard" && <p className="text-sm text-ink-muted">{auto ? "Elle partira toute seule à cette heure." : "Vous recevrez un rappel à cette heure, et vous partagerez depuis votre téléphone."}</p>}
           </div>
           {nets.includes("instagram") && <Switch checked={ai} onChange={touch(setAi)} label="Contenu créé avec l'IA" description={auto ? "Instagram l'indiquera sur la publication." : "À cocher aussi dans l'application au moment de partager."} />}
         </div>
@@ -267,7 +274,7 @@ function Composer({ start, auto, networks, onClose, onLaunched }: { start: Start
 const APPS: Record<Net, string> = { instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/upload" };
 
 function ShareSheet({ p, onClose, reload }: { p: Publication; onClose: () => void; reload: () => Promise<void> }) {
-  const toast = useToast(), left = p.targets.filter((t) => t.status === "a_faire");
+  const desk = useDesk(), toast = useToast(), left = p.targets.filter((t) => t.status === "a_faire");
   const [files, setFiles] = useState<File[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [url, setUrl] = useState<Record<string, string>>({});
@@ -292,7 +299,7 @@ function ShareSheet({ p, onClose, reload }: { p: Publication; onClose: () => voi
   const download = () => files?.forEach((f) => { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 30_000); });
   const done = async (t: Net) => {
     setBusy(t);
-    try { await api(`/crm/publications/${p.id}/${t}/publie`, { method: "POST", body: { url: url[t] || null } }); toast("Publiée, bravo"); if (left.length === 1) onClose(); await reload(); } catch (e) { toast(errorMessage(e), "error"); }
+    try { await api(`${desk.base}/${p.id}/${t}/publie`, { method: "POST", body: { url: url[t] || null } }); toast("Publiée, bravo"); if (left.length === 1) onClose(); await reload(); } catch (e) { toast(errorMessage(e), "error"); }
     setBusy("");
   };
   return (

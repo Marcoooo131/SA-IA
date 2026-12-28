@@ -123,13 +123,14 @@ def _int(v: Any) -> int | None:
     return max(0, int(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-async def _exchange(network: str, code: str) -> dict[str, Any]:
-    """Code d'autorisation → jeton durable : accès, renouvellement éventuel, durée en secondes."""
+async def _exchange(network: str, code: str, back_to: str | None = None) -> dict[str, Any]:
+    """Code d'autorisation → jeton durable : accès, renouvellement éventuel, durée en secondes.
+    « back_to » : adresse de retour utilisée, si ce n'est pas celle du back-office (comptes des entreprises, voir instagram.py)."""
     s = get_settings()
     if network == "instagram":
         short = await _json("POST", "https://api.instagram.com/oauth/access_token", "Instagram jeton", data={
             "client_id": s.instagram_app_id, "client_secret": s.instagram_app_secret, "grant_type": "authorization_code",
-            "redirect_uri": redirect_uri(network), "code": code})
+            "redirect_uri": back_to or redirect_uri(network), "code": code})
         rows = short.get("data")
         first = rows[0] if isinstance(rows, list) and rows else short
         token = first.get("access_token")
@@ -138,7 +139,7 @@ async def _exchange(network: str, code: str) -> dict[str, Any]:
         long = await _json("GET", f"{IG}/access_token", "Instagram jeton durable",
                            params={"grant_type": "ig_exchange_token", "client_secret": s.instagram_app_secret, "access_token": token})
         granted = first.get("permissions") or ""
-        return {"access": long["access_token"], "refresh": None, "expires_in": int(long.get("expires_in") or 5_184_000),
+        return {"access": long["access_token"], "refresh": None, "expires_in": int(long.get("expires_in") or 5_184_000), "user": str(first.get("user_id") or "")[:100] or None,
                 "publish": IG_PUBLISH in (granted if isinstance(granted, list) else str(granted).split(","))}
     data = await _json("POST", f"{TT}/oauth/token/", "TikTok jeton", data={
         "client_key": s.tiktok_client_key, "client_secret": s.tiktok_client_secret, "code": code, "grant_type": "authorization_code",
@@ -321,6 +322,11 @@ def span(rows: list[dict[str, Any]], start: date, end: date) -> dict[str, Any]:
     return out
 
 
+def authorize_url(back_to: str, state: str) -> str:
+    return "https://www.instagram.com/oauth/authorize?" + urlencode({
+        "client_id": get_settings().instagram_app_id, "redirect_uri": back_to, "response_type": "code", "scope": IG_SCOPES, "state": state})
+
+
 def score(p: dict[str, Any]) -> int:
     return p["views"] or 0
 
@@ -396,8 +402,7 @@ async def connect(network: Network, staff: Staff = Depends(admin)) -> dict:
     s = get_settings()
     state = signed_token(s.secret_key, "social-oauth", f"{network}:{staff.user_id}:{int(time.time()) + 900}")
     if network == "instagram":
-        url = "https://www.instagram.com/oauth/authorize?" + urlencode({
-            "client_id": s.instagram_app_id, "redirect_uri": redirect_uri(network), "response_type": "code", "scope": IG_SCOPES, "state": state})
+        url = authorize_url(redirect_uri(network), state)
     else:
         url = "https://www.tiktok.com/v2/auth/authorize/?" + urlencode({
             "client_key": s.tiktok_client_key, "redirect_uri": redirect_uri(network), "response_type": "code", "scope": TT_SCOPES, "state": state})

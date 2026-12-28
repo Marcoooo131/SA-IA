@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, social, pilotage, publications, trends
+from .modules import activity, alerts, assistant, audience, calendars, campaigns, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, agenda, employees, page_design, promotions, support, social, pilotage, publications, trends
 from .modules.notifications import worker_loop
 from .modules import phone_app
 
@@ -105,6 +105,7 @@ def create_app() -> FastAPI:
     app.include_router(directory.public_router)
     app.include_router(page_design.public_router)
     app.include_router(reviews.public_router)
+    app.include_router(instagram.public_router)
     app.include_router(waitlist.public_router)
     app.include_router(prospection.public_router)
     app.include_router(loyalty.public_router)
@@ -117,6 +118,7 @@ def create_app() -> FastAPI:
     app.include_router(complement.crm_router)
     app.include_router(referrals.crm_router)
     app.include_router(google_business.crm_router)
+    app.include_router(instagram.crm_router)
     app.include_router(support.crm_router)
     app.include_router(alerts.router)
     app.include_router(audience.public_router)
@@ -124,7 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(campaigns.public_router)
     app.include_router(calendars.public_router)
     app.include_router(organisation.team_router)
-    for module in (hours, second_factor, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, prospect_mail, loyalty, complement, team, referrals, google_business, agenda, employees, page_design, promotions, support, publications, trends, social, pilotage, activity, site_contacts, crm, resellers):
+    for module in (hours, second_factor, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, business, deposits, reviews, waitlist, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, prospect_mail, loyalty, complement, team, referrals, google_business, instagram, agenda, employees, page_design, promotions, support, publications, trends, social, pilotage, activity, site_contacts, crm, resellers):
         app.include_router(module.router)
     return app
 

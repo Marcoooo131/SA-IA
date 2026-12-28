@@ -395,3 +395,42 @@ def test_team_turns_a_viral_video_into_our_own(open_page):
     p.get_by_role("button", name="Notre version").nth(1).click()
     p.get_by_role("button", name="Préparer", exact=True).click()
     expect(p.get_by_role("dialog", name="Nouvelle publication").get_by_label("Texte de la publication")).to_have_value(re.compile(r"Commentez «\sVeanio\s»"))
+
+
+def test_client_prepares_his_instagram(open_page, tmp_path):
+    """Espace client : une semaine d'idées en une touche, un texte à compléter, une photo, puis le partage à la main et le lien de la bio."""
+    from PIL import Image
+    photo = tmp_path / "coupe.png"
+    Image.new("RGB", (900, 1200), (242, 140, 40)).save(photo)
+    sql("TRUNCATE insta_publication, insta_file, insta_account")
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/instagram")
+    expect(p.get_by_text("L'envoi automatique n'est pas encore ouvert")).to_be_visible()
+    p.get_by_role("button", name="Préparer ma semaine").click()
+    week = p.get_by_role("dialog", name="Préparer ma semaine")
+    expect(week.get_by_role("listitem")).to_have_count(3)
+    week.get_by_role("button", name="Ajouter à mes brouillons").click()
+    expect(p.get_by_role("button", name="Continuer")).to_have_count(3)
+    assert sql("SELECT count(*), count(brief), count(scheduled_at) FROM insta_publication WHERE status = 'brouillon'") == [(3, 3, 3)]
+    # Une idée à compléter : elle ne part pas tant qu'il reste un passage entre crochets.
+    p.get_by_role("tab", name="Idées").click()
+    p.get_by_role("button", name=re.compile("La question qu'on vous pose")).click()
+    p.get_by_role("dialog", name="La question qu'on vous pose").get_by_role("button", name="Préparer").click()
+    sheet = p.get_by_role("dialog", name="Nouvelle publication")
+    expect(sheet.get_by_text("Ce qu'il faut filmer")).to_be_visible()
+    sheet.get_by_label("Choisir une vidéo ou des photos", exact=True).set_input_files(photo)
+    expect(sheet.get_by_alt_text("Photo 1")).to_be_visible()
+    sheet.get_by_role("radio", name="Maintenant").click()
+    sheet.get_by_role("button", name="Publier").click()
+    expect(sheet.get_by_text("Il reste un passage à compléter entre crochets.").first).to_be_visible()
+    sheet.get_by_label("Texte de la publication").fill("Tous les combien faut-il venir ?\n\nMa réponse : tous les deux mois.")
+    sheet.get_by_role("button", name="Publier").click()
+    p.get_by_role("dialog", name="Publier maintenant ?").get_by_role("button", name="Publier").click()
+    share = p.get_by_role("dialog", name="Partager sur Instagram")
+    expect(share.get_by_role("button", name="Télécharger")).to_be_enabled()
+    share.get_by_role("button", name="C'est en ligne sur Instagram").click()
+    expect(p.get_by_role("heading", name="En ligne", exact=True)).to_be_visible()
+    assert sql("SELECT mode, status FROM insta_publication WHERE published_at IS NOT NULL") == [("manuel", "publie")]
+    p.get_by_role("tab", name="Résultats").click()
+    expect(p.get_by_text("utm_source=instagram")).to_be_visible()

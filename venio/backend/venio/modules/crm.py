@@ -632,6 +632,11 @@ async def _delete_ready(conn) -> bool:
     return bool(row["ok"])
 
 
+async def _insta_keys(conn) -> list[str]:
+    """Vidéos et photos préparées pour Instagram : dans un autre espace de stockage que le reste."""
+    return [f["storage_key"] for f in await fetch_all(conn, "SELECT storage_key FROM insta_file")] if await lots.ready48(conn) else []
+
+
 async def _file_keys(conn, tenant_id: UUID) -> list[str]:
     """Fichiers de l'entreprise dans le stockage : pièces jointes des clients et photos de la page."""
     from .page_design import _key
@@ -653,7 +658,7 @@ async def deletion_preview(tenant_id: UUID, staff: Staff = Depends(admin)) -> di
                   " (SELECT count(*) FROM contact)::int AS contacts, (SELECT count(*) FROM membership WHERE tenant_id = :t)::int AS members,"
                   " (SELECT count(*) FROM subscription WHERE stripe_subscription_id IS NOT NULL AND status = ANY(:live))::int AS live",
             live=list(LIVE_STRIPE), t=tenant_id)
-        files = len(await _file_keys(conn, tenant_id))
+        files = len(await _file_keys(conn, tenant_id)) + len(await _insta_keys(conn))
         ready = await _delete_ready(conn)
     return {"ready": ready, "name": a["name"], "bookings": n["bookings"], "upcoming": n["upcoming"], "contacts": n["contacts"],
             "members": n["members"], "files": files, "live_subscription": bool(n["live"]), "revenue_cents": int(a["revenue_cents"])}
@@ -678,7 +683,7 @@ async def delete_account(tenant_id: UUID, body: DeleteIn, background: Background
         if not await _delete_ready(conn):
             raise api_error(503, "migration_missing", "La suppression demande d'abord le script SQL 0036 dans Supabase.")
         sub = await fetch_one(conn, "SELECT status, stripe_subscription_id FROM subscription")
-        keys = await _file_keys(conn, tenant_id)
+        keys, videos = await _file_keys(conn, tenant_id), await _insta_keys(conn)
     stopped = False
     if sub and sub["stripe_subscription_id"] and sub["status"] in LIVE_STRIPE:
         try:
@@ -697,6 +702,9 @@ async def delete_account(tenant_id: UUID, body: DeleteIn, background: Background
         await execute(conn, "INSERT INTO staff_audit (actor_user_id, action, data) VALUES (:u, 'account_delete', CAST(:d AS jsonb))",
                       u=staff.user_id, d=j({"name": a["name"], "users_removed": row["n"], "subscription_stopped": stopped}))
     background.add_task(_erase_files, keys)
+    if videos:
+        from .publications import _forget
+        background.add_task(_forget, videos)
     return {"ok": True, "users_removed": row["n"], "subscription_stopped": stopped}
 
 

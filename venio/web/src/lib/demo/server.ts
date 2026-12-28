@@ -775,6 +775,13 @@ function teamView(t: Tenant) {
 on("GET", "/team", (db) => teamView(auth(db).t));
 on("GET", "/google-business", (db) => ({ link: `https://veanio.fr/r/${auth(db).t.slug}?utm_source=google&utm_medium=fiche`,
   available: false, connected: false, location_title: null, published_at: null, bookings: 0 }));
+on("GET", "/instagram", async (db) => {
+  const { t } = auth(db), { demoTrends } = await import("./trends"), promo = (t.promos ?? []).find((p) => statusOf(p, localDate(now(), t.timezone)) === "running");
+  const none = { followers: null, gained: null, views: null, reach: null, likes: null, comments: null, shares: null, posts: 0 };
+  return { ready: true, available: false, connected: false, account: null, link: `https://veanio.fr/r/${t.slug}?utm_source=instagram&utm_medium=bio`,
+    results: { today: isoOf(now()).slice(0, 10), bookings: { current: 6, previous: 4 }, current: none, previous: none, days: [], posts: [], best: null }, trends: (demoTrends("GET", "/crm/tendances", null) as { items: unknown[] }).items,
+    facts: { name: t.name, vertical: t.vertical, city: t.city ?? null, services: t.services.filter((s) => s.is_active).map((s) => ({ name: s.name, price_display: s.price_display })), rating: demoRating(), promo: promo ? { name: promo.name, label: promoLabel(promo.kind, promo.value), ends_on: promo.ends_on } : null } };
+});
 on("GET", "/referral", (db) => {
   const code = auth(db).t.name.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) + "7K2";
   return { code, link: `https://veanio.fr/inscription?parrain=${code}`, months_earned: 0, referrals: [], gifts: [] };
@@ -1284,6 +1291,7 @@ export async function demoApi(method: string, pathWithQuery: string, body: unkno
     const { demoCrm } = await import("./crm");
     try { return demoCrm(method, path, qs, body); } catch { throw err(404, "not_found", "Compte introuvable."); }
   }
+  if (path.startsWith("/instagram/publications")) return (await import("./publications")).demoPublications(method, path, body);
   for (const [m, re, handler] of routes) {
     const match = m === method ? re.exec(path) : null;
     if (!match) continue;

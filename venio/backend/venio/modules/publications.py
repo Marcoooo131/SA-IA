@@ -87,11 +87,11 @@ def state(p: dict[str, Any]) -> str:
     return next((s for s in ("echec", "a_faire", "envoi", "programme") if s in seen), "publie")
 
 
-async def _urls(files: list[dict[str, Any]], seconds: int = 3600) -> dict[str, str]:
+async def _urls(files: list[dict[str, Any]], seconds: int = 3600, root: str = router.prefix) -> dict[str, str]:
     """Adresse de lecture de chaque fichier : signée et temporaire chez Supabase, réservée à l'équipe connectée en local."""
     if storage.is_local():
         base = get_settings().public_base_url.rstrip("/")
-        return {f["storage_key"]: f"{base}/api/crm/publications/{f['publication_id']}/fichiers/{f['id']}/contenu" for f in files}
+        return {f["storage_key"]: f"{base}{root}/{f['publication_id']}/fichiers/{f['id']}/contenu" for f in files}
     return await asyncio.to_thread(storage.social_read_urls, [f["storage_key"] for f in files], seconds)
 
 
@@ -246,7 +246,8 @@ async def add_file(pub_id: UUID, body: FileIn, staff: Staff = Depends(support)) 
             raise api_error(409, "one_video", "Une publication contient une seule vidéo, ou des photos. Retirez d'abord le fichier en place.")
         if len(ready) >= MAX_PHOTOS:
             raise api_error(409, "too_many", f"{MAX_PHOTOS} photos au maximum par publication.")
-        used = await fetch_one(conn, "SELECT coalesce(sum(f.bytes), 0)::bigint AS n FROM social_file f JOIN social_publication x ON x.id = f.publication_id WHERE x.files_gone_at IS NULL")
+        used = await fetch_one(conn, "SELECT social_stored() AS n" if await lots.ready48(conn) else   # vidéos des entreprises comprises
+                               "SELECT coalesce(sum(f.bytes), 0)::bigint AS n FROM social_file f JOIN social_publication x ON x.id = f.publication_id WHERE x.files_gone_at IS NULL")
         if used["n"] + body.bytes > MAX_STORED:
             raise api_error(409, "full", "L'espace des vidéos est plein. Supprimez d'anciens brouillons, puis réessayez.")
         await execute(conn, "INSERT INTO social_file (id, publication_id, position, storage_key, mime, bytes) VALUES (:f, :i, :p, :k, :m, :b)",
@@ -493,11 +494,11 @@ async def _find(token: str, p: dict[str, Any]) -> dict[str, Any]:
     return next((m for m in rows if (m.get("caption") or "").strip() == p["caption"].strip()), {})
 
 
-async def _prepare(acc: dict[str, Any], token: str, p: dict[str, Any]) -> str:
+async def _prepare(acc: dict[str, Any], token: str, p: dict[str, Any], root: str = router.prefix) -> str:
     """Crée le conteneur Instagram : reel, photo, ou carrousel."""
     ig = acc["external_id"] or str((await _ig("GET", "me", "Instagram profil", token, params={"fields": "user_id"})).get("user_id") or "me")
     files = [f for f in p["files"] if f["uploaded_at"]]
-    urls = await _urls(files, 7200)
+    urls = await _urls(files, 7200, root)
     if not files or len(urls) < len(files):
         raise SocialError("Le fichier n'est plus disponible.")
     common = {"caption": p["caption"], **({"is_ai_generated": True} if p["ai_label"] else {})}
