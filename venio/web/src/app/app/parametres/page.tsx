@@ -1,6 +1,6 @@
 "use client";
 import { ExternalLink, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { ComplementSettings } from "@/components/ComplementSettings";
 import { WeekEditor, type Rule } from "@/components/hr/parts";
@@ -14,6 +14,7 @@ import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea, useToast
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+import { merge, useTexts, useVeanio } from "@/lib/veanio";
 import { PageSkeleton, Pills } from "@/components/motion";
 
 const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["agendas", "Autres agendas"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
@@ -80,6 +81,7 @@ function ProfileTab() {
       settings: { postal_prefixes: [], cancel_notice_min: 120, ...r.settings },
     }));
   }, []);
+  useTexts(p?.public_profile, (t) => setP((now) => now && { ...now, public_profile: { ...now.public_profile, ...t } }));
   if (!p) return <PageSkeleton />;
   const pp = p.public_profile;
   const setPP = (k: keyof Profile["public_profile"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
@@ -147,8 +149,10 @@ type Resource = { id: string; name: string; is_active: boolean; rules: Rule[] };
 function HoursTab() {
   const [resources, setResources] = useState<Resource[] | null>(null);
   const { busy, run, feedback } = useSaver();
-  const load = useCallback(() => api<Resource[]>("/settings/resources").then(setResources), []);
+  const saved = useRef<Resource[] | null>(null);   // ce que le serveur connaît : le reste est en cours de saisie
+  const load = useCallback(() => api<Resource[]>("/settings/resources").then((r) => { const was = saved.current; saved.current = r; setResources((now) => merge(now, was, r)); }), []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   if (!resources) return <PageSkeleton />;
 
   const update = (rid: string, rules: Resource["rules"]) => setResources(resources.map((r) => (r.id === rid ? { ...r, rules } : r)));
@@ -160,7 +164,7 @@ function HoursTab() {
         <Card key={r.id} className="space-y-3">
           <h2 className="font-semibold">{r.name}</h2>
           <WeekEditor rules={r.rules} onChange={(rules) => update(r.id, rules)} />
-          <Button loading={busy} onClick={() => run(() => api(`/settings/resources/${r.id}/availability`, { method: "PUT", body: { rules: r.rules } }), "Horaires enregistrés.")}>Enregistrer les horaires</Button>
+          <Button loading={busy} onClick={() => run(() => api(`/settings/resources/${r.id}/availability`, { method: "PUT", body: { rules: r.rules } }).then(() => { saved.current = saved.current?.map((x) => (x.id === r.id ? r : x)) ?? null; }), "Horaires enregistrés.")}>Enregistrer les horaires</Button>
         </Card>
       ))}
       {feedback}
@@ -183,8 +187,10 @@ function ServicesTab() {
   const [services, setServices] = useState<Service[] | null>(null);
   const [adding, setAdding] = useState({ name: "", duration: 30, price: "" });
   const { busy, run, feedback } = useSaver();
-  const load = useCallback(() => api<Service[]>("/settings/services").then(setServices), []);
+  const saved = useRef<Service[] | null>(null);
+  const load = useCallback(() => api<Service[]>("/settings/services").then((r) => { const was = saved.current; saved.current = r; setServices((now) => merge(now, was, r)); }), []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
   if (!services) return <PageSkeleton />;
   const set = (id: string, patch: Partial<Service>) => setServices(services.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
@@ -247,7 +253,7 @@ function ServicesTab() {
               <Field label="Mention sans montant" hint="Si aucun prix : « Gratuit », « Sur devis »…"><Input value={s.price_display ?? ""} onChange={(e) => set(s.id, { price_display: e.target.value || null })} /></Field>
             </div>
           </details>
-          <Button loading={busy} onClick={() => run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }), "Prestation enregistrée.")}>Enregistrer</Button>
+          <Button loading={busy} onClick={() => run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }).then(() => { saved.current = saved.current?.map((x) => (x.id === s.id ? s : x)) ?? null; }), "Prestation enregistrée.")}>Enregistrer</Button>
         </Card>
       ))}
       <div className="sticky bottom-4">{feedback}</div>
@@ -264,6 +270,7 @@ function TimeOffTab() {
   const { busy, run, feedback } = useSaver();
   const load = useCallback(() => api<TimeOff[]>("/settings/time-off").then(setRows), []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">

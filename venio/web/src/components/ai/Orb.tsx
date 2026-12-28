@@ -43,7 +43,7 @@ function halo(rgb: string) {
 }
 
 /** Le dessin remplit son parent ; l'orbe se place au centre de `slot`, qu'elle suit quand la mise en page change. */
-export function Orb({ mood, signal, slot, turns = 28, threads = true }: { mood: Mood; signal?: RefObject<Signal>; slot?: RefObject<HTMLElement | null>; turns?: number; threads?: boolean }) {
+export function Orb({ mood, signal, slot, turns = 28, threads = true, slow = false }: { mood: Mood; signal?: RefObject<Signal>; slot?: RefObject<HTMLElement | null>; turns?: number; threads?: boolean; slow?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), now = useRef(mood), wake = useRef<() => void>(() => {});
   useEffect(() => { now.current = mood; wake.current(); }, [mood]);
 
@@ -156,7 +156,8 @@ export function Orb({ mood, signal, slot, turns = 28, threads = true }: { mood: 
     };
 
     const loop = (ms: number) => {
-      const dt = Math.min(0.05, (ms - (last || ms)) / 1000);
+      if (slow && now.current === "idle" && ms - last < 90) { raf = requestAnimationFrame(loop); return; }   // au repos sur toutes les pages : une dizaine d'images par seconde suffit
+      const dt = Math.min(slow ? 0.1 : 0.05, (ms - (last || ms)) / 1000);
       last = ms;
       if (frame++ % 90 === 0 && Math.abs(cv.getBoundingClientRect().width - w) > 1) fit();
       place(false); paint(dt);
@@ -169,7 +170,7 @@ export function Orb({ mood, signal, slot, turns = 28, threads = true }: { mood: 
     if (still) wake.current = () => { place(true); paint(0); };
     else raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); sizes.disconnect(); wake.current = () => {}; };
-  }, [signal, slot, threads, turns]);
+  }, [signal, slot, threads, turns, slow]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
 }

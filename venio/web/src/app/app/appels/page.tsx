@@ -7,6 +7,7 @@ import {
   Alert, Badge, Button, Card, EmptyState, Field, Input, Kpi, Modal, Select, Skeleton, Table, Td, Th, buttonClass, useToast,
 } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { fmtDateTime, pct } from "@/lib/format";
 import { OUTCOME_LABELS, smsState, type McCall, type McLine, type McStats } from "@/lib/missedCalls";
 import { DEMO, caseFilePath } from "@/lib/routes";
@@ -35,6 +36,8 @@ export default function MissedCallsPage() {
     if (!DEMO) { load(); api<{ paid_sending_enabled: boolean }>("/missed-calls/settings").then((s) => setSending(s.paid_sending_enabled)).catch(() => {}); }
     return () => { if (poll.current) clearInterval(poll.current); };
   }, [load]);
+
+  useVeanio(() => { if (!DEMO) load(); });
 
   /** Après une simulation, le traitement (validation puis décision) prend quelques secondes : on rafraîchit. */
   const watch = () => {

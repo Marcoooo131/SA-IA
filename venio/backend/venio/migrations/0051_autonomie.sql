@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS veanio_initiative (       -- une chose remarquée, l'action préparée, et ce qui en a été fait : c'est aussi le journal
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
-  kind        text NOT NULL CHECK (kind IN ('creneau', 'reponse', 'relance', 'bilan', 'tache', 'journee', 'sans_rappel', 'brief')),
+  kind        text NOT NULL CHECK (kind IN ('creneau', 'reponse', 'relance', 'bilan', 'tache', 'journee', 'sans_rappel', 'brief', 'avis', 'conge', 'tampon')),
   user_id     uuid REFERENCES app_user(id) ON DELETE CASCADE,       -- vide : pour toute l'équipe ; sinon cette personne seulement
   subject     text NOT NULL CHECK (char_length(subject) <= 120),   -- ce dont il s'agit : une même chose n'est signalée qu'une fois
   title       text NOT NULL CHECK (char_length(title) <= 300),

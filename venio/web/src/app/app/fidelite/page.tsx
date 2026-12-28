@@ -7,6 +7,7 @@ import { QrScanner } from "@/components/loyalty/QrScanner";
 import { useQuality } from "@/components/loyalty/quality";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, ConfirmDialog, Field, Input, Modal, Select, Switch, Tabs, Textarea, cx, useToast } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { PageSkeleton } from "@/components/motion";
 
 type Program = ProgramFace & { enabled: boolean; winback_enabled: boolean; winback_days: number; join_url?: string; slug?: string; business?: Business;
@@ -25,6 +26,7 @@ export default function LoyaltyPage() {
   const [card, setCard] = useState<CardD | null>(null);
   const loadProgram = useCallback(() => api<Program>("/loyalty/program").then(setProgram).catch((e) => toast(errorMessage(e), "error")), [toast]);
   useEffect(() => { loadProgram(); }, [loadProgram]);
+  useVeanio(loadProgram);
   // Lien de carte ouvert depuis l'appareil photo (QR code) : /app/fidelite?c=…
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("c");
@@ -77,11 +79,12 @@ function Cards({ onOpen, onCreated }: { onOpen: (id: string) => void; onCreated:
   const toast = useToast();
   const [q, setQ] = useState("");
   const [cards, setCards] = useState<CardD[] | null>(null);
-  const [form, setForm] = useState<{ first_name: string; last_name: string; phone: string; email: string; sms_consent: boolean } | null>(null);
+  const [form, setForm] = useState<{ first_name: string; last_name: string; phone: string; email: string; sms_consent: boolean } | null>(null), [seen, setSeen] = useState(0);
+  useVeanio(() => setSeen((n) => n + 1));
   useEffect(() => {
     const t = setTimeout(() => api<{ cards: CardD[] }>(`/loyalty/cards${q ? `?q=${encodeURIComponent(q)}` : ""}`).then((r) => setCards(r.cards)).catch(() => setCards([])), 250);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, seen]);
   const create = async () => {
     if (!form) return;
     try { onCreated(await api<CardD>("/loyalty/cards", { method: "POST", body: { ...form, email: form.email || null, phone: form.phone || null } })); toast("Carte créée"); }

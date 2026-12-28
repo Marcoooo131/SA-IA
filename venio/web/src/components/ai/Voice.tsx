@@ -1,135 +1,38 @@
 "use client";
 // « Veanio », la secrétaire à qui on parle : même conversation, mêmes droits et mêmes cartes à confirmer que l'assistant écrit.
-// Tour de parole : on touche le micro, Veanio écoute, répond à voix haute, puis écoute de nouveau. « Oui » confirme la carte affichée, et rien d'autre.
-// Mains libres : l'écoute reprend toute seule ; après un silence, il faut l'appeler par son nom pour que la phrase compte.
+// Le plein écran ; le tour de parole est dans useVoice, partagé avec la petite icône.
 import { ArrowUp, Bell, CalendarCheck, CalendarX2, Check, Ear, Keyboard, Mail, MessageSquareText, Mic, Square, Volume2, VolumeX, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo, cx } from "@/components/ui";
-import { buzz, calm } from "@/lib/motion";
-import { WHY, called, canListen, canSpeak, demand, hush, isBye, listen, say, spoken, wakeVoice, yesNo } from "@/lib/voice";
+import { calm } from "@/lib/motion";
+import { demand, wakeVoice } from "@/lib/voice";
 import { RowIcon, RowLink, STATE, isOpen, quickFor, type Action, type AssistantClient, type Talk, type Turn } from "./conversation";
-import { Orb, type Mood, type Signal } from "./Orb";
+import { Orb, type Mood } from "./Orb";
+import { useVoice } from "./useVoice";
 
-const KNOWN = "veanio-voix-connue", MUTE = "veanio-voix-muette", FREE = "veanio-mains-libres";
-const TALKING = 25_000, REST = 20 * 60_000;   // une phrase sans son nom compte pendant 25 s ; mains libres s'arrête après 20 min sans échange
-const recall = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
-const keep = (k: string, on: boolean) => { try { if (on) localStorage.setItem(k, "1"); else localStorage.removeItem(k); } catch { /* stockage indisponible */ } };
 /** Les guillemets et « ? » ne restent jamais seuls en bout de ligne ; la première lettre prend une majuscule. */
 const set = (t: string) => t.replace(/«\s/g, "«\u00a0").replace(/\s([»?!:])/g, "\u00a0$1").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
-const HINT: Record<Mood, string> = { idle: "Touchez pour parler", listen: "Je vous écoute", think: "Je regarde", speak: "Touchez pour m'interrompre", act: "Je m'en occupe", done: "C'est fait", trouble: "Je n'ai pas pu" };
+export const HINT: Record<Mood, string> = { idle: "Touchez pour parler", listen: "Je vous écoute", think: "Je regarde", speak: "Touchez pour m'interrompre", act: "Je m'en occupe", done: "C'est fait", trouble: "Je n'ai pas pu" };
 
 export function Voice({ talk, client, name, onClose }: { talk: Talk; client?: AssistantClient | null; name: string; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null), slot = useRef<HTMLDivElement>(null), signal = useRef<Signal>({ level: 0 });
-  const live = useRef(talk), step = useRef(0), ear = useRef<ReturnType<typeof listen> | null>(null);
-  const [mood, setMood] = useState<Mood>("idle");
-  const [heard, setHeard] = useState(""), [note, setNote] = useState(""), [text, setText] = useState("");
-  const [can, setCan] = useState(true), [speaks, setSpeaks] = useState(false), [typing, setTyping] = useState(false), [mute, setMute] = useState(false), [first, setFirst] = useState(false);
-  const [free, setFree] = useState(false), hands = useRef(false), talked = useRef(0), awake = useRef<{ release(): Promise<void> } | null>(null);
-  const muted = useRef(false);
-  useEffect(() => { live.current = talk; }, [talk]);
-
-  const beat = useCallback((n: number) => { signal.current.level = Math.max(signal.current.level, n); }, []);
-  /** Interrompt ce qui est en cours et ouvre une nouvelle étape ; les suites de l'ancienne sont ignorées. */
-  const next = useCallback(() => { ear.current?.drop(); ear.current = null; hush(); signal.current.level = 0; return ++step.current; }, []);
-  const leave = useCallback(() => {
-    next();
+  const dialog = useRef<HTMLDialogElement>(null), slot = useRef<HTMLDivElement>(null), [text, setText] = useState("");
+  const leave = () => {
+    v.next();
     const d = dialog.current;
     if (!d || calm()) { onClose(); return; }
     d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-in", fill: "forwards" }).onfinish = onClose;
-  }, [next, onClose]);
-
-  const rest = (ms: number) => new Promise((r) => setTimeout(r, calm() ? 200 : ms));
-  const tell = async (id: number, words: string) => { if (muted.current || !canSpeak()) return; setMood("speak"); await say(words, beat, () => step.current === id); };
-  const after = (id: number, aloud: boolean) => { if (step.current !== id) return; if (aloud && canListen()) hear(); else setMood("idle"); };
-
-  /** Lit la réponse, puis rend la parole. */
-  const answer = async (id: number, turn: Turn | null, aloud: boolean) => {
-    if (step.current !== id) return;
-    talked.current = Date.now();
-    if (!turn) { setMood("idle"); return; }
-    if (turn.error) { setMood("trouble"); await rest(1400); if (step.current !== id) return; }
-    if (aloud) await tell(id, spoken(turn));
-    after(id, aloud && !turn.error);
   };
-  const settle = async (a: Action, ok: boolean, aloud: boolean) => {
-    const id = next();
-    setHeard(""); setMood(ok ? "act" : "think");
-    const problem = await live.current.decide(a, ok, true);
-    if (step.current !== id) return;
-    if (ok) { if (!problem) buzz(18); setMood(problem ? "trouble" : "done"); await rest(problem ? 1400 : 1100); if (step.current !== id) return; }
-    // Plusieurs choses préparées : la suivante est lue à son tour.
-    const more = live.current.turns[live.current.turns.length - 1]?.actions?.find((x) => x.id !== a.id && (!x.state || x.state === "pending"));
-    const said = problem ?? (ok ? "C'est fait." : "Très bien, je ne fais rien.");
-    if (aloud) await tell(id, more ? `${said} Ensuite. ${spoken({ text: "", actions: [more] })}` : said);
-    after(id, aloud);
-  };
-  const take = async (said: string, aloud: boolean) => {
-    const id = next();
-    talked.current = Date.now();
-    const turns = live.current.turns, card = turns[turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card ? yesNo(said) : null;
-    if (card && word !== null) { settle(card, word, aloud); return; }
-    if (aloud && isBye(said)) { setHeard(said); await tell(id, "À tout à l'heure."); if (step.current === id) leave(); return; }
-    setMood("think");
-    const reply = live.current.ask(said);
-    setHeard("");
-    answer(id, await reply, aloud);
-  };
-  const pick = async (key: string, label: string) => { wakeVoice(); const id = next(); setNote(""); setMood("think"); answer(id, await live.current.quick(key, label), !can || !typing); };
-
-  function hear() {
-    const id = next();
-    setHeard(""); setNote(""); setTyping(false); setMood("listen");
-    ear.current = listen({
-      sound: beat, text: (t) => { if (step.current === id) setHeard(t); },
-      done: (t) => {
-        if (step.current !== id) return;
-        const still = Date.now() - talked.current;
-        if (hands.current) {
-          const name = called(t);
-          if (name === "") { talked.current = Date.now(); tell(id, "Oui ?").then(() => after(id, true)); return; }
-          if (t && (name || still < TALKING)) { take(name || t, true); return; }
-          if (still < REST) { setTimeout(() => { if (step.current === id) hear(); }, 350); return; }   // rien pour elle : elle continue d'attendre
-          setNote("Mains libres s'est arrêté après 20 minutes sans échange."); setHands(false);
-          return;
-        }
-        if (t) take(t, true); else setMood("idle");
-      },
-      fail: (why) => { if (step.current !== id) return; setMood("idle"); setNote(WHY[why] ?? "Je ne vous entends pas. Réessayez, ou écrivez votre demande."); if (why !== "network") setTyping(true); },
-    });
-  }
-  const touch = () => {
-    buzz(); wakeVoice();
-    if (first) { keep(KNOWN, true); setFirst(false); }
-    if (mood === "listen") ear.current?.finish(); else if (mood !== "think" && mood !== "act") hear();
-  };
-  const type = (on: boolean) => { next(); setMood("idle"); setNote(""); setTyping(on); };
-  const send = (e: React.FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText(""); setNote(""); take(q, false); };
-  /** Mains libres garde l'écran allumé, sinon le téléphone coupe le micro. */
-  const setHands = (on: boolean) => {
-    setFree(on); hands.current = on; keep(FREE, on); talked.current = Date.now();
-    awake.current?.release().catch(() => {}); awake.current = null;
-    const lock = (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock;
-    if (on) lock?.request("screen").then((l) => { if (hands.current) awake.current = l; else l.release(); }).catch(() => {});
-  };
-  const toggleHands = () => { buzz(); wakeVoice(); if (first) { keep(KNOWN, true); setFirst(false); } setHands(!free); if (!free && mood !== "listen") hear(); };
-  const sound = () => { const m = !mute; setMute(m); muted.current = m; keep(MUTE, m); if (m) hush(); };
-
-  // À l'ouverture : la première fois, on explique avant d'ouvrir le micro ; ensuite, Veanio écoute tout de suite.
+  const v = useVoice(talk, { full: true, leave });
+  const { signal, mood, heard, note, can, speaks, typing, mute, first, free, touch, type, pick, settle, take, sound, toggleHands } = v;
+  const send = (e: React.FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText(""); v.write(q); };
   useEffect(() => {
-    const d = dialog.current!, { overflow } = document.body.style, ok = canListen(), known = recall(KNOWN), m = recall(MUTE);
+    const d = dialog.current!, { overflow } = document.body.style;
     if (!d.open) d.showModal();
     d.focus();
     if (!calm()) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
     document.body.style.overflow = "hidden";
-    setCan(ok); setSpeaks(canSpeak()); setTyping(!ok); setMute(m); muted.current = m; setFirst(ok && !known);
-    if (ok && known && recall(FREE)) setHands(true);
-    if (canSpeak()) speechSynthesis.getVoices();
-    const start = ok && known ? setTimeout(hear, 380) : undefined;
-    const hidden = () => { if (document.hidden) { next(); setMood("idle"); } };
-    document.addEventListener("visibilitychange", hidden);
-    return () => { clearTimeout(start); hands.current = false; awake.current?.release().catch(() => {}); next(); document.body.style.overflow = overflow; document.removeEventListener("visibilitychange", hidden); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { document.body.style.overflow = overflow; };
   }, []);
 
   const { turns, status } = talk, last = turns[turns.length - 1], shown = last?.role === "assistant" ? last : undefined;
@@ -150,7 +53,7 @@ export function Voice({ talk, client, name, onClose }: { talk: Talk; client?: As
         ) : (
           <div className="mx-auto w-full max-w-xl space-y-4">
             {question && <p className={cx("text-balance text-lg font-medium leading-snug text-signal", heard && "text-[1.6rem] tracking-[-0.02em]")}>«&nbsp;{set(question)}&nbsp;»</p>}
-            {shown && !heard && mood !== "think" && <Reply key={turns.length} turn={shown} onNavigate={leave} onDecide={(a, ok) => settle(a, ok, false)} onAsk={(q) => { wakeVoice(); setNote(""); take(q, !can || !typing); }} />}
+            {shown && !heard && mood !== "think" && <Reply key={turns.length} turn={shown} onNavigate={leave} onDecide={(a, ok) => settle(a, ok, false)} onAsk={(q) => { wakeVoice(); v.setNote(""); take(q, !can || !typing); }} />}
           </div>
         )}
       </main>

@@ -19,7 +19,7 @@ ACCENTS = {"fevrier": "février", "aout": "août", "decembre": "décembre"}
 
 def day_name(d: date) -> str:
     m = MONTHS[d.month - 1]
-    return f"{DAYS[d.weekday()]} {d.day} {ACCENTS.get(m, m)}"
+    return f"{DAYS[d.weekday()]} {'1er' if d.day == 1 else d.day} {ACCENTS.get(m, m)}"
 
 
 def plain(text: str) -> str:

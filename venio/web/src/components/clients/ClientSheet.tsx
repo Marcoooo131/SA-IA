@@ -9,6 +9,7 @@ import { Sheet } from "@/components/agenda/Sheet";
 import { Pills } from "@/components/motion";
 import { Alert, Badge, Button, ConfirmDialog, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { type ClientDetail, type ClientEvent, type Identity, fullName, showDay, showPhone } from "@/lib/clients";
 import { euros } from "@/lib/format";
 import { DEMO, caseFilePath } from "@/lib/routes";
@@ -32,6 +33,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   const [busy, setBusy] = useState("");
   const load = useCallback(() => api<ClientDetail>(`/clients/detail?key=${encodeURIComponent(id)}`).then((d) => { setC(d); setError(""); }).catch((e) => setError(errorMessage(e))), [id]);
   useEffect(() => { setC(null); setNote(null); setEditing(false); setGroup("tout"); load(); }, [load]);
+  useVeanio(load);
 
   /** Enregistre, recharge la fiche et la liste. Rend faux en cas d'erreur (affichée en haut de la fiche). */
   const run = async (name: string, fn: () => Promise<unknown>, done?: string) => {

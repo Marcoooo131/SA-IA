@@ -179,7 +179,7 @@ def test_assistant_waits_for_the_confirmation(open_page):
     assert r.ok, r.text()
     count = lambda: sql("SELECT count(*) FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s", me["slug"])[0][0]   # noqa: E731
     p.goto(f"{SITE}/app/agenda")
-    p.get_by_role("button", name="Demander à l'assistant").click()
+    p.get_by_role("button", name="Parler à Veanio").click()   # la petite icône, présente sur toutes les pages
     p.get_by_label("Votre demande").fill("Mets Nora mercredi à 14h")
     p.get_by_role("button", name="Envoyer", exact=True).click()
     expect(p.get_by_text("À confirmer")).to_be_visible()
@@ -244,6 +244,62 @@ def test_talking_to_veanio(open_page):
     assert count() == 1
     say("merci")
     expect(voice).to_have_count(0)
+
+
+def test_small_icon_helps_without_interrupting(open_page):
+    """Veanio dans un coin : la page reste utilisable, suit ce qu'il change, garde ce qu'on écrivait, et la conversation continue ailleurs."""
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    sign_up(p)
+    name = p.request.get(f"{SITE}/api/settings/services").json()[0]["name"]
+    p.goto(f"{SITE}/app/parametres?onglet=prestations")
+    p.get_by_label("Description").first.fill("Texte pas encore enregistré")
+    p.get_by_role("button", name="Parler à Veanio").click()
+    box = p.get_by_role("region", name="Veanio")
+
+    def until(js: str) -> None:
+        for _ in range(100):
+            if p.evaluate(js):
+                return
+            p.wait_for_timeout(100)
+        raise AssertionError(f"jamais vrai : {js}")
+
+    def write(text: str) -> None:
+        box.get_by_label("Votre demande").fill(text)
+        box.get_by_role("button", name="Envoyer").click()
+    write(f"Passe {name} à 35 €")
+    expect(box.get_by_text("À confirmer")).to_be_visible()
+    price = p.get_by_label("Prix (€)").nth(1)   # le premier champ est celui d'une nouvelle prestation
+    expect(price).not_to_have_value("35")
+    box.get_by_role("button", name="Confirmer", exact=True).click()
+    expect(price).to_have_value("35")
+    expect(p.get_by_label("Description").first).to_have_value("Texte pas encore enregistré")
+    p.get_by_label("Nom", exact=True).fill("Essai")   # le panneau ouvert ne bloque pas la page
+    # À la voix : rien entendu, il le dit ; puis une phrase, et un « oui ».
+    box.get_by_role("button", name="Dicter").click()
+    until("!!window.__micro")
+    p.evaluate("window.__micro.end()")
+    expect(box.get_by_text("Je n'ai rien entendu.")).to_be_visible()
+    box.get_by_role("button", name="Dicter").click()
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "Ferme demain")
+    until("window.__voix.join(' ').includes('Je m\\'en occupe ?')")
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "oui")
+    until("window.__voix.includes(\"C'est fait.\")")
+    assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__dit(t)", "Ouvre mes avis")
+    p.wait_for_url("**/app/avis")
+    expect(box).to_have_count(0)   # au téléphone, le panneau se range pour laisser voir la page demandée
+    p.get_by_role("button", name="Parler à Veanio").click()
+    expect(box.get_by_text("J'ouvre vos avis.")).to_be_visible()   # la conversation a suivi
+    box.get_by_role("button", name="Réduire Veanio").click()
+    expect(box).to_have_count(0)
+    expect(p.get_by_role("button", name="Parler à Veanio")).to_be_visible()
+    p.goto(f"{SITE}/app/assistant")
+    expect(p.get_by_role("heading", name="Veanio, votre assistant")).to_be_visible()
+    expect(p.locator(".companion")).to_have_count(0)   # ici, il est déjà en grand
 
 
 def test_veanio_notices_prepares_and_remembers(open_page):

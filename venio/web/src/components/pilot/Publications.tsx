@@ -7,6 +7,7 @@ import { Sheet } from "@/components/agenda/Sheet";
 import { Segmented, useLoad } from "@/components/pilot/common";
 import { Alert, Badge, type BadgeTone, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, Field, IconButton, Input, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { fmtDateTime } from "@/lib/format";
 import { CHANNELS, type Content, type Network } from "@/lib/pilot";
 import { captionOf } from "@/lib/trends";
@@ -38,6 +39,7 @@ function Board({ wish, onWish, onChange, aside }: { wish?: Start | null; onWish?
   const desk = useDesk(), toast = useToast();
   const { data: d, error, load } = useLoad<List>(desk.base);
   useEffect(() => { if (d) onChange?.(d.items); }, [d, onChange]);
+  useVeanio(load);
   const [start, setStart] = useState<Start | null>(null);
   const [share, setShare] = useState<string | null>(null);
   const [gone, setGone] = useState<Publication | null>(null);

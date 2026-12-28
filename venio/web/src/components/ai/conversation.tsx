@@ -2,15 +2,17 @@
 // Conversation de l'assistant, commune à la page et au panneau. Une action préparée attend toujours une confirmation.
 import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Phone, Route, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { announce } from "@/lib/veanio";
 
 export type AssistantStatus = { available: boolean; enabled: boolean; can_enable: boolean; used: number; limit: number; numbers: boolean };
 export type AssistantClient = { id: string; name: string };
 export type Row = { title: string; sub: string; href: string | null };
 export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; error?: boolean };
+export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; error?: boolean };
 export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
 type Quick = readonly [string, string, LucideIcon];
 
@@ -29,14 +31,21 @@ export function quickFor(path: string, client: AssistantClient | null | undefine
   return [...first, ...Object.keys(ALL).filter((k) => !first.includes(k))].filter((k) => k !== "chiffres" || numbers).map((k) => ALL[k]);
 }
 
-export function useConversation(client?: AssistantClient | null) {
-  const toast = useToast();
+/** Une seule conversation pour tout l'espace : commencée dans la petite icône, elle continue sur la page de l'assistant et en plein écran. */
+export const TalkContext = createContext<Talk | null>(null);
+export function useTalk(): Talk {
+  const shared = useContext(TalkContext), own = useConversation(null, !!shared);
+  return shared ?? own;
+}
+
+export function useConversation(client?: AssistantClient | null, off = false) {
+  const toast = useToast(), router = useRouter();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [error, setError] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => api<AssistantStatus>("/assistant").then(setStatus).catch((e) => setError(errorMessage(e))), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!off) load(); }, [load, off]);
 
   /** Ajoute la question, puis la réponse, et rend celle-ci pour qu'elle puisse aussi être dite à voix haute. */
   const run = async (label: string, call: (next: Turn[]) => Promise<Omit<Turn, "role">>): Promise<Turn | null> => {
@@ -46,6 +55,8 @@ export function useConversation(client?: AssistantClient | null) {
     let turn: Turn;
     try { turn = { role: "assistant", ...await call(next) }; } catch (e) { turn = { role: "assistant", text: errorMessage(e), error: true }; }
     setTurns((t) => [...t, turn]); setBusy(false);
+    if (turn.go) router.push(turn.go);   // « Ouvre mes avis » : l'adresse vient du serveur, toujours une page de l'espace
+    else if (!turn.error) announce();   // une tâche notée, un brief relu : l'écran ouvert suit
     return turn;
   };
   const quick = (key: string, label: string) => key === "organiser" ? ask(label) : run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
@@ -63,7 +74,7 @@ export function useConversation(client?: AssistantClient | null) {
   const decide = async (a: Action, ok: boolean, quiet = false): Promise<string | null> => {
     const set = (p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === a.id ? { ...x, ...p } : x)) })));
     set({ state: "busy" });
-    try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok && !quiet) toast("C'est fait"); return null; }
+    try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) { announce(); if (!quiet) toast("C'est fait"); } return null; }
     catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
   const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
@@ -74,6 +85,7 @@ export type Talk = ReturnType<typeof useConversation>;
 /** Une ligne de réponse : un écran de Veanio, un numéro à composer, ou une simple information. */
 export function RowLink({ href, onNavigate, className, hover, children }: { href: string | null; onNavigate?: () => void; className: string; hover: string; children: React.ReactNode }) {
   if (!href) return <div className={className}>{children}</div>;
+  if (href.startsWith("http")) return <a href={href} target="_blank" rel="noreferrer" className={cx(className, hover)}>{children}</a>;
   return href.startsWith("tel:") ? <a href={href} className={cx(className, hover)}>{children}</a> : <Link href={href} onClick={onNavigate} className={cx(className, hover)}>{children}</Link>;
 }
 export const RowIcon = ({ href, className }: { href: string | null; className: string }) => (!href ? null : href.startsWith("tel:") ? <Phone aria-hidden className="h-5 w-5 shrink-0 text-signal" /> : <ChevronRight aria-hidden className={cx("h-4 w-4 shrink-0", className)} />);
@@ -81,9 +93,10 @@ export const RowIcon = ({ href, className }: { href: string | null; className: s
 export const isOpen = (a: Action) => !a.state || a.state === "pending" || a.state === "busy";
 export const STATE = { done: "Fait", cancelled: "Abandonné", failed: "Pas fait", expired: "Expirée, redemandez-la", pending: "À confirmer", busy: "À confirmer" };
 
-export function Turns({ talk, onNavigate, className }: { talk: Talk; onNavigate?: () => void; className?: string }) {
-  const { turns, busy, decide, ask } = talk, end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, busy]);
+/** `still` : le parent fait défiler lui-même. `onDecide` et `onAsk` : la voix suit ce qui est touché. */
+export function Turns({ talk, onNavigate, className, still, onDecide, onAsk }: { talk: Talk; onNavigate?: () => void; className?: string; still?: boolean; onDecide?: (a: Action, ok: boolean) => void; onAsk?: (q: string) => void }) {
+  const { turns, busy } = talk, decide = onDecide ?? talk.decide, ask = onAsk ?? talk.ask, end = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (turns.length && !still) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, busy, still]);
   return (
     <div className={className}>
       <ol aria-live="polite" className="space-y-4">{turns.map((t, i) => (

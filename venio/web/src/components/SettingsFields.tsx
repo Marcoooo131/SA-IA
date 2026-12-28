@@ -1,6 +1,6 @@
 "use client";
 import { ImagePlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input, cx } from "@/components/ui";
 
 /** Réduit l'image dans le navigateur (téléphone : photos de plusieurs Mo) ; le serveur la ré-encode ensuite. */
@@ -53,13 +53,17 @@ export function ImageField({ label, hint, value, onChange, maxW, maxH, square }:
 
 /** Prix saisi en euros (virgule ou point, 2 décimales), enregistré en centimes. */
 export function PriceInput({ cents, onChange, placeholder = "Non affiché" }: { cents: number | null; placeholder?: string; onChange: (c: number | null) => void }) {
-  const [text, setText] = useState(cents === null || cents === undefined ? "" : String(cents / 100).replace(".", ","));
+  const written = (c: number | null) => (c === null || c === undefined ? "" : String(c / 100).replace(".", ","));
+  const [text, setText] = useState(written(cents)), last = useRef(cents);
+  // Le prix a changé ailleurs que dans ce champ (Veanio, par exemple) : il s'affiche.
+  useEffect(() => { if (cents !== last.current) { last.current = cents; setText(written(cents)); } }, [cents]);
   return (
     <Input inputMode="decimal" value={text} placeholder={placeholder} onChange={(e) => {
       const v = e.target.value.trim();
       if (!/^\d{0,7}([.,]\d{0,2})?$/.test(v)) return;
       setText(v);
-      onChange(v === "" || v === "," || v === "." ? null : Math.round(Number(v.replace(",", ".")) * 100));
+      last.current = v === "" || v === "," || v === "." ? null : Math.round(Number(v.replace(",", ".")) * 100);
+      onChange(last.current);
     }} />
   );
 }

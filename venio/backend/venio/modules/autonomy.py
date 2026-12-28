@@ -17,12 +17,12 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
-from ..deps import Auth, require_role
+from ..deps import ROLE_LEVEL, Auth, require_role
 from ..errors import api_error
 from ..telephony import phone
 from ..telephony.sms import economical
@@ -45,6 +45,7 @@ class Kind:
     top: int
     default: int
     limit: str = ""
+    boss: bool = False   # réservé au responsable, comme l'écran correspondant
 
 
 KINDS: dict[str, Kind] = {
@@ -55,6 +56,9 @@ KINDS: dict[str, Kind] = {
     "tache": Kind("Tâches en retard", "Des tâches n'ont pas été faites : je les remets à aujourd'hui.", 4, 3),
     "journee": Kind("Journée trop chargée", "Quelqu'un enchaîne plus de 5 heures sans pause : je vous le signale avant.", 1, 1, "Je ne déplace pas un client de moi-même."),
     "sans_rappel": Kind("Client sans rappel", "Un client de demain ne recevra ni e-mail ni SMS de rappel : je vous le signale.", 1, 1, "Il faut l'appeler, et je ne téléphone pas."),
+    "avis": Kind("Avis sans réponse", "Un client a laissé un avis : je prépare une réponse, publique une fois envoyée.", 3, 3, "Tout le monde peut la lire : chaque réponse garde votre accord.", boss=True),
+    "conge": Kind("Demande de congé", "Quelqu'un de l'équipe demande une absence : je vérifie ses rendez-vous et je prépare votre accord.", 3, 3, "C'est à vous de décider des congés.", boss=True),
+    "tampon": Kind("Tampons oubliés", "Des clients passés ces derniers jours n'ont pas eu leur tampon de fidélité : je l'ajoute.", 4, 3),
     "brief": Kind("Brief du matin", "Vers 8 h, une notification résume la journée.", 4, 0),
 }
 LEVELS = {0: "Ne rien me dire", 1: "Me le signaler", 2: "Préparer", 3: "Préparer, et faire quand je dis oui", 4: "Faire seul"}
@@ -250,7 +254,46 @@ async def _no_reminder(conn, t: dict, now: datetime) -> list[dict]:
     return out
 
 
-WATCH = {"creneau": _freed, "reponse": _unanswered, "relance": _lapsed, "bilan": _unclosed, "tache": _late_tasks, "journee": _no_break, "sans_rappel": _no_reminder}
+async def _new_reviews(conn, t: dict, now: datetime) -> list[dict]:
+    from .assistant_site import thanks
+    rows = await fetch_all(conn, "SELECT id, author_name, rating, comment FROM review WHERE status = 'published' AND reply IS NULL AND submitted_at > CAST(:n AS timestamptz) - interval '30 days' ORDER BY rating, submitted_at DESC LIMIT 5", n=now)
+    out = []
+    for r in rows:
+        text = thanks({"author": r["author_name"], "rating": r["rating"]}, t["name"])
+        out.append({"subject": str(r["id"]), "expires_at": now + timedelta(days=14), "title": f"{r['author_name']} a laissé un avis : {r['rating']} sur 5.", "why": f"« {r['comment'][:200]} »" if r["comment"] else "Sans commentaire.",
+                    "payload": {"site": {"do": "avis", "id": str(r["id"]), "text": text}, "say": f"Réponse publique à {r['author_name']} : « {text} »", "result": f"Réponse publiée à {r['author_name']}.", "href": "/app/avis"}})
+    return out
+
+
+async def _leave_requests(conn, t: dict, now: datetime) -> list[dict]:
+    rows = await fetch_all(conn, "SELECT a.id, a.start_date, a.end_date, a.days, r.name, (SELECT count(*) FROM booking b WHERE b.resource_id = a.resource_id AND b.status = 'confirmed' AND b.starts_at < CAST(a.end_date + 1 AS timestamptz)"
+                                 " AND b.ends_at > CAST(a.start_date AS timestamptz))::int AS booked FROM absence a JOIN resource r ON r.id = a.resource_id WHERE a.status = 'pending' AND a.end_date >= CAST(:d AS date) ORDER BY a.start_date LIMIT 5",
+                           d=now.astimezone(ZoneInfo(t["timezone"])).date())
+    out = []
+    for a in rows:
+        when = day_name(a["start_date"]) if a["start_date"] == a["end_date"] else f"du {day_name(a['start_date'])} au {day_name(a['end_date'])}"
+        out.append({"subject": str(a["id"]), "expires_at": now + timedelta(days=14), "title": f"{a['name']} demande un congé, {when}.",
+                    "why": f"{a['booked']} rendez-vous déjà pris{_s(a['booked'])} sur ces jours : à déplacer si vous acceptez." if a["booked"] else "Aucun rendez-vous pris sur ces jours.",
+                    "payload": {"site": {"do": "conge", "id": str(a["id"]), "status": "approved"}, "say": f"Accepter l'absence de {a['name']}, {when}. Un e-mail lui sera envoyé.", "result": f"Absence de {a['name']} acceptée.", "href": "/app/employes"}})
+    return out
+
+
+async def _stamps(conn, t: dict, now: datetime) -> list[dict]:
+    """Programme à tampons : clients venus ces trois derniers jours, carte en poche, et rien d'ajouté depuis leur rendez-vous."""
+    rows = await fetch_all(conn, """SELECT DISTINCT ON (k.id) b.id, k.id AS card, c.first_name FROM booking b JOIN case_file cf ON cf.id = b.case_file_id JOIN contact c ON c.id = cf.contact_id
+          JOIN contact o ON o.client_id = c.client_id JOIN loyalty_card k ON k.contact_id = o.id JOIN loyalty_program p ON p.tenant_id = b.tenant_id AND p.enabled AND p.mode = 'tampons'
+         WHERE b.status = 'completed' AND b.ends_at < CAST(:n AS timestamptz) - interval '2 hours' AND b.starts_at > CAST(:n AS timestamptz) - interval '3 days' AND k.created_at < b.ends_at
+           AND NOT EXISTS (SELECT 1 FROM loyalty_entry e WHERE e.card_id = k.id AND e.kind = 'earn' AND e.created_at > b.starts_at)
+           AND NOT EXISTS (SELECT 1 FROM veanio_initiative i WHERE i.kind = 'tampon' AND i.status NOT IN ('open', 'expired') AND i.payload->'visits' ? b.id::text) ORDER BY k.id, b.starts_at DESC LIMIT 20""", n=now)
+    if not rows:
+        return []
+    n = len(rows)
+    return [{"subject": now.astimezone(ZoneInfo(t["timezone"])).date().isoformat(), "expires_at": now + timedelta(days=1), "title": f"{n} client{_s(n)} n'{'ont' if n > 1 else 'a'} pas eu {'leur' if n > 1 else 'son'} tampon.",
+             "why": f"{_names([r['first_name'] for r in rows[:4]])}{' et d’autres' if n > 4 else ''} : passé{_s(n)} ces derniers jours, avec une carte de fidélité.",
+             "payload": {"stamps": [str(r["card"]) for r in rows], "visits": [str(r["id"]) for r in rows], "say": f"Ajouter un tampon à {_names([r['first_name'] for r in rows[:6]])}{' et aux autres' if n > 6 else ''}.", "href": "/app/fidelite"}}]
+
+
+WATCH = {"avis": _new_reviews, "conge": _leave_requests, "tampon": _stamps, "creneau": _freed, "reponse": _unanswered, "relance": _lapsed, "bilan": _unclosed, "tache": _late_tasks, "journee": _no_break, "sans_rappel": _no_reminder}
 
 
 async def scan(conn, t: dict, now: datetime | None = None) -> list[dict]:
@@ -285,12 +328,14 @@ async def _add(conn, tenant_id, kind: str, f: dict) -> dict | None:
 
 def doable(i: dict) -> bool:
     p = i["payload"]
-    return bool(p.get("messages") or p.get("bookings") or p.get("tasks"))
+    return bool(p.get("messages") or p.get("bookings") or p.get("tasks") or p.get("site") or p.get("stamps"))
 
 
 def summary(i: dict) -> str:
     """Ce qui va être fait, mot pour mot, avant tout accord."""
     p = i["payload"]
+    if p.get("say"):
+        return p["say"]
     if ms := p.get("messages"):
         kinds = {m["channel"] for m in ms}
         head = "SMS" if kinds == {"sms"} else "E-mail" if kinds == {"email"} else "E-mail ou SMS"
@@ -305,9 +350,16 @@ def summary(i: dict) -> str:
     return i["title"]
 
 
+def allowed(auth: Auth, kind: str) -> bool:
+    return not KINDS[kind].boss or ROLE_LEVEL[auth.role] >= ROLE_LEVEL["admin"]
+
+
 async def _claim(auth: Auth, ini_id, auto: bool) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         await lots.need51(conn)
+        k = await fetch_one(conn, "SELECT kind FROM veanio_initiative WHERE id = :i", i=ini_id)
+        if k and not allowed(auth, k["kind"]):
+            raise api_error(403, "forbidden", "Action réservée au responsable de l'entreprise.")
         i = await fetch_one(conn, "UPDATE veanio_initiative SET status = 'running', auto = :a, decided_at = now(), decided_by = :u WHERE id = :i AND status = 'open' AND expires_at > now()"
                                   " AND (user_id IS NULL OR user_id = :u OR :a) RETURNING *", i=ini_id, u=auth.user_id, a=auto)
     if not i:
@@ -324,6 +376,14 @@ async def run(auth: Auth, ini_id, auto: bool = False) -> dict:
             result, undo = await _close_bookings(auth, i["payload"]["bookings"])
         elif i["payload"].get("tasks"):
             result, undo = await _move_tasks(auth, i["payload"]["tasks"])
+        elif i["payload"].get("stamps"):
+            result, undo = await _add_stamps(auth, i)
+        elif i["payload"].get("site"):
+            from . import assistant_site
+            later = BackgroundTasks()
+            await assistant_site.run(auth, i["id"], i["payload"]["site"], later)
+            await later()   # e-mails et cartes : partis avant de dire que c'est fait
+            result = i["payload"]["result"]
         elif i["payload"].get("messages"):
             result = await (_answer_request if i["kind"] == "reponse" else _send_offers)(auth, i)
         else:
@@ -355,6 +415,26 @@ async def _close_bookings(auth: Auth, ids: list[str]) -> tuple[str, dict]:
     if not done:
         raise api_error(409, "nothing_left", "Ces rendez-vous ont déjà été traités.")
     return f"{len(done)} rendez-vous marqué{_s(len(done))} « terminé{_s(len(done))} ».", {"bookings": done}
+
+
+async def _add_stamps(auth: Auth, i: dict) -> tuple[str, dict]:
+    from . import loyalty
+    later, done = BackgroundTasks(), []
+    for card, visit in zip(i["payload"]["stamps"], i["payload"]["visits"]):
+        try:
+            async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:   # ajouté à la caisse entre-temps : on n'y revient pas
+                if await fetch_one(conn, "SELECT 1 FROM loyalty_entry e JOIN booking b ON b.id = CAST(:b AS uuid) WHERE e.card_id = CAST(:c AS uuid) AND e.kind = 'earn' AND e.created_at > b.starts_at", b=visit, c=card):
+                    continue
+            await loyalty.earn(UUID(card), loyalty.EarnIn(request_id=f"visite-{visit}", confirm=True, note="Passage"), later, auth)
+            async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+                e = await fetch_one(conn, "SELECT id FROM loyalty_entry WHERE request_id = :r", r=f"visite-{visit}")
+            done.append({"card": card, "entry": str(e["id"])})
+        except HTTPException:
+            continue
+    if not done:
+        raise api_error(409, "nothing_left", "Ces tampons ont déjà été ajoutés.")
+    await later()
+    return f"{len(done)} tampon{_s(len(done))} ajouté{_s(len(done))}.", {"stamps": done}
 
 
 async def _move_tasks(auth: Auth, tasks: list[dict]) -> tuple[str, dict]:
@@ -424,8 +504,18 @@ async def undo(auth: Auth, ini_id) -> dict:
             back += 1
         except HTTPException:
             continue
+    if stamps := i["undo"].get("stamps"):
+        from . import loyalty
+        later = BackgroundTasks()
+        for x in stamps:
+            try:
+                await loyalty.cancel_entry(UUID(x["card"]), UUID(x["entry"]), later, auth)
+                back += 1
+            except HTTPException:   # récompense déjà utilisée, ou trop ancien
+                continue
+        await later()
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        text = f"Annulé : {back} rendez-vous rouvert{_s(back)}." if i["undo"].get("bookings") else "Annulé : les tâches ont retrouvé leur date."
+        text = f"Annulé : {back} tampon{_s(back)} retiré{_s(back)}." if stamps else f"Annulé : {back} rendez-vous rouvert{_s(back)}." if i["undo"].get("bookings") else "Annulé : les tâches ont retrouvé leur date."
         await execute(conn, "UPDATE veanio_initiative SET result = :r WHERE id = :i", r=text, i=ini_id)
         await clients._audit(conn, auth, "autonomie.retour", ini_id, {"sujet": i["kind"]})
     return {"ok": True, "result": text}
@@ -513,8 +603,8 @@ async def open_cards(conn, auth: Auth, t: dict, limit: int = 12) -> list[dict]:
     if p["pause"]:
         return []
     rows = await fetch_all(conn, "SELECT * FROM veanio_initiative WHERE status = 'open' AND expires_at > now() AND (user_id IS NULL OR user_id = :u)"
-                                 " ORDER BY array_position(ARRAY['creneau', 'reponse', 'sans_rappel', 'tache', 'journee', 'bilan', 'relance'], kind), created_at DESC LIMIT :n", u=auth.user_id, n=limit)
-    return [card(i, p["levels"][i["kind"]]) for i in rows if p["levels"][i["kind"]]]
+                                 " ORDER BY array_position(ARRAY['creneau', 'reponse', 'conge', 'avis', 'sans_rappel', 'tache', 'tampon', 'journee', 'bilan', 'relance'], kind), created_at DESC LIMIT :n", u=auth.user_id, n=limit)
+    return [card(i, p["levels"][i["kind"]]) for i in rows if p["levels"][i["kind"]] and allowed(auth, i["kind"])]
 
 
 async def journal(conn, auth: Auth, limit: int = 40) -> list[dict]:

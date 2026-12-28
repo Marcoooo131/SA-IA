@@ -226,6 +226,18 @@ body {
   .voice-head { padding: 21px 34px 0; }
 }
 
+/* ----------------------------------------------------------------- Veanio sur toutes les pages : une icône, et un panneau qui laisse travailler */
+.companion { position: fixed; right: 1rem; bottom: calc(var(--tabbar, 0px) + 1rem); z-index: 29; width: 60px; height: 60px; border-radius: 50%; box-shadow: var(--shadow-float), 0 0 0 3px rgb(255 255 255 / .9); }
+.companion[data-mood="listen"], .companion[data-mood="speak"] { box-shadow: var(--shadow-float), 0 0 0 3px var(--color-signal); }
+:root:has(.fab) .companion { bottom: calc(var(--tabbar, 0px) + 5.75rem); }
+.companion-panel { position: fixed; z-index: 31; inset: auto 8px calc(var(--tabbar, 0px) + 8px); display: flex; flex-direction: column; max-height: min(58dvh, 520px); border-radius: var(--radius-frame); background: var(--color-paper); box-shadow: var(--shadow-float), 0 0 0 1px var(--color-line); animation: companion-in .28s cubic-bezier(.2, .8, .3, 1); }
+@keyframes companion-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@media (min-width: 768px) {
+  .companion { right: 1.5rem; bottom: 1.5rem; }
+  .companion-panel { inset: auto 1.5rem 1.5rem auto; width: 390px; max-height: min(620px, calc(100dvh - 6.5rem)); }
+}
+@media (prefers-reduced-motion: reduce) { .companion-panel { animation: none; } }
+
 /* ----------------------------------------------------------------- agenda du pro */
 .agenda-sheet {
   position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: 100%; height: auto; max-height: 92dvh;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { RatingBadge, Stars } from "@/components/Stars";
 import { Alert, Badge, Button, Card, Textarea, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { PageSkeleton } from "@/components/motion";
 
 type R = { id: string; author: string; rating: number; comment: string | null; service: string | null; visit_at: string; submitted_at: string;
@@ -18,6 +19,7 @@ export default function ReviewsPage() {
   const [text, setText] = useState("");
   const load = () => api<Data>("/reviews").then(setD).catch((e) => setError(errorMessage(e)));
   useEffect(() => { load(); }, []);
+  useVeanio(load);
   const save = async (id: string) => {
     try { await api(`/reviews/${id}/reply`, { method: "PUT", body: { reply: text } }); toast("Réponse publiée"); setOpen(null); await load(); }
     catch (e) { toast(errorMessage(e), "error"); }

@@ -7,6 +7,7 @@ import { useMe } from "@/components/AppShell";
 import { PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, Field, Input, Switch, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { type Priced, euros, priceLabel } from "@/lib/format";
 import { type PromoKind, type Promotion, type PromotionRow, dayLabel, discounted, promoLabel } from "@/lib/promotions";
 import { PageSkeleton } from "@/components/motion";
@@ -35,6 +36,7 @@ export default function PromotionsPage() {
     } catch (e) { setError(errorMessage(e)); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
 
   const toggle = async (p: PromotionRow) => {
     const { status: _s, label: _l, bookings: _b, id, ...body } = p;

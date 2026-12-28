@@ -1,12 +1,13 @@
 "use client";
 import { Check, Copy, Download, ExternalLink, Palette, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { GoogleProfileCard } from "@/components/GoogleProfileCard";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { merge, useTexts, useVeanio } from "@/lib/veanio";
 import { durationLabel, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
@@ -40,7 +41,7 @@ export default function MyPage() {
   const [step, setStep] = useState<StepKey>("vitrine");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [previewKey, setPreviewKey] = useState(0);
+  const [previewKey, setPreviewKey] = useState(0), known = useRef<Service[] | null>(null);
 
   const load = useCallback(async () => {
     const [r, s] = await Promise.all([api<RawProfile>("/settings/profile"), api<Service[]>("/settings/services")]);
@@ -51,9 +52,12 @@ export default function MyPage() {
       settings: { postal_prefixes: [], cancel_notice_min: 120, ...r.settings },
       directory_listed: !!r.directory_listed, city: r.city ?? "", postal_code: r.postal_code ?? "",
     });
-    setServices(s);
+    known.current = s; setServices(s);
   }, []);
   useEffect(() => { load().catch((e) => setError(errorMessage(e))); }, [load]);
+  // Un prix ou un texte changé par Veanio arrive ici aussi : enregistrer cette page ne remet pas l'ancien.
+  useVeanio(() => api<Service[]>("/settings/services").then((s) => { const was = known.current; known.current = s; setServices((now) => merge(now, was, s)); }).catch(() => {}));
+  useTexts(p?.public_profile, (t) => { setP((now) => now && { ...now, public_profile: { ...now.public_profile, ...t } }); setPreviewKey((k) => k + 1); });
   // Lien direct vers une étape (?etape=partager), utilisé au retour de Google.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("etape");
@@ -89,6 +93,7 @@ export default function MyPage() {
     setBusy(true); setError("");
     try {
       for (const s of services!) await api(`/settings/services/${s.id}`, { method: "PUT", body: s });
+      known.current = services;
       setPreviewKey((k) => k + 1);
       if (next) setStep(next); else toast("Prestations enregistrées.");
     } catch (e) { setError(errorMessage(e)); }

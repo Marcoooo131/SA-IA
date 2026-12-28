@@ -9,17 +9,16 @@ import { PageSkeleton } from "@/components/motion";
 import { ago } from "@/components/shell/ActivityList";
 import { Alert, Button, Card, ConfirmDialog, Skeleton, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { Composer, QuickChips, Turns, quickFor, useConversation, type Past } from "./conversation";
+import { Composer, QuickChips, Turns, quickFor, useTalk, type Past } from "./conversation";
 import { Noticed, PilotSheet, Tasks, usePilot } from "./Pilot";
 import { Voice, VoiceCard } from "./Voice";
 
 export function Assistant({ talking = false }: { talking?: boolean }) {
-  const me = useMe(), toast = useToast(), talk = useConversation(), { status: s, turns } = talk;
+  const me = useMe(), toast = useToast(), talk = useTalk(), { status: s, turns } = talk;
   const [asking, setAsking] = useState(false), [voice, setVoice] = useState(talking), [rules, setRules] = useState(false);
   const pilot = usePilot(), router = useRouter(), wanted = useSearchParams().get("reglages");
   useEffect(() => { if (wanted) { setVoice(false); setRules(true); router.replace("/app/assistant"); } }, [wanted, router]);
-  const told = talk.turns.length, { load: look } = pilot;
-  useEffect(() => { if (told) look(); }, [told, look]);   // une tâche dictée, un message envoyé : l'écran suit
+  const { load: look } = pilot;
   const [past, setPast] = useState<Past[] | "wait" | null>(null);
   const enable = async (on: boolean) => { setAsking(false); try { await api("/assistant/settings", { method: "PUT", body: { enabled: on } }); await talk.load(); toast(on ? "IA activée" : "IA désactivée"); } catch (e) { toast(errorMessage(e), "error"); } };
   const openPast = () => { setPast("wait"); api<Past[]>("/assistant/history").then(setPast).catch((e) => { setPast(null); toast(errorMessage(e), "error"); }); };
@@ -32,7 +31,7 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-3xl flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Veanio, votre assistant</h1><p className="mt-1 text-ink-muted">{turns.length ? "Rien ne part sans votre accord, sauf ce que vous avez autorisé." : `Bonjour ${me.user.full_name.split(" ")[0]}, ${mood}`}</p></div>
-        <div className="flex shrink-0 flex-wrap gap-1.5">{turns.length > 0 && <Button size="sm" variant="ghost" onClick={talk.clear}>Recommencer</Button>}<Button size="sm" variant="secondary" icon={<History className="h-4 w-4" />} onClick={openPast}>Historique</Button>{p?.ready && <Button size="sm" variant="secondary" icon={<SlidersHorizontal className="h-4 w-4" />} onClick={() => setRules(true)}>Autonomie et mémoire</Button>}</div></div>
+        <div className="flex flex-wrap gap-1.5">{turns.length > 0 && <Button size="sm" variant="ghost" onClick={talk.clear}>Recommencer</Button>}<Button size="sm" variant="secondary" icon={<History className="h-4 w-4" />} onClick={openPast}>Historique</Button>{p?.ready && <Button size="sm" variant="secondary" icon={<SlidersHorizontal className="h-4 w-4" />} onClick={() => setRules(true)}>Autonomie et mémoire</Button>}</div></div>
       {turns.length === 0 && <VoiceCard onOpen={() => setVoice(true)} />}
       {turns.length === 0 && <><Noticed pilot={pilot} /><Tasks pilot={pilot} /><section aria-labelledby="demander"><h2 id="demander" className="mb-3 text-lg font-semibold">Demandez-moi</h2><ul className="flex flex-wrap gap-2">{list.map(([k, l, Icon]) => <li key={k}><button type="button" onClick={() => talk.quick(k, l)} className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium"><Icon aria-hidden className="h-4 w-4 text-signal-strong" />{l}</button></li>)}</ul></section></>}
       <Turns talk={talk} className="flex-1" />

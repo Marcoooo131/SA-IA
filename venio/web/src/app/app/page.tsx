@@ -14,6 +14,7 @@ import { ActivityRow } from "@/components/shell/ActivityList";
 import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { fmtTime, pct } from "@/lib/format";
 import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
 
@@ -41,6 +42,7 @@ export default function DashboardPage() {
     api<Status>("/activity/status").then(setSt).catch(() => {});
   }, []);
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, [load]);
+  useVeanio(load);
   // Une nouveauté dans le fil d'activité rafraîchit les chiffres sans recharger la page.
   const latest = activity?.[0]?.id;
   useEffect(() => { if (latest) load(); }, [latest, load]);

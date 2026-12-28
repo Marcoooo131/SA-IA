@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import fetch_all, tx
 from ..deps import Auth
 from ..telephony import phone
-from . import agenda, assistant_pilot, clients, promotions
+from . import agenda, assistant_pilot, assistant_site, clients, promotions
 from .understand import DAYS, Wish, day_name, plain, understand
 
 EXAMPLES = [("Fais-moi mon brief", "brief"), ("Mes rendez-vous de demain", "demain"), ("Qui attend une réponse ?", "a_traiter"), ("Qui n'est pas revenu ?", "relances"), ("Mes créneaux libres", "creneaux")]
@@ -227,6 +227,13 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         elif re.match(r"(non|pas maintenant|plus tard)\b", plain(raw)):
             return _reply("Très bien, je les garde pour plus tard.")
         ctx = {}
+    site = assistant_site.recognise(raw)
+    if ctx.get("intent") == "site":   # il manquait une date, un prix, une heure : la réponse complète la phrase
+        if not site and ctx.get("said") and w.kind in ("jour", "inconnu", "libres", "client", "chiffres"):
+            site, w.kind = assistant_site.recognise(assistant_site.complete(ctx["said"], raw)), "inconnu"
+        ctx = {k: v for k, v in ctx.items() if k == "client_id"}
+    if site and (w.kind not in assistant_pilot.KINDS or site[0] == "aide"):
+        return await assistant_site.answer(auth, t, tools, site, today, client_id or ctx.get("client_id"))
     if _follow(w, ctx):
         times = [time.fromisoformat(x) for x in ctx.get("times") or []]
         if w.at is None and w.rank is not None and times:
@@ -335,4 +342,5 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             return {**_reply(f"{day_name(w.day).capitalize()} à {w.at:%H:%M}, « {s['nom']} » n'est pas possible." + (f" Heures libres les plus proches : {', '.join(near)}." if near else " Aucune heure libre ce jour-là."), ask=[_h(h) for h in near[:3]]),
                     "context": {**here, "day": w.day.isoformat(), "times": near[:3]}}
         return _card(await tools.prepare_booking(auth, t, s["id"], person, start, c["key"]), "Voici ce que je propose. Rien n'est réservé tant que vous ne confirmez pas.", client_id=c["key"])
-    return _reply("Je n'ai pas compris cette demande. Je sais organiser votre journée, gérer vos rendez-vous et vos tâches, préparer un message, et donner vos chiffres.", ask=[x for x, _ in EXAMPLES])
+    page = assistant_site.nearest(raw)
+    return _reply("Je ne sais pas encore faire cela en parlant. Vous le trouverez ici." if page else "Je n'ai pas compris cette demande. Dites-la autrement, ou demandez-moi « Que sais-tu faire ? ».", [page] if page else None, ask=["Que sais-tu faire ?", *[x for x, _ in EXAMPLES[:3]]])

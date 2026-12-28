@@ -7,6 +7,7 @@ import { ClientSheet } from "@/components/clients/ClientSheet";
 import { DuplicatesSheet } from "@/components/clients/Duplicates";
 import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, IconButton, Input, Select, Tabs, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useVeanio } from "@/lib/veanio";
 import { type ClientList, type ClientRow, type Counts, SEGMENTS, SEGMENT_HELP, type Segment, fullName, showDay, showPhone } from "@/lib/clients";
 import { PageSkeleton, Pills } from "@/components/motion";
 import { DEMO } from "@/lib/routes";
@@ -58,6 +59,7 @@ function Clients() {
   }, [q, segment, by]);
   useEffect(() => { const t = setTimeout(() => load(), 220); return () => clearTimeout(t); }, [load]);
   const refresh = () => load(0, Math.min(300, Math.max(PAGE, list?.length ?? 0)));
+  useVeanio(refresh);
   const filtered = !!q.trim() || segment !== "tous" || !!by;
 
   return (

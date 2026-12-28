@@ -3,7 +3,7 @@
 
 type Heard = { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> };
 type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; abort(): void;
-  onresult: ((e: Heard) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onsoundstart: (() => void) | null; onspeechstart: (() => void) | null };
+  onresult: ((e: Heard) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onstart: (() => void) | null; onsoundstart: (() => void) | null; onspeechstart: (() => void) | null };
 const Recognizer = (): (new () => Recognition) | undefined => {
   const w = window as unknown as Record<string, new () => Recognition>;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
@@ -17,6 +17,7 @@ export const WHY: Record<string, string> = {
   "not-allowed": "Le micro est bloqué. Autorisez-le dans les réglages du site, ou écrivez votre demande.",
   "service-not-allowed": "Ce navigateur ne permet pas d'écouter. Écrivez votre demande, ou ouvrez Veanio dans Chrome.",
   "audio-capture": "Je ne trouve pas de micro sur cet appareil. Écrivez votre demande.",
+  silent: "Votre navigateur ne répond pas quand je lui demande d'écouter. Ouvrez Veanio dans Chrome, ou écrivez votre demande.",
   network: "La connexion est trop faible pour vous écouter. Réessayez, ou écrivez votre demande.",
 };
 
@@ -25,8 +26,14 @@ export function listen(on: { text: (t: string) => void; sound: (level: number) =
   const R = Recognizer();
   if (!R) { on.fail("service-not-allowed"); return { finish() {}, drop() {} }; }
   const r = new R();
-  let said = "", over = false;
-  const close = (f: () => void) => { if (!over) { over = true; f(); } };
+  let said = "", over = false, began = false, wait: ReturnType<typeof setTimeout> | undefined;
+  const close = (f: () => void) => { clearTimeout(wait); if (!over) { over = true; f(); } };
+  // Certains navigateurs disent savoir écouter, puis ne répondent jamais. Le délai ne court qu'une fois le micro autorisé.
+  navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => {
+    const arm = () => { if (p.state === "granted" && !began && !over) { clearTimeout(wait); wait = setTimeout(() => { if (!began) close(() => { try { r.abort(); } catch { /* jamais démarré */ } on.fail("silent"); }); }, 5000); } };
+    p.onchange = arm; arm();
+  }).catch(() => {});
+  r.onstart = () => { began = true; clearTimeout(wait); };
   r.lang = "fr-FR"; r.interimResults = true; r.continuous = false;
   r.onsoundstart = () => on.sound(0.35);
   r.onspeechstart = () => on.sound(0.7);
@@ -34,7 +41,7 @@ export function listen(on: { text: (t: string) => void; sound: (level: number) =
   r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") close(() => on.fail(e.error)); };
   r.onend = () => close(() => on.done(said));
   try { r.start(); } catch { close(() => on.fail("audio-capture")); }
-  return { finish: () => r.stop(), drop: () => { over = true; try { r.abort(); } catch { /* déjà arrêté */ } } };
+  return { finish: () => r.stop(), drop: () => { over = true; clearTimeout(wait); try { r.abort(); } catch { /* déjà arrêté */ } } };
 }
 
 // ------------------------------------------------------------------------------------------------ parler
@@ -80,6 +87,10 @@ export function aloud(t: string): string {
     .replace(/\b(\d{1,2})h\b/g, (_, h) => `${+h} heure${+h > 1 ? "s" : ""}`)
     .replace(/[«»"]/g, "").replace(/\bRDV\b/gi, "rendez-vous").replace(/\s+([,.])/g, "$1").replace(/\s+/g, " ").trim();
 }
+
+/** Un exemple utile à la page ouverte, montré dans le champ. */
+export const DESK: [string, string][] = [["/app/agenda", "Mets Nora jeudi à 14h"], ["/app/clients", "Note sur Nora : préfère le matin"], ["/app/promotions", "Lance une promo de 20 % sur tout"], ["/app/avis", "Réponds au dernier avis"], ["/app/fidelite", "Ajoute un tampon à Nora"],
+  ["/app/employes", "Qui est absent ?"], ["/app/appels", "Qui dois-je rappeler ?"], ["/app/messages", "Écris à Nora : à demain"], ["/app/ma-page", "Change ma phrase d'accueil : …"], ["/app/instagram", "Prépare une publication : …"], ["/app/parametres", "Passe la coupe à 35 €"]];
 
 /** La question posée avant d'agir, selon ce qui est préparé. */
 export const demand = (summary: string) => (/^(SMS|E-mail)/.test(summary) ? "J'envoie ?" : /^Annuler/.test(summary) ? "J'annule ?" : /^Déplacer/.test(summary) ? "Je déplace ?" : /^Rendez-vous/.test(summary) ? "Je réserve ?" : "Je m'en occupe ?");

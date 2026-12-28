@@ -20,7 +20,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..config import get_settings
@@ -29,7 +29,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, assistant_pilot, business, clients, inbox, lots
+from . import agenda, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
 from .notifications import fr_datetime
 from .understand import understand
 
@@ -361,7 +361,8 @@ class TurnIn(BaseModel):
 
 class Context(BaseModel):
     """De quoi on parlait. Rendu avec la réponse précédente, renvoyé par l'écran : relu et vérifié ici, il ne donne aucun droit."""
-    intent: Literal["rdv", "deplacer", "idees"] | None = None
+    intent: Literal["rdv", "deplacer", "idees", "site"] | None = None
+    said: str | None = Field(default=None, max_length=200)   # la demande à compléter, quand il manquait une information
     client_id: str | None = Field(default=None, max_length=60)
     booking_id: UUID | None = None
     service_id: UUID | None = None
@@ -428,7 +429,8 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
         raise api_error(422, "validation", "Posez une question.")
     question = body.turns[-1].text
     ctx = body.context.model_dump(mode="json", exclude_none=True) if body.context else None
-    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in assistant_pilot.KINDS or (ctx or {}).get("intent") == "idees"   # tâches, mémoire, journée : jamais confiées à un prestataire
+    # Tâches, mémoire, journée et réglages du site : compris ici par des règles, jamais confiés à un prestataire.
+    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in assistant_pilot.KINDS or (ctx or {}).get("intent") in ("idees", "site") or bool(assistant_site.recognise(question))
     if own or not s.ai_api_key or not (t["settings"] or {}).get("assistant"):
         out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
         await _remember(auth, question, out, ai=False)
@@ -482,7 +484,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
 # ----------------------------------------------------------------------------- confirmation
 
 @router.post("/actions/{action_id}/confirm")
-async def confirm(action_id: UUID, auth: Auth = Depends(member)) -> dict:
+async def confirm(action_id: UUID, background: BackgroundTasks, auth: Auth = Depends(member)) -> dict:
     """Exécute l'action par la fonction habituelle, qui revérifie droits, conflits et crédits. Une seule fois."""
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         await lots.need(conn)
@@ -510,12 +512,14 @@ async def confirm(action_id: UUID, auth: Auth = Depends(member)) -> dict:
         elif a["kind"] == "cancel":
             await business.patch_booking(UUID(p["booking_id"]), business.BookingPatch(status="cancelled"), auth)
             href = f"/app/agenda?rdv={p['booking_id']}"
+        elif a["kind"] == "site":
+            href = await assistant_site.run(auth, action_id, p, background)
     except (HTTPException, ValidationError):
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
             await execute(conn, "UPDATE assistant_action SET status = 'failed' WHERE id = :i", i=action_id)
         raise
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        await clients._audit(conn, auth, "assistant.action", action_id, {"type": a["kind"]})
+        await clients._audit(conn, auth, "assistant.action", action_id, {"type": p["do"] if a["kind"] == "site" else a["kind"]})
     return {"ok": True, "href": href}
 
 

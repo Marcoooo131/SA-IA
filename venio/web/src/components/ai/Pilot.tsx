@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Alert, Button, Card, IconButton, Skeleton, Tabs, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { announce, useVeanio } from "@/lib/veanio";
 
 type Choice = { level: number; label: string; short: string };
 type Level = { key: string; label: string; what: string; level: number; choices: Choice[]; limit: string };
@@ -17,15 +18,16 @@ type Entry = { id: string; kind: string; label: string; title: string; result: s
 type Note = { id: string; text: string; updated_at: string };
 const PILOT = "/assistant/pilot";
 
-export function usePilot() {
+export function usePilot(every = 120_000) {
   const [state, setState] = useState<PilotState | null>(null);
   const load = useCallback(() => api<PilotState>(PILOT).then(setState).catch(() => setState({ ready: false })), []);
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, every); return () => clearInterval(t); }, [load, every]);
+  useVeanio(load);
   return { state, load };
 }
 type Pilot = ReturnType<typeof usePilot>;
 
-const VERB: Record<string, string> = { creneau: "Envoyer", relance: "Envoyer", reponse: "Envoyer", bilan: "Marquer « terminé »", tache: "Remettre à aujourd'hui" };
+const VERB: Record<string, string> = { creneau: "Envoyer", relance: "Envoyer", reponse: "Envoyer", bilan: "Marquer « terminé »", tache: "Remettre à aujourd'hui", avis: "Publier la réponse", conge: "Accepter", tampon: "Ajouter les tampons" };
 
 export function Noticed({ pilot, className }: { pilot: Pilot; className?: string }) {
   const s = pilot.state;
@@ -43,7 +45,7 @@ function Proposal({ i, onChange }: { i: Initiative; onChange: () => void }) {
   const [busy, setBusy] = useState(false), [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const go = async (what: "confirm" | "cancel") => {
     setBusy(true);
-    try { const r = await api<{ result?: string }>(`${PILOT}/initiatives/${i.id}/${what}`, { method: "POST" }); if (what === "confirm") { setResult({ ok: true, text: r.result ?? "C'est fait." }); setTimeout(onChange, 3500); } else onChange(); }
+    try { const r = await api<{ result?: string }>(`${PILOT}/initiatives/${i.id}/${what}`, { method: "POST" }); if (what === "confirm") { setResult({ ok: true, text: r.result ?? "C'est fait." }); setTimeout(() => { onChange(); announce(); }, 3500); } else onChange(); }
     catch (e) { setResult({ ok: false, text: errorMessage(e) }); }
     setBusy(false);
   };
@@ -54,6 +56,7 @@ function Proposal({ i, onChange }: { i: Initiative; onChange: () => void }) {
       <p className="font-semibold leading-snug">{i.title}</p>
       {i.why && <p className="mt-1 text-sm text-ink-muted">{i.why}</p>}
       {i.messages.length > 0 && <div className="mt-3 rounded-control bg-sunken px-4 py-3 text-sm"><p className="font-medium">{i.messages[0].channel === "sms" ? "SMS" : "E-mail"} à {i.messages.map((m) => m.name).join(", ")}</p><p className="mt-1 break-words text-ink-muted">{i.messages[0].text}</p></div>}
+      {i.action && !i.messages.length && !i.alone && ["avis", "conge"].includes(i.kind) && <p className="mt-3 break-words rounded-control bg-sunken px-4 py-3 text-sm text-ink-muted">{i.action}</p>}
       {i.alone ? <p className="mt-3 text-sm text-ink-muted">Je m&apos;en occupe dans les dix minutes, entre 8&nbsp;h et 20&nbsp;h.</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {i.action && !i.alone && <Button size="sm" loading={busy} onClick={() => go("confirm")}>{VERB[i.kind] ?? "Confirmer"}</Button>}
