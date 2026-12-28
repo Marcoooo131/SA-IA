@@ -361,6 +361,7 @@ def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
     share.get_by_role("button", name="C'est en ligne sur TikTok").click()
     p.get_by_role("dialog", name="Partager sur Instagram").get_by_role("button", name="C'est en ligne sur Instagram").click()
     expect(p.get_by_role("link", name="Voir sur TikTok")).to_be_visible()
+    expect(p.get_by_role("heading", name="En ligne", exact=True)).to_be_visible()
     assert sql("SELECT status, count(*) FROM social_target GROUP BY 1") == [("publie", 2)]
     p.goto(f"{SITE}/crm/marketing")                                            # le calendrier suit tout seul
     expect(p.get_by_role("heading", name="Publié")).to_be_visible()
