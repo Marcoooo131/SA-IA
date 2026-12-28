@@ -106,6 +106,7 @@ async def _out(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         urls = {}
     return [{
         **{k: p[k] for k in ("id", "caption", "brief", "cover_ms", "ai_label", "scheduled_at", "validated_at", "created_at")}, "state": _state(p),
+        "muse_at": p["container_at"] if p["mode"] == "manuel" and p["status"] == "a_faire" else None,   # confiée à Muse, qui n'a pas encore répondu
         "files": [{"id": f["id"], "mime": f["mime"], "bytes": f["bytes"], "ready": bool(f["uploaded_at"]), "url": urls.get(f["storage_key"])} for f in p["files"]],
         "files_gone": bool(p["files_gone_at"]),
         "targets": [{"network": "instagram", "mode": p["mode"], "status": _state(p), "url": p["url"], "error": p["error"], "published_at": p["published_at"]}],
@@ -516,6 +517,7 @@ _running, _reading = asyncio.Lock(), asyncio.Lock()
 
 async def run_due() -> int:
     """Envoie ce qui est arrivé à l'heure, rappelle ce qui se partage à la main. Une seule exécution à la fois."""
+    from . import muse   # muse.py s'appuie sur ce fichier
     async with _running:
         async with tx() as conn:
             due = await fetch_all(conn, "SELECT * FROM insta_due()") if await lots.ready48(conn) else []
@@ -523,7 +525,7 @@ async def run_due() -> int:
             try:
                 async with tx(tenant_id=d["tenant_id"]) as conn:
                     p = await _load(conn, d["id"])
-                    blocked = await public_blocked(conn)
+                    blocked, with_muse = await public_blocked(conn), await muse.linked(conn)
                 name = _title(p["caption"])
                 if d["what"] == "retard":
                     await _tell(p, "Votre publication Instagram n'est pas partie", f"« {name} » devait partir il y a plus de trois heures. Nous ne l'avons pas publiée en retard sans votre accord.\n\nPour choisir un autre moment :")
@@ -533,7 +535,8 @@ async def run_due() -> int:
                 elif d["what"] == "auto":
                     await _send(p)
                 elif d["what"] == "manuel":
-                    await _tell(p, "C'est l'heure de publier sur Instagram", f"« {name} » est prête. Ouvrez cette page sur votre téléphone, touchez « Partager », et choisissez Instagram :")
+                    await _tell(p, "C'est l'heure de publier sur Instagram", f"« {name} » est prête. " + ("Dites à Muse « Publie mes publications Veanio ». Pour la partager vous-même, ouvrez" if with_muse else "Ouvrez")
+                                + " cette page sur votre téléphone, touchez « Partager », et choisissez Instagram :")
                 elif any(f["uploaded_at"] for f in p["files"]):
                     await _tell(p, "Votre publication attend votre validation", f"« {name} » est prévue aujourd'hui, mais elle n'est pas encore programmée.\n\nPour la relire et la programmer :")
                 else:

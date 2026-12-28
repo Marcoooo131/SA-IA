@@ -4,6 +4,7 @@ import { CalendarPlus, Copy, ExternalLink, Lightbulb, RefreshCw, Shuffle } from 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Sheet } from "@/components/agenda/Sheet";
+import { MuseCard } from "@/components/insta/Muse";
 import { PageSkeleton } from "@/components/motion";
 import { LineChart } from "@/components/pilot/LineChart";
 import { type Helper, Publications, type Start } from "@/components/pilot/Publications";
@@ -42,7 +43,8 @@ export function Insta() {
     <div className="space-y-6">
       {head}
       {back && <Alert kind={back.ok ? "success" : "warning"}>{back.text}</Alert>}
-      <Account d={d} reload={load} />
+      {(d.available || d.account) && <Account d={d} reload={load} />}
+      <MuseCard auto={!!d.account?.can_publish && !d.account.error} />
       <Tabs label="Rubriques" value={tab} onChange={setTab} items={[{ value: "publier", label: "Publier" }, { value: "idees", label: "Idées" }, { value: "resultats", label: "Résultats" }]} />
       {tab === "publier" && <Publications key={round} desk={{ base: "/instagram/publications", nets: ["instagram"], edit: true, approve: true, helper, best: { instagram: best } }} wish={wish} onWish={granted} onChange={setItems}
         aside={<Button variant="secondary" icon={<CalendarPlus className="h-4 w-4" />} onClick={() => setPlan(true)}>Préparer ma semaine</Button>} />}
@@ -59,10 +61,10 @@ function Account({ d, reload }: { d: Ready; reload: () => Promise<void> }) {
   const toast = useToast(), a = d.account;
   const [sheet, setSheet] = useState(false), [ask, setAsk] = useState(false), [busy, setBusy] = useState("");
   const act = async (key: string, f: () => Promise<unknown>, msg: string) => { setBusy(key); try { await f(); toast(msg); await reload(); } catch (e) { toast(errorMessage(e), "error"); } setBusy(""); };
-  if (!a) return d.available ? (
+  if (!a) return (
     <Card className="flex flex-wrap items-center justify-between gap-4"><div className="min-w-0 flex-1 basis-56"><h2 className="font-semibold">Reliez votre compte</h2><p className="mt-1 text-sm text-ink-muted">Vos publications partent toutes seules à l&apos;heure choisie, et vos résultats s&apos;affichent ici.</p></div><Button onClick={() => setSheet(true)}>Relier Instagram</Button>
       {sheet && <ConnectSheet onClose={() => setSheet(false)} />}</Card>
-  ) : <Alert kind="info">L&apos;envoi automatique n&apos;est pas encore ouvert : Instagram doit d&apos;abord donner son accord à Veanio. En attendant, vous recevez un rappel à l&apos;heure choisie et vous partagez en deux touches.</Alert>;
+  );
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -8,7 +8,7 @@ export type PubFile = { id: string; mime: string; bytes: number; ready: boolean;
 export type Target = { network: Net; mode: "auto" | "manuel"; status: PubState; url: string | null; error: string | null; published_at: string | null };
 export type Publication = {
   id: string; caption: string; brief?: string | null; cover_ms: number; ai_label: boolean; scheduled_at: string | null; validated_at: string | null; created_at: string;
-  state: PubState; files: PubFile[]; files_gone: boolean; targets: Target[];
+  state: PubState; files: PubFile[]; files_gone: boolean; targets: Target[]; muse_at?: string | null;
 };
 export type Publications = { ready: boolean; auto?: Record<Net, boolean>; items: Publication[] };
 

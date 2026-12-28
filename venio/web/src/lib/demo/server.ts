@@ -775,6 +775,8 @@ function teamView(t: Tenant) {
 on("GET", "/team", (db) => teamView(auth(db).t));
 on("GET", "/google-business", (db) => ({ link: `https://veanio.fr/r/${auth(db).t.slug}?utm_source=google&utm_medium=fiche`,
   available: false, connected: false, location_title: null, published_at: null, bookings: 0 }));
+on("GET", "/instagram/muse", (db) => { auth(db); return { linked: false, created_at: null, last_at: null, url: "https://veanio.fr/api/mcp" }; });
+on("POST", "/instagram/muse", () => { throw err(409, "demo", "La liaison avec Muse n'existe pas dans la démonstration. Créez votre compte pour l'utiliser."); });
 on("GET", "/instagram", async (db) => {
   const { t } = auth(db), { demoTrends } = await import("./trends"), promo = (t.promos ?? []).find((p) => statusOf(p, localDate(now(), t.timezone)) === "running");
   const none = { followers: null, gained: null, views: null, reach: null, likes: null, comments: null, shares: null, posts: 0 };
