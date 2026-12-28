@@ -37,7 +37,7 @@ export function usedBy(t: Turn): string[] {
 }
 
 /** L'état affiché vient de la conversation : une question en cours, une carte en attente, une action confirmée ou refusée par le serveur. */
-function useState3(talk: Talk, waiting: boolean): State {
+function useMood(talk: Talk): State {
   const last = talk.turns[talk.turns.length - 1], acts = last?.actions ?? [], done = acts.filter((a) => a.state === "done").length;
   const [flash, setFlash] = useState(false), was = useRef(done);
   useEffect(() => { if (done > was.current) { setFlash(true); const t = setTimeout(() => setFlash(false), 2200); was.current = done; return () => clearTimeout(t); } was.current = done; }, [done]);
@@ -45,13 +45,13 @@ function useState3(talk: Talk, waiting: boolean): State {
   if (talk.busy) return "think";
   if (flash) return "done";
   if (last?.error || acts.some((a) => a.state === "failed")) return "trouble";
-  return acts.some(isOpen) || (!talk.turns.length && waiting) ? "wait" : "idle";
+  return acts.some(isOpen) ? "wait" : "idle";
 }
 
-export function Core({ talk, modules, waiting, onTalk }: { talk: Talk; modules: Module[] | null; waiting: boolean; onTalk: () => void }) {
+export function Core({ talk, modules, ideas, onTalk }: { talk: Talk; modules: Module[] | null; ideas: number; onTalk: () => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null), slot = useRef<HTMLSpanElement>(null);
   const [flat, setFlat] = useState(false), [ready, setReady] = useState(false), [area, setArea] = useState({ w: 0, h: 0 }), [pick, setPick] = useState<string | null>(null);
-  const state = useState3(talk, waiting), list = useMemo(() => modules ?? [], [modules]);
+  const list = useMemo(() => modules ?? [], [modules]), state = useMood(talk);
 
   // Les modules sur une ellipse, le premier en haut. Sur téléphone, elle est plus haute que large.
   const r = Math.max(46, Math.min(area.w * 0.17, area.h * 0.2, 104));
@@ -99,7 +99,7 @@ export function Core({ talk, modules, waiting, onTalk }: { talk: Talk; modules: 
           <><Icon aria-hidden className={cx("h-5 w-5 shrink-0", shown.on ? "text-[#55d6ff]" : "text-white/60")} /><p className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{shown.label}</span><span className="block text-sm leading-snug text-white/75">{shown.detail}</span></p>
             <Link href={shown.href} onClick={() => setPick(null)} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-4 text-sm font-medium">Ouvrir<ArrowRight aria-hidden className="h-4 w-4" /></Link></>
         ) : (
-          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{SAY[state]}</span><span className="block text-sm leading-snug text-white/75">{list.length ? `${list.filter((m) => m.on).length} modules actifs sur ${list.length}. Touchez-en un.` : "Je regarde ce qui est relié."}</span></p>
+          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{state === "idle" && ideas ? `J'ai ${ideas > 1 ? `${ideas} propositions` : "une proposition"} pour vous` : SAY[state]}</span><span className="block text-sm leading-snug text-white/75">{list.length ? `${list.filter((m) => m.on).length} modules actifs sur ${list.length}. Touchez-en un.` : "Je regarde ce qui est relié."}</span></p>
             <button type="button" onClick={onTalk} className="press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-signal px-5 text-sm font-semibold text-ink"><Mic aria-hidden className="h-4 w-4" />Parler</button></>
         )}
       </div>

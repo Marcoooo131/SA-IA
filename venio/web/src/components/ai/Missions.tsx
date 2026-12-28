@@ -10,6 +10,7 @@ import type { Row, Talk } from "./conversation";
 
 type Step = { key: string; label: string; state: "attente" | "cours" | "fait" | "echec" | "passe"; detail: string };
 export type Mission = { id: string; kind: string; goal: string; status: string; label: string; steps: Step[]; result: string | null; at: string; people: { name: string; channel: "sms" | "email"; text: string }[]; tasks: { title: string; why: string }[]; files: Row[]; summary: string | null; can_retry: boolean };
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const TONE: Record<string, BadgeTone> = { termine: "good", echec: "bad", validation: "warning", annule: "neutral" };
 const OPEN = ["execution", "verification", "analyse", "planification", "attente"];
 
@@ -59,7 +60,7 @@ function One({ m, open: first, onChange, talk }: { m: Mission; open: boolean; on
     <Card className={cx(m.status === "validation" && "border border-signal/50")}>
       <div ref={box}>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="press-soft flex w-full items-start gap-3 text-left">
-          <span className="min-w-0 flex-1"><span className="block break-words font-semibold leading-snug">{m.goal}</span><span className="mt-1 block text-sm text-ink-muted">{m.result ?? `${done} étape${done > 1 ? "s" : ""} sur ${m.steps.length}`}, {ago(m.at)}</span></span>
+          <span className="min-w-0 flex-1"><span className="block break-words font-semibold leading-snug">{m.goal}</span><span className="mt-1 block text-sm text-ink-muted">{m.result ?? `${done} étape${done > 1 ? "s" : ""} sur ${m.steps.length}.`} <span className="whitespace-nowrap">{cap(ago(m.at))}</span></span></span>
           <Badge tone={TONE[m.status] ?? "info"} dot>{m.label}</Badge>
         </button>
         {open && (

@@ -95,13 +95,13 @@ export const RowIcon = ({ href, className }: { href: string | null; className: s
 export const isOpen = (a: Action) => !a.state || a.state === "pending" || a.state === "busy";
 export const STATE = { done: "Fait", cancelled: "Abandonné", failed: "Pas fait", expired: "Expirée, redemandez-la", pending: "À confirmer", busy: "À confirmer" };
 
-/** `still` : le parent fait défiler lui-même. `onDecide` et `onAsk` : la voix suit ce qui est touché. */
-export function Turns({ talk, onNavigate, className, still, onDecide, onAsk }: { talk: Talk; onNavigate?: () => void; className?: string; still?: boolean; onDecide?: (a: Action, ok: boolean) => void; onAsk?: (q: string) => void }) {
+/** `from` : ne montrer que la suite, à partir de ce rang. `still` : le parent fait défiler lui-même. `onDecide` et `onAsk` : la voix suit ce qui est touché. */
+export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, onAsk }: { talk: Talk; from?: number; onNavigate?: () => void; className?: string; still?: boolean; onDecide?: (a: Action, ok: boolean) => void; onAsk?: (q: string) => void }) {
   const { turns, busy } = talk, decide = onDecide ?? talk.decide, ask = onAsk ?? talk.ask, end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (turns.length && !still) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, busy, still]);
   return (
     <div className={className}>
-      <ol aria-live="polite" className="space-y-4">{turns.map((t, i) => (
+      <ol aria-live="polite" className="space-y-4">{turns.map((t, i) => i < from ? null : (
         <li key={i} className={cx("flex", t.role === "user" ? "justify-end" : "justify-start")}>
           {t.role === "user" ? <p className="max-w-[85%] break-words rounded-card bg-ink px-4 py-2.5 text-white">{t.text}</p> : (
             <div className="fade-in w-full max-w-[95%] space-y-3">
