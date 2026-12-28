@@ -330,6 +330,54 @@ def test_demo_visitor_reaches_the_back_office(open_page):
     expect(team.get_by_role("tab", name=re.compile("Équipe et démo"))).to_be_visible()
 
 
+def test_team_writes_to_someone_on_linkedin(open_page):
+    """Back-office : un profil collé, l'invitation, le message copié en ouvrant LinkedIn, puis la réponse. Rien n'est envoyé par Veanio."""
+    sql("TRUNCATE linkedin_contact")
+    p = open_page()
+    me = sign_up(p)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    p.context.route("https://www.linkedin.com/**", lambda r: r.fulfill(body="LinkedIn"))
+    p.goto(f"{SITE}/crm/linkedin")
+    p.get_by_role("button", name="Coller un profil").click()
+    p.get_by_label("Lien du profil").fill("https://fr.linkedin.com/in/lea-martin-exemple?utm_source=share")
+    p.get_by_label("Prénom et nom").fill("Léa Martin")
+    p.get_by_label("Métier").select_option("immobilier")
+    p.get_by_role("button", name="Ajouter", exact=True).click()
+    link = p.get_by_role("link", name="Ouvrir son profil")
+    expect(link).to_have_attribute("href", "https://www.linkedin.com/in/lea-martin-exemple")
+    with p.context.expect_page() as opened:                                       # LinkedIn d'abord, on note ensuite
+        link.click()
+    opened.value.close()
+    p.get_by_role("button", name="C'est invité").click()
+    expect(p.get_by_text("Léa Martin : invitation notée.")).to_be_visible()
+    p.get_by_role("button", name="Annuler").click()                              # un appui de trop se rattrape
+    p.get_by_role("button", name="C'est invité").click()
+    p.get_by_role("tab", name=re.compile("Invités")).click()
+    p.get_by_role("button", name="A accepté").click()
+    p.get_by_role("tab", name=re.compile("À écrire")).click()
+    p.get_by_role("button", name="Demander un avis").click()
+    box = p.get_by_role("textbox", name=re.compile("^Message"))
+    box.fill(box.input_value().replace("Bonjour Léa,", "Bonjour Léa, belle vitrine !"))
+    with p.context.expect_page() as opened:
+        p.get_by_role("link", name="Copier et ouvrir LinkedIn").click()
+    assert opened.value.url == "https://www.linkedin.com/in/lea-martin-exemple"
+    opened.value.close()
+    copied = p.evaluate("navigator.clipboard.readText()")
+    assert copied.startswith("Bonjour Léa, belle vitrine !") and "agences immobilières" in copied
+    p.reload()                                                                   # le téléphone recharge souvent la page au retour
+    p.get_by_role("tab", name=re.compile("À écrire")).click()
+    p.get_by_role("button", name="C'est envoyé").click()
+    expect(p.get_by_text("Aucun message à écrire")).to_be_visible()
+    p.get_by_role("tab", name=re.compile("Suivi")).click()
+    card = p.locator("li").get_by_role("button", name=re.compile("Léa Martin"))
+    card.click()
+    p.get_by_role("button", name="Intéressé", exact=True).click()
+    expect(card.get_by_text("Intéressé")).to_be_visible()
+    [(step, outcome, message)] = sql("SELECT step, outcome, message FROM linkedin_contact")
+    assert (step, outcome) == ("repondu", "interesse") and message == copied.replace("\r\n", "\n")
+
+
 def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
     """Back-office : un texte proposé, une photo, une validation, puis le partage à la main sur le téléphone."""
     from PIL import Image

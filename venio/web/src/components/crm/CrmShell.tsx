@@ -1,6 +1,6 @@
 "use client";
 import { PageTransition, ThreadLoader } from "@/components/motion";
-import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Mail, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, UserPlus, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Mail, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, UserPlus, UserSearch, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -17,7 +17,7 @@ const NAV: { title: string | null; items: Item[] }[] = [
   { title: null, items: [{ href: "/crm", label: "Tableau de bord", Icon: LayoutDashboard }, { href: "/crm/reunion", label: "Synthèse et réunion", Icon: Presentation }] },
   { title: "Clients", items: [
     { href: "/crm/contacts", label: "Contacts du site", Icon: UserPlus },
-    { href: "/crm/comptes", label: "Comptes clients", Icon: Building2 }, { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare }, { href: "/crm/prospection", label: "Prospection", Icon: Target }, { href: "/crm/mails-prospects", label: "Mails prospects", Icon: Mail },
+    { href: "/crm/comptes", label: "Comptes clients", Icon: Building2 }, { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare }, { href: "/crm/prospection", label: "Prospection", Icon: Target }, { href: "/crm/mails-prospects", label: "Mails prospects", Icon: Mail }, { href: "/crm/linkedin", label: "LinkedIn", Icon: UserSearch },
     { href: "/crm/vendeurs", label: "Vendeurs", Icon: Wallet }, { href: "/crm/google", label: "Fiches Google", Icon: MapPin }, { href: "/crm/numeros", label: "Numéros Veanio", Icon: Phone, min: 1 }] },
   { title: "Pilotage", items: [
     { href: "/crm/budget", label: "Budget", Icon: PiggyBank }, { href: "/crm/marketing", label: "Marketing", Icon: CalendarDays }, { href: "/crm/reseaux", label: "Réseaux sociaux", Icon: ChartLine }, { href: "/crm/developpement", label: "Développement", Icon: Code2 }] },

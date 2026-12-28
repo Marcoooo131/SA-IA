@@ -447,6 +447,8 @@ async def tick(minute: int) -> None:
                 await remind(actor)
             if minute % 60 == 0:
                 await prepare_follow_ups(actor)
+                from .linkedin import clean   # import tardif : linkedin réutilise les textes de ce module
+                await clean(actor)
             await scan_next(actor)
         except Exception as e:  # noqa: BLE001
             log.exception("mails de prospection")
