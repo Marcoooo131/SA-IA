@@ -506,7 +506,9 @@ def test_team_prepares_and_shares_a_publication(open_page, tmp_path):
     expect(share.get_by_role("button", name="Télécharger")).to_be_enabled()
     share.get_by_label("Lien TikTok").fill("https://www.tiktok.com/@veanio588/video/1")
     share.get_by_role("button", name="C'est en ligne sur TikTok").click()
-    p.get_by_role("dialog", name="Partager sur Instagram").get_by_role("button", name="C'est en ligne sur Instagram").click()
+    last = p.get_by_role("dialog", name="Partager sur Instagram")
+    last.get_by_role("button", name="C'est en ligne sur Instagram").click()
+    expect(last).to_be_hidden()                                                # se ferme une fois enregistrée : pas avant
     expect(p.get_by_role("link", name="Voir sur TikTok")).to_be_visible()
     assert sql("SELECT status, count(*) FROM social_target GROUP BY 1") == [("publie", 2)]
     p.goto(f"{SITE}/crm/marketing")                                            # le calendrier suit tout seul
