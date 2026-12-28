@@ -9,10 +9,11 @@ import { ago } from "@/components/shell/ActivityList";
 import { Alert, Button, Card, ConfirmDialog, Skeleton, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { Composer, QuickChips, QuickList, Turns, quickFor, useConversation, type Past } from "./conversation";
+import { Voice, VoiceCard } from "./Voice";
 
 export function Assistant() {
   const me = useMe(), toast = useToast(), talk = useConversation(), { status: s, turns } = talk;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(false), [voice, setVoice] = useState(false);
   const [past, setPast] = useState<Past[] | "wait" | null>(null);
   const enable = async (on: boolean) => { setAsking(false); try { await api("/assistant/settings", { method: "PUT", body: { enabled: on } }); await talk.load(); toast(on ? "IA activée" : "IA désactivée"); } catch (e) { toast(errorMessage(e), "error"); } };
   const openPast = () => { setPast("wait"); api<Past[]>("/assistant/history").then(setPast).catch((e) => { setPast(null); toast(errorMessage(e), "error"); }); };
@@ -25,13 +26,15 @@ export function Assistant() {
     <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-3xl flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Assistant</h1><p className="mt-1 text-ink-muted">{turns.length ? "Il ne fait rien sans votre accord." : `Bonjour ${me.user.full_name.split(" ")[0]}, que voulez-vous savoir ?`}</p></div>
         <div className="flex shrink-0 gap-1">{turns.length > 0 && <Button size="sm" variant="ghost" onClick={talk.clear}>Recommencer</Button>}<Button size="sm" variant="secondary" icon={<History className="h-4 w-4" />} onClick={openPast}>Historique</Button></div></div>
+      {turns.length === 0 && <VoiceCard onOpen={() => setVoice(true)} />}
       {turns.length === 0 && <QuickList list={list} onPick={talk.quick} />}
       <Turns talk={talk} className="flex-1" />
       {turns.length > 0 && <QuickChips list={list} busy={talk.busy} onPick={talk.quick} />}
-      <Composer talk={talk} className="sticky bottom-[calc(var(--tabbar,0px)+0.75rem)] shadow-float" />
+      <Composer talk={talk} onVoice={() => setVoice(true)} className="sticky bottom-[calc(var(--tabbar,0px)+0.75rem)] shadow-float" />
       <p className="text-center text-xs text-ink-muted">{ai ? <>{s.used} question{s.used > 1 && "s"} sur {s.limit} ce mois-ci. Les réponses peuvent contenir des erreurs, vérifiez avant de confirmer.{s.can_enable && <> <button type="button" className="underline" onClick={() => enable(false)}>Désactiver l&apos;IA</button></>}</>
         : "Réponses immédiates et comprises dans votre abonnement. Il reconnaît les demandes courantes, écrites simplement."}</p>
       {s.available && !s.enabled && s.can_enable && <Card className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 basis-60 text-sm"><span className="block font-semibold">Aller plus loin avec l&apos;IA</span><span className="text-ink-muted">Pour des questions plus libres. Vos questions sont alors traitées par un prestataire.</span></p><Button size="sm" variant="secondary" onClick={() => setAsking(true)}>Activer l&apos;IA</Button></Card>}
+      {voice && <Voice talk={talk} name={me.user.full_name.split(" ")[0]} onClose={() => setVoice(false)} />}
       <ConfirmDialog open={asking} safe title="Activer l'IA ?" confirmLabel="Activer" onCancel={() => setAsking(false)} onConfirm={() => enable(true)}>
         Vos questions, les prénoms de vos clients avec l&apos;initiale du nom, et vos horaires sont traités par Anthropic, une société américaine. Les numéros de téléphone, les adresses e-mail et vos notes privées ne lui sont pas transmis, sauf si vous les écrivez vous-même dans une question. Vous pouvez désactiver l&apos;IA à tout moment.
       </ConfirmDialog>

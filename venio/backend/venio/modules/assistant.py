@@ -4,7 +4,7 @@ L'assistant n'a aucun accès à la base. Il ne peut appeler que les outils de ce
 fonctions que les écrans, avec les droits de la personne connectée.
 - Consulter : lecture seule.
 - Préparer : enregistre une action « en attente ». Rien ne change et rien ne part.
-- Exécuter : seulement quand la personne touche « Confirmer » sur la carte, dans les 15 minutes. Le modèle ne peut pas confirmer.
+- Exécuter : seulement quand la personne touche « Confirmer » sur la carte, ou répond « oui » à voix haute après l'avoir entendue, dans les 15 minutes. Le modèle ne peut pas confirmer.
 Le fournisseur d'IA ne reçoit ni téléphone ni e-mail ni note privée : les clients y apparaissent par prénom et initiale.
 Sans clé (VENIO_AI_API_KEY) ou sans accord du propriétaire, `assistant_local` répond gratuitement : mots reconnus et mêmes outils.
 """
@@ -215,7 +215,33 @@ def _day(d: date) -> str:
     return f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]}"
 
 
+async def brief(auth: Auth, t: dict) -> dict:
+    """Le point de la journée : ce qui vient, qui attend, qui n'est pas revenu. Mêmes lectures que les écrans."""
+    tz = ZoneInfo(t["timezone"])
+    now = datetime.now(tz)
+    booked = [b for b in (await day_bookings(auth, t, now.date().isoformat()))["rendez_vous"] if b["statut"] == "confirmed"]
+    left = [b for b in booked if b["heure"] >= f"{now:%H:%M}"]
+    wait = await inbox.list_items("a_traiter", None, auth)
+    lost, n = await clients.list_clients(None, "inactifs", 1, 0, False, auth), wait["counts"]["a_traiter"]
+    first = lambda b: b["client"].rsplit(" ", 1)[0] if b["client"].endswith(".") else b["client"]   # noqa: E731
+    said = [f"{len(left)} rendez-vous {'encore ' if len(left) < len(booked) else ''}aujourd'hui, le prochain à {left[0]['heure']} avec {first(left[0])}." if left
+            else "Plus de rendez-vous aujourd'hui." if booked else "Aucun rendez-vous aujourd'hui."]
+    said.append(f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Personne n'attend de réponse.")
+    rows = [{"title": f"{b['heure']} {b['client']}", "sub": f"{b['prestation']}, avec {b['avec']}", "href": f"/app/agenda?rdv={b['id']}"} for b in left[:3]]
+    if n:
+        i = wait["items"][0]
+        rows.append({"title": f"À répondre : {i['name']}", "sub": f"{i['title']} : {i['preview'][:90]}", "href": f"/app/messages?id={i['id']}"})
+    if lost["total"]:
+        rows.append({"title": f"{lost['total']} client{'s' if lost['total'] > 1 else ''} à relancer", "sub": "Pas revenus depuis plus de 3 mois" if lost["total"] > 1 else "Pas revenu depuis plus de 3 mois", "href": "/app/clients"})
+    # À voix haute, sans répéter ce que l'écran montre deux fois.
+    aloud = [*said, *([f"Ensuite, {', '.join(first(b) + ' à ' + b['heure'] for b in left[1:3])}."] if left[1:] else []), *([f"À répondre en premier : {wait['items'][0]['name']}."] if n else []),
+             *([f"Et {lost['total']} client{'s' if lost['total'] > 1 else ''} à relancer."] if lost["total"] else [])]
+    return {"text": " ".join(said), "rows": rows, "speech": " ".join(aloud)}
+
+
 async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | None = None) -> dict:
+    if key == "brief":
+        return await brief(auth, t)
     tz = ZoneInfo(t["timezone"])
     today = datetime.now(tz).date()
     if key in ("aujourdhui", "demain"):
@@ -250,12 +276,12 @@ async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | No
     return {"text": "Vos 30 derniers jours, comparés aux 30 jours d'avant.", "rows": [{"title": f"{names[k]} : {a[k]}", "sub": f"{b[k]} sur la période d'avant", "href": None} for k in names]}
 
 
-QUICK = {"aujourdhui": "Mes rendez-vous du jour", "demain": "Et demain ?", "a_traiter": "Qui attend une réponse ?", "relances": "Qui n'est pas revenu ?", "creneaux": "Mes créneaux libres",
+QUICK = {"brief": "Fais-moi mon brief", "aujourdhui": "Mes rendez-vous du jour", "demain": "Et demain ?", "a_traiter": "Qui attend une réponse ?", "relances": "Qui n'est pas revenu ?", "creneaux": "Mes créneaux libres",
          "chiffres": "Mes 30 derniers jours", "client_resume": "Que dois-je savoir ?", "client_creneaux": "Quel créneau lui proposer ?", "client_message": "Prépare-lui un message"}
 
 
 class QuickIn(BaseModel):
-    key: Literal["aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres", "client_resume", "client_creneaux", "client_message"]
+    key: Literal["brief", "aujourdhui", "demain", "a_traiter", "relances", "creneaux", "chiffres", "client_resume", "client_creneaux", "client_message"]
     client_id: str | None = Field(default=None, max_length=60)
 
 

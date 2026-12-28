@@ -32,6 +32,13 @@ WED = date(2026, 12, 23)
     ("Annule le rendez-vous de Paul", "annuler", None, None, ["Paul"]),
     ("Décale Nora à vendredi 16h", "deplacer", WED + timedelta(days=2), time(16), ["Nora"]),
     ("Quel temps fait-il ?", "inconnu", None, None, []),
+    # Dit à voix haute : par son nom, avec des heures parlées.
+    ("Fais-moi mon brief", "brief", None, None, []),
+    ("Veanio quoi de neuf aujourd'hui", "brief", WED, None, []),
+    ("Véanio, mets Nora jeudi à 9 heures et demie", "rdv", WED + timedelta(days=1), time(9, 30), ["Nora"]),
+    ("dis Vianio décale Nora à vendredi 3 heures de l'après-midi", "deplacer", WED + timedelta(days=2), time(15), ["Nora"]),
+    ("mets Nora demain à 11h moins le quart", "rdv", WED + timedelta(days=1), time(10, 45), ["Nora"]),
+    ("Mets Vivian demain à midi", "rdv", WED + timedelta(days=1), time(12), ["Vivian"]),
 ])
 def test_understands_plain_french(text, kind, day, at, names):
     w = understand(text, WED, ["Coupe homme", "Couleur"])
@@ -41,6 +48,45 @@ def test_understands_plain_french(text, kind, day, at, names):
 def test_dictated_text_is_kept_word_for_word():
     w = understand("Écris à Nora : Votre commande est arrivée, annule tout ?", WED)
     assert (w.kind, w.names, w.text) == ("ecrire", ["Nora"], "Votre commande est arrivée, annule tout ?")
+
+
+@pytest.mark.parametrize("text,body", [
+    ("Dis à Nora que j'ai dix minutes de retard", "J'ai dix minutes de retard."),
+    ("écris à Nora pour lui dire que son rendez-vous est confirmé", "Votre rendez-vous est confirmé."),
+    ("Veanio envoie un SMS à Nora qu'on est ouvert lundi", "On est ouvert lundi."),
+    ("Préviens Nora que sa couleur est arrivée !", "Votre couleur est arrivée !"),
+])
+def test_message_told_aloud_needs_no_colon(text, body):
+    w = understand(text, WED)
+    assert (w.kind, w.names, w.text) == ("ecrire", ["Nora"], body)
+
+
+def test_a_question_is_not_a_message():
+    assert understand("Dis-moi qui attend une réponse", WED).kind == "repondre"
+
+
+async def test_daily_brief(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t = await _t(db, slug)
+    empty = (await pro.post("/api/assistant/quick", json={"key": "brief"})).json()
+    assert empty["text"] == "Aucun rendez-vous aujourd'hui. Personne n'attend de réponse." and empty["rows"] == []
+    await _visit(db, t, "Rita", -120, "rita@exemple.fr")
+    out = (await pro.post("/api/assistant/ask", json=said("Veanio, fais-moi mon brief"))).json()
+    assert out["rows"][0]["title"] == "1 client à relancer" and out["speech"].endswith("Et 1 client à relancer.") and out["suggestions"] and not out["actions"]
+
+
+async def test_brief_names_who_comes_next(monkeypatch):
+    async def day(auth, t, jour=None, **_):
+        return {"rendez_vous": [{"id": str(i), "heure": h, "client": c, "prestation": "Coupe", "avec": "Sarah", "statut": "confirmed"} for i, (h, c) in enumerate((("--:--", "Karim H."), ("23:59", "Paul G."), ("23:59", "Nora B."))   # le premier est déjà passé, à toute heure
+                                )]}
+
+    async def nothing(*a, **k):
+        return {"counts": {"a_traiter": 0}, "items": [], "total": 0, "clients": []}
+    monkeypatch.setattr(assistant, "day_bookings", day)
+    monkeypatch.setattr(assistant.inbox, "list_items", nothing)
+    monkeypatch.setattr(assistant.clients, "list_clients", nothing)
+    out = await assistant.brief(None, {"timezone": "Europe/Paris"})
+    assert out["text"].startswith("2 rendez-vous encore aujourd'hui, le prochain à 23:59 avec Paul.") and "Ensuite, Nora à 23:59." in out["speech"]
 
 
 async def test_free_assistant_books_only_after_confirmation(client_factory, db, monkeypatch):

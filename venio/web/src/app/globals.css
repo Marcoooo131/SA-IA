@@ -214,6 +214,18 @@ body {
 
 ::selection { background: var(--color-signal-soft); color: var(--color-ink); }
 
+/* ----------------------------------------------------------------- Veanio à la voix : plein écran, l'orbe se range quand la réponse arrive */
+.voice { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; overflow: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.voice[open] { display: grid; grid-template: "head" auto "orb" minmax(0, 1fr) "say" auto "foot" auto / minmax(0, 1fr); }
+.voice[data-full][open] { grid-template-rows: auto clamp(110px, 25dvh, 260px) minmax(0, 1fr) auto; }
+.voice::backdrop { background: #040814; }
+.voice-head { grid-area: head; padding: 13px 13px 0 21px; } .voice-orb { grid-area: orb; } .voice-say { grid-area: say; padding: 13px 21px 21px; } .voice[data-full] .voice-say { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } .voice-foot { grid-area: foot; padding: 13px 21px 21px; }
+@media (min-width: 900px) {
+  .voice[data-full][open] { grid-template: "head head" auto "say orb" minmax(0, 1fr) "foot foot" auto / minmax(0, 1.05fr) minmax(0, 1fr); }
+  .voice[data-full] .voice-say { align-self: center; max-height: 100%; padding-left: 55px; }
+  .voice-head { padding: 21px 34px 0; }
+}
+
 /* ----------------------------------------------------------------- agenda du pro */
 .agenda-sheet {
   position: fixed; inset: auto 0 0 0; margin: 0; padding: 0; width: 100%; max-width: 100%; height: auto; max-height: 92dvh;

@@ -189,6 +189,63 @@ def test_assistant_waits_for_the_confirmation(open_page):
     assert count() == 1
 
 
+# Un micro et une voix de théâtre : __dit("…") parle dans le micro ouvert, __voix garde ce que Veanio a dit.
+VOICE = """
+window.__voix = []; window.__micro = null;
+window.SpeechRecognition = window.webkitSpeechRecognition = class {
+  start() { window.__micro = this; } stop() { this.end(); } abort() { this.end(); }
+  end() { if (window.__micro === this) { window.__micro = null; this.onend && this.onend(); } }
+};
+window.__dit = (t) => { const m = window.__micro; m.onresult({ results: [Object.assign([{ transcript: t }], { isFinal: true })] }); m.end(); };
+Object.defineProperty(window, "speechSynthesis", { value: { speaking: false, getVoices: () => [], cancel() {},
+  speak(u) { if (u.text.trim()) window.__voix.push(u.text); setTimeout(() => { u.onstart && u.onstart(); u.onend && u.onend(); }, 20); } } });
+"""
+
+
+def test_talking_to_veanio(open_page):
+    p = open_page()
+    p.context.add_init_script(VOICE)
+    me = sign_up(p)
+    r = p.request.post(f"{SITE}/api/clients", data={"first_name": "Nora", "last_name": "Benali", "phone": "06 39 98 00 22", "email": "nora@exemple.fr"}, headers={"Origin": SITE})
+    assert r.ok, r.text()
+    count = lambda: sql("SELECT count(*) FROM booking b JOIN tenant t ON t.id = b.tenant_id WHERE t.slug = %s AND b.status = 'confirmed'", me["slug"])[0][0]   # noqa: E731
+
+    def until(js: str) -> None:   # la politique de sécurité du site interdit wait_for_function
+        for _ in range(100):
+            if p.evaluate(js):
+                return
+            p.wait_for_timeout(100)
+        raise AssertionError(f"jamais vrai : {js}")
+
+    def say(text: str) -> None:
+        until("!!window.__micro")
+        p.evaluate("(t) => window.__dit(t)", text)
+    answer = p.request.get(f"{SITE}/app/assistant")
+    assert "microphone=(self)" in answer.headers["permissions-policy"]
+    p.goto(f"{SITE}/app/assistant")
+    p.get_by_role("button", name="Parler à Veanio").first.click()
+    voice = p.get_by_role("dialog", name="Parler à Veanio")
+    expect(voice.get_by_text("Veanio ne garde aucun enregistrement")).to_be_visible()
+    assert p.evaluate("window.__micro") is None   # le micro ne s'ouvre qu'après un toucher
+    voice.get_by_role("button", name="Parler", exact=True).click()
+    say("Veanio fais-moi mon brief")
+    expect(voice.get_by_text("Aucun rendez-vous aujourd'hui.")).to_be_visible()
+    say("Mets Nora mercredi à 14 heures")
+    expect(voice.get_by_text("À confirmer")).to_be_visible()
+    until("window.__voix.join(' ').includes('Je réserve ?')")
+    say("oui mais plutôt jeudi")   # ce n'est pas un oui
+    until("!!window.__micro")
+    assert count() == 0
+    say("Mets Nora mercredi à 14 heures")
+    expect(voice.get_by_text("À confirmer")).to_be_visible()
+    say("oui vas-y")
+    expect(voice.get_by_text("Fait", exact=True)).to_be_visible()
+    until("window.__voix.includes(\"C'est fait.\")")
+    assert count() == 1
+    say("merci")
+    expect(voice).to_have_count(0)
+
+
 def test_open_one_sunday(open_page):
     from datetime import date, timedelta
     p = open_page()

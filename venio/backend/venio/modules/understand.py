@@ -21,7 +21,7 @@ def plain(text: str) -> str:
 
 @dataclass
 class Wish:
-    kind: str                                   # rdv, deplacer, annuler, ecrire, groupe, jour, libres, annulations, chiffres, repondre, relances, client, inconnu
+    kind: str                                   # rdv, deplacer, annuler, ecrire, groupe, brief, jour, libres, annulations, chiffres, repondre, relances, client, inconnu
     day: date | None = None
     until: date | None = None                   # fin de période, comprise
     at: time | None = None
@@ -102,10 +102,16 @@ def _date(today: date, day: int, month: int) -> tuple[date | None, date | None, 
 
 
 def find_time(t: str) -> time | None:
+    """L'heure, écrite ou dite : « 14h », « 9 heures et demie », « 3 heures de l'après-midi »."""
     if re.search(r"\bmidi\b", t) and not re.search(r"apres[- ]midi", t):
-        return time(12)
-    m = re.search(r"\b([01]?\d|2[0-3]) ?(?:h|heures?|:) ?([0-5]\d)?\b", t)
-    return time(int(m[1]), int(m[2] or 0)) if m else None
+        return time(12, 30 if re.search(r"\bmidi et demie?\b", t) else 0)
+    m = re.search(r"\b([01]?\d|2[0-3]) ?(?:h|heures?|:) ?([0-5]\d)?\b(?: ?(et demie?|et quart|moins le quart)\b)?", t)
+    if not m:
+        return None
+    total = int(m[1]) * 60 + int(m[2] or 0) + {"et quart": 15, "moins le quart": -15}.get(m[3] or "", 30 if m[3] else 0)
+    if total < 12 * 60 and re.search(r"\bapres[- ]midi\b|\bsoir\b", t[m.end():]) and total < 11 * 60:
+        total += 12 * 60
+    return time(total // 60 % 24, total % 60) if total >= 0 else None
 
 
 # Mots qui ne peuvent pas être un nom de client dans une demande.
@@ -116,7 +122,7 @@ quoi rappelle rappeler rdv relance relancer rendez reporte reporter reserve rese
 toutes tu un une va vers veux vient venir viens voudrais vous vos votre y annule annuler annulation annulations deplace deplacer decale decaler cree creer ajoute ajouter ecris ecrire redige rediger email e aujourd hui apres midi matin
 soir cale caler mets mettre met place libre libres dispo disponible disponibles planning agenda appel appels manque manques manquee repondre reponse attente attend etablissement salon entreprise activite numero telephone adresse historique visite visites venu venue
 lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre h ete sans rien nouveau nouveaux nouvelle nouvelles veut faut besoin dossier infos info
-information informations resume resumer savoir connaitre parle depuis trois deux quatre cinq six longtemps chiffre chiffres resultat resultats bilan statistiques""".split())
+information informations resume resumer savoir connaitre parle depuis trois deux quatre cinq six longtemps dis previens prevenir reponds demie quart neuf brief briefing point chiffre chiffres resultat resultats bilan statistiques""".split())
 
 
 CUES = {"pour", "avec", "de", "a", "relance", "relancer", "est", "client", "cliente", "fiche", "appelle", "appeler", "previens", "prevenir", "sur", "et"}
@@ -140,22 +146,34 @@ def names_in(raw: str, services: list[str] = ()) -> list[str]:
     return out
 
 
+# « Veanio, … » : on l'appelle par son nom. Les navigateurs l'écrivent de plusieurs façons quand on le dit.
+CALLED = re.compile(r"(?i)^\s*(?:(?:dis|ok|okay|hey|hé|eh|salut|bonjour|bonsoir)[ ,]+)?(?:v[ée]a?[ -]?n[iée]o|v[ie]anio|viano|b[ée]anio)s?\b[\s,.!:]*")
+# À voix haute, personne ne dit les deux-points : « Dis à Nora que j'ai dix minutes de retard ».
+TOLD = re.compile(r"(?is)^((?:(?:[ée]cris|dis|r[ée]ponds|envoie\b[^,:]{0,25}?)\s+(?:à|a|au)|pr[ée]viens)\s+\S.{0,40}?)(?:\s+pour\s+(?:lui\s+)?dire)?\s+(?:que\s+|qu['’])(.{3,})$")
+YOURS = {"son": "votre", "sa": "votre", "ses": "vos"}   # « que son rendez-vous est prêt » s'écrit « Votre rendez-vous est prêt »
+BRIEF = r"\bbrief\w*\b|\bfais[- ](?:moi )?(?:le|un) point\b|\bquoi de (?:neuf|prevu)\b|\bresume[- ](?:moi )?(?:ma|la) journee\b|\bcommen\w+ (?:ma|la) journee\b"
 RDV = r"\b(rendez[- ]?vous|rdv|creneau|reservation)\b"
 
 
 def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     body = ""
-    ask = raw.strip()
+    ask = CALLED.sub("", raw).strip() or raw.strip()
     if m := re.match(r"(?s)(.{4,160}?) ?: (.{2,})$", ask):   # « Écris à Nora : à demain »
         if re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond)", plain(m[1])):
             ask, body = m[1], m[2].strip()
+    elif m := TOLD.match(ask):
+        first, _, rest = m[2].strip().partition(" ")
+        body = f"{YOURS.get(first.lower(), first)} {rest}".strip()
+        ask, body = m[1], body[0].upper() + body[1:] + ("" if body[-1] in ".!?" else ".")
     t = plain(ask)
     day, until, label = find_period(t, today)
     w = Wish("inconnu", day, until, find_time(t), label, names_in(ask, list(services)), body, "sms" if re.search(r"\bsms\b|\btexto\b", t) else "email" if re.search(r"\be?-?mail\b|\bcourriel\b", t) else None)
     group = re.search(r"\b(aux|les|des|mes|tous|toutes)( mes| les)? clients?\b|\bceux qui\b|\bcelles qui\b", t)
     lost = re.search(r"\b(pas|plus|jamais) (re)?ven|\bperdus? de vue\b|\binactifs?\b|\babsents? depuis\b", t)
 
-    if re.search(r"\b(annule|annuler|supprime|supprimer|enleve)\b", t) and re.search(RDV, t) and not re.search(r"\b(combien|quels?|qui|liste)\b", t):
+    if re.search(BRIEF, t):
+        w.kind = "brief"
+    elif re.search(r"\b(annule|annuler|supprime|supprimer|enleve)\b", t) and re.search(RDV, t) and not re.search(r"\b(combien|quels?|qui|liste)\b", t):
         w.kind = "annuler"
     elif re.search(r"\b(deplace|deplacer|decale|decaler|reporte|reporter|avance|avancer|bouge)\b", t):
         w.kind = "deplacer"

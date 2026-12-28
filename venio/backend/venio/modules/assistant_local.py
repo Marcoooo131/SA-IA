@@ -19,7 +19,7 @@ from . import agenda, clients, promotions
 from .understand import DAYS, MONTHS, Wish, plain, understand
 
 ACCENTS = {"fevrier": "février", "aout": "août", "decembre": "décembre"}
-EXAMPLES = [("Mes rendez-vous de demain", "demain"), ("Qui attend une réponse ?", "a_traiter"), ("Qui n'est pas revenu ?", "relances"), ("Mes créneaux libres", "creneaux")]
+EXAMPLES = [("Fais-moi mon brief", "brief"), ("Mes rendez-vous de demain", "demain"), ("Qui attend une réponse ?", "a_traiter"), ("Qui n'est pas revenu ?", "relances"), ("Mes créneaux libres", "creneaux")]
 
 
 def day_name(d: date) -> str:
@@ -196,6 +196,8 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
 
 
 async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w: Wish, known: dict, staff: list[dict], today: date) -> dict:
+    if w.kind == "brief":
+        return {**_reply("", ask=["Qui attend une réponse ?", "Mes rendez-vous de demain"]), **await tools.quick_answer(auth, t, "brief")}
     if w.kind == "jour":
         d = w.day or today
         if w.until and w.until != w.day:
