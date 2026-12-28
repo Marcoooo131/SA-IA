@@ -114,3 +114,15 @@ async def test_demo_by_trade(client_factory):
     other = client_factory()
     r = await other.post("/api/demo/start", json={"vertical": "inconnu"})
     assert r.status_code == 201 and r.json()["name"] == "Rénovation Exemple"
+
+
+async def test_a_busy_day_blocks_nobody(client_factory, database):
+    """25 démos du même métier en deux heures : chacune a sa propre adresse (la 21ᵉ tombait en erreur)."""
+    from venio import ratelimit
+    slugs = set()
+    for _ in range(25):
+        ratelimit.reset()
+        r = await client_factory().post("/api/demo/start", json={"vertical": "coiffure"})
+        assert r.status_code == 201, r.text
+        slugs.add(r.json()["slug"])
+    assert len(slugs) == 25 and all(s.startswith("salon-exemple") for s in slugs)

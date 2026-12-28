@@ -22,8 +22,9 @@ def slugify(name: str) -> str:
 
 async def _insert_tenant(conn: AsyncConnection, tid: UUID, name: str, vertical: str, email: str) -> str:
     base = slugify(name)
-    for attempt in range(20):
-        slug = base if attempt == 0 else f"{base}-{attempt + 1}"
+    for attempt in range(12):
+        # Quelques numéros lisibles, puis un tirage : un nom très porté (ou la démo un jour d'affluence) ne bloque personne.
+        slug = base if attempt == 0 else f"{base}-{attempt + 1}" if attempt < 6 else f"{base}-{secrets.token_hex(3)}"
         try:
             async with conn.begin_nested():
                 await execute(
