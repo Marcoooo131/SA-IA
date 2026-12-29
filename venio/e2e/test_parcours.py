@@ -428,6 +428,10 @@ def test_voice_goes_through_the_phone_in_the_app(browser):
     until("!!window.__micro")
     p.evaluate("window.__panne('app-micro')")
     expect(screen.get_by_text("Le micro est coupé pour l'application Veanio.")).to_be_visible()
+    p.goto(f"{SITE}/app/assistant?parler=1")   # après un refus, il attend qu'on le lui demande
+    expect(screen.get_by_text("L'application va demander l'accès au micro.")).to_be_visible()
+    p.wait_for_timeout(700)
+    assert p.evaluate("window.__app.filter((o) => o.voix === 'ecoute').length") == 0
     screen.get_by_role("button", name="Parler", exact=True).click()
     until("!!window.__micro")
     p.evaluate("(t) => window.__entend(t)", "Ferme demain")

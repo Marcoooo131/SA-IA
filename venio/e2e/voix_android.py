@@ -83,6 +83,7 @@ def main(apk: str) -> int:
         shot("21-fait")
         assert len(site("/settings/time-off")) == 1, "la fermeture n'est pas enregistrée"
         print(shell("logcat -d -s VeanioEssai:I | tail -5"))
+        print("voix :", shell("logcat -d | grep -iE 'TextToSpeech|GoogleTTS' | tail -6"))
 
     @scenario("Personne ne parle : il le dit, sans rester bloqué")
     def _():

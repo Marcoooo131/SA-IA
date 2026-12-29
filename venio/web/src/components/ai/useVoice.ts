@@ -86,7 +86,11 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
         }
         if (t) take(t, true); else { setMood("idle"); if (asked) setNote("Je n'ai rien entendu. Touchez l'orbe, puis parlez."); }
       },
-      fail: (why) => { if (step.current !== id) return; setMood("idle"); setNote(WHY[why] ?? "Je ne vous entends pas. Réessayez, ou écrivez votre demande."); if (hands.current) setHands(false); if (why !== "network") setTyping(true); },
+      fail: (why) => {
+        if (step.current !== id) return;
+        // Micro refusé dans l'application : à la prochaine ouverture, il attend qu'on le lui demande au lieu de reposer la question.
+        if (why === "app-refus" || why === "app-micro") { keep(KNOWN, false); setFirst(true); }
+        setMood("idle"); setNote(WHY[why] ?? "Je ne vous entends pas. Réessayez, ou écrivez votre demande."); if (hands.current) setHands(false); if (why !== "network") setTyping(true); },
     });
   }
   const meet = () => { if (first) { keep(KNOWN, true); setFirst(false); } };
