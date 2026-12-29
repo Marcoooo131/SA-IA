@@ -26,7 +26,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..brain import router as brain
-from ..brain.adapters import Down, Model, NoCredit
+from ..brain.adapters import Down, Model, Refused
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, require_role
@@ -323,7 +323,7 @@ async def quick(body: QuickIn, auth: Auth = Depends(member)) -> dict:
 
 
 async def _remember(auth: Auth, question: str, answer: dict | None, *, ai: bool, tools: list[str] = (), tokens: tuple[int, int] = (0, 0), outcome: str = "ok",
-                    model: Model | None = None, took: float = 0, route: str = "") -> None:
+                    model: Model | None = None, took: float = 0, route: str = "", refusal: str | None = None) -> None:
     """Journal et historique personnel. Question et réponse s'effacent après 30 jours."""
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         kept = {k: v for k, v in (answer or {}).items() if k in ("text", "rows", "actions")}
@@ -332,12 +332,11 @@ async def _remember(auth: Auth, question: str, answer: dict | None, *, ai: bool,
             return
         more = await lots.ready53(conn) and model is not None
         cost = model.cost(*tokens) if more else None
-        if outcome == "credit" and not await lots.ready54(conn):
-            outcome = "error"
-        await execute(conn, "INSERT INTO assistant_log (tenant_id, user_id, question, tools, tokens_in, tokens_out, outcome" + (", answer, ai" if full else "") + (", model, cost_usd, took_ms, route" if more else "") + ")"
-                            " VALUES (:t, :u, :q, :x, :i, :o, :r" + (", CAST(:a AS jsonb), :ai" if full else "") + (", :m, :c, :ms, :w" if more else "") + ")", t=auth.tenant_id, u=auth.user_id, q=question[:1000], x=list(tools),
+        said_no = refusal is not None and more and await lots.ready54(conn)
+        await execute(conn, "INSERT INTO assistant_log (tenant_id, user_id, question, tools, tokens_in, tokens_out, outcome" + (", answer, ai" if full else "") + (", model, cost_usd, took_ms, route" if more else "") + (", refusal" if said_no else "") + ")"
+                            " VALUES (:t, :u, :q, :x, :i, :o, :r" + (", CAST(:a AS jsonb), :ai" if full else "") + (", :m, :c, :ms, :w" if more else "") + (", :no" if said_no else "") + ")", t=auth.tenant_id, u=auth.user_id, q=question[:1000], x=list(tools),
                       i=tokens[0], o=tokens[1], r=outcome, **({"a": j(kept) if kept else None, "ai": ai} if full else {}),
-                      **({"m": model.key[:80], "c": round(cost, 6) if cost is not None else None, "ms": round(took * 1000), "w": route[:200]} if more else {}))
+                      **({"m": model.key[:80], "c": round(cost, 6) if cost is not None else None, "ms": round(took * 1000), "w": route[:200]} if more else {}), **({"no": refusal} if said_no else {}))
 
 
 @router.get("/history")
@@ -515,9 +514,10 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
         try:
             await _converse(auth, t, m, system, [{"role": x.role, "text": x.text} for x in body.turns], tools, talk)
         except (Down, KeyError, ValueError, TypeError) as exc:
-            log.warning("assistant : %s n'a pas répondu (%s)", m.key, exc if isinstance(exc, Down) else type(exc).__name__)
+            why = " ".join(filter(None, (exc.kind, exc.where))) if isinstance(exc, Refused) else ""
+            log.warning("assistant : %s n'a pas répondu (%s%s)", m.key, exc if isinstance(exc, Down) else type(exc).__name__, f", {why}" if why else "")
             await _drop(auth, talk.actions)
-            await _remember(auth, question, None, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), outcome="credit" if isinstance(exc, NoCredit) else "error", model=m, took=time.monotonic() - t0, route=choice.why)
+            await _remember(auth, question, None, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), outcome="error", refusal=exc.kind if isinstance(exc, Refused) else None, model=m, took=time.monotonic() - t0, route=choice.why)
             continue
         answer = {"text": talk.text or "Voici ce que j'ai préparé.", "rows": talk.rows[:20], "actions": talk.actions}
         await _remember(auth, question, answer, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), model=m, took=time.monotonic() - t0, route=choice.why)

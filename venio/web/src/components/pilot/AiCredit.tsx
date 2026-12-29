@@ -15,6 +15,16 @@ const LEVEL: Record<CreditLevel, { label: string; tone: BadgeTone; bar: string }
   bas: { label: "Bientôt épuisé", tone: "warning", bar: "bg-warning" }, vide: { label: "Épuisé", tone: "bad", bar: "bg-danger" },
 };
 
+/** Pourquoi le fournisseur refuse, et quoi faire. */
+function why(c: Credit): React.ReactNode {
+  const { kind } = c.refusal!;
+  if (kind === "credit") return <>Crédit épuisé ou limite de dépense atteinte. Rechargez, puis notez ici le nouveau solde.{!!c.left_usd && ` Veanio comptait encore ${balance(c.left_usd)} : la clé a peut-être servi ailleurs, ou une limite est réglée sur votre compte.`}</>;
+  if (kind === "espace") return <>La clé n&apos;est liée à aucun espace de travail. Copiez l&apos;identifiant de <a href="https://platform.claude.com/settings/workspaces" target="_blank" rel="noopener noreferrer">votre espace</a> (il commence par wrkspc_) et ajoutez-le sur Render, sous le nom VENIO_AI_WORKSPACE_ID.</>;
+  if (kind === "cle") return "La clé n'est pas acceptée : effacée, expirée ou sans les droits nécessaires. Créez-en une autre et remplacez-la sur Render.";
+  if (kind === "modele") return "Le modèle demandé n'est pas accessible avec cette clé.";
+  return "La demande envoyée par Veanio n'est pas acceptée. C'est à corriger dans Veanio, pas sur votre compte.";
+}
+
 function Gauge({ c, thick }: { c: Credit; thick?: boolean }) {
   const left = c.left_usd ?? 0, full = c.amount_usd || 1;
   return <div role="meter" aria-label={`Crédit ${c.label} restant`} aria-valuemin={0} aria-valuemax={full} aria-valuenow={left} aria-valuetext={`${balance(left)} sur ${balance(full)}`} className={cx("overflow-hidden rounded-full bg-sunken", thick ? "h-4" : "h-2")}>
@@ -29,11 +39,11 @@ export function CreditCard({ c, admin, onChange }: { c: Credit; admin: boolean; 
   const enter = admin && <Button className="w-full sm:w-auto" onClick={() => setEdit(true)}>{c.amount_usd === null ? "Noter mon solde" : "Mettre à jour le solde"}</Button>;
   return (
     <Card>
-      <div className="flex items-start justify-between gap-3"><h2 className="font-semibold">Crédit {c.label}</h2><Badge tone={LEVEL[c.level].tone} dot>{c.refused_at ? "Refusé" : LEVEL[c.level].label}</Badge></div>
-      {c.refused_at && <Alert className="mt-3" title={`${c.label} a refusé une question`}>Le {dayAndHour(c.refused_at)} : crédit épuisé ou limite de dépense atteinte. En attendant, Veanio répond sans IA. Rechargez, puis notez ici le nouveau solde.{!!c.left_usd && ` Veanio comptait encore ${balance(c.left_usd)} : la clé a peut-être servi ailleurs, ou une limite est réglée sur votre compte.`}</Alert>}
+      <div className="flex items-start justify-between gap-3"><h2 className="font-semibold">Crédit {c.label}</h2><Badge tone={c.refusal ? "bad" : LEVEL[c.level].tone} dot>{c.refusal ? "Refusé" : LEVEL[c.level].label}</Badge></div>
+      {c.refusal && <Alert className="mt-3" title={`${c.label} a refusé une question`}><p>Le {dayAndHour(c.refusal.at)}. {why(c)}</p><p className="mt-2">En attendant, Veanio répond sans IA.{c.refusal.kind !== "credit" && ` Ce message disparaît dès que ${c.label} répond à une question.`}</p></Alert>}
       {c.amount_usd === null ? (
         <p className="mt-2 max-w-prose text-sm text-ink-muted">Veanio ne peut pas lire ce solde tout seul. Regardez-le une fois sur votre compte {c.label} et notez-le ici : chaque dépense en sera ensuite retirée.</p>
-      ) : !c.refused_at && (
+      ) : c.refusal?.kind !== "credit" && (
         <>
           <p className="mt-3 flex flex-wrap items-baseline gap-x-2"><strong className="tabular text-4xl font-semibold tracking-tight">{balance(c.left_usd!)}</strong><span className="text-sm text-ink-muted">restants (estimation) sur {balance(c.amount_usd)}</span></p>
           <div className="mt-3"><Gauge c={c} thick /></div>
@@ -74,17 +84,17 @@ export function AiCard() {
   const { data: d } = useLoad<AiCosts>("/crm/ia");
   if (!d?.ready || (!d.configured && !d.cost_month_usd)) return null;
   const rank: CreditLevel[] = ["vide", "bas", "ok", "inconnu"];
-  const c = [...d.credits].sort((a, b) => rank.indexOf(a.level) - rank.indexOf(b.level))[0];
-  const low = c && (c.level === "bas" || c.level === "vide");
+  const c = [...d.credits].sort((a, b) => Number(!!b.refusal) - Number(!!a.refusal) || rank.indexOf(a.level) - rank.indexOf(b.level))[0];
+  const empty = c?.refusal?.kind === "credit", warn = !c ? null : c.refusal && !empty ? `${c.label} refuse les questions : voir pourquoi.` : c.level === "vide" ? "Crédit épuisé ou limite atteinte : Veanio répond sans IA." : c.level === "bas" ? "Crédit bientôt épuisé : pensez à recharger." : null;
   return (
     <Link href="/crm/ia" className="group block rounded-card bg-surface p-5 shadow-card hover:shadow-float">
       <span className="flex items-center justify-between gap-3"><span className="font-semibold">Coût de l&apos;IA</span><ChevronRight aria-hidden className="h-5 w-5 text-ink-subtle transition-transform group-hover:translate-x-0.5" /></span>
       <span className="mt-3 grid grid-cols-2 gap-3">
         <span><span className="block text-sm text-ink-muted">Ce mois-ci</span><span className="tabular block text-2xl font-semibold tracking-tight">{usd(d.cost_month_usd)}</span></span>
-        {c && <span><span className="block text-sm text-ink-muted">Crédit {c.label} restant</span><span className="tabular block text-2xl font-semibold tracking-tight">{c.refused_at || c.left_usd === null ? <span className="text-base font-medium">{c.refused_at ? "Refusé" : "À noter"}</span> : balance(c.left_usd)}</span></span>}
+        {c && <span><span className="block text-sm text-ink-muted">Crédit {c.label} restant</span><span className="tabular block text-2xl font-semibold tracking-tight">{empty || c.left_usd === null ? <span className="text-base font-medium">{empty ? "Refusé" : "À noter"}</span> : balance(c.left_usd)}</span></span>}
       </span>
-      {c?.amount_usd != null && !c.refused_at && <span className="mt-3 block"><Gauge c={c} /></span>}
-      {low && <span className={cx("mt-2 flex items-center gap-1.5 text-sm font-medium", c.level === "vide" ? "text-danger" : "text-warning")}><TriangleAlert aria-hidden className="h-4 w-4 shrink-0" />{c.level === "vide" ? "Crédit épuisé ou limite atteinte : Veanio répond sans IA." : "Crédit bientôt épuisé : pensez à recharger."}</span>}
+      {c?.amount_usd != null && !empty && <span className="mt-3 block"><Gauge c={c} /></span>}
+      {warn && <span className={cx("mt-2 flex items-center gap-1.5 text-sm font-medium", c.refusal || c.level === "vide" ? "text-danger" : "text-warning")}><TriangleAlert aria-hidden className="h-4 w-4 shrink-0" />{warn}</span>}
     </Link>
   );
 }

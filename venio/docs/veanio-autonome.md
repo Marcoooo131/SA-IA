@@ -150,6 +150,6 @@ Conclusion : pas d'adaptateur, pas de bouton. L'interface vivante est faite en t
 
 1. Fusionner la PR, puis appliquer `0051_autonomie.sql`, `0052_stock.sql` si elle manque, et `0053_cerveau.sql`. Le code tolère leur absence : les écrans disent « dans quelques minutes ».
 2. Déployer l'API, puis le site. La tâche de fond suffit : pas de nouveau service.
-3. Facultatif, pour les questions libres : `VENIO_AI_API_KEY` (Claude), `VENIO_OPENAI_API_KEY`, ou `VENIO_OTHER_AI_URL`, `_KEY`, `_MODEL`, `_PLACE`. Budget par entreprise : `VENIO_AI_MONTHLY_USD` (1 dollar par défaut).
+3. Facultatif, pour les questions libres : `VENIO_AI_API_KEY` (Claude ; `VENIO_AI_WORKSPACE_ID` en plus si la clé vaut pour toute l'organisation), `VENIO_OPENAI_API_KEY`, ou `VENIO_OTHER_AI_URL`, `_KEY`, `_MODEL`, `_PLACE`. Budget par entreprise : `VENIO_AI_MONTHLY_USD` (1 dollar par défaut).
 4. Suivre la dépense : appliquer `0054_cout_ia.sql`, puis noter le solde du fournisseur dans Coût de l'IA (back-office). Aucun fournisseur ne donne ce solde à Veanio : il est estimé.
 5. Vérifier : une mission, une automatisation d'essai, un ordinateur relié. Retour arrière : redéployer la version d'avant ; les nouvelles tables ne gênent pas l'ancien code.

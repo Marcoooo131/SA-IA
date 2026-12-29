@@ -28,21 +28,23 @@ KEY = "ia_credit"                   # pilot_setting : {"claude": {"usd": 5.0, "a
 BILLING = {"claude": "https://platform.claude.com/spending/billing", "openai": "https://platform.openai.com/settings/organization/billing/overview", "autre": None}
 
 
-def credit(kept: dict | None, total: float, pace: float | None, refused_at: datetime | None, ok_at: datetime | None) -> dict[str, Any]:
+def credit(kept: dict | None, total: float, pace: float | None, refusal: tuple[str, datetime] | None, ok_at: datetime | None) -> dict[str, Any]:
     """Le crédit d'un fournisseur. `before` est la dépense déjà comptée quand le solde a été relevé : seule la suite est retirée."""
     at = datetime.fromisoformat(kept["at"]) if kept else None
-    # Un refus ne compte plus dès qu'une réponse est arrivée, ou que le solde a été relevé de nouveau.
-    refused = refused_at if refused_at and (not ok_at or refused_at > ok_at) and (not at or refused_at > at) else None
+    # Un refus ne compte plus dès qu'une réponse est arrivée ; faute de crédit, dès que le solde a été relevé de nouveau.
+    kind, when = refusal or (None, None)
+    if kind and ((ok_at and when <= ok_at) or (kind == "credit" and at and when <= at)):
+        kind = None
     used = max(0.0, total - kept["before"]) if kept else None
     left = max(0.0, kept["usd"] - used) if kept else None
     days = int(left / pace) if left and pace else None
-    if refused or (kept and left <= 0):
+    if kind == "credit" or (kept and left <= 0):
         level = "vide"
     elif not kept:
         level = "inconnu"
     else:
         level = "bas" if left <= kept["usd"] * 0.2 or (days is not None and days < 7) else "ok"
-    return {"amount_usd": kept["usd"] if kept else None, "at": at, "used_usd": used, "left_usd": left, "level": level, "refused_at": refused, "days_left": days}
+    return {"amount_usd": kept["usd"] if kept else None, "at": at, "used_usd": used, "left_usd": left, "level": level, "refusal": {"kind": kind, "at": when} if kind else None, "days_left": days}
 
 
 def pace_of(rows: list[dict[str, Any]], today: date) -> float | None:
@@ -65,7 +67,8 @@ async def costs(staff: Staff = Depends(viewer)) -> dict:
             return {"ready": False}
         rows = await fetch_all(conn, "SELECT * FROM ai_spend WHERE day >= :d ORDER BY day", d=min(before, today - timedelta(days=DAYS - 1)))
         totals = {r["provider"]: r for r in await fetch_all(conn, "SELECT split_part(model, ':', 1) AS provider, sum(cost_usd)::float8 AS cost, max(last_ok_at) AS ok_at,"
-                                                                  " max(last_refused_at) AS refused_at FROM ai_spend GROUP BY 1")}
+                                                                  " max(last_refused_at) AS refused_at, (array_agg(last_refusal ORDER BY last_refused_at DESC) FILTER (WHERE last_refused_at IS NOT NULL))[1] AS refusal"
+                                                                  " FROM ai_spend GROUP BY 1")}
         kept = await _setting(conn, KEY, {})
     known = {m.key: m for m in brain.configured()}
     ready = {m.provider for m in known.values()}
@@ -88,7 +91,7 @@ async def costs(staff: Staff = Depends(viewer)) -> dict:
         if p in ready or p in kept or t:
             pace = pace_of([r for r in rows if r["model"].startswith(f"{p}:")], today)
             credits.append({"provider": p, "label": brain.PROVIDERS[p][0], "configured": p in ready, "url": BILLING[p],
-                            **credit(kept.get(p), t["cost"] if t else 0.0, pace, t["refused_at"] if t else None, t["ok_at"] if t else None)})
+                            **credit(kept.get(p), t["cost"] if t else 0.0, pace, (t["refusal"], t["refused_at"]) if t and t["refusal"] else None, t["ok_at"] if t else None)})
     asked = add(now, "questions")
     paid = sum(r["questions"] for r in now if r["cost_usd"] > 0)
     return {"ready": True, "today": today, "configured": bool(ready), "cost_today_usd": add(by_day[today], "cost_usd"), "questions_today": add(by_day[today], "questions"),

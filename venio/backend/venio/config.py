@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     campaigns_open: bool = False
     # Assistant : sans clé, seules les questions toutes prêtes répondent (aucun appel extérieur, aucun coût).
     ai_api_key: str = ""
+    ai_workspace_id: str = ""   # « wrkspc_… », seulement si la clé Claude vaut pour toute l'organisation ; ce n'est pas un secret
     ai_model: str = "claude-haiku-5-5"
     ai_monthly_questions: int = 300   # plafond par entreprise et par mois
     ai_model_strong: str = "claude-sonnet-5-6"   # demandes complexes (comparer, expliquer, enchaîner)

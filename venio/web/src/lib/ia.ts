@@ -1,8 +1,9 @@
 // Coût de l'IA (back-office) : types de /api/crm/ia et écriture des montants. Les fournisseurs facturent en dollars : rien n'est converti.
 export type CreditLevel = "inconnu" | "ok" | "bas" | "vide";
+export type RefusalKind = "credit" | "espace" | "cle" | "modele" | "demande";
 export type Credit = {
   provider: "claude" | "openai" | "autre"; label: string; configured: boolean; url: string | null; amount_usd: number | null; at: string | null;
-  used_usd: number | null; left_usd: number | null; level: CreditLevel; refused_at: string | null; days_left: number | null;
+  used_usd: number | null; left_usd: number | null; level: CreditLevel; refusal: { kind: RefusalKind; at: string } | null; days_left: number | null;
 };
 export type AiModel = { key: string; name: string; provider: string; free: boolean; active: boolean; usd_in: number | null; usd_out: number | null; questions: number; failed: number; unpriced: number; tokens_in: number; tokens_out: number; cost_usd: number };
 export type AiCosts = { ready: false } | {

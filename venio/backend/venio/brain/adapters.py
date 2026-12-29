@@ -8,10 +8,13 @@ Une réponse inattendue lève `Down` : le routeur essaie le modèle suivant.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+
+from ..config import get_settings
 
 ANTHROPIC, VERSION = "https://api.anthropic.com/v1/messages", "2026-10-21"
 MAX_TOKENS, TIMEOUT = 2000, 60
@@ -21,8 +24,15 @@ class Down(Exception):
     """Ce modèle n'a pas répondu. Le message ne contient jamais la question."""
 
 
-class NoCredit(Down):
-    """Refus du fournisseur : plus de crédit, ou limite de dépense atteinte. Le message reste le même qu'une panne : une entreprise n'a pas à le savoir."""
+REFUSALS = ("credit", "espace", "cle", "modele", "demande")   # mêmes valeurs que la migration 0054
+
+
+class Refused(Down):
+    """Refus net du fournisseur, à corriger par l'équipe. Le message reste celui d'une panne : une entreprise n'a pas à connaître nos comptes."""
+
+    def __init__(self, message: str, kind: str, where: str = ""):
+        super().__init__(message)
+        self.kind, self.where = kind, where
 
 
 @dataclass(frozen=True)
@@ -62,18 +72,33 @@ class Out:
     raw: Any = None                   # rendu tel quel au même modèle, au tour suivant
 
 
-def _no_credit(r: httpx.Response) -> bool:
-    """Claude : 402 `billing_error`, ou limite de dépense (400 ou 429). OpenAI : 429 `credit_balance_exhausted` ou une limite de dépense."""
-    if r.status_code == 402:
-        return True
+def _refusal(r: httpx.Response) -> Refused | None:
+    """Pourquoi le fournisseur refuse. Rien pour une surcharge ou une panne passagère : la question suivante peut aboutir.
+
+    Claude : 402 `billing_error`, limite de dépense en 400 ou 429, clé sans espace de travail en 400. OpenAI : 429 `credit_balance_exhausted` ou une limite de dépense.
+    """
     try:
         e = r.json()["error"]
         code = {str(e.get("type")), str(e.get("code")), str((e.get("details") or {}).get("error_code"))}
-        said = str(e.get("message", "")).lower()
+        said = str(e.get("message", ""))
     except (ValueError, KeyError, TypeError, AttributeError):
-        return False
-    return bool(code & {"billing_error", "insufficient_quota", "credit_balance_exhausted"}) or any(c.endswith(("spend_limit_reached", "spend_limit_exceeded", "_usage_limit_exceeded")) for c in code) \
-        or "credit balance" in said or "api usage limits" in said
+        code, said = set(), ""
+    low = said.lower()
+    if r.status_code == 402 or code & {"billing_error", "insufficient_quota", "credit_balance_exhausted"} or "credit balance" in low or "api usage limits" in low \
+            or any(c.endswith(("spend_limit_reached", "spend_limit_exceeded", "_usage_limit_exceeded")) for c in code):
+        kind = "credit"
+    elif "anthropic-workspace-id" in low:
+        kind = "espace"
+    elif r.status_code in (401, 403):
+        kind = "cle"
+    elif r.status_code == 404:
+        kind = "modele"
+    elif 400 <= r.status_code < 500 and r.status_code not in (408, 409, 429):
+        kind = "demande"
+    else:
+        return None
+    where = re.match(r"[\w.\[\]-]{1,60}(?=: )", said)      # « tools.3.input_schema » : l'endroit fautif, jamais ce qui a été écrit
+    return Refused(f"réponse {r.status_code}", kind, where.group() if where and kind == "demande" else "")
 
 
 async def _post(url: str, headers: dict, body: dict) -> dict:
@@ -83,7 +108,7 @@ async def _post(url: str, headers: dict, body: dict) -> dict:
     except httpx.HTTPError as exc:
         raise Down(type(exc).__name__) from None
     if r.status_code != 200:
-        raise (NoCredit if _no_credit(r) else Down)(f"réponse {r.status_code}")
+        raise _refusal(r) or Down(f"réponse {r.status_code}")
     try:
         return r.json()
     except ValueError:
@@ -105,7 +130,8 @@ def _claude_messages(turns: list[dict]) -> list[dict]:
 
 
 async def claude(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
-    d = await _post(ANTHROPIC, {"Authorization": f"Bearer {m.secret}", "anthropic-version": VERSION},
+    space = get_settings().ai_workspace_id   # demandé par une clé qui n'est liée à aucun espace de travail
+    d = await _post(ANTHROPIC, {"Authorization": f"Bearer {m.secret}", "anthropic-version": VERSION, **({"anthropic-workspace-id": space} if space else {})},
                     {"model": m.name, "max_tokens": MAX_TOKENS, "system": system, "messages": _claude_messages(turns),
                      "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["schema"]} for t in tools]})
     blocks = d.get("content") or []

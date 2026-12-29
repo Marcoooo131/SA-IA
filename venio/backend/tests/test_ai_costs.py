@@ -9,8 +9,8 @@ from conftest import signup
 from test_brain import _claude, ai  # noqa: F401
 from test_crm import _sql, _staff
 from test_lots import _pro
-from venio.brain import adapters
-from venio.brain.adapters import Down, NoCredit
+from venio.brain import adapters, router
+from venio.brain.adapters import REFUSALS, Down, Refused
 from venio.config import get_settings
 from venio.modules import lots
 from venio.modules.ai_costs import credit, pace_of
@@ -94,26 +94,52 @@ async def test_refused_for_lack_of_credit(client_factory, database, ai):  # noqa
     boss, _, _ = await _staff(client_factory, database)
     pro, _ = await _pro(client_factory)
     await pro.put(BRAIN, json={"providers": ["claude"], "mode": "auto"})
-    script["claude-haiku-5-5"] = script["claude-sonnet-5-6"] = [NoCredit("réponse 402")]
+    script["claude-haiku-5-5"] = script["claude-sonnet-5-6"] = [Refused("réponse 402", "credit")]
     r = await said(pro, FREE)
     assert "crédit" not in str(r).lower()                                            # l'entreprise a une réponse sans IA, pas nos comptes
     c = (await boss.get(API)).json()["credits"][0]
-    assert c["level"] == "vide" and c["refused_at"]
+    assert c["level"] == "vide" and c["refusal"]["kind"] == "credit"
     await boss.put(API + "/solde", json={"provider": "claude", "usd": 10})            # rechargé et relevé
-    assert (await boss.get(API)).json()["credits"][0]["level"] == "ok"
+    c = (await boss.get(API)).json()["credits"][0]
+    assert c["level"] == "ok" and c["refusal"] is None
     card = next(m for m in (await pro.get(BRAIN)).json()["models"] if m["name"] == "claude-haiku-5-5")
     assert card["note"] == "réponse 402"
 
 
-@pytest.mark.parametrize("status,body,expected", [
-    (402, {"type": "error", "error": {"type": "billing_error", "message": "x"}}, True), (402, None, True),
-    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "You have reached your specified API usage limits."}}, True),
-    (429, {"type": "error", "error": {"type": "rate_limit_error", "message": "x", "details": {"error_code": "enforced_spend_limit_reached"}}}, True),
-    (429, {"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted", "message": "x"}}, True),
-    (429, {"error": {"type": "insufficient_quota", "code": "project_spend_limit_exceeded", "message": "x"}}, True),
-    (429, {"error": {"type": "requests", "code": "rate_limit_exceeded", "message": "x"}}, False),
-    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "messages: field required"}}, False), (529, None, False), (400, ["?"], False)])
-async def test_which_refusals_are_about_money(monkeypatch, status, body, expected):
+async def test_a_key_without_a_workspace_is_named_until_an_answer_comes(client_factory, database, ai, monkeypatch, caplog):  # noqa: F811
+    script, seen = ai
+    boss, _, _ = await _staff(client_factory, database)
+    pro, _ = await _pro(client_factory)
+    await pro.put(BRAIN, json={"providers": ["claude"], "mode": "auto"})
+    script["claude-haiku-5-5"] = script["claude-sonnet-5-6"] = [Refused("réponse 400", "espace")]
+    await boss.put(API + "/solde", json={"provider": "claude", "usd": 5})
+    await said(pro, FREE)
+    assert "réponse 400, espace" in caplog.text and "Lyon" not in caplog.text
+    await boss.put(API + "/solde", json={"provider": "claude", "usd": 5})             # noter le solde ne répare pas une clé
+    c = (await boss.get(API)).json()["credits"][0]
+    assert (c["level"], c["refusal"]["kind"]) == ("ok", "espace") and "anthropic-workspace-id" not in seen[-1]["headers"]
+    router._state.clear()
+    monkeypatch.setattr(get_settings(), "ai_workspace_id", "wrkspc_essai")
+    script["claude-haiku-5-5"] = [_claude("Douze.")]
+    assert (await said(pro, FREE))["text"] == "Douze." and seen[-1]["headers"]["anthropic-workspace-id"] == "wrkspc_essai"
+    assert (await boss.get(API)).json()["credits"][0]["refusal"] is None
+
+
+NO_SPACE = "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use."
+
+
+@pytest.mark.parametrize("status,body,kind", [
+    (402, {"type": "error", "error": {"type": "billing_error", "message": "x"}}, "credit"), (402, None, "credit"),
+    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "You have reached your specified API usage limits."}}, "credit"),
+    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "Your credit balance is too low."}}, "credit"),
+    (429, {"type": "error", "error": {"type": "rate_limit_error", "message": "x", "details": {"error_code": "enforced_spend_limit_reached"}}}, "credit"),
+    (429, {"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted", "message": "x"}}, "credit"),
+    (429, {"error": {"type": "insufficient_quota", "code": "project_spend_limit_exceeded", "message": "x"}}, "credit"),
+    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": NO_SPACE}}, "espace"),
+    (401, {"type": "error", "error": {"type": "authentication_error", "message": "x"}}, "cle"), (403, None, "cle"), (404, None, "modele"),
+    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "tools.3.input_schema: Nora est absente"}}, "demande"), (400, ["?"], "demande"),
+    (429, {"error": {"type": "requests", "code": "rate_limit_exceeded", "message": "x"}}, None), (529, None, None), (500, None, None)])
+async def test_why_a_provider_refuses(monkeypatch, status, body, kind):
     class Fixed(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request):
             return httpx.Response(status, json=body) if body is not None else httpx.Response(status, text="panne")
@@ -121,17 +147,20 @@ async def test_which_refusals_are_about_money(monkeypatch, status, body, expecte
     monkeypatch.setattr(httpx, "AsyncClient", lambda **k: real(transport=Fixed()))
     with pytest.raises(Down) as e:
         await adapters._post("https://exemple.fr", {}, {})
-    assert isinstance(e.value, NoCredit) is expected and str(e.value) == f"réponse {status}"
+    assert getattr(e.value, "kind", None) == kind and str(e.value) == f"réponse {status}" and (kind is None or kind in REFUSALS)
+    assert getattr(e.value, "where", "") in ("", "tools.3.input_schema")              # l'endroit, jamais ce qui a été écrit
 
 
 def test_credit_levels():
     now = datetime.now(timezone.utc)
     kept = {"usd": 10.0, "at": (now - timedelta(days=2)).isoformat(), "before": 3.0}
-    look = lambda total, pace=None, no=None, ok=None: (lambda c: (c["level"], c["left_usd"], c["days_left"]))(credit(kept, total, pace, no, ok))   # noqa: E731
+    look = lambda total, pace=None, no=None, ok=None: (lambda c: (c["level"], c["left_usd"], c["days_left"]))(credit(kept, total, pace, no and ("credit", no), ok))   # noqa: E731
     assert look(3) == ("ok", 10, None) and look(11) == ("bas", 2, None) and look(13) == ("vide", 0, None) and look(20) == ("vide", 0, None)
     assert look(5, pace=.5) == ("ok", 8, 16) and look(5, pace=2) == ("bas", 8, 4)
     assert look(5, no=now)[0] == "vide" and look(5, no=now - timedelta(hours=1), ok=now)[0] == "ok" and look(5, no=now - timedelta(days=3))[0] == "ok"
-    assert credit(None, 5, None, None, None)["level"] == "inconnu" and credit(None, 5, None, now, None)["level"] == "vide"
+    assert credit(None, 5, None, None, None)["level"] == "inconnu" and credit(None, 5, None, ("credit", now), None)["level"] == "vide"
+    c = credit(kept, 5, None, ("cle", now - timedelta(days=3)), None)
+    assert c["level"] == "ok" and c["refusal"]["kind"] == "cle" and credit(kept, 5, None, ("cle", now - timedelta(hours=1)), now)["refusal"] is None
 
 
 def test_pace_needs_three_days():

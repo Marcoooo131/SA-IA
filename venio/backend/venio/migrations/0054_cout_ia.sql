@@ -7,13 +7,14 @@ CREATE TABLE IF NOT EXISTS ai_spend (
   model            text NOT NULL CHECK (char_length(model) BETWEEN 1 AND 80),   -- « claude:claude-haiku-5-5 »
   questions        integer NOT NULL DEFAULT 0,                             -- demandes abouties
   failed           integer NOT NULL DEFAULT 0,                             -- demandes sans réponse
-  refused          integer NOT NULL DEFAULT 0,                             -- dont refusées faute de crédit
+  refused          integer NOT NULL DEFAULT 0,                             -- dont refusées par le fournisseur
   unpriced         integer NOT NULL DEFAULT 0,                             -- tarif inconnu : coût non compté
   tokens_in        bigint NOT NULL DEFAULT 0,
   tokens_out       bigint NOT NULL DEFAULT 0,
   cost_usd         numeric(14,6) NOT NULL DEFAULT 0,
   last_ok_at       timestamptz,
   last_refused_at  timestamptz,
+  last_refusal     text,                                                   -- pourquoi : voir assistant_log.refusal
   PRIMARY KEY (day, model)
 );
 
@@ -25,9 +26,8 @@ CREATE POLICY staff_only ON ai_spend FOR SELECT TO venio_app USING (crm_staff_ro
 REVOKE ALL ON ai_spend FROM venio_app;
 GRANT SELECT ON ai_spend TO venio_app;
 
--- Une demande refusée faute de crédit se distingue d'une panne.
-ALTER TABLE assistant_log DROP CONSTRAINT IF EXISTS assistant_log_outcome_check;
-ALTER TABLE assistant_log ADD CONSTRAINT assistant_log_outcome_check CHECK (outcome IN ('ok', 'error', 'limit', 'credit'));
+-- Un refus du fournisseur se distingue d'une panne : crédit épuisé, clé sans espace de travail, clé refusée, modèle inconnu, demande mal formée.
+ALTER TABLE assistant_log ADD COLUMN IF NOT EXISTS refusal text CHECK (refusal IN ('credit', 'espace', 'cle', 'modele', 'demande'));
 
 -- Le solde relevé chez le fournisseur se range avec les réglages du pilotage.
 ALTER TABLE pilot_setting DROP CONSTRAINT IF EXISTS pilot_setting_key_check;
@@ -36,14 +36,15 @@ ALTER TABLE pilot_setting ADD CONSTRAINT pilot_setting_key_check CHECK (key IN (
 CREATE OR REPLACE FUNCTION ai_spend_count() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  INSERT INTO ai_spend AS s (day, model, questions, failed, refused, unpriced, tokens_in, tokens_out, cost_usd, last_ok_at, last_refused_at)
-  VALUES ((NEW.created_at AT TIME ZONE 'Europe/Paris')::date, NEW.model, (NEW.outcome = 'ok')::int, (NEW.outcome <> 'ok')::int, (NEW.outcome = 'credit')::int,
+  INSERT INTO ai_spend AS s (day, model, questions, failed, refused, unpriced, tokens_in, tokens_out, cost_usd, last_ok_at, last_refused_at, last_refusal)
+  VALUES ((NEW.created_at AT TIME ZONE 'Europe/Paris')::date, NEW.model, (NEW.outcome = 'ok')::int, (NEW.outcome <> 'ok')::int, (NEW.refusal IS NOT NULL)::int,
           (NEW.cost_usd IS NULL AND NEW.tokens_in + NEW.tokens_out > 0)::int, NEW.tokens_in, NEW.tokens_out, coalesce(NEW.cost_usd, 0),
-          CASE WHEN NEW.outcome = 'ok' THEN NEW.created_at END, CASE WHEN NEW.outcome = 'credit' THEN NEW.created_at END)
+          CASE WHEN NEW.outcome = 'ok' THEN NEW.created_at END, CASE WHEN NEW.refusal IS NOT NULL THEN NEW.created_at END, NEW.refusal)
   ON CONFLICT (day, model) DO UPDATE SET
     questions = s.questions + excluded.questions, failed = s.failed + excluded.failed, refused = s.refused + excluded.refused, unpriced = s.unpriced + excluded.unpriced,
     tokens_in = s.tokens_in + excluded.tokens_in, tokens_out = s.tokens_out + excluded.tokens_out, cost_usd = s.cost_usd + excluded.cost_usd,
-    last_ok_at = greatest(s.last_ok_at, excluded.last_ok_at), last_refused_at = greatest(s.last_refused_at, excluded.last_refused_at);
+    last_ok_at = greatest(s.last_ok_at, excluded.last_ok_at), last_refused_at = greatest(s.last_refused_at, excluded.last_refused_at),
+    last_refusal = coalesce(excluded.last_refusal, s.last_refusal);
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS ai_spend_count ON assistant_log;

@@ -1010,7 +1010,11 @@ def test_team_follows_the_ai_credit(open_page):
     p.goto(f"{SITE}/crm")
     p.get_by_role("link", name=re.compile("Crédit bientôt épuisé")).click()
     expect(p.get_by_role("heading", name="Coût de l'IA")).to_be_visible()
-    sql("UPDATE ai_spend SET last_refused_at = now()")                                     # le fournisseur refuse : son avis passe avant notre calcul
+    sql("UPDATE ai_spend SET last_refused_at = now(), last_refusal = 'espace'")            # une clé à corriger : l'écran dit laquelle et comment
+    p.reload()
+    expect(p.get_by_text(re.compile("La clé n'est liée à aucun espace de travail"))).to_be_visible()
+    expect(gauge).to_be_visible()
+    sql("UPDATE ai_spend SET last_refused_at = now(), last_refusal = 'credit'")            # le fournisseur refuse : son avis passe avant notre calcul
     p.reload()
     expect(p.get_by_text("Claude a refusé une question")).to_be_visible()
     expect(gauge).to_have_count(0)
