@@ -31,13 +31,15 @@ type Props<R> = {
   format?: (n: number) => string;
   title: string;
   height?: number;
+  unit?: string;    // première colonne du tableau
+  floor?: number;   // plus petite échelle possible (1, ou moins pour des montants minuscules)
 };
 
-export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLocaleString("fr-FR"), title, height = 160 }: Props<R>) {
+export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLocaleString("fr-FR"), title, height = 160, unit = "Mois", floor = 1 }: Props<R>) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   const [box, W] = useWidth<HTMLElement>();
-  const max = Math.max(1, ...rows.flatMap((r) => series.map((s) => value(r, s.key))));
+  const max = Math.max(floor, ...rows.flatMap((r) => series.map((s) => value(r, s.key))));
   const nice = niceMax(max);
   const H = height, padL = 58, padB = 22, padT = 8;
   const plotW = W - padL - 4, plotH = H - padB - padT;
@@ -65,7 +67,7 @@ export function BarChart<R>({ rows, series, label, value, format = (n) => n.toLo
       {table ? (
         <div className="max-h-64 overflow-auto rounded-control border border-line">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-surface text-ink-muted"><tr><th className="px-2 py-1.5">Mois</th>{series.map((s) => <th key={s.key} className="px-2 py-1.5 text-right">{s.label}</th>)}</tr></thead>
+            <thead className="sticky top-0 bg-surface text-ink-muted"><tr><th className="px-2 py-1.5">{unit}</th>{series.map((s) => <th key={s.key} className="px-2 py-1.5 text-right">{s.label}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map((r, i) => <tr key={i}><td className="px-2 py-1">{label(r)}</td>{series.map((s) => <td key={s.key} className="tabular px-2 py-1 text-right">{format(value(r, s.key))}</td>)}</tr>)}
             </tbody>

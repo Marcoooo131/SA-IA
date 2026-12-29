@@ -12,12 +12,14 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import date
 
 from ..config import get_settings
 from ..modules.understand import plain
 from .adapters import Down, Model, Out, complete
 
-# Tarifs publics relevés le 28/12/2026, en dollars par million de jetons (entrée, sortie), et taille de contexte.
+# Tarifs publics, en dollars par million de jetons (entrée, sortie), et taille de contexte.
+PRICES_ON = date(2026, 12, 28)   # jour du relevé, affiché au back-office
 PRICES: dict[str, tuple[float, float, int]] = {
     "claude-haiku-5-5": (0.10, 0.50, 1_000_000), "claude-sonnet-5-6": (2, 10, 1_000_000), "claude-opus-5-6": (4, 20, 1_000_000),
     "gpt-6-luna": (0.10, 0.50, 272_000), "gpt-6-sol": (2, 10, 272_000),

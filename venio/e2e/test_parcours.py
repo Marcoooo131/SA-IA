@@ -971,3 +971,54 @@ def test_a_promotion_can_be_deleted(open_page):
     p.get_by_role("button", name="Supprimer cette promotion").click()
     p.get_by_role("button", name="Supprimer", exact=True).click()
     expect(p.get_by_text("Aucune promotion pour le moment")).to_be_visible()
+
+
+def test_team_follows_the_ai_credit(open_page):
+    """Back-office : le solde noté baisse à chaque dépense, l'alerte de crédit bas apparaît, et le tableau de bord le rappelle."""
+    sql("TRUNCATE ai_spend")
+    sql("DELETE FROM pilot_setting WHERE key = 'ia_credit'")
+    p = open_page()
+    me = sign_up(p)
+    sql("INSERT INTO staff_member (user_id, role) SELECT id, 'owner' FROM app_user WHERE email = %s", me["email"])
+    p.goto(f"{SITE}/crm/ia")
+    expect(p.get_by_role("heading", name="Coût de l'IA")).to_be_visible()
+
+    def spend(cost: float, days: int = 0, questions: int = 10, model: str = "claude:claude-haiku-5-5"):
+        sql("INSERT INTO ai_spend (day, model, questions, tokens_in, tokens_out, cost_usd, last_ok_at) VALUES ((now() AT TIME ZONE 'Europe/Paris')::date - %s, %s, %s, 50000, 4000, %s, now())"
+            " ON CONFLICT (day, model) DO UPDATE SET cost_usd = ai_spend.cost_usd + excluded.cost_usd, questions = ai_spend.questions + excluded.questions", days, model, questions, cost)
+    for i in range(12):
+        spend(0.02 + 0.013 * (i % 4), days=i)
+    spend(0.11, model="claude:claude-sonnet-5-6", questions=3)
+    p.reload()
+    expect(p.get_by_text("Solde à noter")).to_be_visible()
+    expect(p.get_by_role("link", name="Voir mon solde Claude")).to_have_attribute("href", "https://platform.claude.com/spending/billing")
+    p.get_by_role("button", name="Noter mon solde").click()
+    p.get_by_role("button", name="Enregistrer").click()
+    expect(p.get_by_text("Notez le solde affiché sur votre compte.")).to_be_visible()
+    p.get_by_label("Solde affiché maintenant ($)").fill("5,00")
+    p.get_by_role("button", name="Enregistrer").click()
+    expect(p.get_by_text("Tout va bien")).to_be_visible()
+    gauge = p.get_by_role("meter", name="Crédit Claude restant")
+    expect(gauge).to_have_attribute("aria-valuetext", "5,00 $ sur 5,00 $")                 # le solde noté contient déjà les dépenses d'avant
+    spend(4.25)
+    p.reload()
+    expect(gauge).to_have_attribute("aria-valuetext", "0,75 $ sur 5,00 $")
+    expect(p.get_by_text("Bientôt épuisé")).to_be_visible()
+    expect(p.get_by_text("Claude Sonnet 5.6")).to_be_visible()
+    p.get_by_role("button", name="Tableau").click()
+    expect(p.get_by_role("columnheader", name="Jour")).to_be_visible()
+    p.goto(f"{SITE}/crm")
+    p.get_by_role("link", name=re.compile("Crédit bientôt épuisé")).click()
+    expect(p.get_by_role("heading", name="Coût de l'IA")).to_be_visible()
+    sql("UPDATE ai_spend SET last_refused_at = now(), last_refusal = 'espace'")            # une clé à corriger : l'écran dit laquelle et comment
+    p.reload()
+    expect(p.get_by_text(re.compile("La clé n'est liée à aucun espace de travail"))).to_be_visible()
+    expect(gauge).to_be_visible()
+    sql("UPDATE ai_spend SET last_refused_at = now(), last_refusal = 'credit'")            # le fournisseur refuse : son avis passe avant notre calcul
+    p.reload()
+    expect(p.get_by_text("Claude a refusé une question")).to_be_visible()
+    expect(gauge).to_have_count(0)
+    p.get_by_role("button", name="Mettre à jour le solde").click()
+    p.get_by_label("Solde affiché maintenant ($)").fill("20")
+    p.get_by_role("button", name="Enregistrer").click()
+    expect(gauge).to_have_attribute("aria-valuetext", "20,00 $ sur 20,00 $")

@@ -1,4 +1,4 @@
-"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052 et 0053 sont-elles passées ? Le code peut être déployé avant elles."""
+"""Les migrations 0039 (lots 2 à 7), 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053 et 0054 sont-elles passées ? Le code peut être déployé avant elles."""
 from __future__ import annotations
 
 import time
@@ -22,6 +22,7 @@ CHECKS = {
     "0051": "to_regclass('veanio_memory') IS NOT NULL AND to_regprocedure('veanio_watch_due(integer)') IS NOT NULL AND to_regprocedure('purge_autonomie()') IS NOT NULL",   # Veanio Autonome
     "0052": "to_regclass('stock_move') IS NOT NULL AND to_regprocedure('stock_offers_due()') IS NOT NULL",   # stock
     "0053": "to_regclass('veanio_job') IS NOT NULL AND to_regprocedure('veanio_work_due()') IS NOT NULL AND to_regprocedure('purge_cerveau()') IS NOT NULL",   # missions, automatisations, connexions
+    "0054": "to_regclass('ai_spend') IS NOT NULL AND to_regprocedure('ai_spend_count()') IS NOT NULL",   # coût de l'IA
 }
 _state: dict[str, dict] = {k: {"ok": False, "checked": float("-inf")} for k in CHECKS}
 
@@ -160,4 +161,13 @@ async def need51(conn) -> None:
 
 async def need52(conn) -> None:
     if not await ready52(conn):
+        raise _late()
+
+
+async def ready54(conn) -> bool:
+    return await _passed(conn, "0054")
+
+
+async def need54(conn) -> None:
+    if not await ready54(conn):
         raise _late()
