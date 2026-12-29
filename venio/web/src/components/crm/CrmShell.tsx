@@ -1,6 +1,6 @@
 "use client";
 import { PageTransition, ThreadLoader } from "@/components/motion";
-import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, History, LayoutDashboard, LogOut, Mail, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, UserPlus, UserSearch, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, ChartLine, Code2, Coins, History, LayoutDashboard, LogOut, Mail, Menu, MessagesSquare, MapPin, Phone, PiggyBank, Presentation, ShieldCheck, Siren, Target, UserPlus, UserSearch, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -20,7 +20,7 @@ const NAV: { title: string | null; items: Item[] }[] = [
     { href: "/crm/comptes", label: "Comptes clients", Icon: Building2 }, { href: "/crm/demandes", label: "Demandes clients", Icon: MessagesSquare }, { href: "/crm/prospection", label: "Prospection", Icon: Target }, { href: "/crm/mails-prospects", label: "Mails prospects", Icon: Mail }, { href: "/crm/linkedin", label: "LinkedIn", Icon: UserSearch },
     { href: "/crm/vendeurs", label: "Vendeurs", Icon: Wallet }, { href: "/crm/google", label: "Fiches Google", Icon: MapPin }, { href: "/crm/numeros", label: "Numéros Veanio", Icon: Phone, min: 1 }] },
   { title: "Pilotage", items: [
-    { href: "/crm/budget", label: "Budget", Icon: PiggyBank }, { href: "/crm/marketing", label: "Marketing", Icon: CalendarDays }, { href: "/crm/reseaux", label: "Réseaux sociaux", Icon: ChartLine }, { href: "/crm/developpement", label: "Développement", Icon: Code2 }] },
+    { href: "/crm/budget", label: "Budget", Icon: PiggyBank }, { href: "/crm/ia", label: "Coût de l'IA", Icon: Coins }, { href: "/crm/marketing", label: "Marketing", Icon: CalendarDays }, { href: "/crm/reseaux", label: "Réseaux sociaux", Icon: ChartLine }, { href: "/crm/developpement", label: "Développement", Icon: Code2 }] },
   { title: "Équipe", items: [{ href: "/crm/pannes", label: "Pannes", Icon: Siren }, { href: "/crm/equipe", label: "Équipe et accès", Icon: ShieldCheck, min: 1 }, { href: "/crm/journal", label: "Journal", Icon: History, min: 1 }] },
 ];
 

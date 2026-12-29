@@ -21,6 +21,10 @@ class Down(Exception):
     """Ce modèle n'a pas répondu. Le message ne contient jamais la question."""
 
 
+class NoCredit(Down):
+    """Refus du fournisseur : plus de crédit, ou limite de dépense atteinte. Le message reste le même qu'une panne : une entreprise n'a pas à le savoir."""
+
+
 @dataclass(frozen=True)
 class Model:
     key: str                          # « claude:claude-haiku-5-5 »
@@ -58,6 +62,20 @@ class Out:
     raw: Any = None                   # rendu tel quel au même modèle, au tour suivant
 
 
+def _no_credit(r: httpx.Response) -> bool:
+    """Claude : 402 `billing_error`, ou limite de dépense (400 ou 429). OpenAI : 429 `credit_balance_exhausted` ou une limite de dépense."""
+    if r.status_code == 402:
+        return True
+    try:
+        e = r.json()["error"]
+        code = {str(e.get("type")), str(e.get("code")), str((e.get("details") or {}).get("error_code"))}
+        said = str(e.get("message", "")).lower()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return bool(code & {"billing_error", "insufficient_quota", "credit_balance_exhausted"}) or any(c.endswith(("spend_limit_reached", "spend_limit_exceeded", "_usage_limit_exceeded")) for c in code) \
+        or "credit balance" in said or "api usage limits" in said
+
+
 async def _post(url: str, headers: dict, body: dict) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as c:
@@ -65,7 +83,7 @@ async def _post(url: str, headers: dict, body: dict) -> dict:
     except httpx.HTTPError as exc:
         raise Down(type(exc).__name__) from None
     if r.status_code != 200:
-        raise Down(f"réponse {r.status_code}")
+        raise (NoCredit if _no_credit(r) else Down)(f"réponse {r.status_code}")
     try:
         return r.json()
     except ValueError:

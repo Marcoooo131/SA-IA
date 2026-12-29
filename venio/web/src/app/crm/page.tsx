@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BarChart } from "@/components/crm/BarChart";
 import { PageTitle } from "@/components/crm/CrmShell";
+import { AiCard } from "@/components/pilot/AiCredit";
 import { TodayPanel, WeekButton } from "@/components/pilot/TodayPanel";
 import { InboundSetup } from "@/components/crm/InboundSetup";
 import { Alert, Badge, Card, CardHeader, Kpi } from "@/components/ui";
@@ -26,6 +27,7 @@ export default function CrmDashboard() {
     <div className="space-y-6">
       <PageTitle title="Tableau de bord" sub="Chiffre d'affaires, abonnements, résiliations et fidélité des clients Veanio (hors espaces de démonstration)." action={<WeekButton />} />
       <TodayPanel />
+      <AiCard />
 
       <section aria-label="Revenus" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card><Kpi label="MRR (revenu mensuel récurrent)" value={eur(k.mrr_cents)} delta={delta(cur?.mrr_cents, prev?.mrr_cents)} hint={`ARR : ${eur(k.arr_cents)}`} /></Card>

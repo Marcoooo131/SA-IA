@@ -26,7 +26,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..brain import router as brain
-from ..brain.adapters import Down, Model
+from ..brain.adapters import Down, Model, NoCredit
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, require_role
@@ -332,6 +332,8 @@ async def _remember(auth: Auth, question: str, answer: dict | None, *, ai: bool,
             return
         more = await lots.ready53(conn) and model is not None
         cost = model.cost(*tokens) if more else None
+        if outcome == "credit" and not await lots.ready54(conn):
+            outcome = "error"
         await execute(conn, "INSERT INTO assistant_log (tenant_id, user_id, question, tools, tokens_in, tokens_out, outcome" + (", answer, ai" if full else "") + (", model, cost_usd, took_ms, route" if more else "") + ")"
                             " VALUES (:t, :u, :q, :x, :i, :o, :r" + (", CAST(:a AS jsonb), :ai" if full else "") + (", :m, :c, :ms, :w" if more else "") + ")", t=auth.tenant_id, u=auth.user_id, q=question[:1000], x=list(tools),
                       i=tokens[0], o=tokens[1], r=outcome, **({"a": j(kept) if kept else None, "ai": ai} if full else {}),
@@ -515,7 +517,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
         except (Down, KeyError, ValueError, TypeError) as exc:
             log.warning("assistant : %s n'a pas répondu (%s)", m.key, exc if isinstance(exc, Down) else type(exc).__name__)
             await _drop(auth, talk.actions)
-            await _remember(auth, question, None, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), outcome="error", model=m, took=time.monotonic() - t0, route=choice.why)
+            await _remember(auth, question, None, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), outcome="credit" if isinstance(exc, NoCredit) else "error", model=m, took=time.monotonic() - t0, route=choice.why)
             continue
         answer = {"text": talk.text or "Voici ce que j'ai préparé.", "rows": talk.rows[:20], "actions": talk.actions}
         await _remember(auth, question, answer, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), model=m, took=time.monotonic() - t0, route=choice.why)

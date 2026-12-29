@@ -15,7 +15,7 @@ import { PageSkeleton } from "@/components/motion";
 
 const shift = (m: string, n: number) => { const d = new Date(`${m.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return `${d.toISOString().slice(0, 7)}-01`; };
 type Draft = Omit<Expense, "id" | "amount_cents"> & { id?: string; amount_cents: number | null };
-const QUICK: [string, string, string | null, "once" | "monthly" | "yearly"][] = [["Publicité Instagram", "marketing", "instagram", "once"], ["Publicité TikTok", "marketing", "tiktok", "once"], ["Render", "outils", null, "monthly"], ["Supabase", "outils", null, "monthly"], ["Twilio", "envois", null, "monthly"], ["Nom de domaine", "outils", null, "yearly"], ["Flyers et cartes", "marketing", "terrain", "once"], ["Carburant", "deplacements", null, "once"]];
+const QUICK: [string, string, string | null, "once" | "monthly" | "yearly"][] = [["Publicité Instagram", "marketing", "instagram", "once"], ["Publicité TikTok", "marketing", "tiktok", "once"], ["Render", "outils", null, "monthly"], ["Supabase", "outils", null, "monthly"], ["Crédits IA", "outils", null, "once"], ["Twilio", "envois", null, "monthly"], ["Nom de domaine", "outils", null, "yearly"], ["Flyers et cartes", "marketing", "terrain", "once"], ["Carburant", "deplacements", null, "once"]];
 const FREQ = { once: "", monthly: "tous les mois", yearly: "tous les ans" };
 
 export default function BudgetPage() {
