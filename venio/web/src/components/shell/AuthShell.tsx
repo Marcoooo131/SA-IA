@@ -6,18 +6,27 @@ import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { DrawnCheck } from "@/components/motion";
 import { Input, Logo } from "@/components/ui";
 
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 /** `progress` de 0 à 1 : le point orange va du signal au rendez-vous. */
 export function AuthShell({ title, intro, children, progress = 0.5, wide }: { title: ReactNode; intro?: ReactNode; children: ReactNode; progress?: number; wide?: boolean }) {
   return (
     <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,13fr)_minmax(0,21fr)]">
-      <aside className="night-panel relative hidden overflow-hidden p-12 lg:flex lg:flex-col">
+      <aside className="relative isolate hidden overflow-hidden bg-[#0a0a0b] p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
+        {/* Le même bureau que sur le site ; chargé seulement quand le panneau est affiché. */}
+        <picture className="absolute inset-0 -z-10">
+          <source type="image/avif" srcSet={`${base}/decor/bureau-p-tout.avif`} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${base}/decor/bureau-p-tout.webp`} alt="" loading="lazy" decoding="async" className="size-full origin-bottom scale-110 object-cover object-[52%_100%]" />
+        </picture>
+        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-[#0a0a0b] via-transparent via-35% to-transparent" />
         <Link href="/" className="press self-start"><Logo inverted className="text-lg" /></Link>
-        <svg viewBox="0 0 400 300" fill="none" aria-hidden className="my-auto w-full max-w-lg">
+        <svg viewBox="0 0 400 300" fill="none" aria-hidden className="mt-8 w-full max-w-[17rem]">
           <path id="chemin" d="M40 230C190 230 160 80 318 80" stroke="rgb(255 255 255 / 0.18)" strokeWidth="3" strokeLinecap="round" />
           <path d="M40 230C190 230 160 80 318 80" stroke="#f28c28" strokeWidth="5" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - progress} style={{ transition: "stroke-dashoffset 900ms var(--ease-out-soft)" }} />
           <circle cx="40" cy="230" r="13" fill="#f28c28" /><circle cx="346" cy="80" r="26" stroke="#fff" strokeWidth="8" className={progress >= 1 ? "pop" : undefined} />
         </svg>
-        <p className="max-w-sm font-display text-3xl font-semibold leading-tight">Du premier signal au rendez-vous, sans décrocher.</p>
+        <p className="mt-auto max-w-sm font-display text-3xl font-semibold leading-tight">Du premier signal au rendez-vous, sans décrocher.</p>
       </aside>
       <div className="flex min-h-dvh flex-col px-5 py-8 lg:py-12">
         <Link href="/" className="press self-start lg:hidden"><Logo className="text-lg" /></Link>

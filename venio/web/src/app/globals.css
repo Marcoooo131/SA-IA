@@ -103,9 +103,6 @@ body {
   /* Vitrine : apparition au défilement (classe posée par <Reveal>, le contenu reste visible sans JavaScript). */
   .reveal-ready { opacity: 0; transform: translateY(34px) scale(0.985); transition: opacity 800ms var(--ease-out-soft), transform 900ms var(--ease-out-soft); }
   .reveal-ready.reveal-in { opacity: 1; transform: none; }
-  /* Mot qui change dans le titre. */
-  .word-swap { animation: word-swap 450ms var(--ease-out-soft); }
-  @keyframes word-swap { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
   /* Notifications du héros : arrivent l'une après l'autre, comme dans la pub. */
   .notif { opacity: 0; animation: notif-in 600ms var(--ease-out-soft) forwards; }
   @keyframes notif-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
@@ -203,9 +200,6 @@ body {
 .liquid-level { transform: translateY(46px); } .liquid[data-on] .liquid-level { transform: translateY(-6px); }
 .liquid-front { fill: var(--color-signal); } .liquid-back { fill: var(--color-signal); opacity: .45; }
 .follow { position: absolute; left: 0; top: 0; pointer-events: none; }
-/* Plaques en relief de l'accueil. */
-.plate { border-radius: 26px; box-shadow: -1px 1px 0 var(--edge), -2px 2px 0 var(--edge), -3px 3px 0 var(--edge), -4px 4px 0 var(--edge), -5px 5px 0 var(--edge), -6px 6px 0 var(--edge), -7px 7px 0 var(--edge), -8px 8px 0 var(--edge), -9px 9px 0 var(--edge), -10px 10px 0 var(--edge), -40px 50px 60px rgb(0 0 0 / .45); transition: transform 620ms cubic-bezier(.2, 1.1, .35, 1); }
-.plate-scene { transform: rotateX(calc(57deg + var(--ry, 0) * -10deg)) rotateZ(calc(-36deg + var(--rx, 0) * 14deg)); transition: transform 500ms var(--ease-out-soft); }
 /* Fond des extraits 3D fondu dans le décor. */
 .clip-fade { mask-image: radial-gradient(75% 72% at 50% 50%, #000 62%, transparent 100%); }
 
