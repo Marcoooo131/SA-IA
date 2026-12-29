@@ -225,6 +225,28 @@ def test_talking_to_veanio(open_page):
     expect(voice).to_have_count(0)
 
 
+def test_yes_and_no_can_be_typed(open_page):
+    """Le site promet « Il attend votre oui » : au clavier aussi. Et une carte remplacée ou abandonnée n'a plus de bouton."""
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant")
+
+    def write(text: str) -> None:
+        p.get_by_label("Votre demande").fill(text)
+        p.get_by_role("button", name="Envoyer").click()
+    write("Ferme demain")
+    expect(p.get_by_role("button", name="Confirmer", exact=True)).to_be_visible()
+    assert p.get_by_role("button", name="Confirmer", exact=True).bounding_box()["height"] >= 44
+    write("oui")
+    expect(p.get_by_text("Fait", exact=True)).to_be_visible()
+    assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
+    write("Ferme après-demain")
+    expect(p.get_by_role("button", name="Confirmer", exact=True)).to_be_visible()
+    write("en fait annule")
+    expect(p.get_by_text("Abandonné", exact=True)).to_be_visible()
+    expect(p.get_by_role("button", name="Confirmer", exact=True)).to_have_count(0)
+
+
 def test_small_icon_helps_without_interrupting(open_page):
     """Veanio dans un coin : la page reste utilisable, suit ce qu'il change, garde ce qu'on écrivait, et la conversation continue ailleurs."""
     p = open_page()
@@ -277,7 +299,7 @@ def test_small_icon_helps_without_interrupting(open_page):
     expect(box).to_have_count(0)
     expect(p.get_by_role("button", name="Parler à Veanio")).to_be_visible()
     p.goto(f"{SITE}/app/assistant")
-    expect(p.get_by_role("heading", name="Veanio, votre assistant")).to_be_visible()
+    expect(p.get_by_role("heading", name="Veanio", exact=True, level=1)).to_be_visible()
     expect(p.locator(".companion")).to_have_count(0)   # ici, il est déjà en grand
 
 
@@ -448,6 +470,7 @@ def test_the_assistant_takes_the_whole_screen(open_page):
     p.get_by_role("button", name=re.compile("Mes créneaux libres")).first.click()
     expect(p.get_by_role("complementary", name="Conversation").get_by_text(re.compile("Créneaux libres pour"))).to_be_visible()
     p.set_viewport_size(PHONE)
+    expect(p.get_by_label("Votre demande")).to_be_visible()   # la page change de disposition : la mesurer seulement une fois redessinée
     field = p.get_by_label("Votre demande").bounding_box()
     assert field["y"] + field["height"] <= PHONE["height"] and p.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
     p.get_by_role("link", name="Revenir à l'accueil").click()

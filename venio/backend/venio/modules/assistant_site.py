@@ -20,8 +20,9 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import ROLE_LEVEL, Auth
 from ..errors import api_error
 from ..telephony import phone
+from ..words import chez
 from . import billing, business, clients, employees, hours, instagram, lots, loyalty, missed_calls, promotions, referrals, reviews, settings_api, stock, support, waitlist
-from .understand import CALLED, COMMON, DAYS, MONTHS, TOLD, day_name, find_period, plain
+from .understand import CALLED, COMMON, DAYS, MONTHS, TOLD, day_name, digits, find_period, plain
 
 NOON = time(employees.NOON // 60)
 WEEKDAY = "|".join(DAYS)
@@ -112,6 +113,8 @@ def recognise(raw: str) -> Found | None:
             continue
         if name == "ouvrir" and re.search(r"\b(?:rendez[- ]?vous|rdv)\b", t):
             continue
+        if name in ("fermer", "ouvrir", "semaine") and re.match(r"(?:je|j'|on|nous|le|l'|mon|a quelle heure|est[- ]ce)\b", t) and ("?" in full[len(ask):] or re.search(r"\bquel(?:le)? (?:heure|jour)\b", t)):   # « On ferme samedi ? »
+            name = "horaires"
         return name, m, ask, full[len(ask):]
     return None
 
@@ -367,9 +370,11 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     if first == last:
         if hours_:
             a, b, detail = datetime.combine(first, hours_[0][0], q.tz), datetime.combine(first, hours_[0][1], q.tz), f", de {_h(hours_[0][0])} à {_h(hours_[0][1])}"
-        elif m := re.search(r"\b(?:a partir de|des) (\d{1,2}) ?h ?([0-5]\d)?", text):
-            a = datetime.combine(first, time(int(m[1]) % 24, int(m[2] or 0)), q.tz)
+        elif m := re.search(r"\b(?:a partir de|des|a) (\d{1,2}) ?h ?([0-5]\d)?|\b(?:a partir de|des|a) (midi)\b", digits(text)):   # « je ferme à 16h vendredi » : la suite de la journée, pas la journée
+            a = datetime.combine(first, time(12) if m[3] else time(int(m[1]) % 24, int(m[2] or 0)), q.tz)
             detail = f", à partir de {_h(a.time())}"
+        elif re.search(r"\bplus tot\b|\bsoir\b", text):   # « je ferme plus tôt ce soir » : fermer toute la journée serait une erreur
+            return _missing("À partir de quelle heure ?", f"Ferme {day_name(first)} à partir de", ["17h", "18h"])
         elif re.search(r"\bapres[- ]midi\b", text):
             a, detail = datetime.combine(first, NOON, q.tz), " après-midi"
         elif re.search(r"\bmatin(?:ee)?\b", text):
@@ -381,7 +386,7 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
         person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
     n = await _busy(q, a, b, person["id"] if person else None)
     who = f"l'agenda de {person['name']}" if person else "tout l'agenda" if len(people) > 1 else "votre agenda"
-    warn = f" {n} rendez-vous déjà pris{_s(n)} rest{'ent' if n > 1 else 'e'} en place : à vous de prévenir ces clients." if n else ""
+    warn = f" {n} rendez-vous déjà pris rest{'ent' if n > 1 else 'e'} en place : à vous de prévenir ces clients." if n else ""
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
                         f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
 
@@ -471,6 +476,8 @@ async def _set_price(q: Say) -> dict:
         return _reply("Je ne reconnais pas cette prestation.", [_row(x["name"], _price(x)) for x in (await settings_api.list_services(q.auth))[:8]])
     if not (q.m[4] or q.m[7]):
         return _missing(f"À quel prix ? Aujourd'hui : {_price(s)}.", f"Passe {s['name']} à")
+    if s["price_cents"] is None and _moved(q, 100_000, 1) != 1:   # « augmente de 5 € » sans prix de départ : surtout pas « 5 € »
+        return _missing(f"« {s['name']} » n'a pas encore de prix. Quel est le nouveau prix ?", f"Passe {s['name']} à")
     cents = _moved(q, s["price_cents"] or 0, _cents(q.m[4] or q.m[7]))
     return await q.card("prestation", {"id": s["id"], "set": {"price_cents": cents, "price_display": None}}, f"« {s['name']} » passe de {_price(s)} à {_euros(cents)}. Les rendez-vous déjà pris gardent leur prix.")
 
@@ -582,7 +589,7 @@ async def _came(q: Say) -> dict:
 def thanks(r: dict, salon: str) -> str:
     first = (r["author"] or "").split(" ")[0]
     if r["rating"] >= 4:
-        return f"Merci {first} pour votre avis et votre confiance. À très bientôt chez {salon} !"
+        return f"Merci {first} pour votre avis et votre confiance. À très bientôt {chez(salon)} !"
     return f"Bonjour {first}, merci d'avoir pris le temps de nous écrire. Je suis désolé que votre visite n'ait pas été à la hauteur. Contactez-moi directement, je tiens à trouver une solution avec vous."
 
 
@@ -826,7 +833,7 @@ async def _send_link(q: Say) -> dict:
     c, problem = await q.client(q.part(1))
     if problem:
         return problem
-    return {**await write_to(q.auth, q.t, q.tools, c, f"Bonjour {c['first_name']}, voici le lien pour réserver chez {q.t['name']} : {get_settings().public_base_url.rstrip('/')}/r/{q.t['slug']}"), "context": {"client_id": c["key"]}}
+    return {**await write_to(q.auth, q.t, q.tools, c, f"Bonjour {c['first_name']}, voici le lien pour réserver {chez(q.t['name'])} : {get_settings().public_base_url.rstrip('/')}/r/{q.t['slug']}"), "context": {"client_id": c["key"]}}
 
 
 async def _quote(q: Say) -> dict:
