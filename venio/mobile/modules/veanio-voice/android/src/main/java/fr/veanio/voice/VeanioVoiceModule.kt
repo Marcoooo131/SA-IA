@@ -16,6 +16,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.util.Log
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Queues
@@ -167,13 +168,14 @@ class VeanioVoiceModule : Module() {
             private fun tell(key: String?, type: String) { key?.toIntOrNull()?.let { emit(it, type) } }
             override fun onStart(utteranceId: String?) = tell(utteranceId, "parle")
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) = tell(utteranceId, "parle")
-            override fun onDone(utteranceId: String?) = tell(utteranceId, "dit")
+            override fun onDone(utteranceId: String?) { Log.i("VeanioVoix", "phrase dite"); tell(utteranceId, "dit") }
             override fun onStop(utteranceId: String?, interrupted: Boolean) = tell(utteranceId, "dit")
             @Deprecated("Remplacée par la version avec un code d'erreur")
             override fun onError(utteranceId: String?) = tell(utteranceId, "dit")
             override fun onError(utteranceId: String?, errorCode: Int) = tell(utteranceId, "dit")
           })
         }
+        Log.i("VeanioVoix", if (ok) "voix prête : ${v?.voice?.name}" else "pas de voix française sur ce téléphone")
         ready = ok
         waiting.toList().also { waiting.clear() }.forEach { it(ok) }
       }

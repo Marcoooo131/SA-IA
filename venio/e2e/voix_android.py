@@ -41,14 +41,14 @@ def allow_dialog(*labels: str) -> None:
     raise RuntimeError(f"Android n'a pas demandé l'autorisation du micro. Visible : {[t for t, *_ in nodes() if t][:40]}")
 
 
-def open_voice() -> None:
-    """De n'importe où : l'accueil, puis l'icône ronde."""
+def open_voice(until: str = "Fais-moi mon brief") -> None:
+    """De n'importe où : l'accueil, puis l'icône ronde, jusqu'à l'écran vocal du site (et non l'accueil de l'application, derrière)."""
     shell(f"am force-stop {APP}")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     wait("Menu", 60)
     time.sleep(2)
     tap("Parler à Veanio", 30)
-    wait("Fais-moi mon brief", 60)   # l'écran vocal du site, et non l'accueil de l'application derrière
+    wait(until, 60)
     choose_ear()
     time.sleep(1)
 
@@ -90,7 +90,9 @@ def main(apk: str) -> int:
         shot("21-fait")
         assert len(site("/settings/time-off")) == 1, "la fermeture n'est pas enregistrée"
         print(shell("logcat -d -s VeanioEssai:I | tail -5"))
-        print("voix :", shell("logcat -d | grep -iE 'TextToSpeech|GoogleTTS' | tail -6"))
+        said = shell("logcat -d -s VeanioVoix:I | tail -8")
+        print(said)
+        assert "phrase dite" in said or "pas de voix française" in said, "la réponse n'a pas été dite"
 
     @scenario("Personne ne parle : il le dit, sans rester bloqué")
     def _():
@@ -114,6 +116,9 @@ def main(apk: str) -> int:
     def _():
         will_say("attente")
         open_voice()
+        time.sleep(2)
+        if not find("J'ai fini de parler"):
+            tap("Parler", 20, exact=True)
         wait("J'ai fini de parler", 20)      # il écoute
         shell("logcat -c")
         shell("input keyevent KEYCODE_HOME")
@@ -134,10 +139,7 @@ def main(apk: str) -> int:
     def _():
         shell(f"pm revoke {APP} android.permission.RECORD_AUDIO"); shell(f"pm set-permission-flags {APP} android.permission.RECORD_AUDIO user-fixed"); time.sleep(2)
         will_say("Ferme_demain")
-        open_voice()
-        if not find("Le micro est coupé"):
-            tap("Parler", 20, exact=True)
-        wait("Ouvrir les réglages", 20)
+        open_voice("Ouvrir les réglages")    # déjà utilisé : il écoute à l'ouverture, donc le dit aussitôt
         shot("60-coupe")
         tap("Ouvrir les réglages")
         time.sleep(3)
