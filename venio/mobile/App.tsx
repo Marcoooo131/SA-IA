@@ -15,6 +15,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { api, ApiError, SITE, type Me } from "./src/api";
 import { stopReply, wakeReply } from "./src/calls";
 import { ActivitySheet, useActivity } from "./src/components/Activity";
+import { VeanioButton } from "./src/components/Orb";
 import { Splash } from "./src/components/Splash";
 import { Button, Loading, LogoMark, ToastProvider, Touch, s } from "./src/components/ui";
 import { useStretch } from "./src/motion";
@@ -138,7 +139,8 @@ function Root() {
             <Touch accessibilityLabel={feed.unseen ? `Activité, ${feed.unseen} nouveauté(s)` : "Activité"} haptic="tap" depth={0.88} onPress={openNews} style={s.round}><Bell size={22} color={C.ink} strokeWidth={1.9} />
               {feed.unseen > 0 && <Animated.View key={feed.unseen} entering={ZoomIn.springify().stiffness(320).damping(15)} style={{ position: "absolute", top: 3, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: C.signal, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.ink }}>{feed.unseen > 9 ? "9+" : feed.unseen}</Text></Animated.View>}</Touch>
           </View>
-          <View style={{ flex: 1 }}>{tabs.map(([k], i) => visits[k] ? <Pane key={k} on={tab === k} side={Math.sign(i - tabs.findIndex((t) => t[0] === tab))}>{screen(k, me)}</Pane> : null)}</View>
+          <View style={{ flex: 1 }}>{tabs.map(([k], i) => visits[k] ? <Pane key={k} on={tab === k} side={Math.sign(i - tabs.findIndex((t) => t[0] === tab))}>{screen(k, me)}</Pane> : null)}
+            {!employee && !me.access?.public_blocked && tab !== "fidelite" && <VeanioButton onPress={() => open("/app/assistant?parler=1", "Veanio")} />}</View>
           <TabBar tabs={tabs} tab={tab} onTab={setTab} bottom={insets.bottom} dot={!!me.support_unread} />
         </>}
       {over && <Overlay key={over.kind === "web" ? over.path : over.kind} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? "Scanner une carte" : over.kind === "reply" ? "Réponse aux appels manqués" : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>

@@ -45,7 +45,7 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
     { label: "Scanner une carte", Icon: ScanLine, onPress: () => go("scan") }, { label: "Appels manqués", Icon: PhoneMissed, onPress: () => open("/app/appels", "Appels manqués") }, { label: "Promotions", Icon: Tag, onPress: () => open("/app/promotions", "Promotions") }];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 13, paddingBottom: 34, gap: 21 }} showsVerticalScrollIndicator={false}
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 13, paddingBottom: 89, gap: 21 }} showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <Rise><View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: C.night, boxShadow: SHADOW }}>
         <LinearGradient colors={[C.blueLight, C.blue, "#14213d"]} locations={[0, 0.55, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />

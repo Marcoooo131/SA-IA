@@ -30,6 +30,9 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
   if (since.current.view !== view) since.current = { view, at: talk.turns.length };
   const show = (v: View) => router.replace(v === "veanio" ? "/app/assistant" : `/app/assistant?vue=${v}`, { scroll: false });
   useEffect(() => { if (wanted) { setVoice(false); setRules(["memoire", "journal"].includes(wanted) ? wanted : "autonomie"); router.replace("/app/assistant"); } }, [wanted, router]);
+  // L'icône de l'application ouvre directement l'écran vocal.
+  const speak = params.get("parler") !== null;
+  useEffect(() => { if (speak) { setVoice(true); router.replace("/app/assistant"); } }, [speak, router]);
   const { load: look } = pilot;
   const [past, setPast] = useState<Past[] | "wait" | null>(null);
   const openPast = () => { setPast("wait"); api<Past[]>("/assistant/history").then(setPast).catch((e) => { setPast(null); toast(errorMessage(e), "error"); }); };

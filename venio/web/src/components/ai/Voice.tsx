@@ -24,7 +24,7 @@ export function Voice({ talk, client, name, onClose }: { talk: Talk; client?: As
     d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-in", fill: "forwards" }).onfinish = onClose;
   };
   const v = useVoice(talk, { full: true, leave });
-  const { signal, mood, heard, note, can, speaks, typing, mute, first, free, touch, type, pick, settle, take, sound, toggleHands } = v;
+  const { signal, mood, heard, note, can, app, speaks, typing, mute, first, free, touch, type, pick, settle, take, sound, toggleHands } = v;
   const send = (e: React.FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText(""); v.write(q); };
   useEffect(() => {
     const d = dialog.current!, { overflow } = document.body.style;
@@ -43,7 +43,7 @@ export function Voice({ talk, client, name, onClose }: { talk: Talk; client?: As
   return (
     <dialog ref={dialog} tabIndex={-1} data-full={full || undefined} aria-label="Parler à Veanio" onCancel={(e) => { e.preventDefault(); leave(); }} className="voice night text-white !outline-none">
       <Orb mood={mood} signal={signal} slot={slot} />
-      <header className="voice-head relative flex items-center justify-between"><Logo inverted /><span className="flex items-center gap-1">{can && <button type="button" role="switch" aria-checked={free} onClick={toggleHands} className={cx("press mr-1 inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium", free ? "border-signal bg-signal text-ink" : "border-white/25 text-white/85 hover:border-white/60")}><Ear aria-hidden className="h-4 w-4" />Mains libres</button>}{!can && speaks && soundButton}<button type="button" onClick={leave} aria-label="Fermer" className={foot}><X aria-hidden className="h-6 w-6" /></button></span></header>
+      <header className="voice-head relative flex items-center justify-between"><Logo inverted /><span className="flex items-center gap-1">{can && !app && <button type="button" role="switch" aria-checked={free} onClick={toggleHands} className={cx("press mr-1 inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium", free ? "border-signal bg-signal text-ink" : "border-white/25 text-white/85 hover:border-white/60")}><Ear aria-hidden className="h-4 w-4" />Mains libres</button>}{!can && speaks && soundButton}<button type="button" onClick={leave} aria-label="Fermer" className={foot}><X aria-hidden className="h-6 w-6" /></button></span></header>
       <div ref={slot} className="voice-orb relative">{can && <button type="button" onClick={touch} tabIndex={-1} aria-hidden className="absolute inset-0 m-auto aspect-square h-[78%] max-w-full rounded-full" />}</div>
 
       <main className="voice-say relative min-h-0 overflow-y-auto overscroll-contain" aria-live="polite">
@@ -74,7 +74,7 @@ export function Voice({ talk, client, name, onClose }: { talk: Talk; client?: As
               {soundButton}
             </div></>
         )}
-        {!full && can && <p className="mx-auto mt-4 max-w-md text-center text-[13px] leading-snug text-white/65">{first ? "Votre navigateur va demander l'accès au micro. " : ""}Votre voix est transformée en texte par votre navigateur (Google pour Chrome, Apple pour Safari). Veanio ne garde aucun enregistrement.</p>}
+        {!full && can && <p className="mx-auto mt-4 max-w-md text-center text-[13px] leading-snug text-white/65">{first ? `${app ? "L'application" : "Votre navigateur"} va demander l'accès au micro. ` : ""}Votre voix est transformée en texte par {app ? "le service vocal de votre téléphone, le plus souvent Google" : "votre navigateur (Google pour Chrome, Apple pour Safari)"}. Veanio ne garde aucun enregistrement.</p>}
       </footer>
     </dialog>
   );

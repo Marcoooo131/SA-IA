@@ -1,0 +1,153 @@
+"""Parler à Veanio dans l'application, sur un vrai Android (émulateur) avec la vraie application, le vrai site et le vrai serveur.
+
+Un émulateur n'a pas de micro : seule la reconnaissance elle-même est remplacée, par un service d'essai choisi dans les réglages
+d'Android (mobile/modules/veanio-voice/android/src/essai). Tout le reste est réel : autorisation, module, pont, page, réponse, voix.
+
+Usage (voir .github/workflows/veanio-voix.yml) : python venio/e2e/voix_android.py application-voix.apk
+"""
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from appels_android import APP, RESULTS, SHOTS, adb, find, nodes, prepare, scenario, shell, shot, site, tap, wait
+
+EAR = f"{APP}/fr.veanio.voice.EssaiRecognitionService"
+
+
+def will_say(script: str) -> None:
+    """Ce que la personne dira, une phrase par écoute."""
+    shell(f"settings put global veanio_essai_phrase '{script}'")
+
+
+def allow_dialog(*labels: str) -> None:
+    """Répond à la demande d'autorisation d'Android, dont les mots changent selon la version."""
+    end = time.time() + 20
+    while time.time() < end:
+        for label in labels:
+            if pos := find(label):
+                shot(f"autorisation-{labels[0].split()[0].lower()}")
+                shell(f"input tap {pos[0]} {pos[1]}")
+                time.sleep(1.5)
+                return
+        time.sleep(0.7)
+    raise RuntimeError(f"Android n'a pas demandé l'autorisation du micro. Visible : {[t for t, *_ in nodes() if t][:40]}")
+
+
+def open_voice() -> None:
+    """De n'importe où : l'accueil, puis l'icône ronde."""
+    shell(f"am force-stop {APP}")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    wait("Menu", 60)
+    time.sleep(2)
+    tap("Parler à Veanio", 30)
+    wait("Bonjour Camille", 60)
+    time.sleep(1.5)
+
+
+def main(apk: str) -> int:
+    adb("reverse", "tcp:3000", "tcp:3000", check=True)   # le site d'essai, à la même adresse que sur l'ordinateur
+    try:
+        prepare(apk)
+        shell(f"settings put secure voice_recognition_service {EAR}")
+        print("service vocal :", shell("settings get secure voice_recognition_service").strip(), "| WebView :", shell("dumpsys webviewupdate | grep -m1 'Current WebView'").strip())
+    except Exception:
+        shot("echec-preparation")
+        print(shell("logcat -d -t 600 | grep -iE 'veanio|ReactNative|AndroidRuntime' | tail -60"))
+        raise
+
+    @scenario("Refuser le micro : Veanio le dit et on peut écrire")
+    def _():
+        will_say("Ferme_demain")
+        shot("10-accueil")
+        open_voice()
+        shot("11-ecran-vocal")
+        assert "granted=true" not in shell(f"dumpsys package {APP} | grep 'RECORD_AUDIO: granted'"), "micro déjà autorisé"
+        tap("Parler", exact=True)
+        allow_dialog("Don't allow", "Don’t allow", "Deny")
+        wait("Sans le micro, je ne peux pas vous entendre", 20)
+        shot("12-refus")
+
+    @scenario("Autoriser, dicter une demande, dire « oui » : c'est fait")
+    def _():
+        will_say("Ferme_demain|oui")
+        open_voice()
+        tap("Parler", exact=True)
+        allow_dialog("While using the app", "Only this time", "Allow")
+        wait("Ferme demain", 30)
+        shot("20-compris")
+        end = time.time() + 60
+        while time.time() < end and not site("/settings/time-off"):
+            time.sleep(1)
+        shot("21-fait")
+        assert len(site("/settings/time-off")) == 1, "la fermeture n'est pas enregistrée"
+        print(shell("logcat -d -s VeanioEssai:I | tail -5"))
+
+    @scenario("Personne ne parle : il le dit, sans rester bloqué")
+    def _():
+        will_say("|")
+        open_voice()     # déjà connu : l'écran vocal écoute dès l'ouverture
+        time.sleep(4)
+        tap("Parler", 30, exact=True)
+        wait("Je n'ai rien entendu", 25)
+        shot("30-silence")
+
+    @scenario("Le service vocal du téléphone est en panne : expliqué, pas de blocage")
+    def _():
+        will_say("erreur:9|erreur:9|erreur:9|erreur:9")
+        open_voice()
+        time.sleep(3)
+        shot("40-panne")
+        seen = [t for t, *_ in nodes() if t]
+        assert any("service vocal de votre téléphone" in t or "Je vous écoute" in t or "Touchez pour parler" in t for t in seen), seen[:30]
+
+    @scenario("Fermer l'écran pendant l'écoute : le micro se referme")
+    def _():
+        will_say("Ferme_demain")
+        open_voice()
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(4)
+        ops = shell(f"cmd appops get {APP} RECORD_AUDIO")
+        assert "running" not in ops.lower(), ops
+
+    @scenario("La petite icône est là sur une page du site ouverte dans l'application")
+    def _():
+        will_say("Qui_est_absent")
+        shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
+        tap("Menu", exact=True); shot("50-menu"); tap("Stock"); time.sleep(6); shot("51-stock")
+        tap("Parler à Veanio", 40); tap("Dicter", 20, exact=True)
+        wait("Qui est absent", 30); time.sleep(3); shot("52-icone")
+
+    @scenario("Micro coupé pour de bon : l'application propose les réglages")
+    def _():
+        shell(f"pm revoke {APP} android.permission.RECORD_AUDIO"); shell(f"pm set-permission-flags {APP} android.permission.RECORD_AUDIO user-fixed"); time.sleep(2)
+        will_say("Ferme_demain")
+        open_voice()
+        if not find("Le micro est coupé"):
+            tap("Parler", 20, exact=True)
+        wait("Ouvrir les réglages", 20)
+        shot("60-coupe")
+        tap("Ouvrir les réglages")
+        time.sleep(3)
+        shot("61-reglages")
+        assert APP not in shell("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"), "les réglages ne se sont pas ouverts"
+
+    ok = all(r[1] for r in RESULTS)
+    table = ["| Scénario | Résultat | Détail |", "|---|---|---|"] + [f"| {t} | {'réussi' if good else 'ÉCHEC'} | {note.splitlines()[0] if note else ''} |" for t, good, note in RESULTS]
+    print("\n" + "\n".join(table))
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    (SHOTS / "resultats.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        Path(summary).open("a", encoding="utf-8").write("\n".join(table) + "\n")
+    if not ok:
+        print(shell("logcat -d -t 1500 | grep -iE 'veanio|ReactNativeJS|SpeechRecog|AndroidRuntime|chromium' | tail -80"))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1]))
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        sys.exit(1)

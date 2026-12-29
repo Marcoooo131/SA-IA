@@ -19,6 +19,7 @@ const SCREENS = [
 ];
 
 const FEATURES = [
+  "Parler à Veanio, votre assistant : il écoute, répond à voix haute et attend votre accord avant d'agir",
   "Voir la journée et l'agenda, jour par jour",
   "Ouvrir une demande, appeler ou écrire au client en un geste",
   "Recevoir une notification à chaque nouveau rendez-vous",

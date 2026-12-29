@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, MessageSquareReply, Monitor, Package, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, MessageSquareReply, Mic, Monitor, Package, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
 import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { HoldButton } from "../components/gestes";
@@ -10,6 +10,7 @@ type Item = { Icon: LucideIcon; title: string; text?: string; path: string };
 
 export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?: string) => void; logout: () => void }) {
   const activity: Item[] = [
+    { Icon: Mic, title: "Parler à Veanio", text: "Votre assistant, à la voix ou à l'écrit", path: "/app/assistant" },
     { Icon: Globe, title: "Ma page de réservation", text: me.public_url.replace("https://", ""), path: `/r/${me.tenant.slug}` },
     { Icon: PhoneMissed, title: "Appels manqués", path: "/app/appels" },
     { Icon: MessageSquare, title: "Messages", path: "/app/messages" },
@@ -40,7 +41,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
   );
   const name = me.user.full_name, initials = name.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
   return (
-    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, gap: 34 }}>
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, paddingBottom: 89, gap: 34 }}>
       <Rise><Touch haptic="tap" depth={0.98} onPress={() => open("/app/profil", "Mon profil")} style={{ flexDirection: "row", alignItems: "center", gap: 13, padding: 21, borderRadius: 22, backgroundColor: C.night, overflow: "hidden" }}>
         <LinearGradient colors={[C.blueLight, C.blue]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
         <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -110, bottom: -130, width: 260, height: 260, opacity: 0.8 }} />

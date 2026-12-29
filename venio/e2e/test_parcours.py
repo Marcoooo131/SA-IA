@@ -382,6 +382,83 @@ def test_brain_missions_rules_and_connections(open_page):
     expect(p.get_by_text("WhatsApp Business")).to_be_visible()
 
 
+APP_VOICE = """
+window.__app = []; window.__micro = 0;
+const say = (d) => window.dispatchEvent(new CustomEvent("veanio-voix", { detail: d }));
+window.__entend = (t) => { const id = window.__micro; window.__micro = 0; say({ id, type: "son", niveau: 0.6 }); say({ id, type: "texte", texte: t }); say({ id, type: "fin" }); };
+window.__panne = (cause) => { const id = window.__micro; window.__micro = 0; say({ id, type: "erreur", cause }); };
+window.ReactNativeWebView = { postMessage: (m) => { const o = JSON.parse(m); window.__app.push(o);
+  if (o.voix === "ecoute") setTimeout(() => { window.__micro = o.id; say({ id: o.id, type: "ecoute" }); }, 30);
+  if (o.voix === "abandonne" && o.id === window.__micro) window.__micro = 0;
+  if (o.voix === "dis") { setTimeout(() => say({ id: o.id, type: "parle" }), 10); setTimeout(() => say({ id: o.id, type: "dit" }), 60); } } };
+// La vue web d'Android n'a ni l'un ni l'autre.
+for (const k of ["speechSynthesis", "webkitSpeechRecognition", "SpeechRecognition"]) { delete window[k]; delete Window.prototype[k]; }
+"""
+
+
+def _in_app(browser, agent: str, errors: list) -> Page:
+    c = browser.new_context(viewport=PHONE, locale="fr-FR", timezone_id="Europe/Paris", reduced_motion="reduce", user_agent=f"Mozilla/5.0 (Linux; Android 15; wv) Chrome/140 Mobile {agent}")
+    c.add_init_script("try{localStorage.setItem('veanio-visite','1')}catch(e){}")
+    if "Voix" in agent:
+        c.add_init_script(APP_VOICE)
+    p = c.new_page()
+    p.set_default_timeout(15_000)
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    return p
+
+
+def test_voice_goes_through_the_phone_in_the_app(browser):
+    """Dans l'application Android, la page demande à l'application d'écouter et de parler, et dit ce qui bloque le micro."""
+    errors: list = []
+    p = _in_app(browser, "VeanioApp/4 VeanioVoix/1", errors)
+    sign_up(p)
+
+    def until(js: str) -> None:
+        for _ in range(120):
+            if p.evaluate(js):
+                return
+            p.wait_for_timeout(100)
+        raise AssertionError(f"jamais vrai : {js} ; {p.evaluate('window.__app')}")
+    p.goto(f"{SITE}/app/assistant?parler=1")
+    screen = p.get_by_role("dialog", name="Parler à Veanio")
+    expect(screen.get_by_text("L'application va demander l'accès au micro.")).to_be_visible()
+    expect(screen.get_by_role("switch")).to_have_count(0)   # pas de mains libres dans l'application
+    assert p.evaluate("window.__app.filter((o) => o.voix === 'ecoute').length") == 0   # jamais avant qu'on le demande
+    screen.get_by_role("button", name="Parler", exact=True).click()
+    until("!!window.__micro")
+    p.evaluate("window.__panne('app-micro')")
+    expect(screen.get_by_text("Le micro est coupé pour l'application Veanio.")).to_be_visible()
+    screen.get_by_role("button", name="Parler", exact=True).click()
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__entend(t)", "Ferme demain")
+    until("window.__app.some((o) => o.voix === 'dis' && o.texte.includes('?'))")
+    until("!!window.__micro")   # la question posée, il écoute la réponse
+    p.evaluate("(t) => window.__entend(t)", "oui")
+    until("window.__app.some((o) => o.voix === 'dis' && o.texte === \"C'est fait.\")")
+    assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
+    # La petite icône marche aussi sur les autres pages ouvertes dans l'application.
+    p.goto(f"{SITE}/app/stock")
+    p.get_by_role("button", name="Parler à Veanio").click()
+    p.get_by_role("region", name="Veanio").get_by_role("button", name="Dicter").click()
+    until("!!window.__micro")
+    p.evaluate("(t) => window.__entend(t)", "Qui est absent ?")
+    expect(p.get_by_role("region", name="Veanio").get_by_text("Qui est absent ?")).to_be_visible()
+    assert not errors, errors
+    p.context.close()
+
+
+def test_an_old_app_says_to_update(browser):
+    errors: list = []
+    p = _in_app(browser, "VeanioApp/3", errors)
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant?parler=1")
+    expect(p.get_by_text("Mettez l'application à jour pour me parler")).to_be_visible()
+    p.goto(f"{SITE}/app/stock")
+    expect(p.get_by_role("button", name="Parler à Veanio")).to_be_hidden()
+    assert not errors, errors
+    p.context.close()
+
+
 def test_the_confirm_button_shows_above_the_typing_area(open_page):
     p = open_page()
     sign_up(p)

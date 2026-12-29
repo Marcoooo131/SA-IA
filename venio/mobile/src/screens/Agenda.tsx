@@ -61,7 +61,7 @@ export function Agenda({ me, open, focus }: { me: Me; open: (path: string, title
             <View style={{ flexDirection: "row", gap: 2, height: 5, marginTop: 3 }}>{Array.from({ length: Math.min(4, n) }, (_, k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.signal }} />)}</View></Pressable>); })}
       </View></View>
       <GestureDetector gesture={pan}><Animated.View style={[{ flex: 1 }, drag]}>
-        <ScrollView contentContainerStyle={{ padding: 21, gap: 13, paddingBottom: 34, flexGrow: 1 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(start); setRefreshing(false); }} />}>
+        <ScrollView contentContainerStyle={{ padding: 21, gap: 13, paddingBottom: 89, flexGrow: 1 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(start); setRefreshing(false); }} />}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{long.charAt(0).toUpperCase() + long.slice(1)}</Text>{day !== today && <LinkText title="Aujourd'hui" onPress={() => go(today)} />}</View>
           <View style={{ flexDirection: "row", gap: 8 }}>
             {!employee && <View style={{ flex: 1 }}><Button title="Rendez-vous" Icon={Plus} onPress={() => open(`/app/agenda?nouveau=1&jour=${day}`, "Nouveau rendez-vous")} /></View>}

@@ -30,7 +30,7 @@ export function Clients({ focus, open }: { focus: number; open: (path: string, t
   }, [toast]);
   const tel = pick?.phone?.replace(/\s/g, "");
   return (
-    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, gap: 13 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, paddingBottom: 89, gap: 13 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <SearchBar q={q} setQ={setQ} count={rows ? total : null} />
       {!!error && <ErrorText>{error}</ErrorText>}
       {(!!rows || !error) && <Relay ready={!!rows} skeleton={<Loading rows={6} />}>{!rows?.length ? <Empty>{q ? "Aucun client trouvé." : "Vos clients apparaîtront ici après leur premier rendez-vous."}</Empty> : (
