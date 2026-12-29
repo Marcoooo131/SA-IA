@@ -18,6 +18,7 @@ from ..ratelimit import limit
 from .notifications import fr_datetime
 from ..security import new_token, token_hash
 from ..telephony.phone import normalize
+from ..words import chez
 
 router = APIRouter(prefix="/api/waitlist", tags=["liste d'attente"])
 public_router = APIRouter(prefix="/api/public", tags=["public"])
@@ -127,8 +128,8 @@ async def send_notice(conn, entry_id: UUID) -> str:
         return "skipped"
     when = fr_datetime(e["last_slot_at"], e["timezone"]) if e["last_slot_at"] else "bientôt"
     await account_mail.send(
-        e["email"], f"Un créneau s'est libéré chez {e['tenant_name']}",
-        f"Bonjour {e['first_name']},\n\nBonne nouvelle : un créneau vient de se libérer chez {e['tenant_name']} le {when}.\n\n"
+        e["email"], f"Un créneau s'est libéré {chez(e['tenant_name'])}",
+        f"Bonjour {e['first_name']},\n\nBonne nouvelle : un créneau vient de se libérer {chez(e['tenant_name'])} le {when}.\n\n"
         f"Réservez vite, le premier qui confirme obtient la place :\n{_base()}/r/{e['slug']}\n\n"
         f"Ne plus être prévenu : {_base()}/r/{e['slug']}/attente/{leave_token(e['id'])}\n\n— {e['tenant_name']} (via Veanio)")
     return "sent"

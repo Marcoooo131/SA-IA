@@ -25,6 +25,7 @@ from ..telephony import phone, sms
 from ..telephony.adapters import CallEventType, SimulatorAdapter, TwilioAdapter, WebhookRejected, get_adapter
 from ..telephony.rules import REASONS, MissedCallConfig
 from ..telephony.service import APP_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
+from ..words import chez
 from . import lots
 
 router = APIRouter(prefix="/api/missed-calls", tags=["appels manqués"])
@@ -602,7 +603,7 @@ async def twilio_voice(request: Request) -> Response:
         if not line or line["provider"] != TWILIO:
             return _twiml(None)
         await ingest(conn, ep["tenant_id"], line, events)
-    return _twiml(f"Bonjour, vous êtes bien chez {tenant['name']}. Nous ne pouvons pas vous répondre pour le moment. "
+    return _twiml(f"Bonjour, vous êtes bien {chez(tenant['name'])}. Nous ne pouvons pas vous répondre pour le moment. "
                   "Vous allez recevoir un SMS pour prendre rendez-vous en ligne ou demander à être rappelé. Au revoir.")
 
 

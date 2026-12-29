@@ -29,6 +29,7 @@ from ..scheduling.holidays import is_holiday
 from ..security import signed_token
 from ..telephony import phone
 from ..telephony.sms import economical, segments
+from ..words import chez
 from . import clients, inbox, lots, message_templates
 
 router = APIRouter(prefix="/api/campaigns", tags=["campagnes"])
@@ -139,9 +140,9 @@ def next_window(now: datetime, tz: str, country: str | None) -> datetime:
 
 def _compose(body: str, r: dict, t: dict, channel: str) -> str:
     link = f"{get_settings().public_base_url}/r/{t['slug']}"
-    text = message_templates.fill(message_templates.with_link(body), {"prenom": r["first_name"], "nom": r["last_name"], "entreprise": t["name"], "lien": link})
+    text = message_templates.fill(message_templates.with_link(body), {"prenom": r["first_name"], "nom": r["last_name"], "entreprise": t["name"], "lien": link}).replace("chez Chez ", "chez ")
     stop = stop_url(t["slug"], channel, r["address"])
-    return economical(f"{text} STOP : {stop}") if channel == "sms" else f"{text}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu chez {t['name']}. Ne plus en recevoir : {stop}"
+    return economical(f"{text} STOP : {stop}") if channel == "sms" else f"{text}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu {chez(t['name'])}. Ne plus en recevoir : {stop}"
 
 
 class CampaignIn(BaseModel):

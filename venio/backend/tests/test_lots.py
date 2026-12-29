@@ -297,7 +297,7 @@ async def test_assistant_guards(client_factory, db, monkeypatch):
     async def broken(*_):
         raise adapters.Down("panne")
     monkeypatch.setattr(adapters, "_post", broken)
-    r = await two.post("/api/assistant/ask", json=said("Bonjour"))
+    r = await two.post("/api/assistant/ask", json=said("Que me conseilles-tu ?"))
     assert r.status_code == 200 and r.json()["model"]["name"] is None   # les règles prennent le relais, et c'est dit
     assert (await one.get("/api/assistant")).json()["enabled"] is False
 
