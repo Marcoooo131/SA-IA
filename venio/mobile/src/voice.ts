@@ -34,7 +34,9 @@ export function useVoiceBridge(view: RefObject<WebView | null>) {
 
   return useCallback(async (e: WebViewMessageEvent) => {
     // Seules les pages de Veanio peuvent ouvrir le micro : pas un site ouvert depuis un lien.
-    if (!VeanioVoice || !e.nativeEvent.url.startsWith(`${SITE}/`)) return;
+    // Selon la version d'Android, l'adresse reçue est celle de la page ou seulement celle du site, sans barre finale.
+    const from = e.nativeEvent.url;
+    if (!VeanioVoice || !(from === SITE || from.startsWith(`${SITE}/`))) return;
     let order: Order;
     try { order = JSON.parse(e.nativeEvent.data); } catch { return; }
     const id = Number(order?.id) || 0;

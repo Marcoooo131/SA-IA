@@ -11,7 +11,7 @@ import time
 import traceback
 from pathlib import Path
 
-from appels_android import APP, RESULTS, SHOTS, adb, find, nodes, prepare, scenario, shell, shot, site, tap, wait
+from appels_android import APP, RESULTS, SHOTS, adb, find, journal_app, nodes, prepare, scenario, shell, shot, site, tap, wait
 
 EAR = f"{APP}/fr.veanio.voice.EssaiRecognitionService"
 
@@ -54,7 +54,7 @@ def main(apk: str) -> int:
         print("service vocal :", shell("settings get secure voice_recognition_service").strip(), "| WebView :", shell("dumpsys webviewupdate | grep -m1 'Current WebView'").strip())
     except Exception:
         shot("echec-preparation")
-        print(shell("logcat -d -t 600 | grep -iE 'veanio|ReactNative|AndroidRuntime' | tail -60"))
+        journal_app()
         raise
 
     @scenario("Refuser le micro : Veanio le dit et on peut écrire")
@@ -115,8 +115,9 @@ def main(apk: str) -> int:
     def _():
         will_say("Qui_est_absent")
         shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
-        tap("Menu", exact=True); shot("50-menu"); tap("Stock"); time.sleep(6); shot("51-stock")
-        tap("Parler à Veanio", 40); tap("Dicter", 20, exact=True)
+        tap("Menu", exact=True); shot("50-menu"); tap("Stock"); wait("Aucun produit pour le moment", 60); time.sleep(3); shot("51-stock")
+        tap("Parler à Veanio", 40, exact=True)   # la page est au-dessus du menu : son icône vient en premier
+        tap("Dicter", 20)
         wait("Qui est absent", 30); time.sleep(3); shot("52-icone")
 
     @scenario("Micro coupé pour de bon : l'application propose les réglages")
@@ -140,8 +141,6 @@ def main(apk: str) -> int:
     (SHOTS / "resultats.md").write_text("\n".join(table) + "\n", encoding="utf-8")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         Path(summary).open("a", encoding="utf-8").write("\n".join(table) + "\n")
-    if not ok:
-        print(shell("logcat -d -t 1500 | grep -iE 'veanio|ReactNativeJS|SpeechRecog|AndroidRuntime|chromium' | tail -80"))
     return 0 if ok else 1
 
 
