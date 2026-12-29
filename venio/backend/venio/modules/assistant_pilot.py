@@ -4,6 +4,7 @@ Mêmes principes que `assistant_local` : aucune intelligence artificielle, les d
 """
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -11,8 +12,9 @@ from ..db import fetch_all, fetch_one, tx
 from ..deps import Auth
 from ..errors import api_error
 from ..telephony import phone
+from ..words import chez
 from . import agenda, autonomy, clients, inbox, lots
-from .understand import Wish, day_name, plain, without_when
+from .understand import Wish, day_name, plain, understand, without_when
 
 KINDS = ("organiser", "remplir", "appeler", "idees", "journal", "pause", "tache", "taches", "tache_faite", "retenir", "memoire", "oublier")
 SMALL = {"le", "la", "les", "de", "du", "des", "un", "une", "que", "qu", "je", "j", "l", "d", "a", "au", "aux", "mon", "ma", "mes", "sur", "pour", "et", "en", "ne", "pas", "ce", "avais", "ai", "concernant", "propos", "tout", "sais", "decide", "dit", "note"}
@@ -165,7 +167,7 @@ async def fill(auth: Auth, t: dict, tools, w: Wish, today: date) -> dict:
         if not begin:
             return _reply(f"{day_name(w.day).capitalize()} à {w.at:%H:%M}, ce n'est pas un créneau libre." + (f" Les plus proches : {', '.join(near)}." if near else ""))
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-            found = await autonomy.candidates(conn, t, known["prestations"][0]["id"], f"une place est libre chez {t['name']} le {autonomy._when(start, t['timezone'])}. Si elle vous intéresse, réservez ici :")
+            found = await autonomy.candidates(conn, t, known["prestations"][0]["id"], f"une place est libre {chez(t['name'])} le {autonomy._when(start, t['timezone'])}. Si elle vous intéresse, réservez ici :")
             if found:
                 end = start + timedelta(minutes=known["prestations"][0]["duree_min"])
                 row = await autonomy._add(conn, t["id"], "creneau", {"subject": f"{person}:{start.isoformat()}:demande", "expires_at": start - timedelta(hours=1), "client_ids": [m["client_id"] for m in found],
@@ -243,11 +245,17 @@ def _due(x: dict, today: date) -> str:
 
 
 async def new_task(auth: Auth, t: dict, tools, w: Wish, today: date) -> dict:
-    title, day = without_when(w.text), w.day if w.day and w.day >= today else today if w.at else None
+    title, day, at = without_when(w.text), w.day if w.day and w.day >= today else today if w.at else None, w.at
+    if w.delay:   # « dans 2 heures »
+        due = datetime.now(ZoneInfo(t["timezone"])) + timedelta(minutes=w.delay)
+        day, at = due.date(), due.time().replace(second=0, microsecond=0)
     if len(title) < 2:
         return _reply("Quelle tâche dois-je noter ? Dites par exemple « Rappelle-moi de commander du shampoing demain ».")
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        x = await autonomy.add_task(conn, auth, title, day, w.at, w.urgent)
+        x = await autonomy.add_task(conn, auth, title, day, at, w.urgent)
+    inner = understand(w.text, today)
+    if inner.kind == "rdv" and inner.names and inner.day:   # « N'oublie pas de mettre Nora jeudi à 14h » : une tâche ne réserve rien, il faut le dire
+        return _reply("C'est noté comme une tâche pour vous. Rien n'est réservé dans l'agenda : pour le faire maintenant, touchez ci-dessous.", [_row(x["title"], _due(x, today), "/app/assistant")], ask=[re.sub(r"(?i)^mettre\b", "mets", w.text).capitalize() if w.text.islower() else "Mets" + w.text[6:] if w.text.lower().startswith("mettre") else w.text])
     return _reply(f"C'est noté : {x['title']}.", [_row(x["title"], _due(x, today) + (", urgente" if x["urgent"] else ""), "/app/assistant")], ask=["Mes tâches"], speech=f"C'est noté : {x['title']}, {_due(x, today).lower()}.")
 
 

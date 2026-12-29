@@ -7,12 +7,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Alert, Button, Card, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { announce } from "@/lib/veanio";
+import { yesNo } from "@/lib/voice";
 
 export type AssistantStatus = { available: boolean; enabled: boolean; can_enable: boolean; used: number; limit: number; numbers: boolean };
 export type AssistantClient = { id: string; name: string };
 export type Row = { title: string; sub: string; href: string | null };
 export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; error?: boolean; model?: { name: string | null; place: string | null; why: string } };
+export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; dropped?: string[]; error?: boolean; model?: { name: string | null; place: string | null; why: string } };
 export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
 type Quick = readonly [string, string, LucideIcon];
 
@@ -54,7 +55,9 @@ export function useConversation(client?: AssistantClient | null, off = false) {
     setTurns(next); setBusy(true);
     let turn: Turn;
     try { turn = { role: "assistant", ...await call(next) }; } catch (e) { turn = { role: "assistant", text: errorMessage(e), error: true }; }
-    setTurns((t) => [...t, turn]); setBusy(false);
+    // « Non, plutôt 15h », « laisse tomber » : la carte d'avant est retirée par le serveur, son bouton aussi.
+    const gone = turn.dropped ?? [];
+    setTurns((t) => [...(gone.length ? t.map((x) => ({ ...x, actions: x.actions?.map((a) => (gone.includes(a.id) && isOpen(a) ? { ...a, state: "cancelled" as const } : a)) })) : t), turn]); setBusy(false);
     if (turn.go) router.push(turn.go);   // « Ouvre mes avis » : l'adresse vient du serveur, toujours une page de l'espace
     else if (!turn.error) announce();   // une tâche notée, un brief relu : l'écran ouvert suit
     return turn;
@@ -114,10 +117,10 @@ export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, 
                   <p className="text-sm font-semibold">{STATE[a.state ?? "pending"]}</p>
                   <p className="mt-1 whitespace-pre-line text-sm">{a.summary}</p>
                   {a.error && <Alert className="mt-3">{a.error}</Alert>}
-                  {open && <div className="mt-3 flex gap-2"><Button size="sm" loading={a.state === "busy"} icon={<Check className="h-4 w-4" />} onClick={() => decide(a, true)}>Confirmer</Button><Button size="sm" variant="secondary" disabled={a.state === "busy"} icon={<X className="h-4 w-4" />} onClick={() => decide(a, false)}>Non merci</Button></div>}
+                  {open && <div className="mt-3 flex gap-2"><Button loading={a.state === "busy"} icon={<Check className="h-4 w-4" />} onClick={() => decide(a, true)}>Confirmer</Button><Button variant="secondary" disabled={a.state === "busy"} icon={<X className="h-4 w-4" />} onClick={() => decide(a, false)}>Non merci</Button></div>}
                   {a.state === "done" && a.href && <Link href={a.href} onClick={onNavigate} className="mt-2 inline-block text-sm font-medium underline underline-offset-2">Voir</Link>}
                 </Card>); })}
-              {!!t.suggestions?.length && i === turns.length - 1 && <div className="flex flex-wrap gap-2">{t.suggestions.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="press min-h-9 rounded-full border border-line-strong bg-surface px-3.5 text-left text-sm font-medium">{x}</button>)}</div>}
+              {!!t.suggestions?.length && i === turns.length - 1 && <div className="flex flex-wrap gap-2">{t.suggestions.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="press min-h-11 rounded-full border border-line-strong bg-surface px-4 text-left text-sm font-medium">{x}</button>)}</div>}
             </div>)}
         </li>))}
         {busy && <li className="flex items-center gap-2 text-sm text-ink-muted"><Sparkles aria-hidden className="h-4 w-4 animate-pulse text-signal-strong" />Je regarde…</li>}
@@ -134,12 +137,15 @@ export function QuickList({ list, onPick }: { list: Quick[]; onPick: (key: strin
   );
 }
 export function QuickChips({ list, busy, onPick }: { list: Quick[]; busy: boolean; onPick: (key: string, label: string) => void }) {
-  return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-9 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
+  return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-11 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
 }
 
 export function Composer({ talk, client, className, onVoice }: { talk: Talk; client?: AssistantClient | null; className?: string; onVoice?: () => void }) {
   const [text, setText] = useState("");
-  const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText(""); talk.ask(q); };
+  const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText("");
+    // Une carte attend : « oui » la confirme et « non » l'abandonne, comme à voix haute.
+    const card = talk.turns[talk.turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card ? yesNo(q) : null;
+    if (card && word !== null) talk.decide(card, word); else talk.ask(q); };
   return (
     <form onSubmit={send} className={cx("flex items-end gap-2 rounded-frame border border-line bg-surface p-2", className)}>
       <textarea rows={1} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Votre demande"

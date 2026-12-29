@@ -32,6 +32,7 @@ from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
 from ..telephony.phone import normalize
 from ..billing import service as billing_service
+from ..words import chez
 from .booking_core import (
     MAX_DAYS_PER_QUERY, SlotUnavailable, create_hold, group_slots_by_day, load_default_flow,
     load_flow_version, load_public_tenant, price_columns, log_booking_event, reschedule, service_by_id, service_by_key,
@@ -714,8 +715,8 @@ async def manage_lookup(slug: str, body: LookupIn, background: BackgroundTasks) 
         )
         from . import account_mail
         background.add_task(
-            account_mail.send, body.email, f"Vos rendez-vous chez {tenant['name']}",
-            f"Bonjour,\n\nVoici vos rendez-vous à venir chez {tenant['name']} :\n\n{lines}\n\n"
+            account_mail.send, body.email, f"Vos rendez-vous {chez(tenant['name'])}",
+            f"Bonjour,\n\nVoici vos rendez-vous à venir {chez(tenant['name'])} :\n\n{lines}\n\n"
             "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.",
         )
     return {"ok": True}

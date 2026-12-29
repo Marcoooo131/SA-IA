@@ -1,0 +1,382 @@
+"""Les phrases du client exigeant (exigeant/README.md) : chaque reproche corrigé laisse ici de quoi ne plus jamais casser."""
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+import asyncpg
+import pytest
+
+from conftest import next_open_day
+from test_autonomy import _ask, _book
+from test_lots import _pro, _t, _visit
+from venio.modules.understand import find_time, understand
+
+TUE, PARIS = date(2026, 12, 29), ZoneInfo("Europe/Paris")
+
+
+@pytest.fixture
+async def db(database):
+    c = await asyncpg.connect(database["admin_url"])
+    yield c
+    await c.close()
+
+
+# ------------------------------------------------------------------ ne jamais préparer l'inverse
+
+@pytest.mark.parametrize("text", ["Ne mets pas Nora jeudi", "ne ferme pas vendredi", "N'annule pas Nora", "annule pas Nora", "surtout n'annule pas le rendez-vous de Nora", "je veux pas annuler Nora", "Ne décale pas Nora", "n'envoie rien à Nora",
+                                  "Ne change pas le prix de la coupe", "n'envoie plus de SMS à Nora", "Finalement ne mets pas Rose demain", "il ne faut pas fermer samedi"])
+async def test_a_no_is_a_no(client_factory, db, text):
+    assert understand(text, TUE).kind == "refus"
+    pro, slug = await _pro(client_factory)
+    await _visit(db, await _t(db, slug), "Nora", -40, "nora@exemple.fr")
+    out = await _ask(pro, text)
+    assert out["actions"] == [] and "Rien n'a été changé" in out["text"]
+
+
+@pytest.mark.parametrize("text,kind", [("N'oublie pas d'appeler Nora", "tache"), ("Nora n'est pas venue", None), ("Je ne travaille pas vendredi", None), ("Qui n'est pas revenu ?", "relances"), ("Mets plus de temps pour la coupe", None), ("Appelle Nora", "appeler")])
+def test_not_every_negation_is_a_refusal(text, kind):
+    w = understand(text, TUE)
+    assert w.kind not in ("refus", "laisser") and (kind is None or w.kind == kind)
+
+
+@pytest.mark.parametrize("text", ["laisse tomber", "Non merci", "en fait annule", "oublie ça", "non laisse", "tant pis", "Annule tout"])
+def test_letting_go(text):
+    assert understand(text, TUE).kind == "laisser"
+
+
+# ------------------------------------------------------------------ le bon jour, la bonne heure
+
+@pytest.mark.parametrize("text,day,at", [
+    ("Mets Nora pas jeudi mais vendredi à 14h", date(2027, 1, 1), time(14)), ("Mets Nora vendredi, pas jeudi, à 14h", date(2027, 1, 1), time(14)), ("mets nora jeudi euh non vendredi à 14h", date(2027, 1, 1), time(14)),
+    ("Mets Nora lundi en huit à 10h", date(2027, 1, 11), time(10)), ("Mets Nora jeudi de la semaine prochaine à 10h", date(2027, 1, 7), time(10)), ("Mets Nora dans quinze jours à 10h", date(2027, 1, 12), time(10)),
+    ("mets nora demain à quatorze heures trente", date(2026, 12, 30), time(14, 30)), ("mets nora demain à deux heures et demie", date(2026, 12, 30), time(14, 30)), ("mets Nora demain à 2h", date(2026, 12, 30), time(14)),
+    ("mets Nora demain à neuf heures", date(2026, 12, 30), time(9)), ("met nora jeudi 14h stp", date(2026, 12, 31), time(14)), ("nora jeudi 14h", date(2026, 12, 31), time(14)), ("Une couleur pour Nora vendredi à 10h", date(2027, 1, 1), time(10)),
+    ("Nora veut venir vendredi à 10h", date(2027, 1, 1), time(10)), ("mets Nora jeudi à 14", date(2026, 12, 31), time(14)),
+])
+def test_booking_words(text, day, at):
+    w = understand(text, TUE)
+    assert (w.kind, w.day, w.at, [n.lower() for n in w.names]) == ("rdv", day, at, ["nora"])
+
+
+@pytest.mark.parametrize("text,day,source", [("Déplace Nora de lundi à vendredi", date(2027, 1, 1), date(2027, 1, 4)), ("Déplace le rendez-vous de Nora de demain à jeudi", date(2026, 12, 31), date(2026, 12, 30)), ("décale nora à jeudi", date(2026, 12, 31), None)])
+def test_a_move_goes_to_the_second_day(text, day, source):
+    w = understand(text, TUE)
+    assert (w.kind, w.day, w.source) == ("deplacer", day, source)
+
+
+@pytest.mark.parametrize("text,a,b", [("Mets Nora jeudi après 17h", time(17), time(23, 59)), ("Mets Nora demain matin", time(0), time(12)), ("mets nora jeudi en fin de matinée", time(10, 30), time(12, 30)), ("Mets Nora jeudi entre 14h et 16h", time(14), time(16))])
+def test_a_moment_is_not_an_hour(text, a, b):
+    w = understand(text, TUE)
+    assert w.kind == "rdv" and w.at is None and w.part[:2] == (a, b)
+
+
+def test_a_duration_is_not_an_hour():
+    w = understand("Rappelle-moi dans 2 heures d'appeler Nora", TUE)
+    assert (w.kind, w.at, w.delay) == ("tache", None, 120) and find_time("dans 2 heures") is None
+
+
+async def test_a_reminder_in_two_hours_has_its_hour(client_factory):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, "Rappelle-moi dans 2 heures d'appeler Nora")
+    due = datetime.now(PARIS) + timedelta(hours=2)
+    assert out["rows"][0]["title"] == "Appeler Nora" and "Sans date" not in out["rows"][0]["sub"] and f"{due.hour}" in out["rows"][0]["sub"]
+
+
+# ------------------------------------------------------------------ la bonne personne, le bon rendez-vous
+
+async def _two(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t = await _t(db, slug)
+    for name, last in (("Sophie", "Martin"), ("Sophie", "Le Goff"), ("Rose", "Petit")):
+        await _visit(db, t, name, -40, f"{last[:2].lower()}{name.lower()}@exemple.fr")
+        await db.execute("UPDATE contact SET last_name = $2 WHERE tenant_id = $1 AND last_name = 'Test'", t, last)
+        await db.execute("UPDATE client SET last_name = $2 WHERE tenant_id = $1 AND last_name = 'Test'", t, last)
+    return pro, t
+
+
+async def test_two_sophies_one_question_and_the_request_goes_on(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Mets Sophie le {day.day}/{day.month:02d} à 10h")
+    assert out["actions"] == [] and set(out["suggestions"]) == {"Sophie Martin", "Sophie Le Goff"}
+    out = await _ask(pro, "Martin", out["context"])
+    assert len(out["actions"]) == 1 and "Sophie Martin" in out["actions"][0]["summary"] and "10:00" in out["actions"][0]["summary"], out
+
+
+async def test_two_people_are_not_one_name(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    out = await _ask(pro, "Mets Sophie et Rose demain à 14h")
+    assert out["actions"] == [] and "Une personne à la fois" in out["text"]
+
+
+async def test_a_new_client_is_created_with_the_booking_after_a_yes(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t, day = await _t(db, slug), next_open_day(3)
+    out = await _ask(pro, f"Mets une nouvelle cliente Julie Roux le {day.day}/{day.month:02d} à 10h, son numéro c'est 06 39 98 01 01")
+    [a] = out["actions"]
+    assert "Julie Roux (nouvelle fiche, 06 39 98 01 01)" in a["summary"] and await db.fetchval("SELECT count(*) FROM contact WHERE tenant_id = $1", t) == 0
+    assert (await pro.post(f"/api/assistant/actions/{a['id']}/confirm")).status_code == 200
+    row = await db.fetchrow("SELECT first_name, last_name, phone FROM contact WHERE tenant_id = $1", t)
+    assert tuple(row) == ("Julie", "Roux", "+33639980101") and await db.fetchval("SELECT count(*) FROM booking WHERE tenant_id = $1", t) == 1
+
+
+async def test_a_misheard_name_never_creates_a_client(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Mets Norra le {day.day}/{day.month:02d} à 10h")
+    assert out["actions"] == [] and "nouvelle personne" in out["text"] and out["suggestions"][0].startswith("Nouveau client Norra")
+
+
+async def test_cancelling_names_the_right_day(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t = await _t(db, slug)
+    first, last = next_open_day(2), next_open_day(9)
+    await _book(pro, db, t, first)
+    out = await _ask(pro, f"Annule Yanis le {last.day}/{last.month:02d}")
+    assert out["actions"] == [] and "n'a pas de rendez-vous" in out["text"]
+    out = await _ask(pro, f"Yanis ne vient pas le {first.day}/{first.month:02d}")
+    assert len(out["actions"]) == 1 and out["actions"][0]["summary"].startswith("Annuler le rendez-vous de Yanis")
+
+
+async def test_changing_the_hour_replaces_the_card_and_keeps_the_day(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t = await _t(db, slug)
+    await _visit(db, t, "Nora", -40, "nora@exemple.fr")
+    day = next_open_day(3)
+    one = await _ask(pro, f"Mets Nora le {day.day}/{day.month:02d} à 10h")
+    two = await _ask(pro, "non plutôt 15h", one["context"])
+    assert "15:00" in two["actions"][0]["summary"]
+    assert (await pro.post(f"/api/assistant/actions/{one['actions'][0]['id']}/confirm")).status_code == 409   # l'ancienne carte ne peut plus réserver en double
+    assert (await pro.post(f"/api/assistant/actions/{two['actions'][0]['id']}/confirm")).status_code == 200
+    moved = await _ask(pro, "décale Nora à 16h")
+    assert "16:00" in moved["actions"][0]["summary"] and moved["actions"][0]["summary"].count(f"{day.day} ") == 2   # le même jour
+
+
+async def test_another_question_is_not_the_answer_to_the_last_one(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    await _visit(db, await _t(db, slug), "Nora", -40, "nora@exemple.fr")
+    out = await _ask(pro, "Mets Nora demain")
+    assert out["context"]["intent"] == "rdv"
+    assert "rendez-vous demain" in (await _ask(pro, "Mes rendez-vous de demain", out["context"]))["text"]
+
+
+# ------------------------------------------------------------------ prix, fermetures : pas de valeur inventée
+
+async def test_a_raise_needs_a_starting_price(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    svc = (await pro.get("/api/settings/services")).json()[0]["name"]
+    out = await _ask(pro, f"Augmente {svc} de 5 euros")
+    assert out["actions"] == [] and "pas encore de prix" in out["text"]
+
+
+async def test_closing_at_an_hour_does_not_close_the_day(client_factory):
+    pro, _ = await _pro(client_factory)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Je ferme à 16h le {day.day}/{day.month:02d}")
+    assert "à partir de 16h" in out["actions"][0]["summary"]
+    out = await _ask(pro, "Je ferme plus tôt demain")
+    assert out["actions"] == [] and "quelle heure" in out["text"]
+    out = await _ask(pro, "17h", out["context"])
+    assert "à partir de 17h" in out["actions"][0]["summary"]
+
+
+# ------------------------------------------------------------------ répondre à la question posée
+
+@pytest.mark.parametrize("text,start", [("bonjour", "Bonjour"), ("merci", "Avec plaisir"), ("laisse tomber", "D'accord"), ("ça marche pas ton truc", "Désolé"), ("j'ai 20 min de retard préviens les clientes", "Plus personne n'est attendu")])
+async def test_everyday_words_get_an_answer(client_factory, text, start):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, text)
+    assert out["text"].startswith(start) and out["actions"] == []
+
+
+async def test_when_and_how_much(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t = await _t(db, slug)
+    day = next_open_day(2)
+    await _book(pro, db, t, day, "10:00")
+    said = f"le {day.day}/{day.month:02d}"
+    assert "à 10h" in (await _ask(pro, "Yanis il vient quand"))["text"]
+    assert "Vous finissez à" in (await _ask(pro, f"À quelle heure je finis {said} ?"))["text"]
+    assert "Prochain rendez-vous" in (await _ask(pro, "c'est quoi mon prochain rdv"))["text"]
+    out = await _ask(pro, f"Annule tout {said}")
+    assert out["actions"] == [] and "un par un" in out["text"] and out["suggestions"][0] == "Annule Yanis"
+    await _visit(db, t, "Nora", -3, "nora@exemple.fr")
+    assert "n'ont pas encore de prix" in (await _ask(pro, "Combien j'ai gagné ?"))["text"]
+    assert "Non, " in (await _ask(pro, f"Est-ce que je suis libre {said} à 10h ?"))["text"] and "Oui, " in (await _ask(pro, f"Est-ce que je suis libre {said} à 15h ?"))["text"]
+
+
+# ------------------------------------------------------------------ manche 1, réplique de Maëlle
+
+SALON = ["Coupe femme (shampoing, coupe, brushing)", "Coupe homme", "Coupe enfant (moins de 12 ans)", "Shampoing et brushing", "Couleur racines ou complète", "Mèches ou balayage", "Soin profond"]
+
+
+@pytest.mark.parametrize("text,want", [
+    ("Mets Jean samedi à 14h30 pour une coupe homme", ["Coupe homme"]), ("une coupe enfant pour Karim jeudi 10h", ["Coupe enfant (moins de 12 ans)"]), ("Mets Nora jeudi 14h pour un brushing", ["Shampoing et brushing"]),
+    ("un shampoing brushing pour Nora", ["Shampoing et brushing"]), ("Mets Karim jeudi à 11h moins le quart", []), ("Mets Nora pour une permanente", []), ("des mèches pour Rose", ["Mèches ou balayage"]), ("une couleur pour Rose", ["Couleur racines ou complète"]),
+    ("Mets Nora pour une coupe", SALON[:3]),
+])
+def test_the_service_that_was_said(text, want):
+    from venio.modules.assistant_local import _named_services
+    assert [s["nom"] for s in _named_services(text, ["Nora", "Rose", "Karim", "Jean"], {"prestations": [{"nom": n} for n in SALON]})[0]] == want
+
+
+def test_two_services_at_once_are_a_question():
+    from venio.modules.assistant_local import _named_services
+    assert len(_named_services("Mets Nora jeudi pour couleur et coupe", ["Nora"], {"prestations": [{"nom": n} for n in SALON]})[0]) > 1
+
+
+def _day(ahead: int) -> date:
+    """Un jour où un salon de coiffure est ouvert : ni lundi, ni férié."""
+    d = next_open_day(ahead)
+    return d if d.isoweekday() != 1 else next_open_day((d - date.today()).days + 1)
+
+
+async def _salon(client_factory, db):
+    from conftest import signup
+    pro = client_factory()
+    await signup(pro, "coiffure")
+    t = await _t(db, (await pro.get("/api/settings/profile")).json()["slug"])
+    await _visit(db, t, "Rose", -40, "rose@exemple.fr")
+    return pro, t
+
+
+async def test_an_unknown_service_is_asked_then_the_right_one_is_booked(client_factory, db):
+    pro, _ = await _salon(client_factory, db)
+    day = _day(3)
+    out = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h pour une permanente")
+    assert out["actions"] == [] and "« permanente »" in out["text"]
+    out = await _ask(pro, "Coupe homme", out["context"])
+    assert len(out["actions"]) == 1 and "« Coupe homme »" in out["actions"][0]["summary"] and "15:00" in out["actions"][0]["summary"], out
+
+
+@pytest.mark.parametrize("text", ["Est-ce que Rose a annulé son rendez-vous ?", "Rose ne veut plus annuler son rendez-vous", "finalement annule pas le rdv de Rose", "ne préviens pas Rose mais décale-la jeudi à 15h", "surtout n'écris pas à Rose"])
+async def test_questions_and_opposites_prepare_nothing(client_factory, db, text):
+    pro, _ = await _salon(client_factory, db)
+    assert (await _ask(pro, text))["actions"] == []
+
+
+async def test_two_bookings_which_one(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    a, b = _day(2), _day(8)
+    for d in (a, b):
+        await _book(pro, db, t, d, "11:00")
+    keys = await db.fetchval("SELECT count(DISTINCT client_id) FROM contact WHERE tenant_id = $1 AND first_name = 'Yanis'", t)
+    assert keys == 1
+    out = await _ask(pro, "Annule le rendez-vous de Yanis")
+    assert out["actions"] == [] and "2 rendez-vous à venir" in out["text"] and len(out["suggestions"]) == 2
+    [card] = (await _ask(pro, out["suggestions"][1], out["context"]))["actions"]
+    assert f" {b.day} " in card["summary"] and "Le client sera prévenu par e-mail" in card["summary"]
+    out = await _ask(pro, "avance Yanis de 30 minutes")
+    [card] = (await _ask(pro, "la première", out["context"]))["actions"]
+    assert card["summary"].count(f" {a.day} ") == 2, card
+
+
+async def test_letting_go_takes_the_card_away(client_factory, db):
+    pro, _ = await _salon(client_factory, db)
+    day = _day(3)
+    out = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h pour une coupe homme")
+    aid = out["actions"][0]["id"]
+    assert (await _ask(pro, "en fait annule", out["context"]))["dropped"] == [aid]
+    assert (await pro.post(f"/api/assistant/actions/{aid}/confirm")).status_code == 409
+
+
+async def test_nobody_is_told_without_an_address_and_it_is_said(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    await _visit(db, t, "Yvonne", -20, None, "+33639980005")
+    day = _day(3)
+    out = await _ask(pro, f"Mets Yvonne le {day.day}/{day.month:02d} à 15h pour une coupe homme")
+    assert "aucun message ne partira" in out["actions"][0]["summary"]
+
+
+async def test_a_holiday_is_said_before_the_yes(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    await _book(pro, db, t, _day(2))
+    year = date.today().year + 1
+    out = await _ask(pro, "Déplace Yanis au 1er mai à 10h" if date(year - 1, 5, 1) > date.today() else "Déplace Yanis au 1er janvier à 10h")
+    assert out["actions"] == [] and "férié" in out["text"], out
+
+
+async def test_thirty_minutes_earlier(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    await _book(pro, db, t, _day(2), "11:00")
+    out = await _ask(pro, "Avance Yanis de 30 minutes")
+    assert out["actions"] and "10:30" in out["actions"][0]["summary"], out
+
+
+async def test_add_then_book_in_one_card(client_factory, db):
+    pro, _ = await _salon(client_factory, db)
+    day = _day(3)
+    out = await _ask(pro, f"Ajoute la cliente Léa Morin 06 39 98 02 02 puis mets-la le {day.day}/{day.month:02d} à 16h")
+    assert len(out["actions"]) == 1 and "Léa Morin (nouvelle fiche, 06 39 98 02 02)" in out["actions"][0]["summary"], out
+
+
+async def test_writing_to_everyone_writes_to_no_one(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    day = _day(2)
+    await _book(pro, db, t, day)
+    ctx = (await _ask(pro, "Rose"))["context"]
+    out = await _ask(pro, f"écris à toutes mes clientes que je ferme le {day.day}/{day.month:02d}", ctx)
+    assert out["actions"] == [] and "Je n'ai écrit à personne" in out["text"] and "Yanis" in out["rows"][0]["title"]
+
+
+def test_chez():
+    from venio.words import chez
+    assert (chez("Chez Maëlle"), chez("Studio Nora")) == ("chez Maëlle", "chez Studio Nora")
+
+
+# ------------------------------------------------------------------ manche 1, deuxième réplique
+
+@pytest.mark.parametrize("text,day,at", [("Décale Nora de 9h à 10h demain", date(2026, 12, 30), time(10)), ("Décale Nora demain de 9h à 14h", date(2026, 12, 30), time(14)), ("Décale Nora de 9h30 à 15h jeudi", date(2026, 12, 31), time(15)),
+                                         ("Nora ne peut plus demain, mets-la jeudi à 15h", date(2026, 12, 31), time(15))])
+def test_from_one_hour_to_another(text, day, at):
+    w = understand(text, TUE)
+    assert (w.kind, w.names, w.day, w.at, w.delay) == ("deplacer", ["Nora"], day, at, None)
+
+
+@pytest.mark.parametrize("text", ["recule Nora d'une heure", "pousse Nora d'une heure", "retarde Nora d'une heure", "Décale Nora d'une heure"])
+def test_one_hour_later_is_not_one_o_clock(text):
+    w = understand(text, TUE)
+    assert (w.kind, w.delay, w.at) == ("deplacer", 60, None)
+
+
+@pytest.mark.parametrize("text", ["évite de mettre Nora jeudi à 14h", "arrête d'écrire à Nora", "pas la peine de prévenir Rose", "Ne décale pas Nora, annule-la"])
+def test_other_ways_to_say_no(text):
+    assert understand(text, TUE).kind == "refus"
+
+
+@pytest.mark.parametrize("text", ["Je ferme à quelle heure samedi ?", "On ferme samedi ?", "Je travaille samedi de 9h à 18h ?"])
+def test_a_question_never_closes_the_shop(text):
+    from venio.modules import assistant_site
+    assert assistant_site.recognise(text)[0] == "horaires"
+
+
+def test_first_saturday_of_february():
+    assert understand("Mets Karim le premier samedi de février à 13h", TUE).day == date(2027, 2, 6)
+
+
+async def test_a_new_question_is_not_a_choice(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    for d in (_day(2), _day(8)):
+        await _book(pro, db, t, d, "11:00")
+    out = await _ask(pro, "Annule le rendez-vous de Yanis")
+    assert (await _ask(pro, "c'est quoi mon premier rdv demain", out["context"]))["actions"] == []
+
+
+async def test_after_a_card_only_the_service_changes(client_factory, db):
+    pro, _ = await _salon(client_factory, db)
+    day = _day(3)
+    one = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h pour une coupe homme")
+    two = await _ask(pro, "plutôt une couleur", one["context"])
+    assert "« Couleur racines ou complète » pour Rose" in two["actions"][0]["summary"] and "15:00" in two["actions"][0]["summary"] and two["dropped"] == [one["actions"][0]["id"]], two
+
+
+async def test_what_must_be_said_before_the_yes(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    day = _day(2)
+    await _book(pro, db, t, day, "11:00")
+    said = f"le {day.day}/{day.month:02d}"
+    assert "déjà un rendez-vous ce jour-là, à 11h" in (await _ask(pro, f"Mets Yanis {said} à 15h pour une coupe homme"))["text"]
+    assert "au nom de Rose Test" in (await _ask(pro, f"Mets la fille de Rose {said} à 16h pour une coupe enfant"))["text"]
+    out = await _ask(pro, f"Sans prévenir Yanis, annule son rendez-vous {said}")
+    assert out["actions"] == [] and "sans message" in out["text"]
+    out = await _ask(pro, f"N'oublie pas de mettre Rose {said} à 14h")
+    assert "Rien n'est réservé" in out["text"] and out["suggestions"][0].startswith("Mets Rose")

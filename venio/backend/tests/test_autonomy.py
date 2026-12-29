@@ -117,7 +117,7 @@ async def test_freed_slot_is_offered_only_after_a_yes(client_factory, db):
     assert (await pro.patch(f"/api/bookings/{bid}", json={"status": "cancelled"})).status_code == 200
     before = await db.fetchval("SELECT count(*) FROM notification WHERE tenant_id = $1", t)
     [c] = await _cards(pro, "creneau")
-    assert {m["name"] for m in c["messages"]} == {"Rita Test", "Nora Test"} and "Yanis a annulé" in c["why"] and c["action"].startswith("E-mail à ")
+    assert {m["name"] for m in c["messages"]} == {"Rita Test", "Nora Test"} and "Rendez-vous annulé : Yanis" in c["why"] and c["action"].startswith("E-mail à ")
     assert len(await _cards(pro, "creneau")) == 1 and await db.fetchval("SELECT count(*) FROM notification WHERE tenant_id = $1", t) == before   # regarder ne fait rien partir
     r = await pro.post(f"{PILOT}/initiatives/{c['id']}/confirm")
     assert r.status_code == 200 and "Rita" in r.json()["result"]

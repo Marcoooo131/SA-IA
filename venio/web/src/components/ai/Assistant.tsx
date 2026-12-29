@@ -72,7 +72,7 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
     <div ref={page} className="cockpit cockpit-page night">
       <header className="relative z-10 flex shrink-0 items-center gap-2 px-2 pt-[calc(env(safe-area-inset-top)+0.35rem)] lg:px-5">
         <Link href="/app" data-chrome aria-label="Revenir à l'accueil" title="Revenir à l'accueil" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-sunken hover:text-ink"><ArrowLeft aria-hidden className="h-5 w-5" /></Link>
-        <h1 className="min-w-0 flex-1 truncate px-1 font-semibold tracking-tight">Veanio, votre assistant</h1>
+        <h1 className="min-w-0 flex-1 truncate px-1 font-semibold tracking-tight">Veanio<span className="max-sm:hidden">, votre assistant</span></h1>
         <div className="hidden lg:block">{tabs()}</div>
         <div className="flex shrink-0 justify-end gap-1 lg:flex-1">{chat && <Tool label="Recommencer" Icon={RotateCcw} onClick={talk.clear} />}<Tool label="Historique" Icon={History} onClick={openPast} />{p?.ready && <Tool label="Autonomie et mémoire" Icon={SlidersHorizontal} onClick={() => setRules("autonomie")} />}<span className="hidden lg:block"><Tool label={big ? "Quitter le plein écran" : "Plein écran"} Icon={big ? Minimize2 : Maximize2} onClick={whole} /></span></div>
       </header>
