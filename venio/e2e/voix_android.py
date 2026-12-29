@@ -123,7 +123,10 @@ def main(apk: str) -> int:
         shell("logcat -c")
         shell("input keyevent KEYCODE_HOME")
         time.sleep(4)
-        assert "micro refermé" in shell("logcat -d -s VeanioEssai:I"), "le micro est resté ouvert"
+        # Le service de Google, quand Android l'a remis à la place de celui d'essai, l'écrit à sa façon.
+        ear = shell("logcat -d -s VeanioEssai:I NetworkSpeechRecognizer:I")
+        assert "micro refermé" in ear or "User cancelled" in ear, "le micro est resté ouvert"
+        return "service de Google" if "User cancelled" in ear else "service d'essai"
 
     @scenario("La petite icône est là sur une page du site ouverte dans l'application")
     def _():
