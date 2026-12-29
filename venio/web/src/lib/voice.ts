@@ -36,7 +36,7 @@ class AppRecognition implements Recognition {
   private id = ++order; private off = () => {}; private wait: ReturnType<typeof setTimeout> | undefined;
   start() {
     const over = () => { clearTimeout(this.wait); this.off(); };
-    // L'application répond toujours, au moins qu'elle demande l'autorisation ; ce silence-là vient d'une panne.
+    // L'application répond aussitôt qu'elle a reçu la demande (« demande »), avant même l'autorisation d'Android : un silence vient d'une panne.
     this.wait = setTimeout(() => { over(); this.onerror?.({ error: "app-silence" }); }, 8000);
     this.off = follow(this.id, (e) => {
       clearTimeout(this.wait);

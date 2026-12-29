@@ -42,6 +42,7 @@ export function useVoiceBridge(view: RefObject<WebView | null>) {
     const id = Number(order?.id) || 0;
     if (order?.voix === "ecoute") {
       wanted.current = id;
+      tell({ id, type: "demande" });   // reçu : la page attend, même si la personne prend son temps devant l'autorisation d'Android
       const answer = await allowed().catch(() => "app-micro" as const);
       if (wanted.current !== id) return;
       if (answer === "oui") { VeanioVoice.listen(id).catch(() => tell({ id, type: "erreur", cause: "app-service" })); return; }

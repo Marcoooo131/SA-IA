@@ -388,7 +388,8 @@ const say = (d) => window.dispatchEvent(new CustomEvent("veanio-voix", { detail:
 window.__entend = (t) => { const id = window.__micro; window.__micro = 0; say({ id, type: "son", niveau: 0.6 }); say({ id, type: "texte", texte: t }); say({ id, type: "fin" }); };
 window.__panne = (cause) => { const id = window.__micro; window.__micro = 0; say({ id, type: "erreur", cause }); };
 window.ReactNativeWebView = { postMessage: (m) => { const o = JSON.parse(m); window.__app.push(o);
-  if (o.voix === "ecoute") setTimeout(() => { window.__micro = o.id; say({ id: o.id, type: "ecoute" }); }, 30);
+  if (o.voix === "ecoute") say({ id: o.id, type: "demande" });
+  if (o.voix === "ecoute" && !window.__lent) setTimeout(() => { window.__micro = o.id; say({ id: o.id, type: "ecoute" }); }, 30);
   if (o.voix === "abandonne" && o.id === window.__micro) window.__micro = 0;
   if (o.voix === "dis") { setTimeout(() => say({ id: o.id, type: "parle" }), 10); setTimeout(() => say({ id: o.id, type: "dit" }), 60); } } };
 // La vue web d'Android n'a ni l'un ni l'autre.
@@ -424,9 +425,11 @@ def test_voice_goes_through_the_phone_in_the_app(browser):
     expect(screen.get_by_text("L'application va demander l'accès au micro.")).to_be_visible()
     expect(screen.get_by_role("switch")).to_have_count(0)   # pas de mains libres dans l'application
     assert p.evaluate("window.__app.filter((o) => o.voix === 'ecoute').length") == 0   # jamais avant qu'on le demande
+    p.evaluate("window.__lent = true")   # la personne lit la question d'Android sans se presser : la page patiente
     screen.get_by_role("button", name="Parler", exact=True).click()
-    until("!!window.__micro")
-    p.evaluate("window.__panne('app-micro')")
+    p.wait_for_timeout(8_600)
+    expect(screen.get_by_text("L'application ne répond pas.")).to_have_count(0)
+    p.evaluate("window.__lent = false; window.__micro = window.__app.filter((o) => o.voix === 'ecoute').pop().id; window.__panne('app-micro')")
     expect(screen.get_by_text("Le micro est coupé pour l'application Veanio.")).to_be_visible()
     p.goto(f"{SITE}/app/assistant?parler=1")   # après un refus, il attend qu'on le lui demande
     expect(screen.get_by_text("L'application va demander l'accès au micro.")).to_be_visible()
