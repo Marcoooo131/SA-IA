@@ -120,7 +120,7 @@ function appSay(texte: string, beat: (level: number) => void) {
 export async function say(text: string, beat: (level: number) => void, going: () => boolean): Promise<void> {
   if (!canSpeak()) return;
   hush();
-  for (const part of text.match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x)) ?? []) {
+  for (const part of phrases(text)) {
     if (!going()) return;
     if (inApp() === "voix") { await appSay(part, beat); continue; }
     await new Promise<void>((next) => {
@@ -135,14 +135,23 @@ export async function say(text: string, beat: (level: number) => void, going: ()
 }
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-/** Un texte d'écran, écrit comme il se dit. */
+/** Un texte d'écran, écrit comme il se dit : aucun signe que la voix pourrait épeler, seulement des virgules et des fins de phrase. */
 export function aloud(t: string): string {
-  return t.replace(/https?:\/\/\S+/g, "votre lien de réservation")
+  return t.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "votre lien de réservation")
+    .split(/\n+/).map((l) => l.replace(/^[\s>#*_•·–—-]+(?=\S)/, "").replace(/^(\d{1,2})[.)]\s+/, "$1, ").replace(/[*_\s]+$/, "")).filter((l) => /[\p{L}\d]/u.test(l))
+    .map((l) => (/[.!?…:;,]$/.test(l) ? l.replace(/[:;,]$/, ".") : `${l}.`)).join(" ")   // une ligne, une phrase
     .replace(/\b(\d{1,2})\/(\d{2})(?:\/\d{4})?\b/g, (_, d, m) => `${d === "01" || d === "1" ? "premier" : +d} ${MONTHS[+m - 1] ?? m}`)
     .replace(/\b(\d{1,2})[h:]([0-5]\d)\b/g, (_, h, m) => `${+h} heure${+h > 1 ? "s" : ""}${+m ? ` ${+m}` : ""}`)
-    .replace(/\b(\d{1,2})h\b/g, (_, h) => `${+h} heure${+h > 1 ? "s" : ""}`)
-    .replace(/[«»"]/g, "").replace(/\bRDV\b/gi, "rendez-vous").replace(/\s+([,.])/g, "$1").replace(/\s+/g, " ").trim();
+    .replace(/\b(\d{1,2})\s?h\b/g, (_, h) => `${+h} heure${+h > 1 ? "s" : ""}`)
+    .replace(/(\d)[\u00a0\u202f](?=\d{3}\b)/g, "$1").replace(/(\d)\.(?=\d)/g, "$1,").replace(/(\d|heures?)\s?[-–—]\s?(?=\d)/g, "$1 à ")
+    .replace(/\bRDV\b/gi, "rendez-vous").replace(/\bM\.\s+(?=\p{Lu})/gu, "Monsieur ").replace(/\bMme\b/g, "Madame").replace(/\s*&\s*/g, " et ")
+    .replace(/…|\.{2,}/g, ".").replace(/\s[-–—]+\s|[–—]|\s*[:;](?=\s|$)|\s*[()→]\s*/g, ", ")
+    .replace(/[«»"“”*_#`~|<>[\]{}\\•·\u200d\ufe0f]|\p{Extended_Pictographic}/gu, " ").replace(/(\p{L})\/(?=\p{L})/gu, "$1 ou ").replace(/€\/(?=\p{L})/gu, "€ par ").replace(/(\d)\/(?=\d)/g, "$1 sur ").replace(/\s\/\s/g, ", ")
+    .replace(/\s+/g, " ").replace(/\s+([,.!?])/g, "$1").replace(/,(?:\s*,)+/g, ",").replace(/,\s*([.!?])/g, "$1").replace(/([.!?])(?:\s*[,.])+/g, "$1").replace(/^[\s,.]+/, "").trim();
 }
+
+/** Les phrases à dire, une par une. Le point final ne sert qu'à couper : il n'est jamais envoyé à la voix. */
+export const phrases = (t: string) => aloud(t).split(/(?<=[.!?])\s+/).map((x) => x.replace(/[\s.,!]+$/, "")).filter((x) => /[\p{L}\d]/u.test(x));
 
 /** Un exemple utile à la page ouverte, montré dans le champ. */
 export const DESK: [string, string][] = [["/app/agenda", "Mets Nora jeudi à 14h"], ["/app/clients", "Note sur Nora : préfère le matin"], ["/app/promotions", "Lance une promo de 20 % sur tout"], ["/app/avis", "Réponds au dernier avis"], ["/app/fidelite", "Ajoute un tampon à Nora"],

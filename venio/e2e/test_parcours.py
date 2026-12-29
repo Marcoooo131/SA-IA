@@ -232,7 +232,7 @@ def test_talking_to_veanio(open_page):
     expect(voice.get_by_text("Aucun rendez-vous aujourd'hui.")).to_be_visible()
     say("Mets Nora mercredi à 14 heures")
     expect(voice.get_by_text("À confirmer")).to_be_visible()
-    until("window.__voix.join(' ').includes('Je réserve ?')")
+    until("window.__voix.join(' ').includes('Je réserve?')")
     say("oui mais plutôt jeudi")   # ce n'est pas un oui
     until("!!window.__micro")
     assert count() == 0
@@ -240,8 +240,16 @@ def test_talking_to_veanio(open_page):
     expect(voice.get_by_text("À confirmer")).to_be_visible()
     say("oui vas-y")
     expect(voice.get_by_text("Fait", exact=True)).to_be_visible()
-    until("window.__voix.includes(\"C'est fait.\")")
+    until("window.__voix.includes(\"C'est fait\")")
     assert count() == 1
+    # Une réponse mise en forme : la voix dit les mots, jamais les signes.
+    p.evaluate("window.__voix = []")
+    text = "**Mes idées (pour mardi) :**\n1. **Relancer** Mme Petit - avant 9h30.\n- Une offre à 12.50 €… 🎉\n\nOn commence ?"
+    p.route("**/api/assistant/ask", lambda r: r.fulfill(json={"text": text, "rows": [], "actions": []}))
+    say("Donne-moi des idées pour mardi")
+    until("window.__voix.includes('On commence?')")
+    assert p.evaluate("window.__voix") == ["Mes idées, pour mardi", "1, Relancer Madame Petit, avant 9 heures 30", "Une offre à 12,50 €", "On commence?"]
+    p.unroute("**/api/assistant/ask")
     say("merci")
     expect(voice).to_have_count(0)
 
@@ -283,10 +291,10 @@ def test_small_icon_helps_without_interrupting(open_page):
     box.get_by_role("button", name="Dicter").click()
     until("!!window.__micro")
     p.evaluate("(t) => window.__dit(t)", "Ferme demain")
-    until("window.__voix.join(' ').includes('Je m\\'en occupe ?')")
+    until("window.__voix.join(' ').includes('Je m\\'en occupe?')")
     until("!!window.__micro")
     p.evaluate("(t) => window.__dit(t)", "oui")
-    until("window.__voix.includes(\"C'est fait.\")")
+    until("window.__voix.includes(\"C'est fait\")")
     assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
     until("!!window.__micro")
     p.evaluate("(t) => window.__dit(t)", "Ouvre mes avis")
@@ -441,7 +449,7 @@ def test_voice_goes_through_the_phone_in_the_app(browser):
     until("window.__app.some((o) => o.voix === 'dis' && o.texte.includes('?'))")
     until("!!window.__micro")   # la question posée, il écoute la réponse
     p.evaluate("(t) => window.__entend(t)", "oui")
-    until("window.__app.some((o) => o.voix === 'dis' && o.texte === \"C'est fait.\")")
+    until("window.__app.some((o) => o.voix === 'dis' && o.texte === \"C'est fait\")")
     assert len(p.request.get(f"{SITE}/api/settings/time-off").json()) == 1
     # La petite icône marche aussi sur les autres pages ouvertes dans l'application.
     p.goto(f"{SITE}/app/stock")

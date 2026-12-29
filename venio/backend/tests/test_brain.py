@@ -150,3 +150,14 @@ async def test_a_provider_error_never_quotes_the_question():
     finally:
         httpx.AsyncClient = real
     assert str(e.value) == "réponse 400"
+
+
+async def test_formatting_marks_never_reach_the_screen_or_the_voice(client_factory, ai):
+    script, seen = ai
+    pro, _ = await _pro(client_factory)
+    await pro.put(BRAIN, json={"providers": ["claude"], "mode": "auto"})
+    script["claude-haiku-5-5"] = [_claude("## Mes idées\n\n**Constaté :**\n- 2 créneaux à 3 * 20 €\n1. **Relancer** : voir [la page](/app/clients) et `Clients`")]
+    want = "Mes idées\n\nConstaté :\n• 2 créneaux à 3 * 20 €\n1. Relancer : voir la page et Clients"
+    r = (await pro.post("/api/assistant/ask", json=said("Raconte-moi une blague de coiffeur"))).json()
+    assert r["text"] == want and "voix haute" in json.dumps(seen[0]["body"], ensure_ascii=False)
+    assert (await pro.get("/api/assistant/history")).json()[0]["text"] == want
