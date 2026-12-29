@@ -131,11 +131,15 @@ async def revenue_sql(conn) -> str:
     return "coalesce(b.promo_price_cents, s.price_cents)" if await ready(conn) else "s.price_cents"
 
 
-def mail_line(promo: dict[str, Any] | None, show_prices: bool = True) -> str:
+def mail_line(promo: dict[str, Any] | None, show_prices: bool = True, lang: str = "fr") -> str:
     """Ligne ajoutée aux emails : « Offre de Noël (−20 %) : 28 € au lieu de 35 €. »"""
     if not promo:
         return ""
     head = f"{promo['name']} ({promo['label']})"
+    if lang == "pt":
+        shown = "" if not show_prices or promo["price_cents"] is None else f", {euros(promo['price_cents'])}" + (
+            f" em vez de {euros(promo['old_price_cents'])}" if promo["old_price_cents"] is not None else "")
+        return f"\nPromoção aplicada: {head}{shown}."
     if not show_prices or promo["price_cents"] is None:
         return f"\nPromotion appliquée : {head}."
     old = f" au lieu de {euros(promo['old_price_cents'])}" if promo["old_price_cents"] is not None else ""

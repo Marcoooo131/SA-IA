@@ -2,6 +2,7 @@ import type { Promo } from "./promotions";
 import type { StoredDesign, TeamMember } from "./page-design";
 
 export type PublicPageData = {
+  language?: "fr" | "pt"; country?: "FR" | "PT";
   slug: string; name: string; vertical: string; timezone: string; accepting_bookings: boolean; external_booking?: { provider: string; url: string } | null;
   sales_demo?: boolean;
   directory?: { listed: boolean; postal_code: string | null; city: string | null; alternatives?: boolean } | null;

@@ -26,7 +26,8 @@ viewer = require_staff("viewer")
 
 # Pages publiques comptées. Une page d'entreprise (/r/…) a déjà ses propres statistiques, réservées à l'entreprise.
 PAGES = re.compile(r"^/(?:aide|alternative-planity|application|contact|demo|devenir-vendeur|faq|fonctionnalites|guide|guide-vendeur|inscription|tarifs|trouver"
-                   r"|sms-appel-manque|veanio-vs-calendly|logiciel-[a-z-]{3,60}|(?:ressources|secteurs|legal)(?:/[a-z0-9-]{1,60})?)?$")
+                   r"|sms-appel-manque|veanio-vs-calendly|logiciel-[a-z-]{3,60}|(?:ressources|secteurs|legal)(?:/[a-z0-9-]{1,60})?"
+                   r"|pt(?:/(?:aplicacao|confirmar-email|contacto|criar-conta|demonstracao|entrar|funcionalidades|perguntas-frequentes|precos|setores|sms-chamada-perdida))?)?$")
 SOURCES = {"instagram": "Instagram", "tiktok": "TikTok", "google": "Google", "facebook": "Facebook", "snapchat": "Snapchat", "whatsapp": "WhatsApp",
            "linkedin": "LinkedIn", "youtube": "YouTube", "bing": "Bing", "email": "E-mail", "vendeur": "Vendeur", "affiche": "Affiche, QR code",
            "direct": "Accès direct", "autre": "Autre site"}

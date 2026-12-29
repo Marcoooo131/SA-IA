@@ -1,3 +1,4 @@
+import { messageApi } from "@/langues/langue";
 import { DEMO } from "./routes";
 
 export class ApiError extends Error {
@@ -33,7 +34,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     const detail = data?.detail;
     if (detail && typeof detail === "object" && !Array.isArray(detail)) {
       const { code, message, ...extra } = detail;
-      throw new ApiError(res.status, code ?? "error", message ?? "Une erreur est survenue.", extra);
+      throw new ApiError(res.status, code ?? "error", message ? messageApi(message) : "Une erreur est survenue.", extra);
     }
     if (Array.isArray(detail)) {
       throw new ApiError(res.status, "validation", "Certaines informations sont invalides : " +

@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PublicPage } from "@/components/PublicPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { TRADES } from "@/lib/directory";
 import { getPublicPage } from "@/lib/server";
+import { LANGUE, PAYS } from "@/langues/langue";
 import { SITE } from "@/lib/site";
 import type { PublicPageData } from "@/lib/public";
 
-type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ pour?: string | string[] }> };
+type Query = Record<string, string | string[] | undefined>;
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<Query> };
 
 // Salon de démonstration des vendeurs : « ?pour=Salon Léa » affiche la page au nom du pro démarché.
 const demoName = (page: PublicPageData, raw: string | string[] | undefined) => {
@@ -54,7 +56,7 @@ function businessJsonLd(page: PublicPageData) {
     ...(page.branding.logo_url ? { image: imageUrl(page, "logo") } : {}),
     ...(page.directory?.city ? { address: { "@type": "PostalAddress", addressLocality: page.directory.city,
       ...(page.directory.postal_code ? { postalCode: page.directory.postal_code } : {}),
-      ...(page.profile.address ? { streetAddress: page.profile.address } : {}), addressCountry: "FR" } } : {}),
+      ...(page.profile.address ? { streetAddress: page.profile.address } : {}), addressCountry: page.country ?? PAYS } } : {}),
     ...(page.services.length ? { hasOfferCatalog: { "@type": "OfferCatalog", name: "Prestations",
       itemListElement: page.services.slice(0, 30).map((s) => ({ "@type": "Offer",
         itemOffered: { "@type": "Service", name: s.name, ...(s.description ? { description: s.description } : {}) },
@@ -68,7 +70,13 @@ function businessJsonLd(page: PublicPageData) {
 export default async function PublicBookingPage({ params, searchParams }: Props) {
   const found = await getPublicPage((await params).slug);
   if (!found) notFound();
-  const pour = demoName(found, (await searchParams)?.pour);
+  const query = (await searchParams) ?? {};
+  // Page d'une entreprise en portugais ouverte par son adresse courte : on passe en portugais, sauf demande contraire (?lang=fr).
+  if (LANGUE === "fr" && found.language === "pt" && query.lang !== "fr") {
+    const q = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map((x) => [k, x])));
+    redirect(`/pt/r/${encodeURIComponent(found.slug)}${q.size ? `?${q}` : ""}`);
+  }
+  const pour = demoName(found, query.pour);
   const page = pour ? { ...found, name: pour } : found;
   return (
     <>

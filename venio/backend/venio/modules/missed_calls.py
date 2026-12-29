@@ -19,6 +19,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
+from ..langues import lang_of, site_url
 from ..ratelimit import limit
 from ..security import new_token, token_hash
 from ..telephony import phone, sms
@@ -49,16 +50,17 @@ async def _credits(conn) -> dict[str, Any]:
 def _preview(cfg: MissedCallConfig, tenant: dict[str, Any]) -> dict[str, Any]:
     """Le SMS tel qu'il partira, pour un client connu (« Camille Martin ») et pour un numéro inconnu.
     ``test_text`` : même message avec un lien qui s'ouvre vraiment, pour l'essai depuis le téléphone."""
-    moment = sms.call_moment(utcnow().astimezone(ZoneInfo(tenant["timezone"])))
+    lang = lang_of(tenant)
+    moment, template = sms.call_moment(utcnow().astimezone(ZoneInfo(tenant["timezone"])), lang), cfg.template_text(lang)
     known = {"prenom": "Camille", "nom": "Martin", **moment}
-    text = sms.render(cfg.template_text(), tenant["name"], link_url("Ab3dEf9h"), cfg.stop_mention, known)
-    page = f"{get_settings().public_base_url.rstrip('/')}/r/{tenant['slug']}"
+    text = sms.render(template, tenant["name"], link_url("Ab3dEf9h", lang), cfg.stop_mention, known)
+    page = site_url(f"/r/{tenant['slug']}", lang)
     return {"text": text, **sms.segments(text),
-            "text_unknown": sms.render(cfg.template_text(), tenant["name"], link_url("Ab3dEf9h"), cfg.stop_mention, moment),
-            "test_text": sms.render(cfg.template_text(), tenant["name"], page, cfg.stop_mention, known)}
+            "text_unknown": sms.render(template, tenant["name"], link_url("Ab3dEf9h", lang), cfg.stop_mention, moment),
+            "test_text": sms.render(template, tenant["name"], page, cfg.stop_mention, known)}
 
 
-TENANT = "SELECT name, slug, timezone FROM tenant"
+TENANT = "SELECT name, slug, timezone, settings FROM tenant"
 
 
 async def _on_app(conn) -> bool:
@@ -91,8 +93,8 @@ async def get_settings_(auth: Auth = Depends(current_auth)) -> dict:
         credits = await _credits(conn)
     return {
         "enabled": enabled, "configured": configured, "config": cfg.model_dump(mode="json"), "preview": _preview(cfg, tenant),
-        "phone_default_text": sms.PHONE_DEFAULT_TEXT, "variables": [{"key": k, "label": v} for k, v in sms.VARIABLES.items() if k != "entreprise"],
-        "templates": [{"tone": k, "label": v["label"], "text": v["text"]} for k, v in sms.TEMPLATES.items()],
+        "phone_default_text": sms.PHONE_DEFAULT_TEXT_PT if lang_of(tenant) == "pt" else sms.PHONE_DEFAULT_TEXT, "variables": [{"key": k, "label": v} for k, v in sms.VARIABLES.items() if k != "entreprise"],
+        "templates": [{"tone": k, "label": v["label"], "text": v["text"]} for k, v in sms.templates(lang_of(tenant)).items()],
         "credits": credits, "paid_sending_enabled": get_settings().paid_sending_enabled,
         "max_segments": sms.MAX_SEGMENTS,
     }
@@ -516,8 +518,8 @@ async def open_link(code: str) -> dict:
         await execute(
             conn, "UPDATE missed_call_recovery SET clicked_at = COALESCE(clicked_at, now()), click_count = click_count + 1"
             " WHERE id = :r", r=link["recovery_id"])
-        tenant = await fetch_one(conn, "SELECT slug, name, vertical FROM tenant")
-    return {"slug": tenant["slug"], "ref": code, "name": tenant["name"], "vertical": tenant["vertical"]}
+        tenant = await fetch_one(conn, "SELECT slug, name, vertical, settings FROM tenant")
+    return {"slug": tenant["slug"], "ref": code, "name": tenant["name"], "vertical": tenant["vertical"], "language": lang_of(tenant)}
 
 
 class IntentIn(BaseModel):
@@ -558,14 +560,20 @@ async def link_callback(code: str, body: CallbackIn, background: BackgroundTasks
             conn, "UPDATE missed_call_recovery SET callback_requested_at = now(), callback_name = :n, callback_note = :o,"
             " visitor_intent = 'callback' WHERE id = :r AND callback_requested_at IS NULL RETURNING from_number",
             n=body.name.strip(), o=(body.note or "").strip() or None, r=link["recovery_id"])
-        tenant = await fetch_one(conn, "SELECT name, notification_email, is_demo FROM tenant")
+        tenant = await fetch_one(conn, "SELECT name, notification_email, is_demo, settings FROM tenant")
     if row and tenant["notification_email"] and not tenant["is_demo"]:
         from . import account_mail
-        note = f"\nMotif : {body.note.strip()}" if body.note and body.note.strip() else ""
-        background.add_task(
-            account_mail.send, tenant["notification_email"], f"Demande de rappel : {body.name.strip()}",
-            f"{body.name.strip()} ({phone.display(row['from_number'])}) vous a appelé sans réussir à vous joindre et demande à "
-            f"être rappelé.{note}\n\nHistorique des appels : {get_settings().public_base_url}/app/appels\n\n— Veanio")
+        who, why, calls = body.name.strip(), (body.note or "").strip(), f"{get_settings().public_base_url}/app/appels"
+        subject, text = (
+            f"Pedido de contacto: {who}",
+            f"{who} ({phone.display(row['from_number'])}) ligou-lhe sem conseguir falar consigo e pede que lhe ligue."
+            + (f"\nMotivo: {why}" if why else "") + f"\n\nHistórico de chamadas: {calls}\n\n— Veanio",
+        ) if lang_of(tenant) == "pt" else (
+            f"Demande de rappel : {who}",
+            f"{who} ({phone.display(row['from_number'])}) vous a appelé sans réussir à vous joindre et demande à "
+            "être rappelé." + (f"\nMotif : {why}" if why else "") + f"\n\nHistorique des appels : {calls}\n\n— Veanio",
+        )
+        background.add_task(account_mail.send, tenant["notification_email"], subject, text)
     return {"ok": True, "company": tenant["name"]}
 
 

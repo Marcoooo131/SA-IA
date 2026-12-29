@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { AuthShell } from "@/components/shell/AuthShell";
+import { LANGUE } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 
 export default function ForgotPassword() {
@@ -14,7 +15,7 @@ export default function ForgotPassword() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setLoading(true);
-    try { await api("/auth/password/forgot", { method: "POST", body: { email } }); setSent(true); }
+    try { await api("/auth/password/forgot", { method: "POST", body: { email, language: LANGUE } }); setSent(true); }
     catch (err) { setError(errorMessage(err)); }
     setLoading(false);
   }

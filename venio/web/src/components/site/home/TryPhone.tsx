@@ -1,6 +1,7 @@
 "use client";
 // Téléphone 3D à manipuler, dans l'univers de la vidéo : le visiteur appelle un salon fictif, reçoit le SMS,
 // choisit sa prestation et son heure. Rien n'est envoyé ni enregistré, tout se passe dans la page.
+import { LANGUE } from "@/langues/langue";
 import { CalendarCheck, Check, ChevronRight, MessageSquare, Phone, PhoneMissed, RotateCcw, User } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -64,7 +65,7 @@ export function TryPhone() {
                   <div className="flex flex-1 flex-col items-center px-6 pt-16 text-center">
                     <p className="text-sm text-white/75">{step === "home" ? "Prêt à appeler" : step === "ring" ? "Appel en cours…" : "Appel sans réponse"}</p>
                     <p className="mt-1 text-2xl font-extrabold tracking-tight">Salon Camille</p>
-                    <p className="tabular mt-1 text-sm text-white/75">02 61 91 42 10</p>
+                    <p className="tabular mt-1 text-sm text-white/75">{LANGUE === "fr" ? "02 61 91 42 10" : "220 000 000"}</p>
                     <span className={cx("mt-9 grid h-24 w-24 place-items-center rounded-full bg-white/15", step === "ring" && "ring-pulse")}><User aria-hidden className="h-10 w-10" strokeWidth={1.75} /></span>
                     <div className="mt-auto pb-14">
                       {step === "missed" ? <span className="slab-in grid h-[72px] w-[72px] place-items-center rounded-full bg-white/15"><PhoneMissed aria-hidden className="h-8 w-8" /></span>

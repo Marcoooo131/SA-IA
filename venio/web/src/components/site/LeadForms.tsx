@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Alert, Button, Checkbox, ChoiceTile, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { passage, visitOrigin } from "@/lib/passage";
+import { LANGUE } from "@/langues/langue";
 import { DEMO } from "@/lib/routes";
 
 /** Champ piège : invisible pour les visiteurs, rempli par les robots. */
@@ -55,8 +56,9 @@ export function MeetingForm() {
     );
   }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void s.send({ ...f, ref: visitOrigin() }).then((ok) => ok && passage("contact")); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
-      <fieldset>
+    <form onSubmit={(e) => { e.preventDefault(); void s.send({ ...f, language: LANGUE, ref: visitOrigin() }).then((ok) => ok && passage("contact")); }} className="relative space-y-4 rounded-frame border border-line bg-surface p-5 md:p-7">
+      {/* Au Portugal, personne ne se déplace : l'échange a lieu par téléphone. */}
+      {LANGUE === "fr" && <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">Comment préférez-vous échanger ?</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <ChoiceTile selected={f.mode === "telephone"} onClick={() => setF({ ...f, mode: "telephone" })}
@@ -64,7 +66,7 @@ export function MeetingForm() {
           <ChoiceTile selected={f.mode === "physique"} onClick={() => setF({ ...f, mode: "physique" })}
             icon={<MapPin className="h-5 w-5 text-signal-strong" />} title="En personne" description="Un conseiller se déplace dans votre entreprise ou votre salon." />
         </div>
-      </fieldset>
+      </fieldset>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nom et prénom"><Input required maxLength={120} autoComplete="name" value={f.name} onChange={set("name")} /></Field>
         <Field label="Entreprise" optional><Input maxLength={160} autoComplete="organization" value={f.company} onChange={set("company")} /></Field>

@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from ..langues import PT_MONTHS
+
 GSM7_BASIC = set(
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
     "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -22,11 +24,24 @@ TEMPLATES: dict[str, dict[str, str]] = {
     "commercial": {"label": "Commercial", "text": "{entreprise} : votre projet nous intéresse ! Décrivez-le en 2 min et réservez un RDV gratuit : {lien}{stop}"},
     "court": {"label": "Très court", "text": "{entreprise} : appel manqué, réservez ici {lien}{stop}"},
 }
+TEMPLATES_PT: dict[str, dict[str, str]] = {
+    "professionnel": {"label": "Profissional", "text": "{entreprise}: não conseguimos atender a sua chamada. Para marcar ou pedir que lhe liguemos: {lien}{stop}"},
+    "chaleureux": {"label": "Caloroso", "text": "Olá, aqui {entreprise}! Desculpe não termos atendido. Diga-nos do que precisa e escolha o seu horário: {lien}{stop}"},
+    "commercial": {"label": "Comercial", "text": "{entreprise}: o seu projeto interessa-nos! Descreva-o em 2 min e faça já a sua marcação gratuita: {lien}{stop}"},
+    "court": {"label": "Muito curto", "text": "{entreprise}: chamada perdida, marque aqui {lien}{stop}"},
+}
 DEFAULT_TONE = "professionnel"
+
+
+def templates(lang: str = "fr") -> dict[str, dict[str, str]]:
+    return TEMPLATES_PT if lang == "pt" else TEMPLATES
+
 
 # Message proposé par défaut dans l'application Android (réponse envoyée avec le forfait du professionnel).
 PHONE_DEFAULT_TEXT = ("Bonjour, nous avons bien vu votre appel. Nous sommes actuellement indisponibles, mais nous vous recontacterons "
                       "dès que possible. Vous pouvez également nous laisser un message. À bientôt !")
+PHONE_DEFAULT_TEXT_PT = ("Olá, vimos a sua chamada. De momento não podemos atender, mas entramos em contacto assim que possível. "
+                         "Também pode deixar-nos uma mensagem. Até breve!")
 VARIABLES: dict[str, str] = {
     "prenom": "Prénom du client", "nom": "Nom du client", "nom_entreprise": "Nom de votre entreprise", "entreprise": "Nom de votre entreprise",
     "date": "Date de l'appel", "heure": "Heure de l'appel", "lien": "Lien de réservation", "stop": "Mention d'opposition",
@@ -43,8 +58,14 @@ SIMPLE = str.maketrans({"ç": "c", "ê": "e", "ë": "e", "â": "a", "î": "i", "
                         "œ": "oe", "Œ": "OE", "’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "-", "—": "-", "…": "...", "\u00a0": " ", "\u202f": " "})
 
 
-def economical(text: str) -> str:
+# En portugais, ã, õ, á, í, ó et ú sont dans presque tous les mots : ils doubleraient le prix de chaque SMS payé à l'unité.
+SIMPLE_PT = str.maketrans("ãõáíóúÃÕÁÍÓÚ", "aoaiouAOAIOU")
+
+
+def economical(text: str, lang: str = "fr") -> str:
     """Remplace les quelques caractères qui doublent le prix d'un SMS par leur équivalent simple. Emoji et autres alphabets restent tels quels."""
+    if lang == "pt":
+        text = text.translate(SIMPLE_PT)
     return text.replace("« ", '"').replace(" »", '"').replace("«\u00a0", '"').replace("\u00a0»", '"').translate(SIMPLE)
 
 
@@ -67,8 +88,10 @@ def unknown_variables(template: str) -> list[str]:
     return [m for m in _BRACES.findall(template) if m.strip() not in VARIABLES]
 
 
-def call_moment(at: datetime) -> dict[str, str]:
+def call_moment(at: datetime, lang: str = "fr") -> dict[str, str]:
     """Date et heure de l'appel, telles qu'on les écrit dans un message : « 25 décembre », « 14h05 »."""
+    if lang == "pt":
+        return {"date": f"{at.day} de {PT_MONTHS[at.month - 1]}", "heure": f"{at:%H:%M}"}
     return {"date": f"{at.day if at.day > 1 else '1er'} {_MONTHS[at.month - 1]}", "heure": f"{at.hour}h{at.minute:02d}"}
 
 

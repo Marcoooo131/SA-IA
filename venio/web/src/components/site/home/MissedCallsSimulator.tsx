@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cta } from "../Cta";
 import { Clip } from "./Stage";
 import { calm } from "@/lib/motion";
+import { LANGUE } from "@/langues/langue";
 
 const euros = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n);
 
@@ -51,7 +52,8 @@ export function MissedCallsSimulator() {
         <Slider label="Prix moyen d'un rendez-vous" value={price} set={setPrice} min={15} max={500} step={5} show={`${price} €`} />
       </div>
       <div className="relative flex flex-col bg-black text-white">
-        <Clip name="dominos-nuit" ratio="900 / 683" replay={monthly} label="Des cartes bleu nuit « appel manqué », « demande oubliée » et « devis en attente » tombent comme des dominos" />
+        {/* Les cartes de la vidéo portent des mots français : elle ne sert que dans la version française. */}
+        {LANGUE === "fr" ? <Clip name="dominos-nuit" ratio="900 / 683" replay={monthly} label="Des cartes bleu nuit « appel manqué », « demande oubliée » et « devis en attente » tombent comme des dominos" /> : <span aria-hidden className="block h-20" />}
         <div className="relative -mt-14 bg-gradient-to-b from-transparent via-black/90 via-20% to-black p-6 pt-8 md:p-9 md:pt-10">
         <p className="text-white/75">Ce qui vous échappe chaque mois</p>
         <p className="tabular mt-1 text-6xl font-extrabold leading-none tracking-[-0.05em] text-signal md:text-7xl" aria-hidden>{euros(shown)} €</p>

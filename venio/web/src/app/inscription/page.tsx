@@ -10,6 +10,7 @@ import { api, errorMessage } from "@/lib/api";
 import { calm } from "@/lib/motion";
 import { passage, type Passage } from "@/lib/passage";
 import { SOURCES } from "@/lib/pilot";
+import { LANGUE, PAYS } from "@/langues/langue";
 import { PassageCounter } from "@/components/site/PassageCounter";
 
 // `code` : le modèle métier créé. `key` : le métier affiché, quand plusieurs métiers partagent le même modèle.
@@ -77,7 +78,7 @@ export default function Signup() {
     setError("");
     setLoading(true);
     try {
-      await api("/auth/signup", { method: "POST", body: { ...form, vertical: chosen.code, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null } });
+      await api("/auth/signup", { method: "POST", body: { ...form, vertical: chosen.code, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null, language: LANGUE, country: PAYS } });
       passage("inscription", "/inscription");
       router.push("/app/demarrage");
     } catch (err) {

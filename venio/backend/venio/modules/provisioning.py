@@ -10,7 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
 from ..db import execute, fetch_one, is_sqlstate, j, set_tenant
-from ..flows.templates import DEFAULT_HOURS, get_template, template_flow
+from ..flows.schema import FlowDefinition
+from ..flows.templates import DEFAULT_HOURS, get_template
+from ..langues import TIMEZONES, Country, Lang, localized_template
 
 
 def slugify(name: str) -> str:
@@ -43,9 +45,10 @@ async def _insert_tenant(conn: AsyncConnection, tid: UUID, name: str, vertical: 
 
 
 async def create_tenant(
-    conn: AsyncConnection, *, name: str, vertical: str, owner_id: UUID, owner_name: str, owner_email: str
+    conn: AsyncConnection, *, name: str, vertical: str, owner_id: UUID, owner_name: str, owner_email: str,
+    language: Lang = "fr", country: Country = "FR",
 ) -> tuple[UUID, str]:
-    template = get_template(vertical)
+    template = localized_template(get_template(vertical), language)
     vertical = template["code"]
     tid = uuid4()
     await set_tenant(conn, tid)
@@ -53,6 +56,9 @@ async def create_tenant(
     # Chaque nouvelle page naît avec sa propre composition (modèle, couleurs, police) tirée de ce nombre.
     await execute(conn, "UPDATE tenant SET branding = CAST(:b AS jsonb) WHERE id = :t",
                   b=j({"page": {"auto": True, "seed": secrets.randbelow(2_000_000_000) + 1}}), t=tid)
+    if language != "fr" or country != "FR":
+        await execute(conn, "UPDATE tenant SET timezone = :tz, holidays_country = :c, settings = settings || CAST(:s AS jsonb) WHERE id = :t",
+                      tz=TIMEZONES[country], c=country, s=j({"language": language, "country": country}), t=tid)
     await execute(conn, "INSERT INTO membership (tenant_id, user_id, role) VALUES (:t, :u, 'owner')", t=tid, u=owner_id)
 
     plan = await fetch_one(conn, "SELECT id FROM plan WHERE code = 'unique'")
@@ -95,11 +101,11 @@ async def create_tenant(
             t=tid, s=row["id"], r=res["id"],
         )
 
-    definition = template_flow(vertical)
+    definition = FlowDefinition.model_validate(template["flow"])
     flow = await fetch_one(
         conn,
         "INSERT INTO flow (tenant_id, name, template_code, is_default) VALUES (:t, :n, :c, true) RETURNING id",
-        t=tid, n=f"Parcours {template['label'].lower()}", c=vertical,
+        t=tid, n=f"{'Percurso' if language == 'pt' else 'Parcours'} {template['label'].lower()}", c=vertical,
     )
     version = await fetch_one(
         conn,

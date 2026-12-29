@@ -1,0 +1,52 @@
+{
+  "pages": {
+    "(site)": "(site)",
+    "(site)/tarifs": "(site)/precos",
+    "(site)/fonctionnalites": "(site)/funcionalidades",
+    "(site)/secteurs": "(site)/setores",
+    "(site)/faq": "(site)/perguntas-frequentes",
+    "(site)/application": "(site)/aplicacao",
+    "(site)/contact": "(site)/contacto",
+    "(site)/sms-appel-manque": "(site)/sms-chamada-perdida",
+    "(site)/demo": "(site)/demonstracao",
+    "inscription": "criar-conta",
+    "connexion": "entrar",
+    "mot-de-passe-oublie": "palavra-passe-esquecida",
+    "mot-de-passe/nouveau": "nova-palavra-passe",
+    "verifier-email": "confirmar-email",
+    "r/[slug]": "r/[slug]",
+    "r/[slug]/rdv/[token]": "r/[slug]/rdv/[token]",
+    "r/[slug]/attente/[token]": "r/[slug]/attente/[token]",
+    "r/[slug]/avis/[token]": "r/[slug]/avis/[token]",
+    "r": "r",
+    "rdv": "rdv",
+    "c/[code]": "c/[code]",
+    "s/[slug]/[code]": "s/[slug]/[code]"
+  },
+  "chemins": {
+    "/": "/pt",
+    "/tarifs": "/pt/precos",
+    "/fonctionnalites": "/pt/funcionalidades",
+    "/secteurs": "/pt/setores",
+    "/faq": "/pt/perguntas-frequentes",
+    "/application": "/pt/aplicacao",
+    "/contact": "/pt/contacto",
+    "/sms-appel-manque": "/pt/sms-chamada-perdida",
+    "/demo": "/pt/demonstracao",
+    "/inscription": "/pt/criar-conta",
+    "/connexion": "/pt/entrar",
+    "/mot-de-passe-oublie": "/pt/palavra-passe-esquecida",
+    "/verifier-email": "/pt/confirmar-email"
+  },
+  "ignorer": [
+    "lib/demo/"
+  ],
+  "plusTard": [
+    "lib/page-design.ts",
+    "lib/pilot.ts",
+    "lib/icons.tsx",
+    "lib/missedCalls.ts",
+    "components/dashboard/",
+    "components/crm/"
+  ]
+}

@@ -11,6 +11,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import COOKIE, Auth, current_auth, staff_role_for
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
+from ..langues import Country, Lang, lang_of, site_url
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
 from . import account_mail, referrals, resellers, site_contacts, support
@@ -37,6 +38,9 @@ class SignupIn(BaseModel):
     source: Literal["instagram", "tiktok", "facebook", "google", "bouche_a_oreille", "terrain", "autre"] | None = None
     # Téléphone (facultatif) : pour aider à démarrer. Visible de l'équipe Veanio seulement, jamais sur la page publique.
     phone: str = Field(default="", max_length=30)
+    # Page d'inscription utilisée : la version portugaise crée un espace en portugais, au Portugal.
+    language: Lang = "fr"
+    country: Country = "FR"
 
 
 class LoginIn(BaseModel):
@@ -51,11 +55,13 @@ class SwitchIn(BaseModel):
 
 class ForgotIn(BaseModel):
     email: EmailStr
+    language: Lang = "fr"   # langue de la page : celle de l'email et du lien
 
 
 class ResetIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
     password: str = Field(min_length=10, max_length=200)
+    language: Lang = "fr"
 
 
 class TokenIn(BaseModel):
@@ -104,8 +110,8 @@ async def _consume_token(conn, token: str, kind: str) -> dict | None:
     )
 
 
-def _verify_link(token: str) -> str:
-    return f"{get_settings().public_base_url}/verifier-email?jeton={token}"
+def _verify_link(token: str, lang: Lang = "fr") -> str:
+    return site_url(f"/{'confirmar-email' if lang == 'pt' else 'verifier-email'}?jeton={token}", lang)
 
 
 async def _open_session(response: Response, user_id: UUID, tenant_id: UUID | None) -> None:
@@ -156,7 +162,7 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
         )
         tenant_id, slug = await create_tenant(
             conn, name=body.company_name.strip(), vertical=body.vertical, owner_id=user["id"],
-            owner_name=body.full_name.strip(), owner_email=body.email,
+            owner_name=body.full_name.strip(), owner_email=body.email, language=body.language, country=body.country,
         )
         token = await _new_account_token(conn, user["id"], "email_verify", VERIFY_TTL)
         if seller:
@@ -170,10 +176,10 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
             await execute(conn, "UPDATE tenant SET settings = settings || jsonb_build_object('signup_source', CAST(:s AS text)) WHERE id = :t", s=source, t=tenant_id)
     await _open_session(response, user["id"], tenant_id)
     s, name = get_settings(), body.full_name.strip()
-    page_link = f"{s.public_base_url}/r/{slug}"
+    page_link = site_url(f"/r/{slug}", body.language)
     background.add_task(account_mail.send, body.email, *account_mail.welcome_message(
-        name, body.company_name.strip(), f"{s.public_base_url}/app", page_link, _verify_link(token), s.trial_days))
-    label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical)
+        name, body.company_name.strip(), f"{s.public_base_url}/app", page_link, _verify_link(token, body.language), s.trial_days, body.language))
+    label = TEMPLATES.get(body.vertical, {}).get("label", body.vertical) + (" (Portugal)" if body.country == "PT" else "")
     await site_contacts.add("inscription", name=name, company=body.company_name, trade=label, email=body.email, phone=phone, source=source,
                             tenant_id=tenant_id, consent="Inscription : coordonnées du compte, utilisées pour aider à démarrer.")
     if s.sales_inbox:
@@ -235,8 +241,8 @@ async def password_forgot(body: ForgotIn, background: BackgroundTasks) -> dict:
                 " AND created_at > now() - interval '2 minutes'", u=user["id"])
             if not recent:   # un seul email toutes les 2 minutes, même si le formulaire est renvoyé
                 token = await _new_account_token(conn, user["id"], "password_reset", RESET_TTL)
-                link = f"{get_settings().public_base_url}/mot-de-passe/nouveau?jeton={token}"
-                background.add_task(account_mail.send, user["email"], *account_mail.reset_message(user["full_name"], link))
+                link = site_url(f"/{'nova-palavra-passe' if body.language == 'pt' else 'mot-de-passe/nouveau'}?jeton={token}", body.language)
+                background.add_task(account_mail.send, user["email"], *account_mail.reset_message(user["full_name"], link, body.language))
     return {"ok": True}
 
 
@@ -254,7 +260,7 @@ async def password_reset(body: ResetIn, background: BackgroundTasks) -> dict:
         )
         # Un mot de passe changé ferme toutes les sessions ouvertes, y compris celle d'un éventuel intrus.
         await execute(conn, "DELETE FROM user_session WHERE user_id = :u", u=row["user_id"])
-    background.add_task(account_mail.send, user["email"], *account_mail.password_changed_message(user["full_name"]))
+    background.add_task(account_mail.send, user["email"], *account_mail.password_changed_message(user["full_name"], body.language))
     return {"ok": True}
 
 
@@ -276,7 +282,9 @@ async def email_resend(background: BackgroundTasks, auth: Auth = Depends(current
         if user["email_verified_at"] or user["email"].endswith("@demo.venio.invalid"):
             return {"ok": True, "already_verified": bool(user["email_verified_at"])}
         token = await _new_account_token(conn, auth.user_id, "email_verify", VERIFY_TTL)
-    background.add_task(account_mail.send, user["email"], *account_mail.verify_message(user["full_name"], _verify_link(token)))
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))
+    background.add_task(account_mail.send, user["email"], *account_mail.verify_message(user["full_name"], _verify_link(token, lang), lang))
     return {"ok": True, "already_verified": False}
 
 
@@ -298,7 +306,9 @@ async def password_change(body: PasswordChangeIn, background: BackgroundTasks, a
         await execute(conn, "DELETE FROM user_session WHERE user_id = :u AND token_hash <> :h", u=auth.user_id, h=auth.token_hash)
         await execute(conn, "UPDATE account_token SET used_at = now() WHERE user_id = :u AND kind = 'password_reset' AND used_at IS NULL",
                       u=auth.user_id)
-    background.add_task(account_mail.send, user["email"], *account_mail.password_changed_message(user["full_name"]))
+    async with tx(tenant_id=auth.tenant_id) as conn:
+        lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))
+    background.add_task(account_mail.send, user["email"], *account_mail.password_changed_message(user["full_name"], lang))
     return {"ok": True}
 
 

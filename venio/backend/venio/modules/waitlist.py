@@ -15,7 +15,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
-from .notifications import fr_datetime
+from ..langues import day_time, lang_of, site_url
 from ..security import new_token, token_hash
 from ..telephony.phone import normalize
 
@@ -24,10 +24,6 @@ public_router = APIRouter(prefix="/api/public", tags=["public"])
 member = require_role("member")
 NOTIFY_PER_SLOT = 10
 COOLDOWN = timedelta(hours=6)
-
-
-def _base() -> str:
-    return get_settings().public_base_url.rstrip("/")
 
 
 def leave_token(entry_id: UUID | str) -> str:
@@ -77,12 +73,21 @@ async def join(slug: str, body: JoinIn, background: BackgroundTasks) -> dict:
                   " VALUES (:t, :s, :f, :e, :p, :n, :h) RETURNING id",
             t=tenant["id"], s=service["id"] if service else None, f=body.first_name.strip(), e=str(body.email),
             p=normalize(body.phone) if body.phone else None, n=(body.note or "").strip() or None, h=token_hash(new_token()))
-    what = f" pour « {service['name']} »" if service else ""
-    background.add_task(
-        account_mail.send, str(body.email), f"Liste d'attente — {tenant['name']}",
-        f"Bonjour {body.first_name.strip()},\n\nVous êtes sur la liste d'attente de {tenant['name']}{what}. "
-        f"Dès qu'un créneau se libère, nous vous prévenons par e-mail : le premier qui réserve obtient la place.\n\n"
-        f"Ne plus être prévenu : {_base()}/r/{slug}/attente/{leave_token(row['id'])}\n\n— {tenant['name']} (via Veanio)")
+    lang, first = lang_of(tenant), body.first_name.strip()
+    stop = site_url(f"/r/{slug}/attente/{leave_token(row['id'])}", lang)
+    if lang == "pt":
+        what = f" para «{service['name']}»" if service else ""
+        subject, text = f"Lista de espera — {tenant['name']}", (
+            f"Olá {first},\n\nEstá na lista de espera de {tenant['name']}{what}. "
+            f"Assim que houver uma vaga, avisamos por e-mail: o primeiro a marcar fica com ela.\n\n"
+            f"Deixar de receber estes avisos: {stop}\n\n— {tenant['name']} (através do Veanio)")
+    else:
+        what = f" pour « {service['name']} »" if service else ""
+        subject, text = f"Liste d'attente — {tenant['name']}", (
+            f"Bonjour {first},\n\nVous êtes sur la liste d'attente de {tenant['name']}{what}. "
+            f"Dès qu'un créneau se libère, nous vous prévenons par e-mail : le premier qui réserve obtient la place.\n\n"
+            f"Ne plus être prévenu : {stop}\n\n— {tenant['name']} (via Veanio)")
+    background.add_task(account_mail.send, str(body.email), subject, text)
     return {"ok": True}
 
 
@@ -121,16 +126,25 @@ async def on_slot_freed(conn, tenant_id: UUID, booking_id: UUID) -> int:
 
 async def send_notice(conn, entry_id: UUID) -> str:
     from . import account_mail
-    e = await fetch_one(conn, "SELECT w.*, t.name AS tenant_name, t.slug, t.timezone, t.is_demo FROM waitlist_entry w"
+    e = await fetch_one(conn, "SELECT w.*, t.name AS tenant_name, t.slug, t.timezone, t.is_demo, t.settings FROM waitlist_entry w"
                               " JOIN tenant t ON t.id = w.tenant_id WHERE w.id = :i", i=entry_id)
     if not e or e["status"] != "active" or e["is_demo"]:
         return "skipped"
-    when = fr_datetime(e["last_slot_at"], e["timezone"]) if e["last_slot_at"] else "bientôt"
+    lang = lang_of(e)
+    when = day_time(e["last_slot_at"], e["timezone"], lang) if e["last_slot_at"] else ("em breve" if lang == "pt" else "bientôt")
+    page, stop = site_url(f"/r/{e['slug']}", lang), site_url(f"/r/{e['slug']}/attente/{leave_token(e['id'])}", lang)
+    if lang == "pt":
+        await account_mail.send(
+            e["email"], f"Abriu uma vaga em {e['tenant_name']}",
+            f"Olá {e['first_name']},\n\nBoas notícias: abriu uma vaga em {e['tenant_name']}: {when}.\n\n"
+            f"Marque já, o primeiro a confirmar fica com ela:\n{page}\n\n"
+            f"Deixar de receber estes avisos: {stop}\n\n— {e['tenant_name']} (através do Veanio)")
+        return "sent"
     await account_mail.send(
         e["email"], f"Un créneau s'est libéré chez {e['tenant_name']}",
         f"Bonjour {e['first_name']},\n\nBonne nouvelle : un créneau vient de se libérer chez {e['tenant_name']} le {when}.\n\n"
-        f"Réservez vite, le premier qui confirme obtient la place :\n{_base()}/r/{e['slug']}\n\n"
-        f"Ne plus être prévenu : {_base()}/r/{e['slug']}/attente/{leave_token(e['id'])}\n\n— {e['tenant_name']} (via Veanio)")
+        f"Réservez vite, le premier qui confirme obtient la place :\n{page}\n\n"
+        f"Ne plus être prévenu : {stop}\n\n— {e['tenant_name']} (via Veanio)")
     return "sent"
 
 

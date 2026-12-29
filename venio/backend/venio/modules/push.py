@@ -172,15 +172,18 @@ def _send(sub: dict, payload: str) -> int:
 
 
 async def send_booking(conn, booking_id: UUID) -> int:
-    from .notifications import fr_datetime
-    b = await fetch_one(conn, "SELECT b.tenant_id, b.starts_at, s.name AS service, c.first_name, t.timezone, t.is_demo,"
+    from ..langues import day_time, lang_of
+    b = await fetch_one(conn, "SELECT b.tenant_id, b.starts_at, s.name AS service, c.first_name, t.timezone, t.is_demo, t.settings,"
                               " r.user_id AS resource_user, r.name AS resource_name FROM booking b"
                               " JOIN service s ON s.id = b.service_id JOIN tenant t ON t.id = b.tenant_id JOIN resource r ON r.id = b.resource_id"
                               " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
                               " WHERE b.id = :b", b=booking_id)
     if not b or b["is_demo"]:
         return 0
-    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {fr_datetime(b['starts_at'], b['timezone'])} · avec {b['resource_name']}"
+    if lang_of(b) == "pt":
+        text = f"{b['first_name'] or 'Um cliente'} · {b['service']} · {day_time(b['starts_at'], b['timezone'], 'pt')} · com {b['resource_name']}"
+        return await send_all(conn, "Nova marcação", text, "/app/agenda", resource_user=b["resource_user"])
+    text = f"{b['first_name'] or 'Un client'} · {b['service']} · {day_time(b['starts_at'], b['timezone'])} · avec {b['resource_name']}"
     return await send_all(conn, "Nouveau rendez-vous", text, "/app/agenda", resource_user=b["resource_user"])
 
 

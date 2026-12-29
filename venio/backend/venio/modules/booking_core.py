@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, is_sqlstate, j
 from ..flows.schema import FlowDefinition, Option
+from ..langues import lang_of
 from ..pricing import service_line
 from . import promotions
 from ..scheduling.slots import ResourceSchedule, ServiceSpec, Slot, compute_slots
@@ -83,10 +84,10 @@ async def with_service_choices(conn: AsyncConnection, defn: FlowDefinition) -> F
     )
     promos = await promotions.active(conn)
     rows = [promotions.apply(r, promos) for r in rows]
-    tenant = await fetch_one(conn, "SELECT branding FROM tenant")
+    tenant = await fetch_one(conn, "SELECT branding, settings FROM tenant")
     show_prices = ((tenant or {}).get("branding") or {}).get("show_prices", True) is not False
     options = [Option.model_construct(value=r["key"], label=r["name"][:80], icon=None,
-                                      description=service_line(r, with_price=show_prices)) for r in rows]
+                                      description=service_line(r, show_prices, lang_of(tenant))) for r in rows]
     steps = [s.model_copy(update={"options": options}) if s.id == step.id else s for s in defn.steps]
     return defn.model_copy(update={"steps": steps})
 

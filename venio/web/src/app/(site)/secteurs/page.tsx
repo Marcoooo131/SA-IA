@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHero } from "@/components/site/SiteChrome";
 import { cx } from "@/components/ui";
 import { LANDING, SECTORS } from "@/content/secteurs";
+import { LANGUE } from "@/langues/langue";
 
 export const metadata: Metadata = {
   title: "Veanio par métier : 14 parcours de réservation",
@@ -32,7 +33,7 @@ export default function SectorsPage() {
               <p className="mt-6 font-semibold text-ink">Rendez-vous proposés</p>
               <p className="mt-1 text-ink-muted">{appointments}</p>
               <p className="mt-6 border-l-2 border-signal pl-4 text-ink">{example}</p>
-              {LANDING[id] && <Link href={`/${LANDING[id]}`} className="mt-6 inline-block font-medium text-ink underline underline-offset-2">Tout savoir sur Veanio pour ce métier</Link>}
+              {LANGUE === "fr" && LANDING[id] && <Link href={`/${LANDING[id]}`} className="mt-6 inline-block font-medium text-ink underline underline-offset-2">Tout savoir sur Veanio pour ce métier</Link>}
             </div>
             <div className="rounded-frame border border-line bg-paper p-6">
               <p className="text-sm font-semibold text-ink">Exemple de parcours (modèle livré)</p>

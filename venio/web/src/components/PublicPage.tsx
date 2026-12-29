@@ -1,4 +1,5 @@
 import { LogoMark, buttonClass } from "@/components/ui";
+import { LANGUE } from "@/langues/langue";
 import { BookingFlow } from "@/components/BookingFlow";
 import { PublicHelp } from "@/components/PublicHelp";
 import { PublicReviews } from "@/components/PublicReviews";
@@ -52,7 +53,9 @@ export function PublicPage({ page, booking }: { page: PublicPageData; booking?: 
     {page.external_booking && <h2 className="mb-4 text-center">Prendre rendez-vous</h2>}{reserve}</section>;
   const reviews = <PublicReviews slug={page.slug} tenantName={page.name} title={titleOf(d, "avis", page)} />;
   const help = <PublicHelp slug={page.slug} tenantName={page.name} vertical={page.vertical} timezone={page.timezone} directory={page.directory} />;
-  const powered = <p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" /><span>Réservation propulsée par <Link className="underline underline-offset-2 hover:text-ink" href={POWERED_BY[page.vertical] ?? "/"}>Veanio, logiciel de prise de rendez-vous</Link>. Vos informations sont transmises uniquement à {page.name}.</span></p>;
+  // Une entreprise en portugais reçoit aussi des clients francophones : la page se lit dans les deux langues.
+  const other = page.language === "pt" && <p className="text-sm"><a className="underline underline-offset-2" lang={LANGUE === "pt" ? "fr" : "pt"} hrefLang={LANGUE === "pt" ? "fr" : "pt-PT"} href={LANGUE === "pt" ? `/r/${page.slug}?lang=fr` : `/pt/r/${page.slug}`}>{LANGUE === "pt" ? "Voir cette page en français" : "Ver esta página em português"}</a></p>;
+  const powered = <>{other}<p className="flex items-start gap-1.5 text-xs text-ink-subtle"><LogoMark className="h-4 w-4" /><span>Réservation propulsée par <Link className="underline underline-offset-2 hover:text-ink" href={POWERED_BY[page.vertical] ?? "/"}>Veanio, logiciel de prise de rendez-vous</Link>. Vos informations sont transmises uniquement à {page.name}.</span></p></>;
 
   let content: ReactNode;
   if (t === "classique") {

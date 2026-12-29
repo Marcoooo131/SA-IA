@@ -11,7 +11,7 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .sms import TEMPLATES
+from .sms import TEMPLATES, templates
 
 # Bornes légales/professionnelles : l'entreprise ne peut pas en sortir (05 §A.9).
 EARLIEST, LATEST = time(8, 0), time(21, 30)
@@ -91,8 +91,8 @@ class MissedCallConfig(BaseModel):
             raise ValueError("Les envois sont possibles entre 8 h et 21 h 30, et l'heure de début doit précéder l'heure de fin.")
         return self
 
-    def template_text(self) -> str:
-        return self.custom_text if self.tone == "personnalise" and self.custom_text else TEMPLATES[self.tone]["text"]
+    def template_text(self, lang: str = "fr") -> str:
+        return self.custom_text if self.tone == "personnalise" and self.custom_text else templates(lang)[self.tone]["text"]
 
 
 def in_window(local: datetime, cfg: MissedCallConfig, is_holiday: Callable[[date], bool]) -> bool:

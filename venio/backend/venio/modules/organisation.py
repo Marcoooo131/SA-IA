@@ -19,6 +19,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
+from ..langues import country_of, lang_of
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
 from . import account_mail, clients, hours, lots, promotions
@@ -202,7 +203,9 @@ async def add_place(body: PlaceIn, auth: Auth = Depends(owner)) -> dict:
         if count["n"] >= 10:
             raise api_error(409, "limit_reached", "Contactez Veanio pour ouvrir plus de 10 établissements.")
         trial = await fetch_one(conn, "SELECT trial_ends_at FROM subscription WHERE tenant_id = :t", t=auth.tenant_id)
+        here = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id)
     async with tx(user_id=auth.user_id) as conn:
-        tid, slug = await create_tenant(conn, name=" ".join(body.name.split()), vertical=body.vertical, owner_id=auth.user_id, owner_name=auth.full_name, owner_email=auth.email)
+        tid, slug = await create_tenant(conn, name=" ".join(body.name.split()), vertical=body.vertical, owner_id=auth.user_id, owner_name=auth.full_name, owner_email=auth.email,
+                                        language=lang_of(here), country=country_of(here))   # même langue et même pays que l'établissement actuel
         await execute(conn, "UPDATE subscription SET trial_ends_at = coalesce(:e, now()) WHERE tenant_id = :t", e=trial["trial_ends_at"] if trial else None, t=tid)
     return {"id": str(tid), "slug": slug}

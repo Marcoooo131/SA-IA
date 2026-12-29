@@ -23,6 +23,7 @@ from ..flows.engine import (
     AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
 )
 from ..flows.schema import FlowDefinition
+from ..langues import country_of, day_time, lang_of
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
@@ -30,7 +31,7 @@ from . import deposits, lots, notifications, page_design, promotions, reviews, s
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
-from ..telephony.phone import normalize
+from ..telephony.phone import normalize, use_country
 from ..billing import service as billing_service
 from .booking_core import (
     MAX_DAYS_PER_QUERY, SlotUnavailable, create_hold, group_slots_by_day, load_default_flow,
@@ -49,6 +50,7 @@ async def _tenant_or_404(conn, slug: str) -> dict[str, Any]:
     tenant = await load_public_tenant(conn, slug)
     if not tenant or tenant["status"] in ("suspended", "pending_deletion"):
         raise api_error(404, "not_found", "Cette page n'existe pas.")
+    use_country(country_of(tenant))   # « 912 345 678 » est portugais chez une entreprise au Portugal
     return tenant
 
 
@@ -105,10 +107,10 @@ async def _track(conn, tenant_id, session_id, flow_version_id, type_: str, step:
     )
 
 
-def _public_service(s: dict[str, Any]) -> dict[str, Any]:
+def _public_service(s: dict[str, Any], lang: str = "fr") -> dict[str, Any]:
     out = {k: s.get(k) for k in ("key", "name", "description", "meeting_type", "duration_min", "price_display",
                                   "price_cents", "price_from", "category")}
-    out["price_label"] = price_label(s)
+    out["price_label"] = price_label(s, lang)
     out["promo"] = s.get("promo")
     return out
 
@@ -128,7 +130,7 @@ async def public_page(slug: str) -> dict:
     async with tx(tenant_id=tenant["id"]) as conn:
         flow = await load_default_flow(conn)
         promos = await promotions.active(conn)
-        services = [_public_service(promotions.apply(r, promos)) for r in await fetch_all(
+        services = [_public_service(promotions.apply(r, promos), lang_of(tenant)) for r in await fetch_all(
             conn,
             "SELECT id, key, name, description, meeting_type, duration_min, price_display,"
             f" {'category' if await lots.ready(conn) else 'NULL AS category'}, {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
@@ -144,6 +146,8 @@ async def public_page(slug: str) -> dict:
     external = complement_of(tenant.get("settings"))
     return {
         "slug": tenant["slug"], "name": tenant["name"], "vertical": tenant["vertical"],
+        # Langue de la page et des messages reçus par le client ; le pays sert aux numéros de téléphone.
+        "language": lang_of(tenant), "country": country_of(tenant),
         # Salon de démonstration des vendeurs : la page peut s'afficher au nom du prospect (?pour=…).
         "sales_demo": bool(tenant.get("sales_demo")),
         "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": tenant["public_profile"],
@@ -342,7 +346,7 @@ async def slots(slug: str, session_id: UUID, start: date | None = Query(default=
         found = [] if who["mode"] == "required" and not only else await service_slots(conn, tenant, service, day_from, day_to, only=only)
         horizon_end = today + timedelta(days=service["max_horizon_days"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "slots_view", props={"count": len(found)})
-    return {"service": _public_service(service), "from": day_from.isoformat(), "to": day_to.isoformat(),
+    return {"service": _public_service(service, lang_of(tenant)), "from": day_from.isoformat(), "to": day_to.isoformat(),
             "has_more": day_to < horizon_end, "staff": who, "days": group_slots_by_day(found, tenant["timezone"])}
 
 
@@ -448,14 +452,15 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
         if service["meeting_type"] in ("on_site", "phone") and not body.phone:
             raise api_error(422, "phone_required", "Un numéro de téléphone est nécessaire pour ce rendez-vous.")
 
-        items = summarize(defn, sess["answers"])
+        items = summarize(defn, sess["answers"], lang_of(tenant))
         address = body.address.model_dump() if body.address else None
         contact = await fetch_one(
             conn,
             "INSERT INTO contact (tenant_id, first_name, last_name, email, phone, address, preferred_channel)"
             " VALUES (:t, :f, :l, :e, :p, CAST(:a AS jsonb), :c) RETURNING id, first_name, last_name, email, phone",
             t=tenant["id"], f=body.first_name.strip(), l=body.last_name.strip() or None, e=body.email,
-            p=body.phone.strip() or None, a=j(address), c=body.preferred_channel,
+            # Hors de France, le numéro est gardé avec son indicatif : il se relit alors sans connaître le pays.
+            p=((normalize(body.phone) if country_of(tenant) != "FR" else None) or body.phone.strip()) or None, a=j(address), c=body.preferred_channel,
         )
         case = await fetch_one(
             conn,
@@ -596,7 +601,7 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
         promo = {**promo, "price_cents": None, "old_price_cents": None}
     view["booking"]["promo"] = promo
     if include_link:
-        view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"])
+        view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"], lang_of(tenant))
         view["manage_token"] = view["manage_url"].rsplit("/", 1)[-1]
     return view
 
@@ -708,16 +713,22 @@ async def manage_lookup(slug: str, body: LookupIn, background: BackgroundTasks) 
             e=body.email,
         )
     if rows and not is_demo:
+        lang = lang_of(tenant)
         lines = "\n\n".join(
-            f"{notifications.fr_datetime(r['starts_at'], tenant['timezone'])} — {r['service']}\n"
-            f"Déplacer ou annuler : {notifications.manage_url(tenant['slug'], r['id'])}" for r in rows
+            f"{day_time(r['starts_at'], tenant['timezone'], lang)} — {r['service']}\n"
+            f"{'Reagendar ou cancelar:' if lang == 'pt' else 'Déplacer ou annuler :'} {notifications.manage_url(tenant['slug'], r['id'], lang)}" for r in rows
         )
         from . import account_mail
-        background.add_task(
-            account_mail.send, body.email, f"Vos rendez-vous chez {tenant['name']}",
+        subject, text = (
+            f"As suas marcações em {tenant['name']}",
+            f"Olá,\n\nEstas são as suas próximas marcações em {tenant['name']}:\n\n{lines}\n\n"
+            "Se não foi você que fez este pedido, basta ignorar este e-mail.",
+        ) if lang == "pt" else (
+            f"Vos rendez-vous chez {tenant['name']}",
             f"Bonjour,\n\nVoici vos rendez-vous à venir chez {tenant['name']} :\n\n{lines}\n\n"
             "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.",
         )
+        background.add_task(account_mail.send, body.email, subject, text)
     return {"ok": True}
 
 
@@ -734,7 +745,7 @@ async def manage_slots(slug: str, token: str, start: date | None = Query(default
         day_to = day_from + timedelta(days=days - 1)
         asked = await staffing.requested_staff(conn, booking["id"])   # la personne choisie est gardée
         found = await service_slots(conn, tenant, service, day_from, day_to, ignore_booking_id=booking["id"], only=asked["id"] if asked else None)
-    return {"service": _public_service(service), "from": day_from.isoformat(), "to": day_to.isoformat(),
+    return {"service": _public_service(service, lang_of(tenant)), "from": day_from.isoformat(), "to": day_to.isoformat(),
             "has_more": day_to < today + timedelta(days=service["max_horizon_days"]),
             "days": group_slots_by_day(found, tenant["timezone"])}
 
