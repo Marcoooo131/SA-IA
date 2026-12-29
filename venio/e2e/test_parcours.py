@@ -454,6 +454,39 @@ def test_voice_goes_through_the_phone_in_the_app(browser):
     p.context.close()
 
 
+def test_the_assistant_takes_the_whole_screen(open_page):
+    """Ordinateur : la journée, le cerveau, les propositions, sans menu autour. Téléphone : la zone d'écriture reste visible, rien ne dépasse."""
+    p = open_page(DESK)
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant")
+    expect(p.get_by_role("complementary", name="Votre journée").get_by_text("Aucun rendez-vous aujourd'hui.")).to_be_visible()
+    expect(p.get_by_role("region", name="Cerveau de Veanio")).to_be_visible()
+    expect(p.get_by_role("complementary", name="Ce que Veanio propose").get_by_role("heading", name="Mes tâches")).to_be_visible()
+    expect(p.get_by_role("navigation", name="Navigation principale")).to_have_count(0)
+    box = p.locator(".cockpit-page").bounding_box()
+    assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, DESK["width"], DESK["height"])
+    p.get_by_role("button", name="Agenda : 0 rendez-vous").click()
+    p.get_by_role("button", name=re.compile("Mes créneaux libres")).first.click()
+    expect(p.get_by_role("complementary", name="Conversation").get_by_text(re.compile("Créneaux libres pour"))).to_be_visible()
+    p.set_viewport_size(PHONE)
+    field = p.get_by_label("Votre demande").bounding_box()
+    assert field["y"] + field["height"] <= PHONE["height"] and p.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
+    p.get_by_role("link", name="Revenir à l'accueil").click()
+    p.wait_for_url(re.compile(r"/app/?$"))
+    expect(p.get_by_role("navigation", name="Onglets")).to_be_visible()
+
+
+def test_the_site_shows_the_assistant(open_page):
+    p = open_page()
+    p.goto(f"{SITE}/")
+    p.get_by_role("link", name=re.compile("Parlez à Veanio, il s'en occupe")).click()
+    expect(p.get_by_role("heading", level=1, name=re.compile("Vous parlez"))).to_be_visible()
+    p.get_by_role("button", name=re.compile("Mets Manon jeudi")).click()
+    expect(p.get_by_text("Manon, jeudi à 14 h")).to_be_visible()
+    p.get_by_role("button", name="Confirmer").click()
+    expect(p.get_by_text("C'est réservé.")).to_be_visible()
+
+
 def test_an_old_app_says_to_update(browser):
     errors: list = []
     p = _in_app(browser, "VeanioApp/3", errors)

@@ -75,10 +75,10 @@ const FEATURES: Feature[] = [
   },
   {
     id: "assistant", tag: "Nouveau", title: "L'assistant, compris dans l'abonnement",
-    what: "Écrivez comme vous parlez : « Qui n'est pas revenu depuis deux mois ? », « Mets Nora jeudi à 14 h ». Il répond à partir de votre agenda et de vos fiches, ou prépare le rendez-vous et le message. Il s'ouvre depuis n'importe quel écran et sait quelle fiche vous regardez.",
+    what: "Parlez-lui ou écrivez-lui comme à quelqu'un : « Qui n'est pas revenu depuis deux mois ? », « Mets Nora jeudi à 14 h ». Il répond à partir de votre agenda et de vos fiches, ou prépare le rendez-vous et le message. Il s'ouvre depuis n'importe quel écran et sait quelle fiche vous regardez.",
     benefit: "Il prépare, vous décidez : rien n'est réservé, déplacé ni envoyé sans votre confirmation.",
     example: "Depuis la fiche de Nora, « Quel créneau lui proposer ? » affiche les prochaines places libres pour sa prestation habituelle. Il reconnaît les demandes courantes de votre métier, ce n'est pas un robot de discussion générale.",
-    capture: { src: "app-assistant.jpg", alt: "L'assistant prépare un rendez-vous et attend la confirmation (données de démonstration)" },
+    capture: { src: "app-assistant.jpg", alt: "L'assistant en plein écran : la journée, le cerveau et ses modules, ce qu'il propose (données de démonstration)" },
   },
   {
     id: "campagnes", tag: "Bientôt", title: "Campagnes pour faire revenir vos clients",
@@ -132,6 +132,7 @@ export default function FeaturesPage() {
               <p className="mt-5 text-ink-muted">{f.what}</p>
               <p className="mt-5 border-l-2 border-signal pl-4 font-medium text-ink">{f.benefit}</p>
               <p className="mt-5 text-sm text-ink-muted"><span className="font-semibold text-ink">Exemple : </span>{f.example}</p>
+              {f.id === "assistant" && <p className="mt-5"><Link href="/assistant" className="font-medium text-ink underline underline-offset-2">Essayer l&apos;assistant sur le site</Link></p>}
             </div>
             {f.capture.mobile
               ? <PhoneFrame label={f.capture.alt} className="w-[280px]"><Capture src={f.capture.src} alt={f.capture.alt} width={390} height={844} /></PhoneFrame>

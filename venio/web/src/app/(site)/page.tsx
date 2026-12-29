@@ -1,3 +1,4 @@
+import { Brain } from "@/components/site/assistant/Brain";
 import { ArrowRight, Baby, Car, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, Sparkles, SprayCan, Truck } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -46,6 +47,7 @@ const EXPLORE = [
   ["À propos de Veanio", "/a-propos"],
   ["Le SMS après un appel manqué", "/sms-appel-manque"],
   ["La prise de rendez-vous en ligne", "/logiciel-prise-de-rendez-vous"],
+  ["L'assistant vocal", "/assistant"],
   ["Le planning de l'équipe", "/logiciel-planning-equipe"],
   ["Le fichier clients", "/logiciel-gestion-clients"],
   ["La carte de fidélité digitale", "/carte-de-fidelite-digitale"],
@@ -57,9 +59,9 @@ export default function Home() {
   return (
     <>
       <JsonLd data={graph(organization, website, software)} />
-      <Link href="/fonctionnalites#assistant" className="group block bg-ink px-5 py-2.5 max-md:hidden text-center text-sm text-white/85 transition-colors hover:text-white">
+      <Link href="/assistant" className="group block bg-ink px-5 py-2.5 text-center text-sm text-white/85 transition-colors hover:text-white">
         <span className="mr-2 rounded-full bg-signal px-2 py-0.5 text-xs font-semibold text-ink">Nouveau</span>
-        Un assistant qui prépare vos rendez-vous, compris dans l'abonnement
+        Parlez à Veanio, il s'en occupe
         <ArrowRight aria-hidden className="ml-1.5 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
       </Link>
 
@@ -102,6 +104,11 @@ export default function Home() {
 
       {/* Suspense : chaque bloc animé devient interactif à son tour, au lieu de figer la page d'un seul tenant au chargement. */}
       <Suspense><TryPhone /></Suspense>
+
+      <Section tone="night" className="border-t border-white/12" title={<>Vous parlez. <span className="text-signal">Veanio s&apos;en occupe.</span></>} intro="Votre secrétaire digitale prépare vos rendez-vous et vos messages, et vous signale ce qui vous échappe. Touchez une phrase pour essayer.">
+        <Suspense><Brain /></Suspense>
+        <LineButton href="/assistant" night className="mt-8 max-sm:w-full">Découvrir l&apos;assistant</LineButton>
+      </Section>
 
       <Suspense><DayArc /></Suspense>
 

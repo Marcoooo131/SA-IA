@@ -10,7 +10,7 @@ import { SITE } from "@/lib/site";
 export const dynamic = "force-static";
 export const revalidate = 3600;
 
-const PAGES = ["", "/a-propos", "/fonctionnalites", "/tarifs", "/secteurs", "/demo", "/application", "/ressources", "/faq", "/aide", "/guide", "/contact", "/devenir-vendeur", "/inscription", "/connexion"];
+const PAGES = ["", "/a-propos", "/fonctionnalites", "/assistant", "/tarifs", "/secteurs", "/demo", "/application", "/ressources", "/faq", "/aide", "/guide", "/contact", "/devenir-vendeur", "/inscription", "/connexion"];
 
 // Seule la date de modification est utile à Google (il ignore priority et changefreq) : elle doit rester vraie.
 // L'annuaire et ses pages n'y figurent que s'ils contiennent au moins un professionnel.

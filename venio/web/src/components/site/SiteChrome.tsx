@@ -10,6 +10,7 @@ import { Reveal } from "./Motion";
 
 export const NAV = [
   { href: "/fonctionnalites", label: "Fonctionnalités" },
+  { href: "/assistant", label: "Assistant" },
   { href: "/secteurs", label: "Secteurs" },
   { href: "/tarifs", label: "Tarifs" },
   { href: "/demo", label: "Démo" },
