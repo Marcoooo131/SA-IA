@@ -112,12 +112,13 @@ def main(apk: str) -> int:
 
     @scenario("Fermer l'écran pendant l'écoute : le micro se referme")
     def _():
-        will_say("Ferme_demain")
+        will_say("attente")
         open_voice()
+        wait("J'ai fini de parler", 20)      # il écoute
+        shell("logcat -c")
         shell("input keyevent KEYCODE_HOME")
         time.sleep(4)
-        ops = shell(f"cmd appops get {APP} RECORD_AUDIO")
-        assert "running" not in ops.lower(), ops
+        assert "micro refermé" in shell("logcat -d -s VeanioEssai:I"), "le micro est resté ouvert"
 
     @scenario("La petite icône est là sur une page du site ouverte dans l'application")
     def _():
