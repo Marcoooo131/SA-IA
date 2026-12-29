@@ -1,5 +1,6 @@
 "use client";
 // Le planning : une dalle lumineuse posée sur le bureau. Les rendez-vous sont des plaques qu'on soulève et qu'on repose.
+import Link from "next/link";
 import { TEXTES } from "@/content/accueil";
 import { cx } from "@/components/ui";
 import { Decor } from "./Decor";
@@ -23,13 +24,13 @@ const dernier = <T,>(l: T[] | undefined, k: number) => l?.[Math.min(k, l.length 
 
 export function Planning() {
   return (
-    <Recit id="planning" nom="Planning" etapes={TEXTES.PLANNING} className="recit-planning"
+    <Recit id="planning" nom="Planning" lien={{ href: "/logiciel-planning-equipe", suite: "le planning" }} etapes={TEXTES.PLANNING} className="recit-planning"
       pied={<p>Vous gardez la main : Veanio propose, vous confirmez. Noms fictifs.</p>}
       scene={(etape) => (
         <>
           <div className="plan"><Decor vue="table" photos={["tout"]} focus={0.5} position="0% 40%" reglage={{ ville: 0.55, lampe: 0.85, ecran: 0, appel: 0 }} /></div>
           <div aria-hidden className="table3d">
-            <div className="dalle">
+            <Link href="/logiciel-planning-equipe" prefetch={false} tabIndex={-1} className="dalle">
               <div className="dalle-jours">{JOURS.map((j) => <span key={j}>{j}</span>)}</div>
               <div className="dalle-grille" style={{ "--lignes": FIN - DEBUT } as React.CSSProperties}>
                 {Array.from({ length: FIN - DEBUT }, (_, i) => <span key={i} className="dalle-heure" style={{ "--h": i } as React.CSSProperties}>{DEBUT + i} h</span>)}
@@ -39,7 +40,7 @@ export function Planning() {
                   <span key={r.qui} data-j={j} data-court={r.duree < 1 || undefined} className={cx("rdv", r.ton === "or" && "rdv-or", ...e.split(" ").filter(Boolean).map((x) => `est-${x}`))} style={{ "--j": j, "--h": h - DEBUT, "--d": r.duree } as React.CSSProperties}>
                     <b>{r.qui}</b><span>{heure(r.qui === "Hugo" && etape === 0 ? 14 : h)}</span></span>); })}
               </div>
-            </div>
+            </Link>
           </div>
           <span aria-hidden className="ombre-texte" />
         </>)} />

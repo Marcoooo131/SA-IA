@@ -20,9 +20,9 @@ import { Planning } from "@/components/site/studio/Planning";
 import { Promesse } from "@/components/site/studio/Promesse";
 
 const STEPS = [
-  ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct."],
-  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio."],
-  ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous."],
+  ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct.", "/inscription"],
+  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio.", "/application"],
+  ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous.", "/fonctionnalites#rappels"],
 ] as const;
 
 const SECTORS = [
@@ -78,11 +78,11 @@ export default function Home() {
         <div>
           <h2 id="titre-demarrer" className="titre text-[2.3rem] md:text-6xl">Prêt en dix minutes.</h2>
           <ol className="mt-10 max-w-xl">
-            {STEPS.map(([t, d], i) => (
+            {STEPS.map(([t, d, href], i) => (
               <li key={t} className="relative grid grid-cols-[2.75rem_1fr] gap-4 pb-9 last:pb-0">
                 {i < STEPS.length - 1 && <span aria-hidden className="absolute bottom-0 left-[21px] top-11 w-0.5 bg-signal" />}
                 <span className="tabular grid h-11 w-11 place-items-center rounded-full bg-signal font-bold">{i + 1}</span>
-                <div className="pt-1.5"><p className="text-xl font-semibold text-ink">{t}</p><p className="mt-1.5 text-ink-muted">{d}</p></div>
+                <div className="pt-1.5"><p className="text-xl font-semibold text-ink"><Link href={href} prefetch={false} className="lien-carte">{t}</Link></p><p className="mt-1.5 text-ink-muted">{d}</p></div>
               </li>
             ))}
           </ol>

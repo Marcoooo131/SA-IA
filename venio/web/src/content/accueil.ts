@@ -24,14 +24,14 @@ export const CLIENTS: Etape[] = [
   { titre: "Veanio range. Vous retrouvez.", texte: "Chaque appel, chaque message et chaque rendez-vous rejoint la fiche du client, tout seul." },
 ];
 
-export type Tache = { quand: string; titre: string; texte: string; icone: "check" | "cloche" | "etoile" | "pack" | "retour" | "place" };
+export type Tache = { quand: string; titre: string; texte: string; icone: "check" | "cloche" | "etoile" | "pack" | "retour" | "place"; href: string };
 export const TACHES: Tache[] = [
-  { quand: "À la réservation", titre: "Confirmation envoyée", texte: "Avec un lien pour reporter ou annuler sans vous appeler.", icone: "check" },
-  { quand: "24 heures avant", titre: "Rappel envoyé", texte: "Moins d'oublis, sans décrocher votre téléphone.", icone: "cloche" },
-  { quand: "En cas d'annulation", titre: "Liste d'attente prévenue", texte: "Ceux qui attendaient une place savent qu'elle est libre.", icone: "place" },
-  { quand: "2 heures après", titre: "Avis demandé", texte: "Uniquement aux clients réellement venus.", icone: "etoile" },
-  { quand: "Après la visite", titre: "Stock mis à jour", texte: "Le flacon utilisé est décompté. Vous êtes prévenu s'il en manque.", icone: "pack" },
-  { quand: "Quelques semaines plus tard", titre: "Client relancé", texte: "Un SMS à ceux qui ont votre carte de fidélité et ne reviennent plus.", icone: "retour" },
+  { quand: "À la réservation", titre: "Confirmation envoyée", texte: "Avec un lien pour reporter ou annuler sans vous appeler.", icone: "check", href: "/fonctionnalites#rappels" },
+  { quand: "24 heures avant", titre: "Rappel envoyé", texte: "Moins d'oublis, sans décrocher votre téléphone.", icone: "cloche", href: "/fonctionnalites#rappels" },
+  { quand: "En cas d'annulation", titre: "Liste d'attente prévenue", texte: "Ceux qui attendaient une place savent qu'elle est libre.", icone: "place", href: "/fonctionnalites#clients" },
+  { quand: "2 heures après", titre: "Avis demandé", texte: "Uniquement aux clients réellement venus.", icone: "etoile", href: "/fonctionnalites#avis" },
+  { quand: "Après la visite", titre: "Stock mis à jour", texte: "Le flacon utilisé est décompté. Vous êtes prévenu s'il en manque.", icone: "pack", href: "/fonctionnalites#stock" },
+  { quand: "Quelques semaines plus tard", titre: "Client relancé", texte: "Un SMS à ceux qui ont votre carte de fidélité et ne reviennent plus.", icone: "retour", href: "/carte-de-fidelite-digitale" },
 ];
 
 export const PREUVES = typo(["14 jours sans carte bancaire", "39 € par mois, tout compris", "Sans engagement"]);

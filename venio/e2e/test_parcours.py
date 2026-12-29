@@ -495,6 +495,31 @@ def test_the_site_shows_the_assistant(open_page):
     expect(p.get_by_text("C'est réservé.")).to_be_visible()
 
 
+def test_the_desk_objects_open_their_page(open_page):
+    """Accueil : on clique sur l'objet lui-même, il mène à la page qui en parle. Ordinateur et téléphone."""
+    for size in (DESK, PHONE):
+        for name, path in (("L'assistant", "/assistant"), ("Appels", "/sms-appel-manque"), ("Fonctions", "/fonctionnalites"), ("Votre métier", "/secteurs")):
+            p = open_page(size)
+            p.goto(f"{SITE}/")
+            p.get_by_role("navigation", name="Le bureau, objet par objet").get_by_role("link", name=re.compile(f"^{name}")).click()
+            p.wait_for_url(re.compile(f"{path}/?$"))
+        for scene, thing, path in (("planning", ".dalle", "/logiciel-planning-equipe"), ("clients", ".fiche-lieu", "/logiciel-gestion-clients"), ("appels", ".tel-ecran .objet-lien", "/sms-appel-manque")):
+            p = open_page(size)
+            p.goto(f"{SITE}/")
+            for _ in range(2):   # les scènes lointaines prennent leur vraie taille à leur approche
+                p.locator(f"#{scene} {thing}").evaluate("(e) => { const r = e.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - innerHeight) / 2, behavior: 'instant' }); }")
+                p.wait_for_timeout(600)
+            b = p.locator(f"#{scene} {thing}").bounding_box()
+            p.mouse.click(b["x"] + min(b["width"], size["width"] - b["x"]) / 2, b["y"] + b["height"] / 2)
+            p.wait_for_url(re.compile(f"{path}/?$"))
+    p = open_page()
+    p.goto(f"{SITE}/")
+    p.get_by_role("list", name="Ce que Veanio relie").scroll_into_view_if_needed()
+    p.get_by_role("list", name="Ce que Veanio relie").get_by_role("link", name="Stock").click()
+    p.wait_for_url(re.compile(r"/fonctionnalites/?#stock$"))
+    expect(p.get_by_role("heading", name="Stock et produits à racheter")).to_be_in_viewport()
+
+
 def test_an_old_app_says_to_update(browser):
     errors: list = []
     p = _in_app(browser, "VeanioApp/3", errors)

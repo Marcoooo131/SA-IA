@@ -8,11 +8,12 @@ import { PREUVES } from "@/content/accueil";
 import { Cta, LineButton } from "../Cta";
 import { Decor, type DecorRef } from "./Decor";
 import { passe, useDefile } from "./defile";
+import { Points } from "./Points";
 
 const PLAQUES = [
-  { Icone: PhoneMissed, quand: "17:42", titre: "Appel manqué", texte: "Rita Costa" },
-  { Icone: MessageSquareText, quand: "17:44", titre: "SMS envoyé", texte: "Avec votre lien de réservation" },
-  { Icone: CalendarCheck, quand: "17:50", titre: "Rendez-vous pris", texte: "Rita, jeudi à 14:00" },
+  { Icone: PhoneMissed, quand: "17:42", titre: "Appel manqué", texte: "Rita Costa", href: "/sms-appel-manque" },
+  { Icone: MessageSquareText, quand: "17:44", titre: "SMS envoyé", texte: "Avec votre lien de réservation", href: "/fonctionnalites#appels-manques" },
+  { Icone: CalendarCheck, quand: "17:50", titre: "Rendez-vous pris", texte: "Rita, jeudi à 14:00", href: "/logiciel-prise-de-rendez-vous" },
 ];
 
 export function Ouverture() {
@@ -38,12 +39,14 @@ export function Ouverture() {
           <ul className="preuves">{PREUVES.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
         <ol className="plaques" aria-label="Exemple, avec un nom fictif">
-          {PLAQUES.map(({ Icone, quand, titre, texte }, i) => (
+          {PLAQUES.map(({ Icone, quand, titre, texte, href }, i) => (
             <li key={titre} className="verre" style={{ "--i": i } as React.CSSProperties}>
-              <span className="plaque-icone"><Icone aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
-              <span className="min-w-0"><b>{titre}</b><span>{texte}</span></span><time>{quand}</time>
+              <Link href={href} prefetch={false}><span className="plaque-icone"><Icone aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+              <span className="min-w-0"><b>{titre}</b><span>{texte}</span></span><time>{quand}</time></Link>
             </li>))}
         </ol>
+        <Points nom="Le bureau, objet par objet" />
+        <p aria-hidden className="points-aide">Cliquez sur un objet du bureau pour le découvrir.</p>
         <span aria-hidden className="noir" />
       </div>
     </section>
