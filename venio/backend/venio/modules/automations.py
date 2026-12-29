@@ -22,7 +22,7 @@ from ..deps import ROLE_LEVEL, Auth, require_role
 from ..errors import api_error
 from ..telephony import phone
 from . import assistant_site, autonomy, campaigns, clients, inbox, lots, message_templates, missions
-from .understand import DAYS, NUMBERS, plain
+from .understand import DAYS, NUMBERS, plain, remind
 
 router = APIRouter(prefix="/api/assistant/automations", tags=["automatisations"])
 member, admin = require_role("member"), require_role("admin")
@@ -73,8 +73,9 @@ EXAMPLES = ["Quand un client annule, préviens-moi", "Tous les lundis à 8h, env
 
 
 def recognise(raw: str) -> tuple[str, Any] | None:
-    full = assistant_site.CALLED.sub("", raw).strip()
-    ask, (head, told) = full.rstrip(" .!?"), _told(full)   # la ponctuation d'un message dicté fait partie du message
+    said = assistant_site.CALLED.sub("", raw).strip()
+    full = remind(said)
+    ask, (head, told) = said.rstrip(" .!?"), _told(full)   # la ponctuation d'un message dicté fait partie du message
     head = head.rstrip(" .!?")
     t = plain(head)
     if m := SWITCH.search(t):

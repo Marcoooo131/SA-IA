@@ -380,10 +380,10 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     if person is None and len(people) > 1 and re.match(r"je |j'|mets[- ]moi|pose", q.text):
         person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
     n = await _busy(q, a, b, person["id"] if person else None)
-    who = f"L'agenda de {person['name']}" if person else "Tout l'agenda" if len(people) > 1 else "Votre agenda"
+    who = f"l'agenda de {person['name']}" if person else "tout l'agenda" if len(people) > 1 else "votre agenda"
     warn = f" {n} rendez-vous déjà pris{_s(n)} rest{'ent' if n > 1 else 'e'} en place : à vous de prévenir ces clients." if n else ""
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
-                        f"{who} est fermé {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
+                        f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
 
 
 async def _away(q: Say) -> dict:

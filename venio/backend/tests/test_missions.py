@@ -33,6 +33,7 @@ async def _missions(pro):
 
 @pytest.mark.parametrize("raw,n", [
     ("Ferme le 2 janvier, puis passe la coupe à 30 €", 2), ("Ferme le 2 janvier et passe la coupe à 30 € et ajoute une tâche : commander du thé", 3), ("Passe la coupe à 30 € ; ferme lundi", 2),
+    ("Rappelle-moi demain de commander du thé, puis ferme vendredi", 2), ("Demain, rappelle-moi d'appeler Nora", 1), ("Demain, rappelle-moi d'appeler Nora et ferme vendredi", 2),
     ("Écris à Nora : c'est prêt, puis on verra, passe quand tu veux", 1), ("Note sur Nora : aime le thé et ajoute du sucre", 1), ("Mets Nora jeudi à 14h et préviens-la", 2), ("Mes rendez-vous de demain et après-demain", 1), ("Accepte le congé de Sarah et Léa", 1),
 ])
 def test_split(raw, n):
@@ -55,7 +56,7 @@ SERVICES = [{"id": "1", "name": "Coupe femme"}, {"id": "2", "name": "Balayage"},
     ("Dès qu'un nouveau client arrive, ajoute une tâche : l'appeler", {"on": "client_nouveau"}, "tache"), ("Quand je reçois un avis de 3 étoiles ou moins, préviens-moi", {"on": "avis", "max": 3}, "prevenir"), ("Quand un avis négatif arrive préviens-moi", {"on": "avis", "max": 3}, "prevenir"),
     ("2 jours après un balayage, écris au client : N'oubliez pas le soin", {"on": "rdv_termine", "delay": 2880, "services": ["2"], "service_names": ["Balayage"]}, "ecrire"), ("Le lendemain d'un rendez-vous, envoie un SMS au client : Merci !", {"on": "rdv_termine", "delay": 1440}, "ecrire"),
     ("Tous les lundis à 8h30, envoie-moi mes rendez-vous de la semaine", {"on": "horaire", "days": [1], "at": "08:30"}, "rapport"), ("Fais-moi mon brief tous les matins à 7h", {"on": "horaire", "days": [1, 2, 3, 4, 5, 6, 7], "at": "07:00"}, "rapport"),
-    ("Rappelle-moi de commander les serviettes chaque vendredi à 17h", {"on": "horaire", "days": [5], "at": "17:00"}, "tache"), ("Quand un produit est bas dans le stock, préviens-moi", {"on": "stock_bas"}, "prevenir"), ("Lorsqu'un client ne vient pas, ajoute une tâche : le rappeler", {"on": "absence"}, "tache"),
+    ("Rappelle-moi de commander les serviettes chaque vendredi à 17h", {"on": "horaire", "days": [5], "at": "17:00"}, "tache"), ("Rappelle-moi chaque vendredi à 17h de commander les serviettes", {"on": "horaire", "days": [5], "at": "17:00"}, "tache"), ("Quand un produit est bas dans le stock, préviens-moi", {"on": "stock_bas"}, "prevenir"), ("Lorsqu'un client ne vient pas, ajoute une tâche : le rappeler", {"on": "absence"}, "tache"),
 ])
 def test_rules_understood(raw, trigger, do):
     found = automations.recognise(raw)
@@ -122,6 +123,13 @@ async def test_chain_stops_at_the_first_failure_and_can_resume(client_factory, d
     assert len(again["actions"]) == 1 and "44" in again["actions"][0]["summary"] and "Yanis" in again["actions"][0]["summary"]   # l'étape ratée et la suivante
     await _confirm(pro, again)
     assert (await pro.get("/api/settings/services")).json()[0]["price_cents"] == 4400
+
+
+async def test_a_note_taken_at_once_is_not_presented_as_a_proposal(client_factory):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, "Rappelle-moi demain de commander du shampoing, puis ferme le 14 juillet")
+    assert out["text"] == "C'est noté : Commander du shampoing. Pour le reste, rien ne change tant que vous ne confirmez pas."
+    assert out["rows"][0]["sub"] == "Demain" and [a["summary"].split(" ")[0] for a in out["actions"]] == ["Fermer"]
 
 
 async def test_chain_says_what_it_did_not_understand(client_factory):

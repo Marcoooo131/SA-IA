@@ -43,7 +43,7 @@ class Wish:
     rank: int | None = None                     # « le premier », « le dernier » (-1)
 
 
-NUMBERS = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "douze": 12}
+NUMBERS = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "douze": 12, "quinze": 15}
 
 
 def find_away(t: str) -> tuple[int, str] | None:
@@ -54,6 +54,9 @@ def find_away(t: str) -> tuple[int, str] | None:
     n = int(m[1]) if m[1].isdigit() else NUMBERS[m[1]]
     days = n * {"jour": 1, "semaine": 7, "mois": 30, "an": 365}[m[2]]
     return (days, f"{n} {m[2]}{'s' if n > 1 and m[2] != 'mois' else ''}") if 7 <= days <= 1100 else None
+
+
+AHEAD = re.compile(r"\bdans (\d{1,2}|" + "|".join(NUMBERS) + r") (jours?|semaines?)\b")
 
 
 def find_period(t: str, today: date) -> tuple[date | None, date | None, str]:
@@ -82,9 +85,10 @@ def find_period(t: str, today: date) -> tuple[date | None, date | None, str]:
     if re.search(r"\b(ce|du) mois\b", t):
         first = today.replace(day=1)
         return first, (first + timedelta(days=32)).replace(day=1) - timedelta(days=1), "ce mois-ci"
-    if m := re.search(r"\bdans (\d{1,2}) jours?\b", t):
-        d = today + timedelta(days=int(m[1]))
-        return d, d, f"dans {m[1]} jours"
+    if m := AHEAD.search(t):
+        n = int(m[1]) if m[1].isdigit() else NUMBERS[m[1]]
+        d = today + timedelta(days=n * 7 if m[2].startswith("semaine") else n)
+        return d, d, m[0]
     if m := re.search(r"\b(\d{1,2})(?:er)? (" + "|".join(MONTHS) + r")\b", t):
         return _date(today, int(m[1]), MONTHS.index(m[2]) + 1)
     if m := re.search(r"\b(\d{1,2})/(\d{1,2})\b", t):
@@ -169,7 +173,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("retenir", r"^(?:retiens|memorise|souviens[- ]toi|note bien|note|garde en memoire|n'oublie pas)(?: bien)?(?: que |[- ]?qu'| ?: ?)(.+)"),
     ("oublier", r"^oublie(?:s)? (?:que |qu'|ce que je t'ai dit (?:sur|a propos de|concernant) |la note (?:sur |de |que )?)?(.+)"),
     ("tache_faite", r"^(?:j'ai (?:fini|fait|termine)(?: de| d')?|c'est fait pour|coche|termine la tache|enleve la tache|barre) (.+)|^la tache (.+) est (?:faite|terminee|finie)"),
-    ("tache", r"^(?:rappelle[- ]moi|fais[- ]moi penser|pense a me rappeler|n'oublie pas)(?: aussi)? (?:de |d'|a |que je dois )(.+)|^(?:ajoute|cree|note|mets)(?:[- ]moi)? (?:une |la |comme )?(?:nouvelle )?tache ?:? ?(?:de |d'|pour )?(.+)|^(?:il faut que je|je dois) (.+)"),
+    ("tache", r"^(?:rappelle[- ]moi|fais[- ]moi penser|pense a me rappeler|n'oublie pas)(?: aussi)? (?:(?:de |d'|a )(?!quoi\b|qui\b|ou\b)|que je dois )(.+)|^(?:ajoute|cree|note|mets)(?:[- ]moi)? (?:une |la |comme )?(?:nouvelle )?tache ?:? ?(?:de |d'|pour )?(.+)|^(?:il faut que je|je dois) (.+)"),
     ("taches", r"\b(?:mes|quelles?|les|liste des|la liste de mes) taches?\b(.*)|\bqu'est[- ]ce que (?:j'ai|je dois|il me reste)(?: encore)? (?:a )?faire\b(.*)|\bquoi a faire\b(.*)"),
     ("journal", r"\bqu'(?:as[- ]tu|est[- ]ce que tu as) fait\b(.*)|\bce que tu as fait\b(.*)|\bton (?:journal|historique)\b(.*)"),
     ("idees", r"\b(?:as[- ]tu|tu as) (?:des |une )?(?:idees?|propositions?|suggestions?|remarques?)\b(.*)|\bqu'(?:as[- ]tu|est[- ]ce que tu as) (?:remarque|a me proposer|a me dire)\b(.*)|\btes (?:idees|propositions|suggestions)\b(.*)"),
@@ -180,8 +184,25 @@ ORDERS: tuple[tuple[str, str], ...] = (
 )
 RANKS = {"premier": 0, "premiere": 0, "1er": 0, "deuxieme": 1, "second": 1, "seconde": 1, "troisieme": 2, "dernier": -1, "derniere": -1}
 # Ce qui dit quand, retiré du titre d'une tâche : « appeler le comptable demain à 14h » devient « Appeler le comptable ».
-WHEN = re.compile(r"(?i)\s*,?\s*\b(?:apr[èe]s-demain|demain(?: matin| soir| apr[èe]s-midi)?|aujourd['’]hui|ce soir|ce matin|cet apr[èe]s-midi|(?:(?:ce|le|pour) )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain| matin| soir| apr[èe]s-midi)?"
-                  r"|(?:pour |avant )?le \d{1,2}(?:er)?(?:/\d{1,2}| (?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre))?|(?:à|a|vers|pour|avant) \d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|à midi|(?:c'est )?(?:tr[èe]s )?urgent)(?![\w/])")
+MOMENT = (r"(?:apr[èe]s-demain|demain(?: matin| midi| soir| apr[èe]s-midi)?|aujourd['’]hui|ce soir|ce matin|cet apr[èe]s-midi|(?:(?:ce|le|pour) )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?(?: matin| midi| soir| apr[èe]s-midi)?"
+          r"|(?:pour |avant )?le \d{1,2}(?:er)?(?:/\d{1,2}| (?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre))?|(?:à|a|vers|pour|avant) \d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|à midi|dans (?:\d{1,2}|" + "|".join(NUMBERS) + r") (?:jours?|semaines?))")
+WHEN = re.compile(rf"(?i)\s*,?\s*\b(?:{MOMENT}|(?:c'est )?(?:tr[èe]s )?urgent)(?![\w/])")
+# Un rappel se demande dans tous les sens : « Rappelle-moi demain de… », « Demain, rappelle-moi de… », « Tu peux me rappeler de… ». Tous deviennent « Rappelle-moi de … demain ».
+_DAY = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jour|matin|soir|semaine)"
+SPAN = rf"(?:{MOMENT}|la semaine prochaine|(?:chaque|tous les|toutes les) {_DAY}s?)(?![\w/])(?:(?:\s*,\s*|\s+)(?:{MOMENT})(?![\w/])){{0,3}}"   # borné : une longue suite de dates ne doit rien ralentir
+REMIND = re.compile(rf"(?is)^(?:(?P<before>{SPAN})(?:\s*,\s*|\s+))?(?:rappelle[- ]moi|fais[- ]moi penser|pense [àa] me rappeler|n['’]oublie pas"
+                    rf"|(?:est-ce que )?(?:(?:tu peux|tu pourrais|peux[- ]tu|pourrais[- ]tu|veux[- ]tu|il faut|j'aimerais que tu|je voudrais que tu)(?: bien)? (?:me rappel(?:er|les?)|me fa(?:ire|sses) penser)))"
+                    rf"(?: aussi)?(?:,?\s+(?P<after>{SPAN}))?(?:\s*:\s*|(?:\s*,\s*|\s+)(?:(?:de |d['’]|[àa] )(?!quoi\b|qui\b|où\b|ou\b)|qu(?:e |['’])(?:(?:je dois|il faut|il faudra) (?:de |d['’])?)?))(?P<what>\S.*)$")
+
+
+def remind(raw: str) -> str:
+    """La même demande de rappel, avec la date à la fin. Ce qui n'est pas un rappel ressort tel quel."""
+    m = REMIND.match(raw.strip())
+    if not m or not (m["before"] or m["after"] or re.match(r"(?i)(?!rappelle|fais|pense|n['’]oublie)|[^:]{8,24}:", raw.strip())):
+        return raw
+    what, end = re.match(r"(?s)(.*?)([\s.!?]*)$", m["what"]).groups()
+    link = "Rappelle-moi d'" if re.match(r"[aeiouyh]", plain(what)) else "Rappelle-moi de "
+    return " ".join([link + what, *[x for x in (m["before"], m["after"]) if x]]) + end.replace("?", "").strip()
 
 
 def without_when(text: str) -> str:
@@ -194,7 +215,7 @@ RDV = r"\b(rendez[- ]?vous|rdv|creneau|reservation)\b"
 
 def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     body = ""
-    ask = CALLED.sub("", raw).strip() or raw.strip()
+    ask = remind(CALLED.sub("", raw).strip() or raw.strip())
     if m := re.match(r"(?s)(.{4,160}?) ?: (.{2,})$", ask):   # « Écris à Nora : à demain »
         if re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond)", plain(m[1])):
             ask, body = m[1], m[2].strip()

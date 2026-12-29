@@ -122,7 +122,7 @@ export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, 
         </li>))}
         {busy && <li className="flex items-center gap-2 text-sm text-ink-muted"><Sparkles aria-hidden className="h-4 w-4 animate-pulse text-signal-strong" />Je regarde…</li>}
       </ol>
-      <div ref={end} />
+      <div ref={end} className="scroll-mb-44 lg:scroll-mb-32" />{/* la zone d'écriture et les onglets restent devant : le bouton « Confirmer » doit se voir au-dessus */}
     </div>
   );
 }
