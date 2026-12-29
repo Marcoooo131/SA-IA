@@ -75,7 +75,7 @@ jobs:
           (cd venio/web && npm ci && npm run build)
           (cd venio/web && npm start > ../../site.log 2>&1 &)
           for i in $(seq 60); do curl -sf localhost:8000/api/health && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done
-          tail -50 api.log site.log; exit 1
+          tail -n 50 api.log site.log; exit 1
       - name: Scénarios
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -88,7 +88,7 @@ jobs:
           script: python venio/e2e/voix_android.py voix.apk
       - name: Journaux
         if: always()
-        run: tail -40 api.log site.log
+        run: tail -n 40 api.log site.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-voix-${{ matrix.api }}", path: "captures-voix-${{ matrix.api }}" }
