@@ -11,7 +11,7 @@ import { BookingSheet } from "../components/BookingSheet";
 import { Button, Card, Divider, Empty, ErrorText, LinkText, Loading } from "../components/ui";
 import { Relay } from "../components/gestes";
 import { useStretch } from "../motion";
-import { addDays, buzz, C, isoDay, SETTLE } from "../theme";
+import { abrege, addDays, buzz, C, isoDay, SETTLE } from "../theme";
 import { region, t } from "../langue";
 
 const monday = (iso: string) => addDays(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
@@ -57,7 +57,7 @@ export function Agenda({ me, open, focus }: { me: Me; open: (path: string, title
         {W > 0 && <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 16, backgroundColor: C.ink }, pill]} />}
         {days.map((iso) => { const on = iso === day, d = new Date(`${iso}T12:00:00`), n = (cache[iso] ?? []).filter((b) => b.status !== "cancelled").length; return (
           <Pressable key={iso} onPress={() => go(iso)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t("{0}, {1} rendez-vous", d.toLocaleDateString(region(), { weekday: "long", day: "numeric" }), n)} style={{ flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 8 }}>
-            <Text style={{ fontSize: 12, color: on ? "rgba(255,255,255,0.8)" : C.muted }}>{d.toLocaleDateString(region(), { weekday: "short" }).replace(".", "")}</Text>
+            <Text style={{ fontSize: 12, color: on ? "rgba(255,255,255,0.8)" : C.muted }}>{abrege(d.toLocaleDateString(region(), { weekday: "short" })).replace(".", "")}</Text>
             <Text style={{ fontSize: 19, fontWeight: "700", color: on ? "#fff" : iso === today ? C.signalStrong : C.ink }}>{d.getDate()}</Text>
             <View style={{ flexDirection: "row", gap: 2, height: 5, marginTop: 3 }}>{Array.from({ length: Math.min(4, n) }, (_, k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.signal }} />)}</View></Pressable>); })}
       </View></View>

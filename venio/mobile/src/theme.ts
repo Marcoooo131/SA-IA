@@ -26,7 +26,9 @@ let TZ = "Europe/Paris";
 /** Fuseau horaire de l'entreprise, connu après la connexion. */
 export const setZone = (tz: string | undefined) => { if (tz) TZ = tz; };
 export const fmtTime = (iso: string, tz = TZ) => new Date(iso).toLocaleTimeString(region(), { hour: "2-digit", minute: "2-digit", timeZone: tz });
-export const fmtDate = (iso: string, tz = TZ) => new Date(iso).toLocaleDateString(region(), { weekday: "short", day: "numeric", month: "short", timeZone: tz });
+/** Le portugais écrit « segunda » en entier là où le français dit « lun. » : trois lettres suffisent. */
+export const abrege = (s: string) => s.replace(/^([A-Za-zÀ-ÿ]{3})[A-Za-zÀ-ÿ]+/, "$1");
+export const fmtDate = (iso: string, tz = TZ) => abrege(new Date(iso).toLocaleDateString(region(), { weekday: "short", day: "numeric", month: "short", timeZone: tz }));
 export const minutesOf = (at: string | number, tz = TZ) => { const [h, m] = new Date(at).toLocaleTimeString(region(), { hour: "2-digit", minute: "2-digit", timeZone: tz }).split(":").map(Number); return h * 60 + m; };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };

@@ -15,7 +15,7 @@ export const revalidate = 3600;
 const PAGES = ["", "/a-propos", "/fonctionnalites", "/assistant", "/tarifs", "/secteurs", "/demo", "/application", "/ressources", "/faq", "/aide", "/guide", "/contact", "/devenir-vendeur", "/inscription", "/connexion"];
 
 // Pages portugaises laissées hors du plan du site : utiles aux inscrits, pas à la recherche.
-const PT_PRIVEES = ["/pt/palavra-passe-esquecida", "/pt/confirmar-email"];
+const PT_PRIVEES = ["/pt/palavra-passe-esquecida", "/pt/confirmar-email", "/pt/fidelite", "/pt/fidelite/inscription", "/pt/cartes"];
 const PT_PAGES = Object.entries(chemins).filter(([, pt]) => !PT_PRIVEES.includes(pt));
 /** Les deux versions d'une page se citent l'une l'autre : Google propose la bonne selon la langue du visiteur. */
 const alternates = (fr: string) => { const pt = versPortugais(fr || "/"); return pt && !PT_PRIVEES.includes(pt) ? { alternates: { languages: { fr: `${SITE}${fr}`, "pt-PT": `${SITE}${pt}`, "x-default": `${SITE}${fr}` } } } : {}; };

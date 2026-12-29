@@ -103,3 +103,53 @@ def test_visitor_chooses_the_language(open_page):
     p.get_by_role("link", name="Voir en français").first.click()
     p.wait_for_url("**/tarifs")
     assert p.evaluate("document.documentElement.lang") == "fr"
+
+
+SPACE = ["/app", "/app/agenda", "/app/dossiers", "/app/clients", "/app/appels", "/app/messages", "/app/envois", "/app/promotions", "/app/fidelite", "/app/stock", "/app/employes",
+         "/app/etablissements", "/app/parcours", "/app/ma-page", "/app/avis", "/app/parrainage", "/app/profil", "/app/parametres", "/app/abonnement", "/app/contact", "/m", "/m/agenda", "/m/demandes", "/m/clients", "/m/menu"]
+
+
+def test_professional_space_is_entirely_portuguese(open_page):
+    p = open_page(PHONE)
+    slug = sign_up_pt(p)
+    head = {"X-Veanio-Langue": "pt", "Origin": SITE}
+    card = p.request.post(f"{SITE}/api/loyalty/cards", data={"first_name": "Rita", "last_name": "Melo", "phone": "914 222 333", "email": "rita@exemplo.pt", "sms_consent": False}, headers=head)
+    assert card.ok, card.text()
+    for path in SPACE:
+        p.goto(SITE + path)
+        p.wait_for_load_state("networkidle")
+        p.wait_for_timeout(400)
+        no_french(p, path)
+        assert p.evaluate("document.documentElement.lang") == "pt-PT", path
+        assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{path} déborde en largeur sur téléphone"
+    # Pas encore proposés en portugais : retour à l'accueil de l'espace.
+    p.goto(f"{SITE}/app/assistant")
+    p.wait_for_url(re.compile(r"/app/?$"))
+    for path in (card.json()["url"], f"{SITE}/pt/fidelite/inscription?slug={slug}", f"{SITE}/pt/cartes"):
+        p.goto(path)
+        p.wait_for_load_state("networkidle")
+        no_french(p, path)
+
+
+def test_language_of_the_space_can_be_changed(open_page):
+    p = open_page()
+    sign_up_pt(p)
+    p.goto(f"{SITE}/app/profil")
+    p.get_by_label("Idioma dos ecrãs").select_option("fr")
+    expect(p.get_by_label("Langue des écrans")).to_be_visible()
+    assert p.evaluate("document.documentElement.lang") == "fr"
+    p.goto(f"{SITE}/app")
+    p.wait_for_load_state("networkidle")
+    assert p.evaluate("document.documentElement.lang") == "fr"
+    assert p.request.get(f"{SITE}/api/auth/me").json()["tenant"]["language"] == "pt"      # les clients, eux, gardent le portugais
+    p.goto(f"{SITE}/app/profil")
+    p.get_by_label("Langue des écrans").select_option("pt")
+    expect(p.get_by_label("Idioma dos ecrãs")).to_be_visible()
+
+
+def test_opening_the_space_without_a_cookie_follows_the_company(open_page):
+    p = open_page()
+    sign_up_pt(p)
+    p.context.clear_cookies(name="veanio_langue")
+    p.goto(f"{SITE}/app")
+    expect(p.locator("html")).to_have_attribute("lang", "pt-PT")

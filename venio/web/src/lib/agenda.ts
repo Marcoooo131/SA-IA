@@ -1,5 +1,5 @@
 // Agenda du pro : types renvoyés par /api/agenda et calculs d'affichage (heures locales, colonnes, remplissage).
-import type { Priced } from "./format";
+import { abrege, type Priced } from "./format";
 import type { Promo } from "./promotions";
 
 export type Client = { key: string | null; visits: number; no_shows: number; cancelled: number; last_visit: string | null; favorite: boolean };
@@ -56,7 +56,7 @@ export function plusMonths(day: string, n: number): string {
 }
 const label = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { ...o, timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 export const longDay = (day: string) => label(day, { weekday: "long", day: "numeric", month: "long" });
-export const shortDay = (day: string) => label(day, { weekday: "short" }).replace(".", "");
+export const shortDay = (day: string) => abrege(label(day, { weekday: "short" })).replace(".", "");
 export const monthName = (day: string) => label(day, { month: "long", year: "numeric" });
 export function rangeLabel(a: string, b: string): string {
   if (a === b) return longDay(a);

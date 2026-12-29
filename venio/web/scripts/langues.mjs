@@ -147,9 +147,12 @@ function scan(file, { onImport, onText, onPath }) {
         if (CLASS_CALL.has(name)) { visit(n.expression); n.arguments.forEach((a) => { if (!ts.isStringLiteralLike(a)) ts.forEachChild(a, visit); }); return; }
       }
       // « 0 visite » mais « 0 visitas » : au pluriel, le portugais compte zéro.
-      if (ts.isConditionalExpression(n) && !handwritten && ts.isStringLiteral(n.whenTrue) && n.whenTrue.text === "s" && ts.isStringLiteral(n.whenFalse) && !n.whenFalse.text) {
-        const c = n.condition;
-        if (ts.isBinaryExpression(c) && ["> 1", ">= 2"].includes(`${c.operatorToken.getText(sf)} ${c.right.getText(sf)}`)) { out.push([c.operatorToken.getStart(sf), c.right.getEnd(), "!== 1"]); visit(c.left); return; }
+      const nombre = handwritten ? null : ts.isConditionalExpression(n) && ts.isStringLiteral(n.whenTrue) && ts.isStringLiteral(n.whenFalse) ? n.condition
+        : ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && ts.isStringLiteral(n.right) && /^[a-zà-ÿ]{1,2}$/.test(n.right.text) ? n.left : null;
+      if (nombre && ts.isBinaryExpression(nombre) && ["> 1", ">= 2"].includes(`${nombre.operatorToken.getText(sf)} ${nombre.right.getText(sf)}`)) {
+        out.push([nombre.operatorToken.getStart(sf), nombre.right.getEnd(), "!== 1"]); visit(nombre.left);
+        if (ts.isConditionalExpression(n)) { visit(n.whenTrue); visit(n.whenFalse); } else visit(n.right);
+        return;
       }
       if (ts.isElementAccessExpression(n)) { visit(n.expression); if (!ts.isStringLiteralLike(n.argumentExpression)) visit(n.argumentExpression); return; }
       if (ts.isJsxText(n)) {
