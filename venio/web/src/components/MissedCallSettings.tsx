@@ -8,9 +8,12 @@ import {
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McPhone, type McSettings, type SmsPreview } from "@/lib/missedCalls";
+import { PAYS } from "@/langues/langue";
 import { DEMO } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
 
+// Au Portugal, seul le téléphone Android du professionnel envoie les SMS : ni numéro Veanio, ni expéditeur, ni crédits.
+const FR = PAYS === "FR";
 const hhmm = (t: string) => t.slice(0, 5);
 
 export function MissedCallSettings() {
@@ -74,7 +77,7 @@ export function MissedCallSettings() {
         </Alert>
       ) : (
         <Alert kind="info" title="Aucun SMS ne part pour l'instant">
-          Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}.
+          {FR && <>Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}. </>}
           Pour envoyer de vrais SMS avec votre forfait, ouvrez l&apos;<Link href="/application" className="underline">application Android Veanio</Link> : Menu, puis Réponse automatique aux appels manqués.
         </Alert>
       )}
@@ -96,21 +99,21 @@ export function MissedCallSettings() {
                 <option value="personnalise">Personnalisé</option>
               </Select>
             </Field>
-            <Field label="Nom d'expéditeur" optional hint="11 caractères, lettres et chiffres (ex. RENOEXEMPLE). À enregistrer chez Brevo.">
+            {FR && <Field label="Nom d'expéditeur" optional hint="11 caractères, lettres et chiffres (ex. RENOEXEMPLE). À enregistrer chez Brevo.">
               <Input maxLength={11} value={cfg.sender ?? ""} onChange={(e) => set({ sender: e.target.value.replace(/[^A-Za-z0-9]/g, "") || null })} />
-            </Field>
+            </Field>}
           </div>
           {cfg.tone === "personnalise" && (
-            <Field className="mt-4" label="Texte personnalisé" hint="Variables : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Une information inconnue disparaît proprement. Le lien est ajouté tout seul si vos appels passent par un numéro Veanio.">
+            <Field className="mt-4" label="Texte personnalisé" hint="Variables : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Une information inconnue disparaît proprement. ">
               <Textarea maxLength={480} value={cfg.custom_text ?? ""} onChange={(e) => set({ custom_text: e.target.value })} />
             </Field>
           )}
-          <Field className="mt-4" label="Mention d'opposition" optional hint="Ex. « STOP au 36xxx » : à définir avec Brevo et votre avocat avant les envois réels.">
+          {FR && <Field className="mt-4" label="Mention d'opposition" optional hint="Ex. « STOP au 36xxx » : à définir avec Brevo et votre avocat avant les envois réels.">
             <Input maxLength={40} value={cfg.stop_mention ?? ""} onChange={(e) => set({ stop_mention: e.target.value || null })} />
-          </Field>
+          </Field>}
           {preview && (
             <p className={cx("mt-4 text-sm", tooLong ? "text-danger" : "text-ink-muted")}>
-              <strong className="tabular">{preview.segments} SMS facturé{preview.segments > 1 ? "s" : ""}</strong> par envoi · {preview.length} caractères · {preview.encoding === "GSM-7" ? "alphabet standard" : "alphabet étendu (70 caractères par SMS)"}
+              <strong className="tabular">{preview.segments} SMS</strong> par envoi · {preview.length} caractères · {preview.encoding === "GSM-7" ? "alphabet standard" : "alphabet étendu (70 caractères par SMS)"}
               {preview.costly_chars.length > 0 && <> · caractères coûteux : <span className="font-mono">{preview.costly_chars.join(" ")}</span></>}
               {tooLong && ` — maximum ${s.max_segments}.`}
             </p>
@@ -118,7 +121,7 @@ export function MissedCallSettings() {
         </Card>
         <PhoneFrame label="Aperçu du SMS" className="hidden lg:block">
           <div className="space-y-4 px-4">
-            <SmsBubble sender={cfg.sender || "EXPEDITEUR"}>{preview?.text ?? "…"}</SmsBubble>
+            <SmsBubble sender={cfg.sender || (FR ? "EXPEDITEUR" : "912 345 678")}>{preview?.text ?? "…"}</SmsBubble>
             <p className="text-center text-[11px] text-ink-subtle">Aperçu · lien d&apos;exemple</p>
           </div>
         </PhoneFrame>
@@ -172,16 +175,16 @@ export function MissedCallSettings() {
           <Field label="Appels que vous refusez" hint="Bouton « Refuser » de votre téléphone."><Select value={cfg.rejected_calls ?? "skip"} onChange={(e) => set({ rejected_calls: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
           <Field label="SMS maximum par jour"><Input type="number" min={1} max={200} value={cfg.max_per_day ?? 200} onChange={(e) => set({ max_per_day: Number(e.target.value) })} /></Field>
         </div>}
-        <p className="mt-4 text-sm text-ink-muted">Toujours exclus : numéros masqués, fixes et étrangers, numéros de démarchage (préfixes réservés par l&apos;ARCEP), numéros de l&apos;entreprise, oppositions (STOP), clients ayant un rendez-vous à venir, appels rappelés et décrochés entre-temps.</p>
+        <p className="mt-4 text-sm text-ink-muted">Toujours exclus : numéros masqués, fixes et étrangers, {FR && "numéros de démarchage (préfixes réservés par l'ARCEP), "}numéros de l&apos;entreprise, oppositions (STOP), clients ayant un rendez-vous à venir, appels rappelés et décrochés entre-temps.</p>
       </Card>
 
       <Exclusions items={excl} reload={load} />
 
-      <Card>
+      {FR && <Card>
         <CardHeader title="Consommation du mois" />
         <p className="tabular text-sm"><strong className="text-lg">{s.credits.used}</strong> / {s.credits.limit ?? "∞"} crédits SMS utilisés</p>
         <p className="mt-1 text-xs text-ink-muted">1 crédit = 1 SMS facturé (segment). Les SMS simulés ou non partis ne consomment rien. À 100 %, les appels restent enregistrés mais plus aucun SMS ne part.</p>
-      </Card>
+      </Card>}
 
       <div className="flex items-center gap-3">
         <Button onClick={save} loading={busy} disabled={!!tooLong || cfg.send_days.length === 0}>Enregistrer les réglages</Button>
@@ -232,7 +235,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
   };
   return (
     <Card>
-      <CardHeader title="Lignes suivies" description="Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec l'application Veanio (SMS envoyé avec votre forfait)." />
+      <CardHeader title="Lignes suivies" description={!FR ? "Votre téléphone Android, avec l'application Veanio, envoie le SMS après un appel manqué, avec votre numéro et votre forfait." : "Deux façons de déclencher le SMS après un appel manqué : le renvoi de vos appels non répondus vers votre numéro Veanio (tous téléphones, sans application), ou votre téléphone Android avec l'application Veanio (SMS envoyé avec votre forfait)."} />
       {lines.length > 0 && (
         <ul className="mb-4 divide-y divide-line rounded-card border border-line">
           {lines.map((l) => (
@@ -273,7 +276,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
           ))}
         </ul>
       )}
-      {!hasForward && (
+      {FR && !hasForward && (
         <div className="mb-4 rounded-card border border-line p-4">
           <p className="font-medium">Votre numéro Veanio</p>
           <p className="mb-3 text-sm text-ink-muted">Inclus dans l&apos;abonnement : vos appels non répondus y sont renvoyés et Veanio envoie le SMS à votre place, sans application.</p>
@@ -294,7 +297,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
       )}
       {(!hasApp || !hasTest) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-          <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
+          <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder={FR ? "06 12 34 56 78" : "912 345 678"} /></Field>
           {!hasApp && <ButtonLink href="/application" variant="secondary">Répondre avec mon téléphone Android</ButtonLink>}
           {!hasTest && <Button variant="secondary" onClick={() => add("test")} loading={busy === "test"}>Ajouter une ligne de test</Button>}
         </div>
@@ -320,7 +323,7 @@ function Exclusions({ items, reload }: { items: McExclusion[]; reload: () => Pro
     <Card>
       <CardHeader title="Numéros exclus et oppositions" description="Collaborateurs, fournisseurs, numéros personnels, ou personnes ayant demandé à ne plus recevoir de SMS." />
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_200px_auto] sm:items-end">
-        <Field label="Numéro"><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
+        <Field label="Numéro"><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder={FR ? "06 12 34 56 78" : "912 345 678"} /></Field>
         <Field label="Note" optional><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. fournisseur" /></Field>
         <Field label="Type">
           <Select value={kind} onChange={(e) => setKind(e.target.value as "excluded" | "opt_out")}>

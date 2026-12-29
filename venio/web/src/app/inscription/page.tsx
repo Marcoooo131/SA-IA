@@ -1,4 +1,5 @@
 "use client";
+import { suivreLaPage } from "@/langues/espace";
 import { Baby, Car, ChevronDown, Compass, Dog, Dumbbell, Gem, Hammer, KeyRound, Leaf, School, Scissors, ScissorsLineDashed, Search, Sparkles, SprayCan, Truck, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -80,6 +81,7 @@ export default function Signup() {
     try {
       await api("/auth/signup", { method: "POST", body: { ...form, vertical: chosen.code, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null, language: LANGUE, country: PAYS } });
       passage("inscription", "/inscription");
+      suivreLaPage();
       router.push("/app/demarrage");
     } catch (err) {
       setError(errorMessage(err));

@@ -16,6 +16,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import lang_of
 from . import account_mail
 
 router = APIRouter(prefix="/api/team", tags=["équipe"])
@@ -145,9 +146,18 @@ async def _invite(resource_id, email: str, name: str, background: BackgroundTask
                       t=auth.tenant_id, u=user["id"])
         await execute(conn, "UPDATE resource SET user_id = :u WHERE id = :r", u=user["id"], r=resource_id)
         token = await _new_account_token(conn, user["id"], "password_reset", INVITE_TTL) if not user["password_hash"] else None
-        tenant = await fetch_one(conn, "SELECT name FROM tenant WHERE id = :t", t=auth.tenant_id)
+        tenant = await fetch_one(conn, "SELECT name, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
     base = get_settings().public_base_url.rstrip("/")
     first = name.split()[0]
+    if lang_of(tenant) == "pt":
+        access = (f"Crie a sua palavra-passe (link válido durante 7 dias): {base}/pt/nova-palavra-passe?jeton={token}" if token
+                  else f"Inicie sessão com a sua conta Veanio habitual: {base}/pt/entrar")
+        background.add_task(
+            account_mail.send, email, f"O seu acesso à agenda de {tenant['name']}",
+            f"Olá {first},\n\n{auth.full_name} adicionou-o(a) à equipa de {tenant['name']} no Veanio.\n"
+            f"Vai ver as suas marcações e receber uma notificação a cada nova marcação.\n\n{access}\n\n"
+            f"No Android, a aplicação Veanio: {base}/pt/aplicacao{account_mail.SIGNATURE_PT}")
+        return
     access = (f"Créez votre mot de passe (lien valable 7 jours) : {base}/mot-de-passe/nouveau?jeton={token}" if token
               else f"Connectez-vous avec votre compte Veanio habituel : {base}/connexion")
     background.add_task(

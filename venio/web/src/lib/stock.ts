@@ -1,5 +1,6 @@
 // Stock : types renvoyés par /api/stock et façons de les écrire. Les quantités sont toujours dans l'unité consommée (ml, pièce…) ;
 // « per_pack » dit combien en contient ce qu'on achète (un tube, une boîte…).
+import { LANGUE } from "@/langues/langue";
 import { euros } from "./format";
 
 export type Unit = "piece" | "utilisation" | "ml" | "g" | "cm";
@@ -23,13 +24,14 @@ export const num = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDig
 export const parse = (t: string) => { const v = Number(t.trim().replace(/\s/g, "").replace(",", ".")); return t.trim() && Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null; };
 export const typed = (n: number | null) => (n == null ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 
-/** « tube » → « tubes », « rouleau » → « rouleaux ». Seul le premier mot change. */
+/** « tube » → « tubes », « rouleau » → « rouleaux » ; en portugais « utilização » → « utilizações ». Seul le premier mot change. */
 export const plural = (label: string, n: number) => {
   if (n < 2) return label;
   const [first, ...rest] = label.split(" ");
+  if (LANGUE === "pt") return [/ão$/i.test(first) ? first.replace(/ão$/i, "ões") : /m$/i.test(first) ? first.replace(/m$/i, "ns") : /[rz]$/i.test(first) ? `${first}es` : /[sx]$/i.test(first) ? first : `${first}s`, ...rest].join(" ");
   return [/[sxz]$/i.test(first) ? first : /eau$/i.test(first) ? `${first}x` : `${first}s`, ...rest].join(" ");
 };
-export const unitName = (u: Unit, n: number) => (u === "piece" ? plural("pièce", n) : u === "utilisation" ? plural("utilisation", n) : u);
+export const unitName = (u: Unit, n: number) => (u === "piece" ? plural("pièce", n) : u === "utilisation" ? plural("Utilisation".toLowerCase(), n) : u);
 type Sized = Pick<Item, "pack_label" | "unit" | "per_pack">;
 /** Acheté et consommé à la même unité : pas de conversion à montrer. */
 export const plain = (i: Sized) => i.per_pack === 1;

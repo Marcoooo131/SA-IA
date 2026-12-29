@@ -181,6 +181,12 @@ async def test_android_app_answers_portuguese_missed_calls(client_factory, monke
     assert (await call("+33612345678"))["reason"] == "not_mobile"    # étranger : pas de surcoût pour le professionnel
     code = sent["text"].split("/c/")[1].split()[0]
     assert (await tel.get(f"/api/public/links/{code}")).json()["language"] == "pt"
+    # Le téléphone apprend la langue de l'entreprise (notifications) ; les raisons d'un échec s'affichent traduites.
+    ping = (await tel.post("/api/telephony/app/ping", json={"send_mode": "auto"}, headers=headers)).json()
+    assert ping["settings"]["language"] == "pt"
+    assert (await tel.post("/api/telephony/app/status", json={"recovery_id": sent["recovery_id"], "status": "failed", "error": "Pas de réseau mobile"}, headers=headers)).status_code == 200
+    seen = (await pro.get("/api/missed-calls/calls", headers={"X-Veanio-Langue": "pt"})).json()
+    assert "Sem rede móvel" in {c["phone_error"] for c in seen}
     async with tx(tenant_id=t["tenant_id"]) as conn:
         assert (await fetch_one(conn, "SELECT count(*) AS n FROM notification WHERE provider = 'app'"))["n"] == 1
 
@@ -219,22 +225,68 @@ async def test_second_place_keeps_language_and_country(client_factory):
     assert page["language"] == "pt"
 
 
-def test_every_visitor_error_has_a_translation():
-    """Les messages d'erreur sont traduits par le site (web/src/langues/pt/api.json) : aucun ne doit manquer sur le parcours client."""
-    import json
+# Modules réservés à l'équipe Veanio, aux vendeurs, ou pas proposés au Portugal pour le moment.
+FRENCH_ONLY = {"crm", "prospection", "prospect_mail", "prospect_box", "prospect_keynote", "prospect_sources", "linkedin", "resellers", "sales_demo", "social", "publications",
+               "trends", "pilotage", "ai_costs", "alerts", "instagram", "muse", "assistant", "assistant_local", "assistant_pilot", "assistant_site", "understand", "autonomy",
+               "automations", "missions", "connect", "computers", "campaigns", "complement", "demo", "site_reader", "mail_parse", "deposits", "reports", "lots"}
+
+
+def _messages(node):
+    """Textes possibles d'un argument : simple, à variables (« * »), ou choix entre deux."""
+    import ast
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, ast.JoinedStr):
+        yield "".join(v.value if isinstance(v, ast.Constant) else "*" for v in node.values)
+    elif isinstance(node, ast.IfExp):
+        yield from _messages(node.body)
+        yield from _messages(node.orelse)
+
+
+def test_every_error_has_a_translation():
+    """Un message d'erreur ajouté sans sa traduction resterait en français sur un écran portugais."""
+    import ast
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    known = json.loads((root.parent / "web" / "src" / "langues" / "pt" / "api.json").read_text(encoding="utf-8"))
-    call = re.compile(r'(?:api_error\([^"]*"[^"]*",\s*|AnswerError\([^,]+,\s*|StorageError\()(f?)"((?:[^"\\]|\\.)*)"')
-    missing = []
-    for name in ("ratelimit.py", "storage.py", "flows/engine.py", "modules/public.py", "modules/contact_requests.py", "modules/waitlist.py", "modules/identity.py", "modules/leads.py"):
-        for f, text in call.findall((root / "venio" / name).read_text(encoding="utf-8")):
-            key = re.sub(r"\{[^}]*\}", "*", text) if f else text
-            if key not in known:
-                missing.append(f"{name} : {key}")
-    assert not missing, "Messages sans traduction portugaise :\n" + "\n".join(missing)
-    from venio.modules.identity import INVALID_LINK
-    assert INVALID_LINK in known
+
+    from venio.textes_pt import TEXTES
+    root = Path(__file__).resolve().parents[1] / "venio"
+    missing = set()
+    for f in root.rglob("*.py"):
+        if f.stem in FRENCH_ONLY or "brain" in f.parts:
+            continue
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in ("api_error", "AnswerError", "StorageError") and n.args:
+                missing |= {f"{f.stem} : {m}" for m in _messages(n.args[-1]) if m not in TEXTES}
+    assert not missing, "Messages sans traduction portugaise (venio/textes_pt.py) :\n" + "\n".join(sorted(missing))
+    assert all(v.count("*") == k.count("*") for k, v in TEXTES.items())
+
+
+async def test_answers_follow_the_language_of_the_screen(client_factory):
+    pro = client_factory()
+    await signup_pt(pro)
+    assert (await pro.get("/api/auth/me")).json()["tenant"]["language"] == "pt"
+    french, portuguese_ = await pro.get("/api/onboarding"), await pro.get("/api/onboarding", headers={"X-Veanio-Langue": "pt"})
+    assert "Choisir vos horaires" in french.text and "Escolher o seu horário" in portuguese_.text and "Choisir" not in portuguese_.text
+    r = await pro.patch("/api/clients/detail?key=inconnu", json={}, headers={"X-Veanio-Langue": "pt"})
+    assert r.status_code >= 400
+    r = await client_factory().get("/api/auth/me", headers={"X-Veanio-Langue": "pt"})
+    assert r.status_code == 401 and r.json()["detail"]["message"] == "É necessário iniciar sessão."
+
+
+async def test_team_and_leave_follow_the_language_of_the_business(client_factory):
+    pro = client_factory()
+    await signup_pt(pro)
+    account_mail.outbox.clear()
+    r = await pro.post("/api/team/access", json={"full_name": "Ana Lopes", "email": "ana@venio-tests.fr", "role": "member"})
+    assert r.status_code == 201, r.text
+    mail = account_mail.outbox[-1]
+    portuguese(mail["subject"] + " " + re.sub(r"https?://\S+", "", mail["body"]))
+    assert "/pt/nova-palavra-passe?jeton=" in mail["body"]
+    hr = (await pro.get("/api/hr/overview")).json()
+    assert hr["settings"]["leave_period_month"] == 1 and hr["members"][0]["balance"]["leave_allowance"] <= 22
+    r = await pro.get("/api/hr/export?month=2027-01")
+    portuguese(r.text.replace(";", " "))
+    assert "Horas previstas" in r.text
 
 
 def test_portuguese_pages_are_counted():
@@ -243,7 +295,7 @@ def test_portuguese_pages_are_counted():
 
     from venio.modules.audience import PAGES
     paths = json.loads((Path(__file__).resolve().parents[2] / "web" / "src" / "langues" / "pt" / "pages.json").read_text(encoding="utf-8"))["chemins"]
-    assert [p for p in paths.values() if not PAGES.match(p)] == ["/pt/palavra-passe-esquecida"]
+    assert [p for p in paths.values() if not PAGES.match(p)] == ["/pt/palavra-passe-esquecida", "/pt/fidelite", "/pt/fidelite/inscription", "/pt/cartes"]
 
 
 async def test_team_knows_which_language_to_call_back_in(client_factory):
@@ -252,3 +304,24 @@ async def test_team_knows_which_language_to_call_back_in(client_factory):
     r = await visitor.post("/api/leads/meeting", json={"mode": "telephone", "name": "Rui Costa", "email": "rui@venio-tests.fr", "phone": "912 345 678", "accept_privacy": True, "language": "pt"})
     assert r.status_code == 201, r.text
     assert "Langue : portugais" in account_mail.outbox[-1]["body"]
+
+
+async def test_screens_follow_the_company_then_the_person(client_factory):
+    """Après une connexion depuis l'application, les pages du site s'ouvrent dans la langue de l'entreprise ; un choix fait dans le profil l'emporte."""
+    pro, app = client_factory(), client_factory()
+    await signup_pt(pro)
+    me = (await pro.get("/api/auth/me")).json()
+    assert me["language"] == me["tenant"]["language"] == "pt"
+    login = {"email": me["user"]["email"], "password": "palavra-passe-segura"}
+    assert (await app.post("/api/auth/login", json=login)).status_code == 200
+    assert app.cookies.get("veanio_langue") == "pt"
+    app.cookies.delete("veanio_langue")
+    app.cookies.set("veanio_langue", "fr!")
+    assert (await app.get("/api/auth/me")).json()["language"] == "fr"
+    r = await app.post("/api/auth/login", json=login)
+    assert "veanio_langue" not in r.headers.get("set-cookie", "")
+
+    french = client_factory()
+    await signup(french)
+    me = (await french.get("/api/auth/me")).json()
+    assert me["language"] == "fr"

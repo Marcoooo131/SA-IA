@@ -11,7 +11,7 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import COOKIE, Auth, current_auth, staff_role_for
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
-from ..langues import Country, Lang, lang_of, site_url
+from ..langues import Country, Lang, country_of, lang_of, site_url
 from ..ratelimit import hit, limit
 from ..security import hash_password, new_token, token_hash, verify_password
 from . import account_mail, referrals, resellers, site_contacts, support
@@ -192,7 +192,7 @@ async def signup(body: SignupIn, response: Response, background: BackgroundTasks
 
 
 @router.post("/login", dependencies=[Depends(limit("login", 10, 300))])
-async def login(body: LoginIn, response: Response) -> dict:
+async def login(body: LoginIn, request: Request, response: Response) -> dict:
     # En plus de la limite par adresse : par compte visé (essais répartis sur de nombreuses adresses) et globale.
     hit(f"login_account:{body.email.lower()}", 20, 900)
     hit("login_all", 600, 60)
@@ -227,6 +227,11 @@ async def login(body: LoginIn, response: Response) -> dict:
         staff = await staff_role_for(conn, user["id"], row["email"])
         seller = await fetch_one(conn, "SELECT 1 FROM reseller WHERE user_id = :u AND active", u=user["id"])
     await _open_session(response, user["id"], first["tenant_id"])
+    # Les pages ouvertes depuis l'application Android s'affichent tout de suite dans la langue de l'entreprise (voir web/src/langues/espace.ts).
+    async with tx(tenant_id=first["tenant_id"]) as conn:
+        lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=first["tenant_id"]))
+    if not _chosen_screen(request) and (lang == "pt" or request.cookies.get(SCREEN_COOKIE)):
+        response.set_cookie(SCREEN_COOKIE, lang, max_age=365 * 86400, path="/", secure=get_settings().cookie_secure, samesite="lax")
     return {"ok": True, "staff": bool(staff), "seller": bool(seller), "workspace": True}
 
 
@@ -341,8 +346,17 @@ async def logout(request: Request, response: Response) -> dict:
     return {"ok": True}
 
 
+SCREEN_COOKIE = "veanio_langue"
+
+
+def _chosen_screen(request: Request) -> str | None:
+    """Langue des écrans choisie dans le profil, sur cet appareil : la valeur se termine alors par « ! »."""
+    value = request.cookies.get(SCREEN_COOKIE, "")
+    return value[:2] if value in ("fr!", "pt!") else None
+
+
 @router.get("/me")
-async def me(auth: Auth = Depends(current_auth)) -> dict:
+async def me(request: Request, auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         tenant = await fetch_one(conn, "SELECT id, slug, name, vertical, timezone, is_demo, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
         sub = await fetch_one(
@@ -365,10 +379,11 @@ async def me(auth: Auth = Depends(current_auth)) -> dict:
         "support_unread": unread["n"] if unread else 0,   # réponses de Veanio pas encore lues
         "user": {"id": str(auth.user_id), "email": auth.email, "full_name": auth.full_name,
                  "email_verified": bool(verified and verified["email_verified_at"])},
+        "language": _chosen_screen(request) or lang_of(tenant),   # langue des écrans
         "role": auth.role,
         "staff_role": staff_role,
         "tenant": {**{k: v for k, v in tenant.items() if k != "settings"}, "id": str(tenant["id"]),
-                   "complement": complement_of(tenant["settings"])},
+                   "language": lang_of(tenant), "country": country_of(tenant), "complement": complement_of(tenant["settings"])},
         "subscription": {k: v for k, v in sub.items() if k != "stripe_subscription_id"} if sub else None,
         "access": access_state(sub),
         "workspaces": [{**w, "id": str(w["id"])} for w in workspaces],

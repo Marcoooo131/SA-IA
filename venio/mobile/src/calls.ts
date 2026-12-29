@@ -4,6 +4,7 @@ import { PermissionsAndroid, Platform } from "react-native";
 import { VeanioCalls, type PhoneState } from "../modules/veanio-calls";
 import { api } from "./api";
 import { fmtDate, fmtTime } from "./theme";
+import { langueActuelle, t } from "./langue";
 
 export { VeanioCalls, type PhoneState };
 
@@ -28,22 +29,22 @@ export type Call = {
 
 /** Mots remplacés dans le message. {lien} : page de réservation du professionnel. */
 export const VARIABLES = [["prenom", "Prénom"], ["nom", "Nom"], ["nom_entreprise", "Entreprise"], ["date", "Date"], ["heure", "Heure"], ["lien", "Lien de réservation"]] as const;
-export const DAYS = [[1, "L", "lundi"], [2, "M", "mardi"], [3, "M", "mercredi"], [4, "J", "jeudi"], [5, "V", "vendredi"], [6, "S", "samedi"], [7, "D", "dimanche"]] as const;
+export const DAYS = [[1, "lundi"], [2, "mardi"], [3, "mercredi"], [4, "jeudi"], [5, "vendredi"], [6, "samedi"], [7, "dimanche"]] as const;
 export const hhmm = (t: string) => t.slice(0, 5);
-export const hour = (t: string) => { const [h, m] = t.split(":"); return `${Number(h)} h${m === "00" ? "" : ` ${m}`}`; };
+export const hour = (t: string) => { const [h, m] = t.split(":"); return langueActuelle() === "pt" ? `${Number(h)}h${m === "00" ? "" : m}` : `${Number(h)} h${m === "00" ? "" : ` ${m}`}`; };
 /** Demi-heures autorisées : jamais avant 8 h ni après 21 h 30. */
 export const HOURS = Array.from({ length: 28 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 
 type Tone = "good" | "bad" | "warn" | "neutral";
 /** Ce qui est réellement arrivé : « envoyé » seulement si le téléphone l'a confirmé, « préparé » si l'envoi reste à faire. */
 export function outcome(c: Call): { label: string; tone: Tone } {
-  if (c.decision === "pending") return { label: c.deferred_until ? "SMS prévu à la réouverture" : "En cours", tone: "neutral" };
-  if (c.decision !== "sent") return { label: "Pas de SMS", tone: "neutral" };
+  if (c.decision === "pending") return { label: c.deferred_until ? t("SMS prévu à la réouverture") : t("En cours"), tone: "neutral" };
+  if (c.decision !== "sent") return { label: t("Pas de SMS"), tone: "neutral" };
   if (c.phone_status) return ({
-    to_send: { label: "Envoi en cours", tone: "neutral" }, sent: { label: "SMS envoyé", tone: "good" }, delivered: { label: "SMS remis", tone: "good" },
-    prepared: { label: "SMS préparé, à envoyer", tone: "warn" }, failed: { label: "SMS non parti", tone: "bad" }, unknown: { label: "Envoi non confirmé", tone: "warn" },
+    to_send: { label: t("Envoi en cours"), tone: "neutral" }, sent: { label: t("SMS envoyé"), tone: "good" }, delivered: { label: t("SMS remis"), tone: "good" },
+    prepared: { label: t("SMS préparé, à envoyer"), tone: "warn" }, failed: { label: t("SMS non parti"), tone: "bad" }, unknown: { label: t("Envoi non confirmé"), tone: "warn" },
   } as const)[c.phone_status];
-  return c.sms_status === "sent" ? { label: "SMS envoyé", tone: "good" } : c.sms_status === "failed" ? { label: "SMS non parti", tone: "bad" } : { label: "SMS non envoyé", tone: "neutral" };
+  return c.sms_status === "sent" ? { label: t("SMS envoyé"), tone: "good" } : c.sms_status === "failed" ? { label: t("SMS non parti"), tone: "bad" } : { label: t("SMS non envoyé"), tone: "neutral" };
 }
 
 /** Pourquoi aucun SMS n'est parti, en quelques mots pour la liste, et la partie des réglages qui le décide quand il y en a une.
@@ -56,10 +57,10 @@ const WHY: Record<string, [string, ("Quand répondre" | "À qui répondre" | "Li
   no_page: ["Page de réservation non publiée"], subscription_inactive: ["Abonnement non payé"], disabled: ["Réponse automatique désactivée"], line_paused: ["Réponse automatique en pause"],
 };
 export function whyNot(c: Call): { short: string; setting?: string } | null {
-  if (c.decision === "pending" && c.deferred_until) return { short: `Hors de vos horaires, départ ${fmtDate(c.deferred_until)} à ${fmtTime(c.deferred_until)}`, setting: "Quand répondre" };
+  if (c.decision === "pending" && c.deferred_until) return { short: t("Hors de vos horaires, départ {0} à {1}", fmtDate(c.deferred_until), fmtTime(c.deferred_until)), setting: "Quand répondre" };
   if (c.decision !== "not_sent") return null;
   const [short, setting] = WHY[c.reason ?? ""] ?? [c.reason_label ?? ""];
-  return short ? { short, setting } : null;
+  return short ? { short: t(short), setting } : null;
 }
 
 export type Check = { key: string; title: string; text: string; tone: Tone; fix?: "permissions" | "contacts" | "battery" | "notifications" | "app"; fixLabel?: string };
@@ -67,21 +68,21 @@ export type Check = { key: string; title: string; text: string; tone: Tone; fix?
 /** L'état de santé, du plus important au moins important. Chaque point dit ce qui ne va pas et comment le régler. */
 export function checks(p: PhoneState, linked: Linked | null): Check[] {
   const calls = p.permissions.callLog && p.permissions.phoneState, out: Check[] = [];
-  out.push(!calls ? { key: "detect", title: "Détection des appels", text: "Autorisez l'accès au téléphone et au journal d'appels.", tone: "bad", fix: "permissions", fixLabel: "Autoriser" }
-    : !p.connected ? { key: "detect", title: "Détection des appels", text: "Prête. Activez la réponse automatique pour commencer.", tone: "neutral" }
-      : !p.enabled ? { key: "detect", title: "Détection des appels", text: "En pause : la réponse automatique est désactivée.", tone: "neutral" }
-        : { key: "detect", title: "Détection des appels", text: "Opérationnelle, même application fermée.", tone: "good" });
-  out.push(!p.permissions.sms ? { key: "sms", title: "Envoi automatique", text: p.smsRestricted ? "Bloqué par Android pour les applications installées hors du Play Store. Suivez les trois étapes." : "Non autorisé : vos réponses seront préparées, à vous de les envoyer.", tone: "warn", fix: "permissions", fixLabel: p.smsRestricted ? "Voir les étapes" : "Autoriser" }
-    : !p.simReady ? { key: "sms", title: "Envoi automatique", text: "Aucune carte SIM active : aucun SMS ne peut partir.", tone: "bad" }
-      : { key: "sms", title: "Envoi automatique", text: "Disponible, avec votre forfait.", tone: "good" });
-  out.push(p.backgroundRestricted ? { key: "battery", title: "Travail en arrière-plan", text: "Interdit par votre téléphone. Dans Batterie, choisissez « Sans restriction ».", tone: "bad", fix: "app", fixLabel: "Ouvrir" }
-    : !p.batteryFree ? { key: "battery", title: "Travail en arrière-plan", text: "Android peut endormir Veanio et retarder vos SMS.", tone: "warn", fix: "battery", fixLabel: "Autoriser" }
-      : { key: "battery", title: "Travail en arrière-plan", text: "Autorisé, sans économie de batterie.", tone: "good" });
-  if (linked?.device && !linked.device.this_phone) out.push({ key: "other", title: "Autre téléphone", text: `${linked.device.label} répond à vos appels manqués, pas celui-ci.`, tone: "warn" });
-  else if (p.connected) out.push(p.serverAt && Date.now() - p.serverAt < 24 * 3_600_000 ? { key: "server", title: "Liaison avec Veanio", text: "Réglages à jour.", tone: "good" } : { key: "server", title: "Liaison avec Veanio", text: "Pas d'échange récent. Vérifiez votre connexion internet.", tone: "warn" });
-  out.push(p.permissions.notifications ? { key: "notif", title: "Notifications", text: "Vous êtes prévenu si un SMS ne part pas.", tone: "good" } : { key: "notif", title: "Notifications", text: "Sans elles, vous ne saurez pas qu'un SMS n'est pas parti.", tone: "warn", fix: "notifications", fixLabel: "Activer" });
-  out.push(p.permissions.contacts ? { key: "contacts", title: "Répertoire", text: "Veanio reconnaît vos contacts personnels.", tone: "good" } : { key: "contacts", title: "Répertoire (facultatif)", text: "Sans cet accès, un contact personnel peut être pris pour un inconnu.", tone: "neutral", fix: "contacts", fixLabel: "Autoriser" });
-  if (p.connected && !p.keepsPermissions) out.push({ key: "unused", title: "Application peu ouverte", text: "Android retire les autorisations après quelques mois sans ouverture. Désactivez « Gérer l'appli si inutilisée ».", tone: "neutral", fix: "app", fixLabel: "Ouvrir" });
+  out.push(!calls ? { key: "detect", title: t("Détection des appels"), text: t("Autorisez l'accès au téléphone et au journal d'appels."), tone: "bad", fix: "permissions", fixLabel: t("Autoriser") }
+    : !p.connected ? { key: "detect", title: t("Détection des appels"), text: t("Prête. Activez la réponse automatique pour commencer."), tone: "neutral" }
+      : !p.enabled ? { key: "detect", title: t("Détection des appels"), text: t("En pause : la réponse automatique est désactivée."), tone: "neutral" }
+        : { key: "detect", title: t("Détection des appels"), text: t("Opérationnelle, même application fermée."), tone: "good" });
+  out.push(!p.permissions.sms ? { key: "sms", title: t("Envoi automatique"), text: p.smsRestricted ? t("Bloqué par Android pour les applications installées hors du Play Store. Suivez les trois étapes.") : t("Non autorisé : vos réponses seront préparées, à vous de les envoyer."), tone: "warn", fix: "permissions", fixLabel: p.smsRestricted ? t("Voir les étapes") : t("Autoriser") }
+    : !p.simReady ? { key: "sms", title: t("Envoi automatique"), text: t("Aucune carte SIM active : aucun SMS ne peut partir."), tone: "bad" }
+      : { key: "sms", title: t("Envoi automatique"), text: t("Disponible, avec votre forfait."), tone: "good" });
+  out.push(p.backgroundRestricted ? { key: "battery", title: t("Travail en arrière-plan"), text: t("Interdit par votre téléphone. Dans Batterie, choisissez « Sans restriction »."), tone: "bad", fix: "app", fixLabel: t("Ouvrir") }
+    : !p.batteryFree ? { key: "battery", title: t("Travail en arrière-plan"), text: t("Android peut endormir Veanio et retarder vos SMS."), tone: "warn", fix: "battery", fixLabel: t("Autoriser") }
+      : { key: "battery", title: t("Travail en arrière-plan"), text: t("Autorisé, sans économie de batterie."), tone: "good" });
+  if (linked?.device && !linked.device.this_phone) out.push({ key: "other", title: t("Autre téléphone"), text: t("{0} répond à vos appels manqués, pas celui-ci.", linked.device.label), tone: "warn" });
+  else if (p.connected) out.push(p.serverAt && Date.now() - p.serverAt < 24 * 3_600_000 ? { key: "server", title: t("Liaison avec Veanio"), text: t("Réglages à jour."), tone: "good" } : { key: "server", title: t("Liaison avec Veanio"), text: t("Pas d'échange récent. Vérifiez votre connexion internet."), tone: "warn" });
+  out.push(p.permissions.notifications ? { key: "notif", title: t("Notifications"), text: t("Vous êtes prévenu si un SMS ne part pas."), tone: "good" } : { key: "notif", title: t("Notifications"), text: t("Sans elles, vous ne saurez pas qu'un SMS n'est pas parti."), tone: "warn", fix: "notifications", fixLabel: t("Activer") });
+  out.push(p.permissions.contacts ? { key: "contacts", title: t("Répertoire"), text: t("Veanio reconnaît vos contacts personnels."), tone: "good" } : { key: "contacts", title: t("Répertoire (facultatif)"), text: t("Sans cet accès, un contact personnel peut être pris pour un inconnu."), tone: "neutral", fix: "contacts", fixLabel: t("Autoriser") });
+  if (p.connected && !p.keepsPermissions) out.push({ key: "unused", title: t("Application peu ouverte"), text: t("Android retire les autorisations après quelques mois sans ouverture. Désactivez « Gérer l'appli si inutilisée »."), tone: "neutral", fix: "app", fixLabel: t("Ouvrir") });
   return out;
 }
 

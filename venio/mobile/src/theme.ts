@@ -1,5 +1,6 @@
 // Jetons communs au site : mêmes couleurs, mêmes rayons, même façon de bouger.
 import * as Haptics from "expo-haptics";
+import { langueActuelle, region, t } from "./langue";
 
 export const C = {
   ink: "#14213d", muted: "#4a5468", subtle: "#6b7385", line: "#e6e3dc", paper: "#faf9f6", surface: "#ffffff",
@@ -21,22 +22,24 @@ export const buzz = {
   error: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };
 
-const TZ = "Europe/Paris";
-export const fmtTime = (iso: string, tz = TZ) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz });
-export const fmtDate = (iso: string, tz = TZ) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: tz });
-export const minutesOf = (at: string | number, tz = TZ) => { const [h, m] = new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz }).split(":").map(Number); return h * 60 + m; };
+let TZ = "Europe/Paris";
+/** Fuseau horaire de l'entreprise, connu après la connexion. */
+export const setZone = (tz: string | undefined) => { if (tz) TZ = tz; };
+export const fmtTime = (iso: string, tz = TZ) => new Date(iso).toLocaleTimeString(region(), { hour: "2-digit", minute: "2-digit", timeZone: tz });
+export const fmtDate = (iso: string, tz = TZ) => new Date(iso).toLocaleDateString(region(), { weekday: "short", day: "numeric", month: "short", timeZone: tz });
+export const minutesOf = (at: string | number, tz = TZ) => { const [h, m] = new Date(at).toLocaleTimeString(region(), { hour: "2-digit", minute: "2-digit", timeZone: tz }).split(":").map(Number); return h * 60 + m; };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
 export const euros = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
 /** « 25 min », « 1 h 10 » */
-export const span = (min: number) => (min < 60 ? `${min}\u00a0min` : `${Math.floor(min / 60)}\u00a0h${min % 60 ? `\u00a0${String(min % 60).padStart(2, "0")}` : ""}`);
+export const span = (min: number) => (langueActuelle() === "pt" && min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}` : min < 60 ? `${min}\u00a0min` : `${Math.floor(min / 60)}\u00a0h${min % 60 ? `\u00a0${String(min % 60).padStart(2, "0")}` : ""}`);
 /** « il y a 5 min », « hier à 14:20 », « 12 déc. » */
 export function ago(iso: string) {
   const now = Date.now(), min = Math.max(0, Math.round((now - Date.parse(iso)) / 60000)), d = new Date(iso);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
-  if (min < 360) return `il y a ${Math.round(min / 60)} h`;
-  if (isoDay(d) === isoDay(new Date(now))) return `à ${fmtTime(iso)}`;
-  if (isoDay(d) === isoDay(new Date(now - 86_400_000))) return `hier à ${fmtTime(iso)}`;
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (min < 1) return t("à l'instant");
+  if (min < 60) return t("il y a {0} min", min);
+  if (min < 360) return t("il y a {0} h", Math.round(min / 60));
+  if (isoDay(d) === isoDay(new Date(now))) return t("à {0}", fmtTime(iso));
+  if (isoDay(d) === isoDay(new Date(now - 86_400_000))) return t("hier à {0}", fmtTime(iso));
+  return d.toLocaleDateString(region(), { day: "numeric", month: "short" });
 }

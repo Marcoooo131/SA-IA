@@ -1,14 +1,6 @@
-import textes from "./pt/api.json";
-
 export type Langue = "fr" | "pt";
 export const LANGUE: Langue = "pt" as Langue;
 export const PAYS: "FR" | "PT" = "PT" as "FR" | "PT";
-
-// Messages de l'API : « * » remplace une partie variable, reprise telle quelle dans la traduction.
-const exact = textes as Record<string, string>;
-const patterns = Object.entries(exact).filter(([k]) => k.includes("*")).map(([k, v]) => [new RegExp(`^${k.split("*").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(.+)")}$`), v] as const);
-export function messageApi(message: string): string {
-  if (exact[message]) return exact[message];
-  for (const [re, text] of patterns) { const m = re.exec(message); if (m) { let i = 1; return text.replace(/\*/g, () => m[i++] ?? ""); } }
-  return "Ocorreu um erro. Tente novamente dentro de momentos.";
-}
+/** Le serveur répond déjà en portugais (en-tête « X-Veanio-Langue », voir backend/venio/traduire.py). La démonstration, elle, n'a pas de
+ *  serveur : ses rares erreurs, écrites en français, laissent la place à une phrase générale. */
+export const messageApi = (message: string): string => (process.env.NEXT_PUBLIC_VENIO_DEMO === "1" ? "Ocorreu um erro. Tente novamente dentro de momentos." : message);

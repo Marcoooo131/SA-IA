@@ -39,14 +39,20 @@ internal object CallRules {
   fun mask(number: String?): String {
     val digits = national(number ?: return "Numéro masqué")
     if (digits.length < 8) return "Numéro court"
+    if (portuguese(digits)) return "${digits.take(3)} ••• ${digits.takeLast(3)}"
     return "${digits.take(2)} •• •• ${digits.takeLast(4).chunked(2).joinToString(" ")}"
   }
 
-  /** 06 12 34 56 78, comme on l'écrit en France ; les autres numéros restent tels quels. */
-  fun local(number: String): String = national(number).let { if (it.length == 10) it.chunked(2).joinToString(" ") else number }
+  /** 06 12 34 56 78 en France, 912 345 678 au Portugal ; les autres numéros restent tels quels. */
+  fun local(number: String): String = national(number).let { if (it.length == 10) it.chunked(2).joinToString(" ") else if (portuguese(it)) it.chunked(3).joinToString(" ") else number }
+
+  /** Neuf chiffres qui commencent par 2 (fixe), 3 ou 9 (mobile). */
+  private fun portuguese(digits: String): Boolean = digits.length == 9 && digits[0] in "239"
 
   private fun national(number: String): String {
     val digits = number.filter(Char::isDigit)
+    if (digits.length == 12 && digits.startsWith("351")) return digits.drop(3)
+    if (digits.length == 14 && digits.startsWith("00351")) return digits.drop(5)
     return if (digits.length == 11 && digits.startsWith("33")) "0" + digits.drop(2) else if (digits.length == 13 && digits.startsWith("0033")) "0" + digits.drop(4) else digits
   }
 

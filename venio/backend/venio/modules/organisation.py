@@ -18,6 +18,8 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import lang_of
+from ..traduire import texte
 from ..flows.templates import TEMPLATES
 from ..langues import country_of, lang_of
 from ..ratelimit import limit
@@ -84,9 +86,15 @@ async def invite(body: InviteIn, background: BackgroundTasks, auth: Auth = Depen
             raise api_error(409, "already_member", "Cette personne a déjà un accès. Changez ses droits dans la liste.")
         await execute(conn, "INSERT INTO membership (tenant_id, user_id, role) VALUES (:t, :u, :r)", t=auth.tenant_id, u=user["id"], r=body.role)
         token = None if user["password_hash"] else await _new_account_token(conn, user["id"], "password_reset", timedelta(days=7))
-        name = (await fetch_one(conn, "SELECT name FROM tenant WHERE id = :t", t=auth.tenant_id))["name"]
+        tenant = await fetch_one(conn, "SELECT name, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
+        name = tenant["name"]
         await clients._audit(conn, auth, "team.role", user["id"], {"après": body.role})
     base = get_settings().public_base_url.rstrip("/")
+    if lang_of(tenant) == "pt":
+        how = f"Crie a sua palavra-passe (link válido durante 7 dias): {base}/pt/nova-palavra-passe?jeton={token}" if token else f"Inicie sessão com a sua conta Veanio habitual: {base}/pt/entrar"
+        background.add_task(account_mail.send, body.email, f"O seu acesso a {name} no Veanio",
+                            f"Olá {body.full_name.split()[0]},\n\n{auth.full_name} deu-lhe acesso ({texte(ROLES[body.role][0])}) a {name}.\n\n{how}{account_mail.SIGNATURE_PT}")
+        return {"ok": True}
     how = f"Créez votre mot de passe (lien valable 7 jours) : {base}/mot-de-passe/nouveau?jeton={token}" if token else f"Connectez-vous avec votre compte Veanio habituel : {base}/connexion"
     background.add_task(account_mail.send, body.email, f"Votre accès à {name} sur Veanio",
                         f"Bonjour {body.full_name.split()[0]},\n\n{auth.full_name} vous a donné un accès « {ROLES[body.role][0]} » à {name}.\n\n{how}{account_mail.SIGNATURE}")

@@ -21,7 +21,41 @@
     "r": "r",
     "rdv": "rdv",
     "c/[code]": "c/[code]",
-    "s/[slug]/[code]": "s/[slug]/[code]"
+    "s/[slug]/[code]": "s/[slug]/[code]",
+    "app": "app",
+    "app/envois": "app/envois",
+    "app/abonnement": "app/abonnement",
+    "app/dossiers": "app/dossiers",
+    "app/fidelite": "app/fidelite",
+    "app/parrainage": "app/parrainage",
+    "app/demarrage": "app/demarrage",
+    "app/promotions": "app/promotions",
+    "app/ma-page": "app/ma-page",
+    "app/agenda": "app/agenda",
+    "app/employes": "app/employes",
+    "app/dossiers/[id]": "app/dossiers/[id]",
+    "app/mon-espace": "app/mon-espace",
+    "app/parametres": "app/parametres",
+    "app/ma-page/studio": "app/ma-page/studio",
+    "app/contact": "app/contact",
+    "app/messages": "app/messages",
+    "app/profil": "app/profil",
+    "app/parcours": "app/parcours",
+    "app/clients": "app/clients",
+    "app/appels": "app/appels",
+    "app/avis": "app/avis",
+    "app/etablissements": "app/etablissements",
+    "app/stock": "app/stock",
+    "m": "m",
+    "m/agenda": "m/agenda",
+    "m/demandes": "m/demandes",
+    "m/clients": "m/clients",
+    "m/menu": "m/menu",
+    "affiche": "affiche",
+    "apercu": "apercu",
+    "fidelite": "fidelite",
+    "fidelite/inscription": "fidelite/inscription",
+    "cartes": "cartes"
   },
   "chemins": {
     "/": "/pt",
@@ -36,17 +70,15 @@
     "/inscription": "/pt/criar-conta",
     "/connexion": "/pt/entrar",
     "/mot-de-passe-oublie": "/pt/palavra-passe-esquecida",
-    "/verifier-email": "/pt/confirmar-email"
+    "/verifier-email": "/pt/confirmar-email",
+    "/fidelite": "/pt/fidelite",
+    "/fidelite/inscription": "/pt/fidelite/inscription",
+    "/cartes": "/pt/cartes"
   },
   "ignorer": [
     "lib/demo/"
   ],
   "plusTard": [
-    "lib/page-design.ts",
-    "lib/pilot.ts",
-    "lib/icons.tsx",
-    "lib/missedCalls.ts",
-    "components/dashboard/",
-    "components/crm/"
+    "lib/pilot.ts"
   ]
 }

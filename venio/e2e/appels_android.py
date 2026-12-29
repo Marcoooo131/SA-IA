@@ -100,17 +100,20 @@ def scroll(times: int = 1) -> None:
         time.sleep(0.8)
 
 
-def open_reply(picture: str = "") -> None:
+REPLY, REPLY_PT = "Réponse automatique aux appels manqués", "Resposta automática às chamadas perdidas"
+
+
+def open_reply(picture: str = "", title: str = REPLY) -> None:
     """Menu, puis « Réponse automatique aux appels manqués », en faisant défiler autant qu'il faut."""
     tap("Menu", exact=True)
     for _ in range(6):
-        pos = find("Réponse automatique aux appels manqués")
+        pos = find(title)
         if pos and 300 < pos[1] < 1850:      # vraiment visible : au-dessus de la barre d'onglets
             break
         scroll()
     if picture:
         shot(picture)
-    tap("Réponse automatique aux appels manqués")
+    tap(title)
 
 
 def shot(name: str) -> None:
@@ -269,9 +272,9 @@ def activate() -> None:
     shot("07-activee")
 
 
-def switch() -> tuple[int, int]:
+def switch(title: str = REPLY) -> tuple[int, int]:
     for text, pos, a in nodes():
-        if text == "Réponse automatique aux appels manqués" and (a.get("checkable") == "true" or "Switch" in a.get("class", "")):
+        if text == title and (a.get("checkable") == "true" or "Switch" in a.get("class", "")):
             return pos
     raise RuntimeError("interrupteur introuvable")
 
@@ -281,6 +284,57 @@ def screens() -> None:
     scroll(); shot("09-horaires")
     scroll(); shot("10-destinataires")
     scroll(2); shot("11-limites")
+
+
+FRENCH = re.compile(r"\b(vous|votre|vos|nous|notre|avec|pour|les|des|du|est|sont|dans|sur|aux|appels?|rendez-vous|demandes?|clients?|jours?|heures?|réglages|retour)\b", re.I)
+
+
+def no_french(where: str) -> None:
+    left = sorted({t for t, *_ in nodes() if FRENCH.search(t)})
+    assert not left, f"{where} : textes restés en français : {left}"
+
+
+def portuguese() -> str:
+    """Une entreprise du Portugal, sur un téléphone neuf : tout l'écran, le SMS et les notifications sont en portugais."""
+    global site
+    site, mail, password = Site(), f"ensaio{int(time.time())}@venio-tests.fr", "palavra-passe-segura"
+    site("/auth/signup", {"email": mail, "password": password, "full_name": "Inês Martins", "company_name": "Salão Inês", "vertical": "coiffure", "accept_terms": True, "language": "pt", "country": "PT"})
+    offset = (12 - datetime.now(timezone.utc).hour + 12) % 24 - 12
+    sql(f"UPDATE tenant SET timezone = '{'Etc/GMT' if offset == 0 else f'Etc/GMT{-offset:+d}'}'")
+    shell(f"pm clear {APP}"); time.sleep(2)
+    for p in ("POST_NOTIFICATIONS", "READ_CALL_LOG", "READ_PHONE_STATE", "SEND_SMS"):
+        shell(f"pm grant {APP} android.permission.{p}")
+    time.sleep(12)
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    tap("Português", 90, exact=True); wait("Iniciar sessão", 20, exact=True); no_french("connexion"); shot("40-pt-connexion")
+    tap("E-mail", exact=True); shell(f"input text {mail}"); tap("Palavra-passe", exact=True); shell(f"input text {password}"); shell("input keyevent KEYCODE_ENTER")
+    wait("Início", 60, exact=True); time.sleep(3); no_french("accueil"); shot("41-pt-accueil")
+    for i, tab in enumerate(("Agenda", "Pedidos", "Clientes", "Menu")):
+        tap(tab, exact=True); time.sleep(2); no_french(tab); shot(f"{42 + i}-pt-{tab.lower()}")
+    scroll(2); no_french("menu, bas"); shot("46-pt-menu-bas"); shell("input swipe 540 700 540 1900 300"); shell("input swipe 540 700 540 1900 300")
+    open_reply(title=REPLY_PT); wait("Desativada", 30); no_french("réponse, désactivée")
+    x, y = switch(REPLY_PT); shell(f"input tap {x} {y}"); wait("Aceitar e continuar", 20); no_french("consentement"); shot("47-pt-consentement"); tap("Aceitar e continuar"); time.sleep(5)
+    for label in ("Allow", "Autoriser"):      # économie de batterie : question du système
+        if pos := find(label, exact=True):
+            shell(f"input tap {pos[0]} {pos[1]}")
+    wait("Ativada", 40, exact=True)
+    settings(skip_holidays=False, send_days=[1, 2, 3, 4, 5, 6, 7])
+    for i in range(5):
+        no_french(f"réglages de la réponse ({i + 1})"); shot(f"{48 + i}-pt-reglages"); scroll()
+    closed(); ring("912000001")
+    c = last("+351912000001")
+    assert c["phone_status"] in ("sent", "delivered") and c["sms_body"].startswith("Olá, vimos a sua chamada."), c
+    shell(f"pm revoke {APP} android.permission.SEND_SMS"); time.sleep(3); ring("912000002")
+    c = last("+351912000002")
+    assert c["phone_status"] == "prepared", c
+    time.sleep(2)
+    notes = shell("dumpsys notification --noredact")
+    assert "Chamada perdida: resposta pronta" in notes and "912 000 002" in notes, "notification en français ou absente"
+    shell("cmd statusbar expand-notifications"); time.sleep(2); shot("53-pt-notification"); shell("cmd statusbar collapse"); allow("SEND_SMS")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2); open_reply(title=REPLY_PT)
+    tap("Histórico", exact=True); time.sleep(3); no_french("historique"); shot("54-pt-historique")
+    tap("Diagnóstico", exact=True); time.sleep(2); no_french("diagnostic"); shot("55-pt-diagnostic"); scroll(); no_french("diagnostic, bas"); shot("56-pt-activite")
+    return "écrans, SMS et notification en portugais"
 
 
 # ------------------------------------------------------------------ scénarios
@@ -497,6 +551,8 @@ def main(apk: str) -> int:
         open_reply(); time.sleep(2); shot("37-fond")
     except Exception:  # noqa: BLE001
         traceback.print_exc(); shot("echec-clavier")
+
+    scenario("Entreprise du Portugal : application, SMS et notification en portugais")(portuguese)
 
     ok = all(r[1] for r in RESULTS)
     table = ["| Scénario | Résultat | Détail |", "|---|---|---|"] + [f"| {t} | {'réussi' if good else 'ÉCHEC'} | {note.splitlines()[0] if note else ''} |" for t, good, note in RESULTS]

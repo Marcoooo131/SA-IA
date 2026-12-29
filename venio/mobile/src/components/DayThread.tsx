@@ -9,6 +9,7 @@ import type { Booking } from "../api";
 import { useRevealed } from "../intro";
 import { buzz, C, fmtTime, minutesOf, SNAP } from "../theme";
 import { Touch } from "./ui";
+import { t } from "../langue";
 
 const Trace = Animated.createAnimatedComponent(Path);
 const H = 128, TOP = 36, LOW = 90, PAD = 20;
@@ -45,7 +46,7 @@ export function DayThread({ bookings, tz, now, scrub, onScrub, onOpen }: { booki
   const shown = new Set<number>();
   for (const i of [...(nextI >= 0 ? [nextI] : []), ...bookings.map((_, k) => k).filter((k) => k !== nextI)]) if ([...shown].every((k) => Math.abs(x(at[k]) - x(at[i])) > 78)) shown.add(i);
   return (
-    <GestureDetector gesture={pan}><View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H }} accessibilityLabel={`${bookings.length} rendez-vous aujourd'hui`}>
+    <GestureDetector gesture={pan}><View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H }} accessibilityLabel={t("{0} rendez-vous aujourd'hui", bookings.length)}>
       {W > 0 && <>
         <Svg width={W} height={H} style={{ position: "absolute" }}>
           <Trace d={all.d} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth={2} strokeLinecap="round" strokeDasharray={`${L1} ${L1}`} animatedProps={p1} />
@@ -58,7 +59,7 @@ export function DayThread({ bookings, tz, now, scrub, onScrub, onOpen }: { booki
           const next = i === nextI, past = scrub !== null ? at[i] < scrub : b.status === "completed" || at[i] < cur, miss = b.status === "no_show", r = next ? 22 : 16;
           return (
             <Animated.View key={b.id} entering={ZoomIn.delay(420 + i * 70).springify().stiffness(300).damping(17)} style={{ position: "absolute", left: x(at[i]) - 22, top: y(at[i]) - 22 }}>
-              <Touch haptic="tap" depth={0.85} accessibilityLabel={`${fmtTime(b.starts_at, tz)}, ${b.first_name ?? "Client"}, ${b.service_name}`} onPress={() => onOpen(b)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <Touch haptic="tap" depth={0.85} accessibilityLabel={`${fmtTime(b.starts_at, tz)}, ${b.first_name ?? t("Client")}, ${b.service_name}`} onPress={() => onOpen(b)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                 <View style={{ width: r, height: r, borderRadius: r / 2, borderWidth: 3, borderColor: miss ? "#ff7a68" : "#fff", backgroundColor: past && !miss ? "#fff" : C.night, opacity: past ? 0.88 : 1, ...(next ? { boxShadow: "0 0 0 5px rgba(255,255,255,0.14)" } : {}) }} />
               </Touch>
               {shown.has(i) && <View pointerEvents="none" style={{ position: "absolute", top: -12, left: Math.min(Math.max(-33, 6 - (x(at[i]) - 22)), W - 6 - 110 - (x(at[i]) - 22)), width: 110 }}><Text numberOfLines={1} style={{ textAlign: "center", fontSize: 12, fontWeight: next ? "700" : "400", color: next ? "#fff" : "rgba(255,255,255,0.68)" }}>{fmtTime(b.starts_at, tz)} {b.first_name}</Text></View>}

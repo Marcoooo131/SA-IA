@@ -9,6 +9,8 @@
 //   node scripts/langues.mjs --liste    écrit les textes sans traduction, fichier par fichier
 //
 // Textes : la clé est le texte français, espaces simplifiés. Une partie variable s'écrit {0}, {1}… dans l'ordre d'apparition.
+// Singulier et pluriel, quand le français ne change pas (« 1 rendez-vous ») : {0|marcação|marcações} pour la variable {0}, et
+// {<|marcação|marcações} pour le nombre affiché juste avant dans la page.
 // Un même mot à traduire autrement dans un fichier : clé « chemin/du/fichier.tsx::texte ».
 // Un fichier entier à écrire autrement en portugais : « nom.pt.ts(x) » à côté de « nom.ts(x) », qui prend sa place.
 import fs from "node:fs";
@@ -48,6 +50,10 @@ function lookup(file, key, kind, sure) {
 
 /** Le portugais n'a pas d'espace avant « ? ! : ; » ni à l'intérieur des guillemets : corrige la ponctuation restée entre deux variables. */
 const ponct = (s) => s.replace(/[ \u00a0\u202f]+(?=[?!:;»])/g, "").replace(/«[ \u00a0\u202f]+/g, "«");
+
+const pluriel = (n, un, des) => `(Number(${n}) === 1 ? ${JSON.stringify(un)} : ${JSON.stringify(des)})`;
+/** « l' » se colle au mot suivant en français, « a » non : l'espace est rétablie. */
+const elision = (shown, t) => (/['’]$/.test(shown) ? `${t.trim()} ` : t.trim());
 
 /** Adresse d'une page qui existe en portugais (« /tarifs#faq » → « /pt/precos#faq »), sinon null. */
 function mapPath(s, file) {
@@ -140,13 +146,25 @@ function scan(file, { onImport, onText, onPath }) {
         const name = ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : n.expression.getText(sf);
         if (CLASS_CALL.has(name)) { visit(n.expression); n.arguments.forEach((a) => { if (!ts.isStringLiteralLike(a)) ts.forEachChild(a, visit); }); return; }
       }
+      // « 0 visite » mais « 0 visitas » : au pluriel, le portugais compte zéro.
+      if (ts.isConditionalExpression(n) && !handwritten && ts.isStringLiteral(n.whenTrue) && n.whenTrue.text === "s" && ts.isStringLiteral(n.whenFalse) && !n.whenFalse.text) {
+        const c = n.condition;
+        if (ts.isBinaryExpression(c) && ["> 1", ">= 2"].includes(`${c.operatorToken.getText(sf)} ${c.right.getText(sf)}`)) { out.push([c.operatorToken.getStart(sf), c.right.getEnd(), "!== 1"]); visit(c.left); return; }
+      }
       if (ts.isElementAccessExpression(n)) { visit(n.expression); if (!ts.isStringLiteralLike(n.argumentExpression)) visit(n.argumentExpression); return; }
       if (ts.isJsxText(n)) {
         const shown = jsxText(n.text), key = norm(shown);
         if (key && !letters.test(key) && !handwritten && ponct(shown) !== shown) out.push([n.getFullStart(), n.getEnd(), `{${JSON.stringify(ponct(shown))}}`]);
         if (!key || !letters.test(key) || handwritten) return;
         const t = onText(key, "jsx", human(key) || key.length > 1);
-        if (t !== null) out.push([n.getFullStart(), n.getEnd(), `{${JSON.stringify(shown.match(/^\s*/)[0] + t + shown.match(/\s*$/)[0])}}`]);
+        const pl = t && /^\{<\|([^|]*)\|([^}]*)\}(.*)$/s.exec(t);
+        if (pl) {   // accord avec le nombre affiché juste avant
+          const kids = n.parent.children, before = kids.slice(0, kids.indexOf(n)).reverse().flatMap((k) => (ts.isJsxElement(k) ? [...k.children].reverse() : [k])).find((k) => ts.isJsxExpression(k) && k.expression);
+          if (!before) throw new Error(`${rel(file)} : aucun nombre avant « ${key} »`);
+          out.push([n.getFullStart(), n.getEnd(), `{${JSON.stringify(shown.match(/^\s*/)[0])} + ${pluriel(apply(before.expression), pl[1], pl[2])} + ${JSON.stringify(pl[3] + shown.match(/\s*$/)[0])}}`]);
+          return;
+        }
+        if (t !== null) out.push([n.getFullStart(), n.getEnd(), `{${JSON.stringify(shown.match(/^\s*/)[0] + elision(shown, t) + shown.match(/\s*$/)[0])}}`]);
         return;
       }
       if (ts.isStringLiteralLike(n)) {
@@ -155,7 +173,7 @@ function scan(file, { onImport, onText, onPath }) {
         const key = norm(n.text);
         if (!key || handwritten) return;
         const t = onText(key, "chaîne", human(key) || /^[a-z]{2}-[A-Z]{2}$/.test(key));   // « fr-FR » : dates et nombres
-        if (t !== null) push(n, inAttr ? `{${JSON.stringify(t)}}` : JSON.stringify(t));
+        if (t !== null) { const full = JSON.stringify(n.text.match(/^\s*/)[0] + t.trim() + n.text.match(/\s*$/)[0]); push(n, inAttr ? `{${full}}` : full); }   // espaces de bord gardés
         return;
       }
       if (ts.isTemplateExpression(n)) {
@@ -167,7 +185,7 @@ function scan(file, { onImport, onText, onPath }) {
         const t = handwritten || p ? null : onText(key, "modèle", human(key.replace(/\{\d+\}/g, "")) || human(key));
         if (t !== null) {
           const esc = (s) => s.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
-          push(n, "`" + esc(lead) + t.split(/(\{\d+\})/).map((x) => (/^\{\d+\}$/.test(x) ? "${" + inner(+x.slice(1, -1)) + "}" : esc(x))).join("") + esc(end) + "`");
+          push(n, "`" + esc(lead) + t.trim().split(/(\{\d+(?:\|[^}|]*\|[^}|]*)?\})/).map((x) => { const m = /^\{(\d+)(?:\|([^|]*)\|(.*))?\}$/.exec(x); return !m ? esc(x) : m[2] === undefined ? "${" + inner(+m[1]) + "}" : "${" + pluriel(inner(+m[1]), m[2], m[3]) + "}"; }).join("") + esc(end) + "`");
         } else {
           if (p) out.push([n.head.getStart(sf), n.head.getEnd(), "`" + p + "${"]);
           else if (!handwritten && !letters.test(key.replace(/\{\d+\}/g, "")) && /[«»?!:;]/.test(key)) {

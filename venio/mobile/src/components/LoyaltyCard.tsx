@@ -6,6 +6,7 @@ import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, View } fr
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { SITE } from "../api";
 import { euros } from "../theme";
+import { t } from "../langue";
 
 export type Program = {
   enabled: boolean; mode: "cagnotte" | "tampons"; percent: number; stamps_goal: number; reward_label: string;
@@ -73,7 +74,7 @@ export function LoyaltyCard({ program, card, landing, width }: { program: Progra
   const logo = program.business?.logo_url, finish = program.card_finish ?? "mat", pattern = program.card_pattern ?? "fil";
   const ready = program.mode === "tampons" && card.stamps >= goal;
   return (
-    <Animated.View accessible accessibilityLabel={`Carte de ${card.first_name}, ${program.mode === "tampons" ? `${card.stamps} tampons sur ${goal}` : `cagnotte ${euros(card.balance_cents)}`}`}
+    <Animated.View accessible accessibilityLabel={t("Carte de {0}, {1}", card.first_name, program.mode === "tampons" ? t("{0} tampons sur {1}", card.stamps, goal) : t("cagnotte {0}", euros(card.balance_cents)))}
       style={{ width: W, height: H, borderRadius: 5.4 * u, backgroundColor: bg, elevation: 10, shadowColor: INK, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 },
         opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
         transform: [{ perspective: 1000 }, { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { rotateX: enter.interpolate({ inputRange: [0, 1], outputRange: ["28deg", "0deg"] }) }, { rotateY: enter.interpolate({ inputRange: [0, 1], outputRange: ["-48deg", "0deg"] }) }] }}>
@@ -95,12 +96,12 @@ export function LoyaltyCard({ program, card, landing, width }: { program: Progra
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3 * u }}>
           {!!logo && logoOk && <Image source={{ uri: logo.startsWith("/") ? `${SITE}${logo}` : logo }} onError={() => setLogoOk(false)} style={{ width: 11 * u, height: 11 * u, borderRadius: 6 * u, backgroundColor: "#fff" }} />}
           <View style={{ flex: 1 }}>
-            <Text allowFontScaling={false} numberOfLines={2} style={{ color: fg, fontSize: 5.1 * u, lineHeight: 5.9 * u, fontWeight: "700" }}>{program.business?.name ?? "Votre commerce"}</Text>
-            <Text allowFontScaling={false} numberOfLines={1} style={{ color: fg, fontSize: 3.2 * u }}>{program.card_title || "Carte de fidélité"}</Text>
+            <Text allowFontScaling={false} numberOfLines={2} style={{ color: fg, fontSize: 5.1 * u, lineHeight: 5.9 * u, fontWeight: "700" }}>{program.business?.name ?? t("Votre commerce")}</Text>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ color: fg, fontSize: 3.2 * u }}>{program.card_title || t("Carte de fidélité")}</Text>
           </View>
         </View>
         {program.mode === "cagnotte" ? (
-          <View><Text allowFontScaling={false} style={{ color: fg, fontSize: 3.2 * u }}>Cagnotte</Text><Text allowFontScaling={false} style={{ color: fg, fontSize: 10.5 * u, fontWeight: "700", letterSpacing: -0.5 }}>{euros(card.balance_cents)}</Text></View>
+          <View><Text allowFontScaling={false} style={{ color: fg, fontSize: 3.2 * u }}>{t("Cagnotte")}</Text><Text allowFontScaling={false} style={{ color: fg, fontSize: 10.5 * u, fontWeight: "700", letterSpacing: -0.5 }}>{euros(card.balance_cents)}</Text></View>
         ) : goal > 20 ? (
           <View style={{ height: 2.6 * u, borderRadius: 9, backgroundColor: fg === WHITE ? "rgba(255,255,255,.24)" : "rgba(20,33,61,.2)" }}><View style={{ height: "100%", borderRadius: 9, width: `${Math.min(card.stamps / goal, 1) * 100}%`, backgroundColor: fg }} /></View>
         ) : (
@@ -110,7 +111,7 @@ export function LoyaltyCard({ program, card, landing, width }: { program: Progra
         )}
         <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
           <Text allowFontScaling={false} numberOfLines={1} style={{ flexShrink: 1, color: fg, fontSize: 3.6 * u, fontWeight: "700" }}>{card.first_name} {card.last_name ?? ""}</Text>
-          <Text allowFontScaling={false} style={{ color: fg, fontSize: 3.6 * u, fontWeight: "700" }}>{program.mode === "cagnotte" ? `${program.percent} % crédités` : ready ? "Récompense prête" : `${card.stamps} / ${goal}`}</Text>
+          <Text allowFontScaling={false} style={{ color: fg, fontSize: 3.6 * u, fontWeight: "700" }}>{program.mode === "cagnotte" ? t("{0} % crédités", program.percent) : ready ? t("Récompense prête") : `${card.stamps} / ${goal}`}</Text>
         </View>
       </View>
     </Animated.View>

@@ -2,6 +2,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api } from "./api";
+import { t } from "./langue";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -13,15 +14,15 @@ export async function registerDevice(): Promise<void> {
   try {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("rendez-vous", {
-        name: "Rendez-vous", description: "Nouveaux rendez-vous et réservations",
+        name: t("Rendez-vous"), description: t("Nouveaux rendez-vous et réservations"),
         importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 250, 150, 250], lightColor: "#f28c28",
       });
     }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== "granted") return;
-    const t = await Notifications.getDevicePushTokenAsync();
-    const token = typeof t.data === "string" ? t.data : null;
+    const d = await Notifications.getDevicePushTokenAsync();
+    const token = typeof d.data === "string" ? d.data : null;
     if (!token) return;
     await api("/push/device", { method: "POST", body: { token, platform: Platform.OS === "ios" ? "ios" : "android" } });
     current = token;

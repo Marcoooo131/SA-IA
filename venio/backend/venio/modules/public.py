@@ -468,7 +468,7 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
             "INSERT INTO case_file (tenant_id, contact_id, service_id, status, summary, answers, completeness, source)"
             " VALUES (:t, :c, :s, 'new', :sum, CAST(:a AS jsonb), :comp, (SELECT source FROM intake_session WHERE id = :i))"
             " RETURNING id",
-            t=tenant["id"], c=contact["id"], s=service["id"], sum=summary_text(items), a=j(items),
+            t=tenant["id"], c=contact["id"], s=service["id"], sum=summary_text(items, lang_of(tenant)), a=j(items),
             comp=_completeness(items, bool(body.phone)), i=session_id,
         )
         await execute(conn, "UPDATE file_object SET case_file_id = :c WHERE intake_session_id = :s", c=case["id"], s=session_id)

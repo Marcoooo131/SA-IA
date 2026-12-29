@@ -1,4 +1,5 @@
 "use client";
+import { suivreLaPage } from "@/langues/espace";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +21,7 @@ export default function Login() {
     setLoading(true);
     try {
       const r = await api<{ staff?: boolean; seller?: boolean; workspace?: boolean }>("/auth/login", { method: "POST", body: { email, password, ...(code ? { code: code.trim() } : {}) } });
+      suivreLaPage();
       // Équipe Veanio : back-office si demandé ou sans espace entreprise.
       const next = new URLSearchParams(window.location.search).get("suite");
       if (r.seller && (r.workspace === false || next === "/vendeur")) { router.push("/vendeur"); return; }

@@ -68,7 +68,7 @@ internal object Engine {
     val token = store.token
     val site = store[Store.SITE]
     if (token == null || site == null) return Result(offline = false, nextWake = 0)
-    val api = Api(site, token)
+    val api = Api(site, token, store[Store.LANG])
     var offline = false
     try {
       val now = System.currentTimeMillis()
@@ -208,7 +208,7 @@ internal object Engine {
   private fun sync(context: Context, store: Store) {
     val token = store.token ?: return
     val site = store[Store.SITE] ?: return
-    runCatching { ping(context, store, Api(site, token)) }
+    runCatching { ping(context, store, Api(site, token, store[Store.LANG])) }
   }
 
   /** Donne des nouvelles à Veanio et reprend les réglages changés sur le site. */
@@ -223,6 +223,7 @@ internal object Engine {
     val s = answer.optJSONObject("settings") ?: return
     store[Store.SERVER] = "${System.currentTimeMillis()}"
     store.flag(Store.REJECTED, s.optBoolean("rejected_calls"))
+    s.optString("language").takeIf { it.isNotEmpty() }?.let { store[Store.LANG] = it }
     val on = s.optBoolean("enabled")
     // Réactivée depuis le site : les appels reçus pendant la pause ne déclenchent rien.
     if (on && !store.flag(Store.ON)) store[Store.SINCE] = "${System.currentTimeMillis()}"

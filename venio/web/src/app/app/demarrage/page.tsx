@@ -10,6 +10,7 @@ import { ThreadLoader } from "@/components/motion";
 import { PriceInput } from "@/components/SettingsFields";
 import { PRESETS, describeWeek, sameWeek } from "@/components/setup/hours";
 import { Alert, Button, Checkbox, Field, Input, Logo, buttonClass, cx, useToast } from "@/components/ui";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { startCalm } from "@/lib/depart";
 import { durationLabel } from "@/lib/format";
@@ -142,7 +143,7 @@ function CallStep({ onDone, me, number, canSend, onSent }: Props & { number: str
       <ul className="mt-4 space-y-2 text-sm text-ink-muted">
         <li><strong className="font-semibold text-ink">Vous gardez votre numéro.</strong> Vos clients ne changent rien.</li>
         <li><strong className="font-semibold text-ink">Sur Android,</strong> l&apos;envoi automatique marche dès l&apos;essai, avec l&apos;application Veanio et votre forfait SMS.</li>
-        <li><strong className="font-semibold text-ink">Sur tous les téléphones,</strong> il passe par un numéro Veanio, inclus dans l&apos;abonnement.</li>
+        {PAYS === "FR" && <li><strong className="font-semibold text-ink">Sur tous les téléphones,</strong> il passe par un numéro Veanio, inclus dans l&apos;abonnement.</li>}
       </ul>
       {ask ? <Foot><Button type="submit" form="sms-essai" size="lg" className="w-full" loading={busy}>Recevoir ce SMS pour de vrai</Button><button type="button" onClick={onDone} className={quiet}>Continuer sans essayer</button></Foot>
         : <Foot><Button size="lg" className="w-full" onClick={onDone}>J&apos;ai compris, continuer</Button><Link href="/app/parametres?onglet=appels" className={quiet}>Le régler maintenant</Link></Foot>}

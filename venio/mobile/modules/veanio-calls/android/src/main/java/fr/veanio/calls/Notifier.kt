@@ -19,12 +19,14 @@ internal object Notifier {
   fun composer(to: String, text: String): Intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$to")).putExtra("sms_body", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   fun prepared(context: Context, key: String, to: String, text: String) =
-    show(context, key, "Appel manqué : réponse prête", "Touchez pour envoyer le SMS au ${CallRules.local(to)}.", composer(to, text))
+    show(context, key, say(context, "Appel manqué : réponse prête"), say(context, "Touchez pour envoyer le SMS au {0}.", CallRules.local(to)), composer(to, text))
 
   fun failed(context: Context, key: String, to: String?, why: String) =
-    show(context, key, "SMS non parti", "$why. Pensez à rappeler ${to?.let(CallRules::local) ?: "votre client"}.", to?.let { Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } ?: home(context))
+    show(context, key, say(context, "SMS non parti"), "${say(context, why)}. ${say(context, "Pensez à rappeler {0}.", to?.let(CallRules::local) ?: say(context, "votre client"))}", to?.let { Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } ?: home(context))
 
-  fun unlinked(context: Context) = show(context, "relier", "Réponse automatique arrêtée", "Ce téléphone n'est plus relié à Veanio. Ouvrez l'application pour la réactiver.", home(context))
+  fun unlinked(context: Context) = show(context, "relier", say(context, "Réponse automatique arrêtée"), say(context, "Ce téléphone n'est plus relié à Veanio. Ouvrez l'application pour la réactiver."), home(context))
+
+  private fun say(context: Context, text: String, value: String = ""): String = Words.say(Store.of(context)[Store.LANG], text, value)
 
   private fun home(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
 
@@ -34,7 +36,7 @@ internal object Notifier {
     if (!manager.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= 26) {
       context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-        NotificationChannel(CHANNEL, "Appels manqués", NotificationManager.IMPORTANCE_HIGH).apply { description = "Réponses à envoyer et SMS non partis" })
+        NotificationChannel(CHANNEL, say(context, "Appels manqués"), NotificationManager.IMPORTANCE_HIGH).apply { description = say(context, "Réponses à envoyer et SMS non partis") })
     }
     val icon = context.resources.getIdentifier("notification_icon", "drawable", context.packageName).takeIf { it != 0 } ?: android.R.drawable.sym_action_chat
     val tap = PendingIntent.getActivity(context, key.hashCode(), target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -16,6 +16,8 @@ import { TalkContext, useConversation, type AssistantClient } from "@/components
 import { ACCOUNT, NAV as ALL_NAV, isOn, navFor, tabsFor } from "@/components/shell/nav";
 import { useActivity, type Activity } from "@/components/shell/useActivity";
 import { Alert, Avatar, Button, Logo, LogoMark, Skeleton, ToastProvider, cx } from "@/components/ui";
+import { useLangueDeLEspace } from "@/langues/espace";
+import { LANGUE } from "@/langues/langue";
 import { ApiError, api } from "@/lib/api";
 import { isFirstVisit } from "@/lib/depart";
 import { buzz } from "@/lib/motion";
@@ -25,7 +27,7 @@ export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
   role: "owner" | "admin" | "member" | "employee";
   staff_role?: string | null;
-  tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean;
+  tenant: { id: string; slug: string; name: string; vertical: string; timezone: string; is_demo?: boolean; language?: string; country?: string;
     complement?: { enabled: boolean; provider: string; booking_url: string | null } };
   subscription: { status: string; trial_ends_at: string | null; plan_name: string } | null;
   access?: { state: string; public_blocked: boolean; days_left: number | null; grace_ends_at: string | null };
@@ -52,7 +54,8 @@ function Shell({ children }: { children: ReactNode }) {
   const [assistant, setAssistant] = useState<{ client: AssistantClient | null } | null>(null);
   const openAssistant = useCallback((c?: AssistantClient) => setAssistant({ client: c ?? null }), []);
   const router = useRouter();
-  const path = usePathname().replace(/\/$/, "") || "/app";
+  const path = usePathname().replace(/^\/pt(?=\/)|\/$/g, "") || "/app";
+  useLangueDeLEspace(me?.tenant.language);
   useEffect(() => { setPanel((p) => (p === "tour" ? p : null)); }, [path]);
 
   useEffect(() => {
@@ -76,7 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { if (employee && !allowed) router.replace("/app/agenda"); }, [employee, allowed, router]);
 
   // Veanio, sur toutes les pages : une seule conversation, qui suit la personne d'un écran à l'autre.
-  const helper = !!me && !DEMO && !employee && !locked, talk = useConversation(null, !helper);
+  const helper = LANGUE === "fr" && !!me && !DEMO && !employee && !locked, talk = useConversation(null, !helper);
   const feed = useActivity(me?.tenant.id, !!me && !locked);
   const { markSeen } = feed;
   const openActivity = useCallback(() => setPanel("activity"), []);

@@ -15,6 +15,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, Staff, require_role, require_staff
 from ..errors import api_error
+from ..langues import lang_of
 from ..ratelimit import limit
 from . import account_mail, push
 from .crm import _audit
@@ -179,7 +180,13 @@ async def answer(ticket_id: UUID, body: MessageIn, background: BackgroundTasks, 
             owner = await fetch_one(conn, "SELECT u.email::text AS email FROM membership m JOIN app_user u ON u.id = m.user_id"
                                           " WHERE m.role = 'owner' ORDER BY m.created_at LIMIT 1")
             to = owner["email"] if owner else None
-    if to:
+        lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = CAST(:t AS uuid)", t=t["tenant_id"]))
+    if to and lang == "pt":
+        background.add_task(
+            account_mail.send, to, f"Resposta do Veanio: {t['subject']}",
+            f"Olá {(t['author_name'] or '').split(' ')[0]},\n\nRespondemos ao seu pedido «{t['subject']}»:\n\n{body.body}\n\n"
+            f"Para responder: {get_settings().public_base_url.rstrip('/')}/app/contact?id={ticket_id}\n\n— A equipa Veanio")
+    elif to:
         background.add_task(
             account_mail.send, to, f"Réponse de Veanio : {t['subject']}",
             f"Bonjour {(t['author_name'] or '').split(' ')[0]},\n\nNous avons répondu à votre demande « {t['subject']} » :\n\n{body.body}\n\n"
@@ -193,7 +200,8 @@ async def _notify_phone(tenant_id: str, subject: str) -> None:
     """Notification dans l'app Android, si elle est installée."""
     try:
         async with tx(tenant_id=tenant_id) as conn:
-            await push.send_devices(conn, "Veanio vous a répondu", subject, url="/app/contact")
+            lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = CAST(:t AS uuid)", t=tenant_id))
+            await push.send_devices(conn, "O Veanio respondeu-lhe" if lang == "pt" else "Veanio vous a répondu", subject, url="/app/contact")
     except Exception:
         push.log.exception("notification de réponse non envoyée")
 

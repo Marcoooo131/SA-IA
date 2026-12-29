@@ -5,6 +5,7 @@ import { Alert, Linking, PermissionsAndroid, Platform } from "react-native";
 import type { WebView, WebViewMessageEvent } from "react-native-webview";
 import { VeanioVoice, type VoiceEvent } from "../modules/veanio-voice";
 import { SITE } from "./api";
+import { t } from "./langue";
 
 /** Annoncé dans l'identité de la vue web : le site propose alors de parler. */
 export const VOICE_AGENT = VeanioVoice ? "VeanioVoix/1" : "";
@@ -47,7 +48,7 @@ export function useVoiceBridge(view: RefObject<WebView | null>) {
       if (wanted.current !== id) return;
       if (answer === "oui") { VeanioVoice.listen(id).catch(() => tell({ id, type: "erreur", cause: "app-service" })); return; }
       tell({ id, type: "erreur", cause: answer });
-      if (answer === "app-micro") Alert.alert("Le micro est coupé", "Pour parler à Veanio, autorisez le micro : Autorisations, puis Micro.", [{ text: "Plus tard", style: "cancel" }, { text: "Ouvrir les réglages", onPress: () => { Linking.openSettings().catch(() => {}); } }]);
+      if (answer === "app-micro") Alert.alert(t("Le micro est coupé"), t("Pour parler à Veanio, autorisez le micro : Autorisations, puis Micro."), [{ text: t("Plus tard"), style: "cancel" }, { text: t("Ouvrir les réglages"), onPress: () => { Linking.openSettings().catch(() => {}); } }]);
     } else if (order?.voix === "conclus") VeanioVoice.finish(id).catch(() => {});
     else if (order?.voix === "abandonne") { wanted.current = 0; VeanioVoice.drop().catch(() => {}); }
     else if (order?.voix === "dis") VeanioVoice.say(id, String(order.texte ?? "")).catch(() => tell({ id, type: "dit" }));

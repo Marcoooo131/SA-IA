@@ -5,7 +5,7 @@ name: Veanio — appels manqués sur Android
 on:
   workflow_dispatch:
   push:
-    paths: ["venio/mobile/modules/**", "venio/mobile/src/calls.ts", "venio/mobile/src/screens/AutoReply.tsx", "venio/e2e/appels_android.py", "venio/backend/venio/modules/phone_app.py", ".github/workflows/veanio-appels.yml"]
+    paths: ["venio/mobile/modules/**", "venio/mobile/src/calls.ts", "venio/mobile/src/langue.ts", "venio/mobile/src/pt.json", "venio/mobile/src/screens/AutoReply.tsx", "venio/e2e/appels_android.py", "venio/backend/venio/modules/phone_app.py", ".github/workflows/veanio-appels.yml"]
 
 permissions:
   contents: read

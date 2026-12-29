@@ -217,5 +217,6 @@ def summarize(defn: FlowDefinition, answers: dict[str, Any], lang: str = "fr") -
     return out
 
 
-def summary_text(items: list[dict[str, Any]]) -> str:
-    return " · ".join(f"{i['question'].rstrip(' ?')} : {i['display']}" for i in items if i["display"] != "—")
+def summary_text(items: list[dict[str, Any]], lang: str = "fr") -> str:
+    colon = ": " if lang == "pt" else " : "
+    return " · ".join(f"{i['question'].rstrip(' ?')}{colon}{i['display']}" for i in items if i["display"] != "—")
