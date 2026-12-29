@@ -18,17 +18,19 @@ export function useDefile<T extends HTMLElement>(ref: RefObject<T | null>, suivr
     const el = ref.current;
     if (!el) return;
     if (calm()) { cb.current(1, true); return; }
-    let raf = 0, vu = false, doux = -1;
+    let raf = 0, vu = false, doux = -1, avant = 0;
     const lire = () => { const r = el.getBoundingClientRect(), h = window.innerHeight; return borne(-r.top / Math.max(1, r.height - h)); };
-    const pas = () => {
-      raf = 0;
+    // L'adoucissement suit l'horloge, pas le nombre d'images : même durée sur un vieux téléphone que sur un écran rapide.
+    const pas = (t: number) => {
+      const dt = avant ? Math.min(200, t - avant) : 17;
+      raf = 0; avant = t;
       const but = lire();
-      doux = doux < 0 || Math.abs(but - doux) < 0.0004 ? but : doux + (but - doux) * 0.16;
+      doux = doux < 0 || Math.abs(but - doux) < 0.0004 ? but : doux + (but - doux) * (1 - Math.exp(-dt / 95));
       cb.current(doux, vu);
-      if (vu && doux !== but) raf = requestAnimationFrame(pas);
+      if (vu && doux !== but) raf = requestAnimationFrame(pas); else avant = 0;
     };
     const demande = () => { if (vu && !raf) raf = requestAnimationFrame(pas); };
-    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) demande(); else { cancelAnimationFrame(raf); raf = 0; doux = lire(); cb.current(doux, false); } }, { rootMargin: "10% 0px" });
+    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) demande(); else { cancelAnimationFrame(raf); raf = 0; avant = 0; doux = lire(); cb.current(doux, false); } }, { rootMargin: "10% 0px" });
     io.observe(el);
     window.addEventListener("scroll", demande, { passive: true });
     window.addEventListener("resize", demande);
