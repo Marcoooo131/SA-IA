@@ -33,9 +33,10 @@ export function Touch({ children, style, depth = 0.96, haptic, onPress, ...p }: 
   );
 }
 
-/** Arrivée décalée des éléments d'une liste (huit au plus, ensuite tous ensemble). */
+/** Arrivée décalée des éléments d'une liste (huit au plus, ensuite tous ensemble). Animations coupées sur le téléphone (accessibilité,
+ *  économie d'énergie) : tout s'affiche d'un coup. Une arrivée retardée y restait parfois invisible, formulaire de connexion compris. */
 export const Rise = ({ i = 0, children, style }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) => (
-  <Animated.View entering={FadeInDown.delay(Math.min(i, 7) * 45).springify().stiffness(SETTLE.stiffness).damping(SETTLE.damping).mass(SETTLE.mass)} style={style}>{children}</Animated.View>
+  <Animated.View entering={useReducedMotion() ? undefined : FadeInDown.delay(Math.min(i, 7) * 45).springify().stiffness(SETTLE.stiffness).damping(SETTLE.damping).mass(SETTLE.mass)} style={style}>{children}</Animated.View>
 );
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {

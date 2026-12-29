@@ -19,6 +19,12 @@ EAR = f"{APP}/fr.veanio.voice.EssaiRecognitionService"
 def will_say(script: str) -> None:
     """Ce que la personne dira, une phrase par écoute."""
     shell(f"settings put global veanio_essai_phrase '{script}'")
+    choose_ear()
+
+
+def choose_ear() -> None:
+    """Le service d'essai plutôt que celui de Google, qu'Android remet parfois de lui-même (il marche avec l'application, mais n'entend rien ici)."""
+    shell(f"settings put secure voice_recognition_service {EAR}")
 
 
 def allow_dialog(*labels: str) -> None:
@@ -42,15 +48,16 @@ def open_voice() -> None:
     wait("Menu", 60)
     time.sleep(2)
     tap("Parler à Veanio", 30)
-    wait("Bonjour Camille", 60)
-    time.sleep(1.5)
+    wait("Fais-moi mon brief", 60)   # l'écran vocal du site, et non l'accueil de l'application derrière
+    choose_ear()
+    time.sleep(1)
 
 
 def main(apk: str) -> int:
     adb("reverse", "tcp:3000", "tcp:3000", check=True)   # le site d'essai, à la même adresse que sur l'ordinateur
     try:
         prepare(apk)
-        shell(f"settings put secure voice_recognition_service {EAR}")
+        choose_ear()
         print("service vocal :", shell("settings get secure voice_recognition_service").strip(), "| WebView :", shell("dumpsys webviewupdate | grep -m1 'Current WebView'").strip())
     except Exception:
         shot("echec-preparation")
@@ -117,6 +124,7 @@ def main(apk: str) -> int:
         will_say("Qui_est_absent")
         shell(f"am force-stop {APP}"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1"); wait("Menu", 60); time.sleep(2)
         tap("Menu", exact=True); shot("50-menu"); tap("Stock"); wait("Aucun produit pour le moment", 60); time.sleep(3); shot("51-stock")
+        choose_ear()
         tap("Parler à Veanio", 40, exact=True)   # la page est au-dessus du menu : son icône vient en premier
         tap("Dicter", 20)
         wait("Qui est absent", 30); time.sleep(3); shot("52-icone")
