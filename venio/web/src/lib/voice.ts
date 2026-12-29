@@ -1,17 +1,56 @@
 // Écouter et parler : tout passe par le navigateur (Chrome, Edge, Safari), sans abonnement ni service à payer.
 // Le navigateur confie le son à son propre service (Google pour Chrome, Apple pour Safari) ; Veanio ne reçoit que le texte.
+// Dans l'application Android, la vue web ne sait ni écouter ni parler : l'application prête la voix du téléphone (mobile/src/voice.ts).
 
 type Heard = { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> };
 type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; abort(): void;
-  onresult: ((e: Heard) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onstart: (() => void) | null; onsoundstart: (() => void) | null; onspeechstart: (() => void) | null };
+  onresult: ((e: Heard) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onstart: (() => void) | null; onsoundstart: (() => void) | null; onspeechstart: (() => void) | null; onlevel?: ((n: number) => void) | null };
 const Recognizer = (): (new () => Recognition) | undefined => {
+  if (inApp() === "voix") return AppRecognition;
   const w = window as unknown as Record<string, new () => Recognition>;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
 
-/** L'application Android affiche le site dans une vue qui ne sait pas écouter : on y écrit. */
-export const canListen = () => typeof window !== "undefined" && !!Recognizer() && !document.documentElement.dataset.app;
-export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
+/** Ouvert dans l'application Android ? « voix » : elle sait écouter et parler. « muette » : version ancienne, à mettre à jour ; on y écrit. */
+export const inApp = (): "voix" | "muette" | null => (typeof document === "undefined" ? null : document.documentElement.dataset.voix ? "voix" : document.documentElement.dataset.app ? "muette" : null);
+export const canListen = () => typeof window !== "undefined" && inApp() !== "muette" && !!Recognizer();
+export const canSpeak = () => typeof window !== "undefined" && (inApp() === "voix" || "speechSynthesis" in window);
+
+// ------------------------------------------------------------------------------------------------ la voix du téléphone, dans l'application
+
+type FromApp = { id: number; type: "demande" | "ecoute" | "son" | "texte" | "fin" | "erreur" | "parle" | "dit"; texte?: string; niveau?: number; cause?: string };
+let order = 0;
+const toApp = (o: Record<string, unknown>) => (window as unknown as { ReactNativeWebView?: { postMessage(s: string): void } }).ReactNativeWebView?.postMessage(JSON.stringify(o));
+/** Suit une demande faite à l'application. Renvoie de quoi ne plus l'écouter. */
+function follow(id: number, f: (e: FromApp) => void) {
+  const on = (e: Event) => { const d = (e as CustomEvent<FromApp>).detail; if (d?.id === id) f(d); };
+  window.addEventListener("veanio-voix", on);
+  return () => window.removeEventListener("veanio-voix", on);
+}
+
+/** Se présente comme la reconnaissance vocale d'un navigateur : le reste du site ne voit pas la différence. */
+class AppRecognition implements Recognition {
+  lang = "fr-FR"; interimResults = true; continuous = false;
+  onresult: Recognition["onresult"] = null; onerror: Recognition["onerror"] = null; onend: Recognition["onend"] = null; onstart: Recognition["onstart"] = null;
+  onsoundstart: Recognition["onsoundstart"] = null; onspeechstart: Recognition["onspeechstart"] = null; onlevel: Recognition["onlevel"] = null;
+  private id = ++order; private off = () => {}; private wait: ReturnType<typeof setTimeout> | undefined;
+  start() {
+    const over = () => { clearTimeout(this.wait); this.off(); };
+    // L'application répond aussitôt qu'elle a reçu la demande (« demande »), avant même l'autorisation d'Android : un silence vient d'une panne.
+    this.wait = setTimeout(() => { over(); this.onerror?.({ error: "app-silence" }); }, 8000);
+    this.off = follow(this.id, (e) => {
+      clearTimeout(this.wait);
+      if (e.type === "ecoute") this.onstart?.();
+      else if (e.type === "son") this.onlevel?.(e.niveau ?? 0);
+      else if (e.type === "texte") this.onresult?.({ results: [Object.assign([{ transcript: e.texte ?? "" }], { isFinal: false })] });
+      else if (e.type === "erreur") { over(); this.onerror?.({ error: e.cause ?? "app-service" }); this.onend?.(); }
+      else if (e.type === "fin") { over(); this.onend?.(); }
+    });
+    toApp({ voix: "ecoute", id: this.id });
+  }
+  stop() { toApp({ voix: "conclus", id: this.id }); }
+  abort() { clearTimeout(this.wait); this.off(); toApp({ voix: "abandonne", id: this.id }); }
+}
 
 export const WHY: Record<string, string> = {
   "not-allowed": "Le micro est bloqué. Autorisez-le dans les réglages du site, ou écrivez votre demande.",
@@ -19,6 +58,13 @@ export const WHY: Record<string, string> = {
   "audio-capture": "Je ne trouve pas de micro sur cet appareil. Écrivez votre demande.",
   silent: "Votre navigateur ne répond pas quand je lui demande d'écouter. Ouvrez Veanio dans Chrome, ou écrivez votre demande.",
   network: "La connexion est trop faible pour vous écouter. Réessayez, ou écrivez votre demande.",
+  "app-refus": "Sans le micro, je ne peux pas vous entendre. Touchez Parler pour l'autoriser, ou écrivez votre demande.",
+  "app-micro": "Le micro est coupé pour l'application Veanio. Dans les réglages du téléphone : Applications, Veanio, Autorisations, Micro.",
+  "app-service": "Le service vocal de votre téléphone ne répond pas. Vérifiez que l'application Google est activée et a accès au micro, ou écrivez votre demande.",
+  "app-langue": "Il manque le français au service vocal de votre téléphone. Ajoutez-le dans l'application Google, ou écrivez votre demande.",
+  "app-occupe": "Une autre application utilise déjà le micro. Réessayez dans un instant.",
+  "app-silence": "L'application ne répond pas. Fermez-la, rouvrez-la, puis réessayez.",
+  "app-ancienne": "Mettez l'application à jour pour me parler : veanio.fr/application. En attendant, écrivez votre demande.",
 };
 
 /** Écoute une phrase. `done` reçoit ce qui a été compris, vide si personne n'a parlé. Renvoie de quoi conclure ou abandonner. */
@@ -29,7 +75,7 @@ export function listen(on: { text: (t: string) => void; sound: (level: number) =
   let said = "", over = false, began = false, wait: ReturnType<typeof setTimeout> | undefined;
   const close = (f: () => void) => { clearTimeout(wait); if (!over) { over = true; f(); } };
   // Certains navigateurs disent savoir écouter, puis ne répondent jamais. Le délai ne court qu'une fois le micro autorisé.
-  navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => {
+  if (!inApp()) navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => {
     const arm = () => { if (p.state === "granted" && !began && !over) { clearTimeout(wait); wait = setTimeout(() => { if (!began) close(() => { try { r.abort(); } catch { /* jamais démarré */ } on.fail("silent"); }); }, 5000); } };
     p.onchange = arm; arm();
   }).catch(() => {});
@@ -37,6 +83,7 @@ export function listen(on: { text: (t: string) => void; sound: (level: number) =
   r.lang = "fr-FR"; r.interimResults = true; r.continuous = false;
   r.onsoundstart = () => on.sound(0.35);
   r.onspeechstart = () => on.sound(0.7);
+  if (inApp()) r.onlevel = on.sound;
   r.onresult = (e) => { said = Array.from(e.results, (x) => x[0].transcript).join(" ").replace(/\s+/g, " ").trim(); on.sound(1); if (!over) on.text(said); };
   r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") close(() => on.fail(e.error)); };
   r.onend = () => close(() => on.done(said));
@@ -54,12 +101,20 @@ function frenchVoice(): SpeechSynthesisVoice | null {
 
 /** Sur iPhone, la voix ne marche ensuite que si elle a été réveillée par un toucher. */
 export function wakeVoice() {
-  if (!canSpeak() || speechSynthesis.speaking) return;
+  if (!canSpeak() || inApp() === "voix" || speechSynthesis.speaking) return;
   const u = new SpeechSynthesisUtterance(" ");
   u.volume = 0;
   speechSynthesis.speak(u);
 }
-export const hush = () => { if (canSpeak()) speechSynthesis.cancel(); };
+export const hush = () => { if (inApp() === "voix") toApp({ voix: "tais" }); else if (canSpeak()) speechSynthesis.cancel(); };
+
+function appSay(texte: string, beat: (level: number) => void) {
+  return new Promise<void>((next) => {
+    const id = ++order, late = setTimeout(() => end(), 4000 + texte.length * 110), off = follow(id, (e) => { if (e.type === "parle") beat(0.9); else if (e.type === "dit") end(); });
+    const end = () => { clearTimeout(late); off(); next(); };
+    toApp({ voix: "dis", id, texte });
+  });
+}
 
 /** Dit un texte, phrase par phrase (Chrome coupe les textes longs). Se termine toujours, même si l'appareil n'annonce pas la fin. */
 export async function say(text: string, beat: (level: number) => void, going: () => boolean): Promise<void> {
@@ -67,6 +122,7 @@ export async function say(text: string, beat: (level: number) => void, going: ()
   hush();
   for (const part of text.match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x)) ?? []) {
     if (!going()) return;
+    if (inApp() === "voix") { await appSay(part, beat); continue; }
     await new Promise<void>((next) => {
       const u = new SpeechSynthesisUtterance(part), v = frenchVoice();
       u.lang = "fr-FR"; u.rate = 1.06; if (v) u.voice = v;

@@ -3,7 +3,7 @@
 // « Oui » confirme la carte affichée, et rien d'autre. Mains libres : après un silence, il faut l'appeler par son nom pour que la phrase compte.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buzz, calm } from "@/lib/motion";
-import { WHY, called, canListen, canSpeak, hush, isBye, listen, say, spoken, wakeVoice, yesNo } from "@/lib/voice";
+import { WHY, called, canListen, canSpeak, hush, inApp, isBye, listen, say, spoken, wakeVoice, yesNo } from "@/lib/voice";
 import type { Action, Talk, Turn } from "./conversation";
 import type { Mood, Signal } from "./Orb";
 
@@ -18,7 +18,7 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
   const signal = useRef<Signal>({ level: 0 }), live = useRef(talk), end = useRef(leave), taken = useRef(onTake), step = useRef(0), ear = useRef<ReturnType<typeof listen> | null>(null);
   const [mood, setMood] = useState<Mood>("idle");
   const [heard, setHeard] = useState(""), [note, setNote] = useState("");
-  const [can, setCan] = useState(true), [speaks, setSpeaks] = useState(false), [typing, setTyping] = useState(false), [mute, setMute] = useState(false), [first, setFirst] = useState(false);
+  const [can, setCan] = useState(true), [speaks, setSpeaks] = useState(false), [typing, setTyping] = useState(false), [app, setApp] = useState(false), [mute, setMute] = useState(false), [first, setFirst] = useState(false);
   const [free, setFree] = useState(false), hands = useRef(false), talked = useRef(0), awake = useRef<{ release(): Promise<void> } | null>(null);
   const muted = useRef(false);
   useEffect(() => { live.current = talk; end.current = leave; taken.current = onTake; });
@@ -86,7 +86,11 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
         }
         if (t) take(t, true); else { setMood("idle"); if (asked) setNote("Je n'ai rien entendu. Touchez l'orbe, puis parlez."); }
       },
-      fail: (why) => { if (step.current !== id) return; setMood("idle"); setNote(WHY[why] ?? "Je ne vous entends pas. Réessayez, ou écrivez votre demande."); if (hands.current) setHands(false); if (why !== "network") setTyping(true); },
+      fail: (why) => {
+        if (step.current !== id) return;
+        // Micro refusé dans l'application : à la prochaine ouverture, il attend qu'on le lui demande au lieu de reposer la question.
+        if (why === "app-refus" || why === "app-micro") { keep(KNOWN, false); setFirst(true); }
+        setMood("idle"); setNote(WHY[why] ?? "Je ne vous entends pas. Réessayez, ou écrivez votre demande."); if (hands.current) setHands(false); if (why !== "network") setTyping(true); },
     });
   }
   const meet = () => { if (first) { keep(KNOWN, true); setFirst(false); } };
@@ -106,10 +110,11 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
 
   // À l'ouverture : la première fois, on explique avant d'ouvrir le micro. Ensuite l'écran vocal écoute tout de suite, et l'icône seulement en mains libres.
   useEffect(() => {
-    const ok = canListen(), known = recall(KNOWN), m = recall(MUTE), on = ok && known && recall(FREE);
+    const ok = canListen(), known = recall(KNOWN), m = recall(MUTE), on = ok && known && !inApp() && recall(FREE);
+    setApp(!!inApp()); if (inApp() === "muette") setNote(WHY["app-ancienne"]);
     setCan(ok); setSpeaks(canSpeak()); setTyping(full && !ok); setMute(m); muted.current = m; setFirst(ok && !known);
     if (on) setHands(true);
-    if (canSpeak()) speechSynthesis.getVoices();
+    if ("speechSynthesis" in window) speechSynthesis.getVoices();
     const start = (full ? ok && known : on) ? setTimeout(() => hear(), 380) : undefined;
     const hidden = () => { if (document.hidden) { next(); setMood("idle"); } else if (hands.current) hear(); };
     document.addEventListener("visibilitychange", hidden);
@@ -117,5 +122,6 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { signal, mood, heard, note, setNote, can, speaks, typing, mute, first, free, next, touch, type, write, pick, settle, take, sound, toggleHands };
+  // Mains libres n'est pas proposé dans l'application : Android fait sonner le micro à chaque reprise, toutes les quelques secondes.
+  return { signal, mood, heard, note, setNote, can, app, speaks, typing, mute, first, free, next, touch, type, write, pick, settle, take, sound, toggleHands };
 }

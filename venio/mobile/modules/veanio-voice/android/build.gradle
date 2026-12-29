@@ -1,0 +1,43 @@
+// Module local de l'application Veanio : écouter et parler (aucune publication).
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'fr.veanio.voice'
+version = '1.0.0'
+
+expoModule {
+  canBePublished false
+}
+
+android {
+  namespace "fr.veanio.voice"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  // -PveanioEssai : ajoute un service de reconnaissance vocale factice, choisi par l'essai sur émulateur (qui n'a pas de micro).
+  // L'application publiée est construite sans cette option (.github/workflows/veanio-android.yml).
+  if (project.hasProperty('veanioEssai')) {
+    sourceSets {
+      main {
+        java.srcDirs += 'src/essai/java'
+        manifest.srcFile 'src/essai/AndroidManifest.xml'
+      }
+    }
+  }
+  testOptions {
+    unitTests.all { test ->
+      testLogging {
+        events "passed", "failed", "skipped"
+        exceptionFormat "full"
+      }
+    }
+  }
+}
+
+dependencies {
+  implementation 'androidx.core:core:1.17.0'
+  testImplementation 'junit:junit:4.13.2'
+}

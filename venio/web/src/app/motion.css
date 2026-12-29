@@ -205,7 +205,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 .night-panel :focus-visible { outline-color: #fff; }
 
 /* Pages ouvertes dans l'application : elle a déjà son en-tête et sa barre d'onglets. */
-html[data-app] [data-chrome] { display: none !important; }
+html[data-app] [data-chrome], html[data-app]:not([data-voix]) [data-companion] { display: none !important; }
 @media (max-width: 767px) { :root:has([data-tabs]) { --tabbar: calc(4.25rem + env(safe-area-inset-bottom)); } }
 html[data-app] { --tabbar: 0px !important; }
 /* Bouton rond d'action, toujours au-dessus de la barre d'onglets. */

@@ -5,11 +5,12 @@ import Animated, { FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 
 import { WebView, type WebViewProps } from "react-native-webview";
 import type { WebViewNavigation } from "react-native-webview/lib/WebViewTypes";
 import { SITE } from "../api";
+import { useVoiceBridge, VOICE_AGENT } from "../voice";
 import { LogoMark } from "../components/ui";
 import { C } from "../theme";
 
 export function Web({ path, onNavigate }: { path: string; onNavigate?: (canGoBack: boolean, go: () => void) => void }) {
-  const ref = useRef<WebView>(null);
+  const ref = useRef<WebView>(null), onMessage = useVoiceBridge(ref);
   // Les types de react-native-webview ne suivent pas encore ceux de React 19 : on précise les propriétés utilisées.
   const WV = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebView> }>;
   const [loading, setLoading] = useState(true);
@@ -19,7 +20,8 @@ export function Web({ path, onNavigate }: { path: string; onNavigate?: (canGoBac
     <View style={{ flex: 1, backgroundColor: C.paper }}>
       <WV ref={ref} source={{ uri: `${SITE}${path}` }} sharedCookiesEnabled mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grantIfSameHostElsePrompt" thirdPartyCookiesEnabled
         // Le site masque son menu dans l'application, qui a déjà le sien (sauf « Version complète »).
-        {...(path === "/app" ? {} : { applicationNameForUserAgent: "VeanioApp/3" })}
+        {...(path === "/app" ? (VOICE_AGENT ? { applicationNameForUserAgent: VOICE_AGENT } : {}) : { applicationNameForUserAgent: `VeanioApp/4 ${VOICE_AGENT}`.trim() })}
+        onMessage={onMessage}
         onLoadProgress={(e) => { p.value = withTiming(Math.max(0.06, e.nativeEvent.progress), { duration: 220 }); }}
         onLoadStart={() => { p.value = 0.06; }} onLoadEnd={() => setLoading(false)} setSupportMultipleWindows={false}
         onNavigationStateChange={(n: WebViewNavigation) => onNavigate?.(n.canGoBack, () => ref.current?.goBack())} />

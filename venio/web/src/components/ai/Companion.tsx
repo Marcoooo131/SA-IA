@@ -39,18 +39,18 @@ function Mini({ talk, path, open, setOpen, onFull }: { talk: Talk; path: string;
 
   const orb = <span aria-hidden className="absolute inset-0"><Orb mood={v.mood} signal={v.signal} turns={13} threads={false} slow /></span>;
   if (!open) return (
-    <button ref={icon} type="button" onClick={show} data-chrome data-mood={v.mood} aria-label={`Parler à Veanio${ideas ? `, ${ideas} proposition${ideas > 1 ? "s" : ""}` : ""}${v.free ? ", mains libres" : ""}`} title="Parler à Veanio" className="companion night press">
+    <button ref={icon} type="button" onClick={show} data-companion data-mood={v.mood} aria-label={`Parler à Veanio${ideas ? `, ${ideas} proposition${ideas > 1 ? "s" : ""}` : ""}${v.free ? ", mains libres" : ""}`} title="Parler à Veanio" className="companion night press">
       {orb}{ideas > 0 && <span className="pop absolute -right-0.5 -top-0.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-signal px-1 text-xs font-bold text-ink ring-2 ring-paper">{ideas > 9 ? "9+" : ideas}</span>}
     </button>);
 
   const round = "press grid h-10 w-10 shrink-0 place-items-center rounded-full", quiet = `${round} text-white/80 hover:bg-white/10 hover:text-white`;
   const list = quickFor(path, null, !!status?.numbers).slice(0, 3), hint = v.free && listening ? "Dites « Veanio », puis votre demande" : SAY[v.mood];
   return (
-    <section aria-label="Veanio" data-chrome className="companion-panel" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); hide(); } }}>
+    <section aria-label="Veanio" data-companion className="companion-panel" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); hide(); } }}>
       <header className="night flex items-center gap-1 rounded-t-frame py-2 pl-2 pr-2 text-white">
         <button type="button" onClick={v.touch} disabled={!v.can || v.mood === "think" || v.mood === "act"} aria-label={listening ? "J'ai fini de parler" : "Parler"} className="relative h-12 w-12 shrink-0 rounded-full">{orb}</button>
         <div className="min-w-0 flex-1 pl-1"><h2 className="font-semibold leading-tight">Veanio</h2><p role="status" className="truncate text-[13px] text-white/75">{hint}</p></div>
-        {v.can && <button type="button" role="switch" aria-checked={v.free} aria-label="Mains libres" title="Mains libres : appelez-moi par mon nom en travaillant" onClick={v.toggleHands} className={v.free ? `${round} bg-signal text-ink` : quiet}><Ear aria-hidden className="h-5 w-5" /></button>}
+        {v.can && !v.app && <button type="button" role="switch" aria-checked={v.free} aria-label="Mains libres" title="Mains libres : appelez-moi par mon nom en travaillant" onClick={v.toggleHands} className={v.free ? `${round} bg-signal text-ink` : quiet}><Ear aria-hidden className="h-5 w-5" /></button>}
         {v.speaks && <button type="button" onClick={v.sound} aria-pressed={v.mute} aria-label={v.mute ? "Remettre la voix" : "Couper la voix"} className={cx(quiet, "max-[359px]:hidden")}>{v.mute ? <VolumeX aria-hidden className="h-5 w-5" /> : <Volume2 aria-hidden className="h-5 w-5" />}</button>}
         <button type="button" onClick={() => { v.next(); onFull(); }} aria-label="Plein écran" className={quiet}><Maximize2 aria-hidden className="h-[18px] w-[18px]" /></button>
         <button type="button" onClick={hide} aria-label="Réduire Veanio" className={quiet}><ChevronDown aria-hidden className="h-6 w-6" /></button>
@@ -69,7 +69,7 @@ function Mini({ talk, path, open, setOpen, onFull }: { talk: Talk; path: string;
           {text.trim() || !v.can ? <button type="submit" disabled={!text.trim() || busy} aria-label="Envoyer" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><ArrowUp aria-hidden className="h-5 w-5" /></button>
             : <button type="button" onClick={v.touch} disabled={v.mood === "think" || v.mood === "act"} aria-label={listening ? "J'ai fini de parler" : "Dicter"} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-signal text-ink disabled:opacity-60">{listening ? <Square aria-hidden className="h-4 w-4" fill="currentColor" /> : <Mic aria-hidden className="h-5 w-5" />}</button>}
         </div>
-        {v.first && v.can && turns.length === 0 && <p className="mt-2 px-1 text-xs leading-snug text-ink-muted">Au premier essai, votre navigateur demande l&apos;accès au micro. Votre voix devient du texte chez Google (Chrome) ou Apple (Safari) ; Veanio ne garde aucun enregistrement.</p>}
+        {v.first && v.can && turns.length === 0 && <p className="mt-2 px-1 text-xs leading-snug text-ink-muted">Au premier essai, {v.app ? "l'application demande l'accès au micro. Votre voix devient du texte dans le service vocal de votre téléphone, le plus souvent Google" : "votre navigateur demande l'accès au micro. Votre voix devient du texte chez Google (Chrome) ou Apple (Safari)"} ; Veanio ne garde aucun enregistrement.</p>}
       </form>
     </section>
   );

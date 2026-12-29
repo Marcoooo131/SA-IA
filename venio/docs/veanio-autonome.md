@@ -108,7 +108,7 @@ Exécution par la fonction de l'écran habituel → vérification de l'envoi ré
 | Veanio Local : chercher, ouvrir, écrire | Opérationnelle | le vrai programme contre le vrai serveur, sous Linux ; ses règles aussi sous Windows (CI) | ouverture réelle d'un document non vérifiée sur un vrai PC ; programme Windows non signé | signature, installation en un clic |
 | Cerveau multi-modèles, repli, budget | Partiellement opérationnelle | serveur, avec des réponses écrites par les tests | aucune clé n'est configurée ici : aucun vrai modèle n'a répondu | une clé Claude ou OpenAI |
 | Modèle local (Ollama) | Prototype | avec un serveur de remplacement au même format | aucun vrai Ollama essayé | essai sur un PC équipé |
-| Voix | Partiellement opérationnelle | navigateur, micro simulé | reconnaissance du navigateur ; pas dans l'application Android | micro natif dans l'application |
+| Voix | Partiellement opérationnelle | navigateur (micro simulé) ; application Android sur émulateur, avec un service vocal d'essai | navigateur : reconnaissance de Chrome, Edge ou Safari ; application : service vocal du téléphone (`mobile/modules/veanio-voice`, pont `mobile/src/voice.ts`), sans mains libres | essai avec un vrai micro sur plusieurs téléphones |
 | Mémoire | Partiellement opérationnelle | serveur et navigateur | recherche par mots, pas par sens | recherche sémantique quand une clé d'IA existera |
 | Multi-agents | Non connectée, exprès | — | une mission suffit : même travail, un seul endroit où les droits sont vérifiés | à revoir si une mission dépasse ce modèle |
 | Gmail, Outlook, WhatsApp, Notion, HubSpot | Non connectée | — | validations et comptes nécessaires, expliqués à l'écran | choix de la première liaison |

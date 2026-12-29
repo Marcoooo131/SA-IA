@@ -177,6 +177,13 @@ def closed() -> None:
     time.sleep(1.5)
 
 
+def journal_app() -> None:
+    """Ce que le téléphone dit de l'application : tourne-t-elle, a-t-elle planté, et ses dernières lignes."""
+    print(f"application : pid {shell(f'pidof {APP}').strip() or 'aucun'} | {shell('dumpsys activity activities | grep -m1 -E ' + chr(39) + 'topResumedActivity|mResumedActivity' + chr(39)).strip()}")
+    print("plantages :", shell("logcat -b crash -d | tail -45").strip() or "aucun")
+    print(shell("logcat -d -t 3000 | grep -E 'ReactNativeJS|Veanio|fr.veanio|SpeechRecog|chromium|ANR in|lowmemorykiller' | grep -v AccessibilityNodeInfoDumper | tail -40"), flush=True)
+
+
 def scenario(title: str):
     def run(fn):
         print(f"\n--- {title}", flush=True)
@@ -189,7 +196,7 @@ def scenario(title: str):
             RESULTS.append((title, False, str(e)[:500]))
             traceback.print_exc()
             shot(f"echec-{len(RESULTS):02d}")
-            print(shell("logcat -d -t 400 | grep -iE 'veanio|WM-|AndroidRuntime' | tail -40"), flush=True)
+            journal_app()
         return fn
     return run
 
@@ -285,7 +292,7 @@ def main(apk: str) -> int:
         screens()
     except Exception:
         shot("echec-preparation")
-        print(shell("logcat -d -t 600 | grep -iE 'veanio|ReactNative|AndroidRuntime' | tail -60"))
+        journal_app()
         raise
     phone = site("/missed-calls/phone")
     assert phone["device"]["send_mode"] in ("auto", "off"), phone

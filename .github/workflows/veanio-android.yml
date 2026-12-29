@@ -40,12 +40,19 @@ jobs:
           if [ -f google-services.json ]; then echo "Notifications activées"; else echo "::warning::google-services.json absent : application sans notifications."; fi
       - name: Projet Android natif
         run: npx expo prebuild --platform android --no-install
-      - name: Tests du module d'appels manqués
+      - name: Tests des modules (appels manqués, voix)
         working-directory: venio/mobile/android
-        run: ./gradlew --no-daemon :veanio-calls:testDebugUnitTest
+        run: ./gradlew --no-daemon :veanio-calls:testDebugUnitTest :veanio-voice:testDebugUnitTest
       - name: Construction
         working-directory: venio/mobile/android
         run: ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Le micro est demandé, et le service vocal d'essai est absent
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump permissions "$APK" | grep RECORD_AUDIO
+          ! "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -i EssaiRecognition
+          ! unzip -p "$APK" 'classes*.dex' | grep -aq EssaiRecognitionService
       - name: Signature
         env:
           KEYSTORE_B64: ${{ secrets.VEANIO_KEYSTORE_B64 }}
