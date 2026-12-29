@@ -4,7 +4,7 @@ import { PRICE } from "@/lib/pricing";
 import { typo } from "@/lib/typo";
 
 /** Dernière relecture du contenu des pages publiques (plan du site). À avancer quand les textes changent vraiment. */
-export const CONTENT_UPDATED = "2026-12-24";
+export const CONTENT_UPDATED = "2026-12-29";
 
 export const DEFINITION =
   "Veanio est un logiciel français de prise de rendez-vous en ligne pour les indépendants et les petites entreprises. " +

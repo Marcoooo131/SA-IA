@@ -106,14 +106,14 @@ function Shell({ children }: { children: ReactNode }) {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* on redirige quand même */ }
     if (DEMO) router.replace("/connexion"); else window.location.assign("/connexion");
   };
-  const wide = path.startsWith("/app/agenda");
+  const wide = path.startsWith("/app/agenda"), whole = path === "/app/assistant" && !employee;   // l'assistant prend tout l'écran, sans menu autour
   // Installation après l'inscription : une action par écran, sans menu autour.
   if (path === "/app/demarrage") return <MeContext.Provider value={me}>{children}</MeContext.Provider>;
   return (
     <MeContext.Provider value={me}>
      <TalkContext.Provider value={helper ? talk : null}>
       <ShellContext.Provider value={{ activity: feed.items, seen: feed.seen, openActivity, openAssistant }}>
-        <div className="min-h-dvh md:grid md:grid-cols-[233px_minmax(0,1fr)]">
+        {whole ? children : <div className="min-h-dvh md:grid md:grid-cols-[233px_minmax(0,1fr)]">
           <SideNav me={me} path={path} locked={locked} logout={logout} onTour={() => { router.push("/app"); setPanel("tour"); }} />
           <div className="min-w-0">
             <TopBar me={me} unseen={feed.unseen} onSearch={() => setPanel("search")} onBell={openActivity} />
@@ -126,7 +126,7 @@ function Shell({ children }: { children: ReactNode }) {
             </main>
           </div>
           <TabBar me={me} path={path} locked={locked} menuOpen={panel === "menu"} onMenu={() => setPanel("menu")} />
-        </div>
+        </div>}
         {panel === "activity" && <Sheet title="Activité" subtitle="30 derniers jours" onClose={closeActivity}>{feed.items ? <ActivityList items={feed.items} seen={feed.seen} onPick={closeActivity} /> : <Skeleton className="h-64" />}</Sheet>}
         {panel === "menu" && <MenuSheet me={me} path={path} locked={locked} logout={logout} onClose={() => setPanel(null)} onTour={() => { router.push("/app"); setPanel("tour"); }} />}
         {assistant && <AssistantSheet path={path} client={assistant.client} onClose={() => setAssistant(null)} />}

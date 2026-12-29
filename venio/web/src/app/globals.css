@@ -159,6 +159,17 @@ body {
 /* Décor de nuit de la vidéo : bleu profond, lumière froide en haut, lueur chaude en bas. */
 .night { background: radial-gradient(55% 60% at 82% 0%, rgb(24 66 140 / .55), transparent 70%), radial-gradient(45% 50% at 0% 100%, rgb(150 72 16 / .38), transparent 70%), #040814; }
 .night :focus-visible { outline-color: #fff; }
+/* L'assistant en plein écran : les mêmes composants, avec les couleurs de la nuit. Contrastes vérifiés sur le fond le plus clair (#16213f). */
+.cockpit {
+  --color-ink: #f4f7ff; --color-ink-muted: #b7c4e0; --color-ink-subtle: #98a7c8; --color-paper: #0a1228; --color-surface: #111c3a; --color-sunken: #1b2747; --color-line: #24315a; --color-line-strong: #44547f;
+  --color-signal-strong: #ffb05c; --color-signal-soft: #3a2a1c; --color-success: #6fd3a0; --color-success-soft: #12362b; --color-warning: #f2c063; --color-warning-soft: #372c14; --color-danger: #ff9c90; --color-danger-soft: #401c22; --color-info: #9cc3ff; --color-info-soft: #16294f;
+  --shadow-card: 0 0 0 1px rgb(140 175 255 / .13); --shadow-float: 0 0 0 1px rgb(140 175 255 / .16), 0 24px 50px -20px rgb(0 0 0 / .7);
+  color: var(--color-ink); color-scheme: dark;
+}
+.cockpit :is(.bg-ink, .bg-white, .bg-signal) { color: #14213d; }
+.cockpit .bg-ink:is(button, a):hover { background: #dfe7fb; }
+.cockpit-page { position: fixed; inset: 0; z-index: 20; height: var(--seen, 100dvh); display: flex; flex-direction: column; overflow: hidden; }
+.cockpit-side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #33426c transparent; }
 .caps { font-family: var(--font-sans); font-weight: 800; line-height: 1.02; letter-spacing: -0.035em; text-transform: uppercase; text-wrap: balance; }
 /* Pas de transform sur les boutons posés dans un .tilt : le navigateur perdrait le toucher. */
 .tilt { transform: perspective(1100px) rotateX(var(--rx, var(--rest-x, 0deg))) rotateY(var(--ry, var(--rest-y, 0deg))); transition: transform 350ms var(--ease-out-soft); }

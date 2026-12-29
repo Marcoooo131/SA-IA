@@ -48,14 +48,17 @@ function useMood(talk: Talk): State {
   return acts.some(isOpen) ? "wait" : "idle";
 }
 
-export function Core({ talk, modules, ideas, onTalk }: { talk: Talk; modules: Module[] | null; ideas: number; onTalk: () => void }) {
+/** Une demande que Veanio comprend vraiment, pour les modules où elle a un sens. */
+const TRY: Record<string, string> = { agenda: "Mes créneaux libres", clients: "Qui n'est pas revenu ?", messages: "Qui attend une réponse ?", automatisations: "Quand un client annule, préviens-moi", connexions: "Qu'est-ce qui est relié ?" };
+
+export function Core({ talk, modules, ideas, onTalk, className }: { talk: Talk; modules: Module[] | null; ideas: number; onTalk: () => void; className?: string }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null), slot = useRef<HTMLSpanElement>(null);
   const [flat, setFlat] = useState(false), [ready, setReady] = useState(false), [area, setArea] = useState({ w: 0, h: 0 }), [pick, setPick] = useState<string | null>(null);
   const list = useMemo(() => modules ?? [], [modules]), state = useMood(talk);
 
   // Les modules sur une ellipse, le premier en haut. Sur téléphone, elle est plus haute que large.
-  const r = Math.max(46, Math.min(area.w * 0.17, area.h * 0.2, 104));
-  const spots = useMemo<Node[]>(() => list.map((m, i) => { const a = Math.PI / 2 - (i / list.length) * Math.PI * 2; return { x: Math.cos(a) * Math.min(area.w / 2 - 44, 360), y: Math.sin(a) * (area.h / 2 - 48), on: m.on }; }), [list, area]);
+  const r = Math.max(40, Math.min(area.w * 0.19, area.h * 0.21, 150));
+  const spots = useMemo<Node[]>(() => list.map((m, i) => { const a = Math.PI / 2 - (i / list.length) * Math.PI * 2; return { x: Math.cos(a) * Math.min(area.w / 2 - 44, 430), y: Math.sin(a) * Math.min(area.h / 2 - 48, 330), on: m.on }; }), [list, area]);
 
   useEffect(() => {
     const el = box.current!, ro = new ResizeObserver(() => setArea({ w: el.clientWidth, h: el.clientHeight }));
@@ -80,8 +83,8 @@ export function Core({ talk, modules, ideas, onTalk }: { talk: Talk; modules: Mo
 
   const shown = list.find((m) => m.key === pick), Icon = shown ? ICONS[shown.key] : null;
   return (
-    <section aria-label="Cerveau de Veanio" className="night relative overflow-hidden rounded-frame text-white shadow-float">
-      <div ref={box} className="relative h-[376px] md:h-[470px]" onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); if (e.pointerType === "mouse") scene.current?.look(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2); }} onPointerLeave={() => scene.current?.look(0, 0)}>
+    <section aria-label="Cerveau de Veanio" className={cx("relative flex flex-col text-white", className)}>
+      <div ref={box} className="relative min-h-0 flex-1" onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); if (e.pointerType === "mouse") scene.current?.look(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2); }} onPointerLeave={() => scene.current?.look(0, 0)}>
         {flat ? <Orb mood={PLAIN[state]} slot={slot} threads={false} turns={20} /> : <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />}
         <span ref={slot} aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: r * 2.6, height: r * 2.6 }} />
         <button type="button" onClick={onTalk} aria-label="Parler à Veanio" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: r * 2, height: r * 2 }} />
@@ -90,16 +93,17 @@ export function Core({ talk, modules, ideas, onTalk }: { talk: Talk; modules: Mo
             <button type="button" onClick={() => setPick(on ? null : m.key)} aria-pressed={on} aria-label={`${m.label} : ${m.detail}`} className="press absolute flex w-20 -translate-x-1/2 -translate-y-[22px] flex-col items-center gap-1">
               <span className={cx("relative grid h-11 w-11 place-items-center rounded-full border backdrop-blur-sm transition-colors", on ? "border-white bg-white text-ink" : m.on ? "border-[#55d6ff]/60 bg-[#0c2350]/80 text-[#c9f1ff]" : "border-dashed border-white/30 bg-[#070d1f]/80 text-white/60")}><I aria-hidden className="h-5 w-5" />
                 {m.count > 0 && <span aria-hidden className="tabular absolute -right-1.5 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-signal px-1 text-[11px] font-bold text-ink">{m.count > 99 ? "99+" : m.count}</span>}</span>
-              <span className={cx("text-center text-[11px] font-medium leading-tight md:text-xs", m.on || on ? "text-white" : "text-white/65")}>{m.label}</span>
+              <span className={cx("text-center text-[11px] font-medium leading-tight [text-shadow:0_0_6px_#040814,0_0_3px_#040814] md:text-xs", m.on || on ? "text-white" : "text-white/65")}>{m.label}</span>
             </button>
           </li>); })}</ul>
       </div>
-      <div className="relative flex min-h-[76px] items-center gap-3 border-t border-white/10 bg-[#050a1a]/70 px-4 py-3">
+      <div className="relative mx-auto flex min-h-[70px] w-full max-w-xl items-center gap-3 rounded-frame border border-white/12 bg-[#0b1430]/80 px-4 py-3">
         {shown && Icon ? (
-          <><Icon aria-hidden className={cx("h-5 w-5 shrink-0", shown.on ? "text-[#55d6ff]" : "text-white/60")} /><p className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{shown.label}</span><span className="block text-sm leading-snug text-white/75">{shown.detail}</span></p>
+          <><Icon aria-hidden className={cx("h-5 w-5 shrink-0", shown.on ? "text-[#55d6ff]" : "text-white/60")} /><p className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{shown.label}</span><span className="block text-sm leading-snug text-white/75">{shown.detail}</span>
+              {shown.on && TRY[shown.key] && <button type="button" disabled={talk.busy} onClick={() => { setPick(null); talk.ask(TRY[shown.key]); }} className="press mt-1 text-left text-sm font-medium text-signal underline decoration-signal/40 underline-offset-4">«&nbsp;{TRY[shown.key].replace(" ?", "\u00a0?")}&nbsp;»</button>}</p>
             <Link href={shown.href} onClick={() => setPick(null)} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-4 text-sm font-medium">Ouvrir<ArrowRight aria-hidden className="h-4 w-4" /></Link></>
         ) : (
-          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{state === "idle" && ideas ? `J'ai ${ideas > 1 ? `${ideas} propositions` : "une proposition"} pour vous` : SAY[state]}</span><span className="block text-sm leading-snug text-white/75">{list.length ? `${list.filter((m) => m.on).length} modules actifs sur ${list.length}. Touchez-en un.` : "Je regarde ce qui est relié."}</span></p>
+          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{state === "idle" && ideas ? `J'ai ${ideas > 1 ? `${ideas} propositions` : "une proposition"} pour vous` : SAY[state]}</span><span className="block text-sm leading-snug text-white/75">{list.length ? `${list.filter((m) => m.on).length} modules actifs sur ${list.length}` : "Je regarde ce qui est relié."}</span></p>
             <button type="button" onClick={onTalk} className="press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-signal px-5 text-sm font-semibold text-ink"><Mic aria-hidden className="h-4 w-4" />Parler</button></>
         )}
       </div>

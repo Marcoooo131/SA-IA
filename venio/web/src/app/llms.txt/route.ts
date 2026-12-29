@@ -32,7 +32,7 @@ ${list(DIFFERENT.map(([t, d]) => `${t} : ${d}`))}
 ## Pages principales
 
 ${list([
-  `[Présentation officielle](${SITE}/a-propos)`, `[Fonctionnalités](${SITE}/fonctionnalites)`, `[Tarifs](${SITE}/tarifs)`, `[Questions fréquentes](${SITE}/faq)`,
+  `[Présentation officielle](${SITE}/a-propos)`, `[Fonctionnalités](${SITE}/fonctionnalites)`, `[Assistant vocal](${SITE}/assistant)`, `[Tarifs](${SITE}/tarifs)`, `[Questions fréquentes](${SITE}/faq)`,
   `[Démonstration sans inscription](${SITE}/demo)`, `[Application](${SITE}/application)`, `[Contact](${SITE}/contact)`])}
 
 ## Usages et métiers
