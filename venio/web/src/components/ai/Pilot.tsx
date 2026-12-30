@@ -96,7 +96,7 @@ export function Tasks({ pilot, className }: { pilot: Pilot; className?: string }
             <IconButton label={`Supprimer « ${t.title} »`} onClick={() => act(() => api(`${PILOT}/tasks/${t.id}`, { method: "DELETE" }))}><Trash2 aria-hidden className="h-4 w-4" /></IconButton>
           </li>); })}
           <li><form onSubmit={add} className="flex flex-wrap items-center gap-2 p-3">
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Nouvelle tâche" placeholder="Commander du shampoing" className="h-11 min-w-0 flex-1 basis-44 rounded-control bg-sunken px-4 placeholder:text-ink-subtle" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Nouvelle tâche" placeholder="Rappeler le fournisseur" className="h-11 min-w-0 flex-1 basis-44 rounded-control bg-sunken px-4 placeholder:text-ink-subtle" />
             <input type="date" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="Pour quand" className="h-11 rounded-control bg-sunken px-3 text-sm" />
             <button type="submit" disabled={!title.trim()} aria-label="Ajouter la tâche" className="press grid h-11 w-11 place-items-center rounded-control bg-ink text-white disabled:opacity-40"><Plus aria-hidden className="h-5 w-5" /></button>
           </form></li></ul>

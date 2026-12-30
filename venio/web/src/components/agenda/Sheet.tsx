@@ -52,7 +52,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, bare }: { ti
           <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-line-strong md:hidden" />
           <div className={`flex items-start justify-between gap-4 px-5 pb-3 pt-3 md:py-4 ${bare ? "" : "border-b border-line"}`}>
             <div className="min-w-0"><h2 className="truncate text-lg font-semibold">{title}</h2>{subtitle && <div className="mt-0.5 text-sm text-ink-muted">{subtitle}</div>}</div>
-            <button type="button" onClick={() => leave()} aria-label="Fermer" className="press -m-2 rounded-full p-2.5 text-ink-muted hover:bg-sunken hover:text-ink"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => leave()} aria-label="Fermer" className="press -m-2 rounded-full p-3 text-ink-muted hover:bg-sunken hover:text-ink"><X className="h-5 w-5" /></button>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-md:pb-[calc(13px+env(safe-area-inset-bottom))]">{children}</div>

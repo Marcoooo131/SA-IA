@@ -20,7 +20,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..errors import api_error
 from ..flows.engine import (
-    AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
+    WISHED, AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
 )
 from ..flows.schema import FlowDefinition
 from ..langues import country_of, day_time, lang_of
@@ -239,6 +239,16 @@ async def answer(slug: str, session_id: UUID, body: AnswerIn, x_resume_token: st
             raise api_error(409, "already_completed", "Cette demande est déjà envoyée.")
         defn = await load_flow_version(conn, sess["flow_version_id"])
         answers: dict[str, Any] = dict(sess["answers"])
+        if body.step == WISHED:
+            if defn.service_step() or not await service_by_key(conn, str(body.value)):
+                raise api_error(404, "unknown_step", "Question inconnue.")
+            answers[WISHED] = str(body.value)
+            await execute(conn, "UPDATE intake_session SET answers = CAST(:a AS jsonb), updated_at = now() WHERE id = :i", a=j(answers), i=session_id)
+            state, hold = _state(defn, answers), await _active_hold(conn, session_id)
+            if hold and state["service_key"] and (await service_by_key(conn, state["service_key"]))["id"] != hold["service_id"]:
+                await execute(conn, "UPDATE booking SET status = 'expired' WHERE id = :b", b=hold["id"])
+                hold = None
+            return {"answers": answers, "state": state, "hold": hold}
         st = walk(defn, answers)
         # On ne peut répondre qu'à l'étape courante ou modifier une étape déjà vue (récapitulatif).
         if body.step != st.current and body.step not in st.visited:

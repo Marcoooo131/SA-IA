@@ -168,6 +168,12 @@ function WeekBars({ week, tz, now }: { week: Status["week"]; tz: string; now: nu
 }
 
 function Funnel({ r }: { r: Dashboard["rates_30d"] }) {
+  if (r.sample_size < 5) return (
+    <Card>
+      <CardHeader title="Votre formulaire, 30 jours" action={<More href="/app/parcours">Détail</More>} />
+      <p className="text-sm text-ink-muted">Pas encore assez de visites pour en tirer un chiffre. Les vrais taux apparaîtront ici après quelques clients.</p>
+    </Card>
+  );
   const rows = [["Vont jusqu'au rendez-vous", r.conversion], ["S'arrêtent en route", r.abandon], ["Ne viennent pas", r.no_show]] as const;
   return (
     <Card>

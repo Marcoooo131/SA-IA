@@ -2,7 +2,7 @@
 // Fiche d'un rendez-vous : qui est le client, ce qu'il faut savoir, et tout ce qu'on peut faire.
 import { CalendarClock, Check, MapPin, MessageSquare, Phone, Repeat, RotateCcw, UserX } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Alert, Badge, Button, Spinner, Textarea, buttonClass, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -28,6 +28,9 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
   const [note, setNote] = useState("");
   const [clientNote, setClientNote] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [early, setEarly] = useState<"" | "completed" | "no_show">("");   // rendez-vous pas encore commencé : un appui de trop ne le termine pas
+  const ask = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (confirmCancel) ask.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [confirmCancel]);
   const b: Booking = d ?? booking;
   const load = useCallback(() => (booking.external ? Promise.resolve() : api<Detail>(`/agenda/bookings/${booking.id}`).then(setD).catch((e) => setError(errorMessage(e)))), [booking]);
   useEffect(() => { load(); }, [load]);
@@ -52,8 +55,8 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
       subtitle={<span className="first-letter:uppercase">{when}</span>}
       footer={b.status === "confirmed" && !b.external && b.can_act !== false ? (
         <div className="grid grid-cols-2 gap-2">
-          <Button loading={busy === "completed"} icon={<Check className="h-4 w-4" />} onClick={() => setStatus("completed", "Rendez-vous terminé.")}>Terminé</Button>
-          <Button variant="secondary" loading={busy === "no_show"} icon={<UserX className="h-4 w-4" />} onClick={() => setStatus("no_show", "Client noté absent.")}>Absent</Button>
+          <Button loading={busy === "completed"} icon={<Check className="h-4 w-4" />} onClick={() => (future && early !== "completed" ? setEarly("completed") : setStatus("completed", "Rendez-vous terminé."))}>{early === "completed" ? "Terminé ? Oui" : "Terminé"}</Button>
+          <Button variant="secondary" loading={busy === "no_show"} icon={<UserX className="h-4 w-4" />} onClick={() => (future && early !== "no_show" ? setEarly("no_show") : setStatus("no_show", "Client noté absent."))}>{early === "no_show" ? "Absent ? Oui" : "Absent"}</Button>
         </div>
       ) : !employee && (b.status === "completed" || b.status === "no_show") ? (
         <Button variant="secondary" className="w-full" loading={busy === "reopen"} icon={<RotateCcw className="h-4 w-4" />}
@@ -98,7 +101,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             {!employee && d.client?.key && (
               <section className="space-y-2">
                 <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">À savoir sur ce client</h3><Link href={`/app/clients?fiche=${encodeURIComponent(d.client.key)}`} className="text-sm font-medium underline underline-offset-2">Ouvrir sa fiche</Link></div>
-                <Textarea rows={2} maxLength={4000} aria-label="À savoir sur ce client" placeholder="Couleur, préférences, code de l'immeuble… Affiché à chaque visite." value={clientNote ?? d.client_note} onChange={(e) => setClientNote(e.target.value)} />
+                <Textarea rows={2} maxLength={4000} aria-label="À savoir sur ce client" placeholder="Préférences, habitudes, code de l'immeuble… Affiché à chaque visite." value={clientNote ?? d.client_note} onChange={(e) => setClientNote(e.target.value)} />
                 {clientNote !== null && clientNote !== d.client_note && (
                   <Button size="sm" loading={busy === "cnote"} onClick={() => act("cnote", async () => { await api("/clients/note", { method: "PUT", body: { key: d.client!.key, note: clientNote, favorite: d.client!.favorite } }); setClientNote(null); }, "Fiche client enregistrée.")}>Enregistrer</Button>
                 )}
@@ -128,17 +131,17 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             )}
             {!employee && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-sm">
-                {b.case_file_id && <Link className="font-medium underline" href={caseFilePath(b.case_file_id)}>Dossier complet{d.files > 0 && ` (${d.files} photo${d.files > 1 ? "s" : ""})`}</Link>}
-                {b.status === "confirmed" && !confirmCancel && <button type="button" className="text-danger underline underline-offset-2" onClick={() => setConfirmCancel(true)}>Annuler le rendez-vous</button>}
+                {b.case_file_id && <Link className="inline-flex min-h-11 items-center font-medium underline" href={caseFilePath(b.case_file_id)}>Dossier complet{d.files > 0 && ` (${d.files} photo${d.files > 1 ? "s" : ""})`}</Link>}
+                {b.status === "confirmed" && !confirmCancel && <button type="button" className="inline-flex min-h-11 items-center text-danger underline underline-offset-2" onClick={() => setConfirmCancel(true)}>Annuler le rendez-vous</button>}
               </div>
             )}
             {confirmCancel && (
-              <Alert kind="warning" title="Annuler ce rendez-vous ?">
+              <div ref={ask}><Alert kind="warning" title="Annuler ce rendez-vous ?">
                 <p>{d.email ? `${b.first_name} sera prévenu(e) par e-mail.` : "Ce client n'a pas d'e-mail : pensez à l'appeler ou à lui écrire."}{b.deposit?.status === "paid" && " Son acompte sera remboursé."}</p>
-                <div className="mt-2 flex gap-2"><Button size="sm" variant="danger" loading={busy === "cancelled"} onClick={() => setStatus("cancelled", "Rendez-vous annulé.", true)}>Annuler le rendez-vous</Button><Button size="sm" variant="ghost" onClick={() => setConfirmCancel(false)}>Garder</Button></div>
-              </Alert>
+                <div className="mt-2 flex flex-wrap gap-2"><Button variant="danger" loading={busy === "cancelled"} onClick={() => setStatus("cancelled", "Rendez-vous annulé.", true)}>Annuler le rendez-vous</Button><Button variant="ghost" onClick={() => setConfirmCancel(false)}>Garder</Button></div>
+              </Alert></div>
             )}
-            {!employee && !!d.spent_cents && <p className="text-xs text-ink-subtle">* Estimation d&apos;après les prix actuels de vos prestations.</p>}
+            {!employee && !!d.spent_cents && <p className="text-xs text-ink-subtle">* Estimation d&apos;après vos prix affichés.</p>}
           </>
         )}
       </div>

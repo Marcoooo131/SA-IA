@@ -92,6 +92,14 @@ async def freeze(conn, booking_id: UUID, service: dict[str, Any]) -> None:
                       n=p["name"], l=p["label"], c=service["price_cents"], o=p["old_price_cents"], b=booking_id)
 
 
+async def keep_prices(conn, service_id: UUID, new_cents: int | None) -> None:
+    """Le tarif d'une prestation change : les rendez-vous déjà pris, passés ou à venir, gardent celui du jour où ils ont été pris."""
+    if not await ready(conn):
+        return
+    await execute(conn, "UPDATE booking SET promo_price_cents = s.price_cents FROM service s WHERE s.id = :s AND booking.service_id = s.id AND booking.promo_price_cents IS NULL"
+                        " AND s.price_cents IS NOT NULL AND s.price_cents IS DISTINCT FROM CAST(:n AS integer)", s=service_id, n=new_cents)
+
+
 async def of_booking(conn, booking_id: UUID) -> dict[str, Any] | None:
     """Promotion gardée sur un rendez-vous."""
     if not await ready(conn):

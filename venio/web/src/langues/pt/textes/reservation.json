@@ -317,5 +317,6 @@
  "lib/page-design.ts::À propos": "Sobre",
  "lib/page-design.ts::Infos pratiques": "Informações práticas",
  "components/BookingFlow.tsx::rendez-vous.ics": "marcacao.ics",
- "{0} sur 5 : {1}": "{0} em 5: {1}"
+ "{0} sur 5 : {1}": "{0} em 5: {1}",
+ "Vous réservez :": "Está a marcar:"
 }

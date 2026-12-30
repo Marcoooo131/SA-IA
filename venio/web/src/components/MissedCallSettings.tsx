@@ -61,6 +61,13 @@ export function MissedCallSettings() {
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
+  /** L'interrupteur agit tout de suite : le bouton « Enregistrer » est plusieurs écrans plus bas. Les autres réglages attendent ce bouton. */
+  const toggle = async (on: boolean) => {
+    setEnabled(on); setBusy(true);
+    try { await api("/missed-calls/settings", { method: "PUT", body: { enabled: on, config: s.config } }); toast(on ? "Réponse aux appels manqués activée" : "Réponse aux appels manqués coupée"); }
+    catch (e) { setEnabled(!on); toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
   const tooLong = preview && preview.segments > s.max_segments;
 
   return (
@@ -83,7 +90,7 @@ export function MissedCallSettings() {
       )}
 
       <Card>
-        <Switch checked={enabled} onChange={setEnabled} label="Répondre aux appels manqués par SMS"
+        <Switch checked={enabled} onChange={toggle} disabled={busy} label="Répondre aux appels manqués par SMS"
           description="Quand vous ne décrochez pas, la personne reçoit un SMS pour dire ce qu'elle cherche et réserver." />
       </Card>
 

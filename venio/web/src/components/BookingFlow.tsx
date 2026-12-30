@@ -58,6 +58,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const headers = useMemo(() => (session ? { "X-Resume-Token": session.token } : undefined), [session]);
   const base = session ? `/public/${slug}/sessions/${session.id}` : "";
   const service = services.find((s) => s.key === state?.service_key) ?? null;
+  const wishedName = services.find((s) => s.key === answers._prestation)?.name ?? null;
 
   const applyServer = useCallback((d: { answers: Answers; state: FlowState; hold?: Hold; definition?: FlowDefinition }) => {
     if (d.definition) setDefinition(d.definition);
@@ -159,12 +160,21 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     }
   }
 
+  async function wish(key: string) {
+    try {
+      const d = await api<{ answers: Answers; state: FlowState; hold: Hold }>(`${base}/answers`, { method: "PUT", body: { step: "_prestation", value: key }, headers });
+      applyServer(d);
+      if (d.state.qualification_done && !d.hold && (phase === "details" || phase === "recap")) setPhase("slots");
+    } catch (e) { setError(errorMessage(e)); }
+  }
+
   // Prestation touchée plus haut dans la page : elle répond d'avance à la question « quelle prestation ? ».
   const pickRef = useRef<(key: string) => void>(() => {}), wanted = useRef<string | null>(null);
   pickRef.current = (key) => {
     // Touchée pendant le démarrage : on garde le choix et on l'applique dès que les questions sont là.
     if (booting || !definition || !state) { wanted.current = key; return; }
     const step = definition.steps.find((s) => s.type === "service");
+    if (!step && !busy && phase !== "done") { void wish(key); return; }   // ce parcours ne demande pas la prestation : celle qui est touchée compte
     if (!step || busy || phase === "done" || !step.options.some((o) => o.value === key)) return;
     if (step.id !== state.current_step && !state.visited.includes(step.id)) return;
     if (answers[step.id] === key && phase !== "questions") return;
@@ -282,6 +292,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
 
       {phase === "questions" && shownStep && (
         <div key={shownStep.id} className={`step-${way}`}>
+          {wishedName && <p className="mb-3 text-sm font-medium">Vous réservez : {wishedName}</p>}
           {state.visited.length === 0 && !viewStep && intro && <p className="mb-3 text-ink-muted">{intro}</p>}
           <StepView step={shownStep} value={answers[shownStep.id]} busy={busy} onAnswer={(v) => answer(shownStep, v)}
             uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} services={services} />

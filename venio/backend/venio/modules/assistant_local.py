@@ -121,6 +121,43 @@ async def _that_one(auth: Auth, t: dict, tools, w: Wish, c: dict | None, ctx: di
     return (await tools._booking(auth, b["id"]), None) if b else (None, _reply(f"{c['first_name']} n'a pas de rendez-vous à venir." if c else "Quel rendez-vous ? Dites le prénom, ou par exemple « celui de 15h »."))
 
 
+async def _which_booking(auth: Auth, t: dict, w: Wish, c: dict, b: dict, raw: str, today: date) -> tuple[dict | None, dict | None]:
+    """Parmi ses rendez-vous à venir, celui qui est désigné : le jour, l'heure, la prestation dite. Plusieurs possibles, ou aucun : on le dit, on ne prend jamais le premier venu."""
+    from . import assistant as tools
+    tz, first, act = ZoneInfo(t["timezone"]), c["first_name"], "Annule" if w.kind == "annuler" else "Déplace"
+    mine = sorted(({**x, "starts_at": at, "service_name": x["service"]} for x in (await clients.client_detail(c["key"], auth))["bookings"]
+                   if x["status"] == "confirmed" and not x.get("external") and (at := datetime.fromisoformat(x["starts_at"])) > datetime.now(timezone.utc)), key=lambda x: x["starts_at"])
+
+    def when(x: dict) -> str:
+        at = x["starts_at"].astimezone(tz)
+        return f"{day_name(at.date())} à {_h(f'{at:%H:%M}')}"
+    kept = [x for x in mine if not w.source or x["starts_at"].astimezone(tz).date() == w.source]
+    if w.from_at:
+        kept = [x for x in kept if x["starts_at"].astimezone(tz).time() == w.from_at]
+    said = _words(raw) - _words(" ".join(w.names))
+    if len(kept) > 1 and (named := [x for x in kept if (_words(x["service_name"].partition("(")[0]) - {"rendez"}) & said]) and len(named) < len(kept):   # « annule le brushing de Nora »
+        kept = named
+    if len(kept) > 1 and w.kind == "deplacer" and not w.source and w.day and w.day == w.until:   # « le rendez-vous d'Inès de mardi, passe-le à 16h »
+        kept = [x for x in kept if x["starts_at"].astimezone(tz).date() == w.day] or kept
+    if len(kept) == 1:
+        return await tools._booking(auth, kept[0]["id"]), None
+    rows = [{"title": when(x)[0].upper() + when(x)[1:], "sub": x["service_name"], "href": f"/app/agenda?rdv={x['id']}"} for x in (kept or mine)[:4]]
+    if not kept:
+        what = f" {day_name(w.source)}" if w.source else ""
+        what += f" à {_h(f'{w.from_at:%H:%M}')}" if w.from_at else ""
+        if not mine:
+            return None, _reply(f"{first} n'a pas de rendez-vous à venir.")
+        text = f"{first} n'a pas de rendez-vous{what}. " + (f"Son prochain est {when(mine[0])}." if len(mine) == 1 else "Voici les siens.")
+        return None, {**_reply(text, rows if len(mine) > 1 else [], ask=[f"{act} {first}"] if len(mine) == 1 else None), "context": {"client_id": c["key"]}}
+    labels = [when(x) for x in kept[:4]]
+    who = clients.fullname(c)
+    again = f"Annule {who} …" if w.kind == "annuler" else f"{_hole(raw, w.names).replace('…', who + ' de …', 1)}" if w.names else f"Déplace {who} de …"
+    if w.kind == "deplacer":   # le jour ou l'heure d'arrivée, sans ce qui désignait le départ
+        to = " ".join(x for x in (f"à {day_name(w.day)}" if w.day and w.day == w.until else "", f"à {_h(f'{w.at:%H:%M}')}" if w.at else "") if x)
+        again = f"Déplace {who} du … {to}".strip() if to else f"Déplace {who} du …"
+    return None, {**_reply(f"{first} a {len(kept)} rendez-vous{' ce jour-là' if w.source else ' à venir'}. Lequel ?", rows, ask=labels), "context": {"intent": "qui", "said": again[:200], "choices": labels, "client_id": c["key"]}}
+
+
 async def _offer_times(auth: Auth, t: dict, service: dict, day: date, near: time, person: str | None, ctx: dict, what: str, part: tuple[time, time, str] | None = None) -> dict:
     """Deux ou trois heures libres ce jour-là, pour choisir de vive voix."""
     found = await _slots(auth, service["id"], day, 1, person)
@@ -201,7 +238,7 @@ async def _slots(auth: Auth, service_id: str, start: date, days: int, person: st
 
 RANKED = re.compile(r"(?:c'est |non |plutot |oui )*(?:le |la |celui |celle )*(?:1er|premiere?|deuxieme|seconde?|troisieme|derniere?)(?: rdv| rendez[- ]?vous)?(?: stp| s'il te plait| s'il vous plait)?")
 FAMILY = re.compile(r"\b(?:la|le|les|sa|son|ses|leur) (fille|fils|mari|femme|maman|mere|papa|pere|enfants?|soeur|frere|copine|copain|amie?|belle[- ]mere)\b")
-QUIET = re.compile(r"\bsans (?:(?:la|le|les|lui|leur|l') ?)?(?:prevenir|avertir|notifier|ecrire|envoyer|message)")
+QUIET = re.compile(r"\bne (?:la |le |lui |les |l')?(?:previen[st]|avertis?|envoie|ecris|dis|notifie)(?: (?:la|le|lui|les))? (?:pas|rien)\b|\b(?:previens|envoie|ecris|dis)[- ](?:la|le|lui) (?:pas|rien)\b|\bsans (?:(?:la|le|les|lui|leur|l') ?)?(?:prevenir|avertir|notifier|ecrire|envoyer|message)")
 NEW = re.compile(r"\bnouve(?:au|lle)s?\b(?: (?:client|cliente|personne))?")
 
 
@@ -359,18 +396,21 @@ async def write_to(auth: Auth, t: dict, tools, c: dict, body: str = "", channel:
                  f"{c['first_name']} : votre texte ».")
 
 
-async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "", start: date | None = None) -> dict:
+async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "", start: date | None = None, person: dict | None = None) -> dict:
     known = await tools.services(auth, t)
     s = await _pick_service(auth, t, raw, c["key"] if c else None, known)
     if not s:
         return _reply("Ajoutez une prestation pour voir vos créneaux libres.")
     first = start or datetime.now(ZoneInfo(t["timezone"])).date()
-    days = await _slots(auth, s["id"], first, 1 if start else 7)
+    days = await _slots(auth, s["id"], first, 1 if start else 7, person["id"] if person else None)
+    if not days and person:
+        shut = await _shut_day(auth, t, person["id"], first) if start else ""
+        return _reply(f"Non, {person['nom'].split()[0]} n'a aucune heure libre pour « {s['nom']} » {day_name(first) if start else 'sur les 7 prochains jours'}." + (" Cette personne est absente ou ne travaille pas ce jour-là." if shut else ""))
     if not days:
         return _reply(f"Aucun créneau libre pour « {s['nom']} » {'ce jour-là' if start else 'sur les 7 prochains jours'}.")
     link = f"&client={c['key']}" if c else ""
     tip = f" Pour réserver, écrivez « Mets {c['first_name']} {DAYS[date.fromisoformat(days[0]['date']).weekday()]} {days[0]['slots'][0]['time'].replace(':', 'h')} »." if c else ""
-    return _reply(f"Créneaux libres pour « {s['nom']} » {day_name(first) if start else 'sur 7 jours'}.{tip}",
+    return _reply(f"Créneaux libres{' de ' + person['nom'].split()[0] if person else ''} pour « {s['nom']} » {day_name(first) if start else 'sur 7 jours'}.{tip}",
                   [{"title": day_name(date.fromisoformat(x["date"])).capitalize(), "sub": f"{len(x['slots'])} créneaux, dont {', '.join(h['time'] for h in x['slots'][:5])}",
                     "href": f"/app/agenda?nouveau=1{link}" if c else f"/app/agenda?jour={x['date']}"} for x in days])
 
@@ -518,7 +558,7 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
     if m := ADD_THEN_BOOK.match(raw.strip()):   # « Ajoute la cliente Léa Morin 06…, puis mets-la jeudi à 16h » : une seule carte
         raw = f"Nouveau client {m[1]} {m[2]}"
     w = understand(raw, today, [s["nom"] for s in known["prestations"]])
-    w.instead = bool(re.search(r"\bplutot\b", plain(head)))
+    w.instead = w.instead or (w.implied and bool(re.search(r"\bplutot\b", plain(head))))
     if ctx.get("intent") == "idees":   # « On regarde ? »
         if re.match(r"(oui|ouais|ok|d'accord|vas[- ]y|montre|allez|volontiers|dis[- ]moi)\b", plain(raw)):
             w.kind = "idees"
@@ -532,6 +572,8 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         ctx = {k: v for k, v in ctx.items() if k == "client_id"}
     if w.kind == "et_si":
         return await _what_if(auth, w)
+    if not ctx.get("intent") and auth.role != "member" and (m := BROUGHT.search(plain(raw))):
+        return await _brought(auth, t, w, today, online=bool(m["online"]))
     if not site and not w.names and (w.at or w.day) and (m := SURELY_NEW.search(plain(raw))) and len(raw) == len(plain(raw)):   # « mets un nouveau client lundi à 10h » : on demande son nom, on ne touche pas au rendez-vous d'avant
         return {**_reply("Comment s'appelle cette personne ? Dites son prénom, son nom et son numéro."), "context": {"intent": "qui", "said": f"Nouveau client … {raw[m.end():].strip()}"[:200]}}
     if ((site and site[0] in ("fermer", "ouvrir", "absence")) or (not site and w.kind in ("rdv", "deplacer", "annuler"))) and (odd := clash(raw, today)):
@@ -539,7 +581,7 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         near = [day_name(day), day_name(other)]
         return {**_reply(f"Le {near[0].split(' ', 1)[1]} est un {DAYS[day.weekday()]}, pas un {said_day}. Quel jour ?", ask=near), "context": {"intent": "qui", "said": f"{raw[:a]}…{raw[b:]}"[:200], "choices": near}}
     if w.kind in TALK and (not site or w.kind in ("refus", "laisser")):
-        return await _talk(auth, t, tools, w, today)
+        return await _talk(auth, t, tools, w, today, plain(raw))
     if not solo and not ctx.get("intent") and (more := await larger(auth, t, tools, raw, client_id)):
         return more
     if not site and w.kind not in ("ecrire", "retenir", "rdv", "deplacer", "annuler") and CALLS.search(plain(raw)) and not NOT_CALLS.search(plain(raw)):
@@ -564,9 +606,12 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         ctx = {k: v for k, v in ctx.items() if k == "booking_id" and w.kind in ("deplacer", "annuler")}
     else:
         ctx = {}
-    staff = [p for p in known["equipe"] if plain(p["nom"].split()[0]) in {plain(n) for n in w.names}] if w.kind in ("rdv", "libres", "deplacer") else []
+    beside = re.search(r"\bavec ([a-z-]+)(?: [a-z-]+)?$|\bavec ([a-z-]+)\b", plain(raw))
+    staff = [p for p in known["equipe"] if plain(p["nom"].split()[0]) == next(g for g in beside.groups() if g)] if beside and w.kind in ("rdv", "libres", "deplacer") else []
+    staff = staff or [p for p in known["equipe"] if plain(p["nom"].split()[0]) in {plain(n) for n in w.names}] if w.kind in ("rdv", "libres", "deplacer") else []
     if staff and (len(w.names) > 1 or client_id or w.kind == "libres"):   # « avec Sarah » désigne la personne, pas le client
-        w.names = [n for n in w.names if plain(n) not in {plain(x) for p in staff for x in p["nom"].split()}]
+        gone_ = {plain(x) for p in staff for x in p["nom"].split()}
+        w.names = [n for n in w.names if plain(n) not in gone_] or w.names
     else:
         staff = []
     try:
@@ -575,6 +620,28 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         return await _answer(auth, t, tools, raw, client_id, w, known, staff, today, ctx)
     except HTTPException as exc:
         return _reply(exc.detail.get("message", "Action impossible.") if isinstance(exc.detail, dict) else "Action impossible.")
+
+
+BROUGHT = re.compile(r"\b(?:tu m'as|veanio m'a|tu m'a|ca m'a|m'as[- ]tu) (?:fait gagner|rapporte|ramene|apporte|fait economiser)\b|\bcombien .*\b(?P<online>(?:pris|reserves?|prises?) en ligne|reservations? en ligne)\b")
+
+
+async def _brought(auth: Auth, t: dict, w: Wish, today: date, online: bool) -> dict:
+    """Seulement ce qui est venu de la page en ligne ou d'un appel manqué : jamais le travail entier de la personne."""
+    tz, a, b = ZoneInfo(t["timezone"]), w.day or today - timedelta(days=29), w.until or today
+    lo, hi = datetime.combine(a, time(0), tz), datetime.combine(b + timedelta(days=1), time(0), tz)
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        rows = await fetch_all(conn, f"SELECT b.id, {await promotions.revenue_sql(conn)} AS cents, EXISTS (SELECT 1 FROM missed_call_recovery r WHERE r.booking_id = b.id) AS call, coalesce(cf.source->>'channel', '') AS channel, b.intake_session_id IS NOT NULL AS page"
+                                     " FROM booking b JOIN service s ON s.id = b.service_id LEFT JOIN case_file cf ON cf.id = b.case_file_id"
+                                     " WHERE b.created_at >= :a AND b.created_at < :b AND b.status IN ('confirmed', 'completed')", a=lo, b=hi)
+    calls, page = [r for r in rows if r["call"]], [r for r in rows if r["page"] and not r["call"]]
+    label = w.label or "sur les 30 derniers jours"
+    if online:
+        n = len(calls) + len(page)
+        return _reply(f"{n or 'Aucun'} rendez-vous pris en ligne {label}." + (f" Dont {len(calls)} après un appel manqué." if calls else ""))
+    cents = sum(r["cents"] or 0 for r in [*calls, *page])
+    if not calls and not page:
+        return _reply(f"Rien pour l'instant {label} : aucun rendez-vous n'est venu de votre page en ligne ni d'un appel manqué. Partagez votre lien pour que cela commence.", ask=["Quel est mon lien ?"])
+    return _reply(f"{len(calls) + len(page)} rendez-vous venus par Veanio {label} : {len(page)} par votre page en ligne, {len(calls)} après un appel manqué." + (f" Environ {_euros(cents)} à vos prix affichés." if cents else " Mettez vos prix pour en voir la valeur.") + " Je ne compte pas ceux que vous avez posés vous-même.")
 
 
 async def _what_if(auth: Auth, w: Wish) -> dict:
@@ -595,9 +662,12 @@ def _booking_row(b: dict, tz: ZoneInfo, day: bool = False) -> dict:
     return {"title": f"{day_name(at.date()).capitalize() + ', ' if day else ''}{at:%H:%M} {' '.join(x for x in (b['first_name'], b['last_name']) if x) or 'Client'}", "sub": f"{b['service_name']}, avec {b['resource_name']}", "href": f"/app/agenda?rdv={b['id']}"}
 
 
-async def _talk(auth: Auth, t: dict, tools, w: Wish, today: date) -> dict:
+async def _talk(auth: Auth, t: dict, tools, w: Wish, today: date, said: str = "") -> dict:
     """Ce qui n'est pas une demande de changement, ou ce que Veanio ne fait pas d'un bloc : il le dit, et donne la suite."""
     tz, now = ZoneInfo(t["timezone"]), datetime.now(timezone.utc)
+    if w.kind == "refus" and re.search(r"\b(?:envoie|envoyer|envoies|previens|prevenir|previennes|rappelle|rappeler|relance|ecris|ecrire)\b|\bavis\b", said):   # « n'envoie jamais de demande d'avis » : dire ce qui part quand même
+        return _reply("Je n'envoie rien de moi-même. Rien n'a été changé pour autant : après chaque rendez-vous, la confirmation, le rappel et la demande d'avis partent toujours tout seuls. Je ne sais pas encore les couper en parlant.",
+                      [{"title": "Voir ce qui va partir", "sub": "Vos envois prévus", "href": "/app/envois"}, {"title": "Demander à les couper", "sub": "L'équipe Veanio répond", "href": "/app/contact"}])
     if w.kind == "refus":
         stop = [{"title": "Ce que Veanio fait tout seul", "sub": "Pour couper un envoi ou un rappel automatique", "href": "/app/assistant?vue=automatisations"}] if w.text == "plus" else []
         return _reply("D'accord, je n'y touche pas. Rien n'a été changé." + (" Dites-moi maintenant, en une phrase à part, ce qu'il faut faire." if w.text == "suite" else ""), stop)
@@ -659,7 +729,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         return {**_reply(""), **await tools.quick_answer(auth, t, "a_traiter")}
     if w.kind == "relances":
         return {**_reply("", ask=["Prépare un message pour ces clients"]), **await tools.quick_answer(auth, t, "relances", w.away)}
-    if w.kind == "groupe" and w.text and (day := find_period(plain(w.text), today)[0]) and day >= today:   # « écris à toutes mes clientes que je ferme samedi » : d'abord celles qui viennent ce jour-là
+    if w.kind == "groupe" and w.text and (day := (w.day if w.day and w.day == w.until else None) or find_period(plain(w.text), today)[0]) and day >= today:   # « écris à toutes mes clientes que je ferme samedi » : d'abord celles qui viennent ce jour-là
         rows = await _coming(auth, t, day, day)
         some = f"{len(rows)} personne{'s ont' if len(rows) > 1 else ' a'} rendez-vous {day_name(day)} : ce sont elles qu'il faut prévenir en premier." if rows else f"Personne n'a rendez-vous {day_name(day)}."
         return _reply(f"Je n'ai écrit à personne : ici, j'écris à une personne à la fois. {some}", [*[_booking_row(b, ZoneInfo(t["timezone"])) for b in rows[:8]], *([{"title": "Écrire à tous vos clients", "sub": "Par une campagne : la liste, le texte et le coût avant d'envoyer", "href": "/app/campagnes"}] if auth.role != "member" else [])],
@@ -691,7 +761,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             if not past:
                 return _reply(f"Aucun rendez-vous honoré {label} pour l'instant.", rows)
             if bare == len(past):
-                return _reply(f"Je ne peux pas le dire : vos prestations n'ont pas encore de prix. {len(past)} rendez-vous honoré{'s' if len(past) > 1 else ''} {label}.", [{"title": "Mettre vos prix", "sub": "Ou dites « Passe la coupe à 35 € »", "href": "/app/parametres?onglet=prestations"}])
+                return _reply(f"Je ne peux pas le dire : vos prestations n'ont pas encore de prix. {len(past)} rendez-vous honoré{'s' if len(past) > 1 else ''} {label}.", [{"title": "Mettre vos prix", "sub": "Dans vos prestations", "href": "/app/parametres?onglet=prestations"}])
             return _reply(f"Environ {_euros(p['valeur'])} {label}, d'après vos prix affichés, pour {len(past)} rendez-vous. Ce n'est pas votre caisse." + (f" {bare} rendez-vous sans prix ne sont pas comptés." if bare else ""), rows)
         return _reply(f"Vos chiffres {label}, comparés à la même durée juste avant.", rows)
 
@@ -732,7 +802,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             if w.kind == "client":
                 problem["suggestions"] = [x for x, _ in EXAMPLES]
             return problem
-    if w.kind == "rdv" and w.implied and w.instead and c and await _next_booking(auth, c["key"]):   # « Yvonne lundi, plutôt à 11h » : son rendez-vous change, il ne se dédouble pas
+    if w.kind == "rdv" and w.instead and c and await _next_booking(auth, c["key"]):   # « Yvonne lundi, plutôt à 11h » : son rendez-vous change, il ne se dédouble pas
         w.kind = "deplacer"
     if w.kind == "client":
         if w.asks == "numero":
@@ -755,13 +825,17 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             return _reply(f"Aucun rendez-vous {when}, mais les clients ne peuvent pas réserver : {why.message[0].lower()}{why.message[1:]}", ask=["Mes horaires"])
         return _reply(f"Oui, aucun rendez-vous {when}." + (f" Le suivant est à {_h(f'{after['starts_at'].astimezone(tz):%H:%M}')}." if after else ""), [_booking_row(after, tz)] if after else None)
     if w.kind == "libres":
-        out = await propose_slots(auth, t, tools, c, raw, w.day if w.day and w.day == w.until and w.day >= today else None)
+        out = await propose_slots(auth, t, tools, c, raw, w.day if w.day and w.day == w.until and w.day >= today else None, staff[0] if len(staff) == 1 else None)
         return {**out, "context": {"intent": "rdv", "client_id": c["key"], "day": w.day.isoformat() if w.day and w.day == w.until else None}} if c else out
     if w.kind in ("annuler", "deplacer"):
         b, problem = await _that_one(auth, t, tools, w, c, ctx, today)
         if problem:
             return problem
-        if c and w.source and b["starts_at"].astimezone(ZoneInfo(t["timezone"])).date() != w.source:   # « annule Nora jeudi » : celui de jeudi, pas le prochain
+        if c and not ctx.get("booking_id") and not w.said_at:
+            b, problem = await _which_booking(auth, t, w, c, b, raw, today)
+            if problem:
+                return problem
+        elif c and w.source and b["starts_at"].astimezone(ZoneInfo(t["timezone"])).date() != w.source:   # « annule Nora jeudi » : celui de jeudi, pas le prochain
             mine = [x for x in await _coming(auth, t, w.source, w.source) if (x.get("client") or {}).get("key") == c["key"]]
             if not mine:
                 at = b["starts_at"].astimezone(ZoneInfo(t["timezone"]))

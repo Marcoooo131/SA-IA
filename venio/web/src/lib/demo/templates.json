@@ -63,7 +63,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "pour_qui",
@@ -256,7 +256,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "sujet",
@@ -411,7 +411,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "longueur",
@@ -608,7 +608,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "age",
@@ -1407,7 +1407,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "enfants",
@@ -2094,7 +2094,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "frequence",
@@ -2327,7 +2327,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "ongles_actuels",
@@ -2516,7 +2516,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "animaux",
@@ -3206,7 +3206,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "objectif",

@@ -39,14 +39,19 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("aller", r"^(?:ouvre|ouvrir|va|aller|emmene[- ]moi)\b(?: (?:dans|sur|a|aux?|vers))? (.+)$"),
     ("absence", r"^(?!qui\b|elle\b|il\b)([a-z-]+) (?:est|sera) (?:absente?|en conges?|en vacances|malade|indisponible)\b(.*)"),
     ("fermer", r"^(?:ferme|fermer|bloque|bloquer|je ferme|on ferme|on est fermes?|(?:le |l'|mon )?(?:salon|institut|garage|etablissement|entreprise|cabinet) (?:est|sera) fermee?|je bloque|je (?:suis|serai) (?:en conges?|en vacances|absente?|indisponible)|je (?:ne )?(?:travaille|travaillerai|bosse|serai) pas(?: la)?|je pars en (?:vacances|conges?)|(?:mets|mettre|cale|note|prends|ajoute)(?:[- ]moi)? (?:une |ma )?pause|je prends (?:un |mes |des |quelques )?(?:conges?|vacances|jours?)|mets[- ]moi en (?:conges?|vacances)|pose(?:[- ]moi)? (?:un |mes |des )?conges?)\b(.*)"),
+    ("fermer", r"^(?=.*\d ?h)(?:je (?:suis|serai) .+|j'ai .+)[, ]+(?:donc |alors |du coup )?(?:bloque|ferme)(?:[- ]moi)?(?: (?:ca|ce creneau|l'agenda|mon agenda|le creneau))?$()"),
     ("rouvrir", r"^(?:rouvre|rouvrir|reouvre|reouvrir|debloque|debloquer|(?:annule|supprime|enleve) (?:la |ma |mes |l'|mon )?(?:fermeture|absence|vacances|conges?|blocage))\b(.*)"),
     ("ouvrir", rf"^(?:ouvre|ouvrir|j'ouvre|on ouvre|je travaille)\b(?=.*(?:\d ?h|\b(?:{WEEKDAY}|demain|{'|'.join(MONTHS)})\b))(.*)"),
-    ("client_nouveau", r"^(?:ajoute|ajouter|enregistre) (.+) comme (?:nouve(?:au|lle) )?cliente?$|^(?:(?:ajoute|ajouter|cree|creer|enregistre)(?:[- ]moi)? (?:une? |le |la )?(?:nouve(?:au|lle) )?|(?:(?:j'ai|c'est|il y a|y a) )?(?:une? )?nouve(?:au|lle) )(?:client|cliente|fiche(?: client)?)\b(?!.*\d ?h\b)(?: pour)? ?:? ?(.*)"),
+    ("employe_nouveau", r"^(?:ajoute|ajouter|cree|creer|enregistre|inscris|invite)(?:[- ]moi)? (?:une? |la |le )?(?:nouve(?:l|lle|au) )?(?:employee?|salariee?|collegue|collaborat(?:eur|rice)|apprentie?|intervenante?|coiffeu(?:r|se))\b(.*)|^(?:(?:une? )?nouve(?:l|lle|au) )(?:employee?|salariee?|collaborat(?:eur|rice))\b(.*)"),
+    ("equipe_planning", r"^(?:quel est |montre(?:[- ]moi)? |donne(?:[- ]moi)? )?(?:le |l')?(?:planning|agenda|programme|journee) (?:de |d')([a-z-]+)\b(?= |$)(.*)$"),
+    ("confier", r"^(?:donne|confie|transfere|passe|attribue) (?:le |les |ses |tous ses |ces )?(?:rendez[- ]?vous|rdvs?|clients?)\b.* a ([a-z-]+)$|^([a-z-]+) remplace ([a-z-]+)\b.*"),
+    ("client_nouveau", r"^(?:ajoute|ajouter|enregistre) (.+) comme (?:nouve(?:au|lle) )?cliente?$|^(?:(?:ajoute|ajouter|cree|creer|enregistre)(?:[- ]moi)? (?:une? |le |la )?(?:nouve(?:au|lle) )?|(?:(?:j'ai|c'est|il y a|y a) )?(?:une? )?nouve(?:au|lle) )(?:client|cliente|fiche(?: client)?)\b(?!.*\d ?h(?:\d\d)?\b)(?: pour)? ?:? ?(.*)"),
     ("prestation_nouvelle", rf"^{CREATE} (?:une |la )?(?:nouvelle )?prestation ?:? ?(.+)"),
     ("prestation_cacher", r"^(?:masque|cache|desactive|retire|supprime|enleve) (?:la |ma )?prestation (.+)"),
     ("prestation_montrer", r"^(?:reactive|remets|affiche|active) (?:la |ma )?prestation (.+)"),
     ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)"),
     ("duree", rf"^({CHANGE})\b (.+?) (a|de|par) (\d{{1,3}}) ?(?:min|mins|minutes?)\b"),
+    ("abonnement", r"\bcombien (?:coute|vaut) (?:l'|mon |votre |ton )?(?:abonnement|veanio|application|appli)\b|^(?:et )?(?:si )?j'arrete\b|\bresili(?:er|ation)\b|\b(?:un|sans) engagement\b|\bcombien de (?:sms|credits)\b(?=.*\breste)"),
     ("prestations", r"\b(?:mes|les|quelles?(?: sont)?(?: mes)?|liste (?:des|de mes)) (?:prestations?|tarifs?|prix)\b|\bcombien (?:coute|vaut|je facture|je prends)\b|\bquel est le (?:prix|tarif)\b"),
     ("horaires", r"\b(?:mes|les|quels? sont mes) horaires\b|\bquand (?:suis[- ]je|est[- ]ce que je suis|je suis|on est) (?:ouvert|ferme)|\b(?:mes|quelles sont mes) (?:prochaines? )?(?:fermetures?|absences?|vacances)\b|\ba quelle heure (?:j'ouvre|je ferme|on ouvre|on ferme)"),
     ("avis_repondre", r"^(?:reponds?|repondre|prepare une reponse|remercie)\b.*\bavis\b(?: (?:de |d'))?(.*)"),
@@ -58,7 +63,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("tampon", r"^(?:ajoute|mets|donne|valide|enregistre)(?:[- ]moi)? (?:un |le )?(?:tampon|passage) (?:a|pour|sur la carte de) (.+)|^(?:credite|enregistre (?:un )?achat de|ajoute) (\d+(?:[.,]\d{1,2})?) ?(?:€|euros?) (?:a|pour|sur la carte de|sur la cagnotte de) (.+)"),
     ("fidelite", r"\b(?:carte|solde|cagnotte|tampons?|fidelite)\b(?:.*\b(?:de|d'|pour)\b (.+))?"),
     ("promo_arreter", r"^(?:mets fin a|arrete|arreter|stoppe|coupe|supprime|termine|enleve|desactive) (?:la |les |ma |mes |l')?(?:promo|promotion|remise|reduction|offre)s?\b(.*)"),
-    ("promo_creer", rf"^(?:{CREATE}|lancer) (?:une |la |des )?(?:nouvelle )?(?:promo|promotion|remise|reduction|offre)s?\b(.*)|^{CREATE} (-?\d.*(?:%|pour ?cent|€|euros?).*\b(?:sur|de remise|de reduction)\b.*)"),
+    ("promo_creer", rf"^(?:(?:{CREATE}|lancer) |(?=promo.*\d))(?:une |la |des )?(?:nouvelle )?(?:promo|promotion|remise|reduction|offre)s?\b(.*)|^{CREATE} (-?\d.*(?:%|pour ?cent|€|euros?).*\b(?:sur|de remise|de reduction)\b.*)"),
     ("promos", r"\b(?:mes|les|quelles?(?: sont)?(?: mes)?) (?:promos?|promotions?|remises?|offres?)\b"),
     ("attente", r"\bliste d'attente\b"),
     ("conge", r"^(accepte|accepter|valide|valider|refuse|refuser)\b.*\b(?:conges?|absence|vacances|demande)\b(?: (?:de |d'))?(.*)"),
@@ -111,6 +116,8 @@ def recognise(raw: str) -> Found | None:
         if (told and name not in DICTATED) or not (m := re.search(rule, t)):
             continue
         if name == "aller" and (re.search(r"\bpour\b", m[1]) or not (_page(m[1]) or re.match(rf"{P}fiche (?:de|d')", m[1]))):
+            continue
+        if name == "equipe_planning" and m[1] in COMMON:   # « le planning de demain »
             continue
         if name == "devis" and re.search(r"^(?:mets|cale|prends|note|programme|reserve)\b.*\d ?h", t):   # « Mets Morel mardi à 16h pour un devis » : une visite, pas un document
             continue
@@ -215,6 +222,9 @@ def listed(t: str, today: date) -> list[date]:
     """« lundi et mardi », « le 15 et le 16 février » : tous les jours cités, dans l'ordre. Vide s'il n'y en a qu'un."""
     if not (m := SEVERAL.search(t)):
         return []
+    if re.search(r"\b(?:semaine prochaine|prochaine semaine)\b", t) and not re.search(r"\d", m[0]):   # « jeudi et vendredi de la semaine prochaine »
+        monday = today + timedelta(days=7 - today.weekday())
+        return sorted({monday + timedelta(days=DAYS.index(d)) for d in re.findall(WEEKDAY, m[0])})
     parts, month = [re.sub(r"(?<=[a-z]) le (?=\d)", " ", HALF.sub("", x[0])) for x in re.finditer(_ONE, m[0])], None
     for x in reversed(parts):   # « le 15 et le 16 février » : le mois vaut pour les deux
         month = next((i + 1 for i, name in enumerate(MONTHS) if x.endswith(name)), month)
@@ -224,6 +234,12 @@ def listed(t: str, today: date) -> list[date]:
 
 def span(t: str, today: date) -> tuple[date, date] | None:
     """« du 3 au 10 janvier », « jusqu'à vendredi », « la semaine prochaine », « demain »."""
+    if re.search(r"\b(?:semaine prochaine|prochaine semaine)\b", t):   # « la semaine prochaine, de lundi à mercredi »
+        monday = today + timedelta(days=7 - today.weekday())
+        if m := re.search(rf"\b(?:de|du) ({WEEKDAY}) (?:a|au|jusqu'a|jusqu'au) ({WEEKDAY})\b", t):
+            a, b = monday + timedelta(days=DAYS.index(m[1])), monday + timedelta(days=DAYS.index(m[2]))
+            return (a, b) if a <= b else None
+    t = re.sub(rf"\bde ({WEEKDAY})( \d{{1,2}})? (?:a|jusqu'a|jusqu'au) ({WEEKDAY})\b", lambda m: f"du {m[1]}{m[2] or ''} au {m[3]}", t)
     end = rf"((?:le )?(?:{WEEKDAY})?(?: ?\d{{1,2}}(?:er)?)?(?: (?:{'|'.join(MONTHS)})|/\d{{1,2}})?|demain|la semaine prochaine|la fin d\w+ mois)"
     if m := re.search(rf"\bdu (.+?) (?:au|jusqu'au) {end}(?=$|[ ,.])", t):
         b = _one_day(m[2], today)
@@ -321,11 +337,12 @@ def _price(s: dict) -> str:
 
 
 async def _help(q: Say) -> dict:
+    first = next((s["name"].partition("(")[0].strip() for s in await settings_api.list_services(q.auth) if s["is_active"]), "Visite")   # des exemples de son métier, pas de celui du voisin
     return _reply("Je peux presque tout faire ici. Dites-le avec vos mots ; je vous montre une carte avant chaque changement.", [
         _row("Agenda", "« Mets Nora jeudi à 14h », « Organise ma journée », « Nora n'est pas venue »"), _row("Horaires", "« Ferme vendredi », « Je suis en vacances du 3 au 10 janvier », « Ouvre samedi de 9h à 13h »"),
-        _row("Prestations", "« Passe la coupe à 35 € », « Ajoute une prestation Brushing à 25 € 30 minutes »"), _row("Clients", "« Ajoute le client Paul Roy 06 12 34 56 78 », « Écris à Nora : à demain »"),
-        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Stock", "« Que dois-je commander ? », « J'ai reçu 3 shampoings »"), _row("Plusieurs choses à la suite", "« Ferme le 2 janvier, puis passe la coupe à 30 € »", "/app/assistant?vue=missions"),
-             _row("Faire tout seul", "« Quand un client annule, préviens-moi »", "/app/assistant?vue=automatisations"), _row("Votre ordinateur", "« Retrouve le dernier devis sur mon ordinateur »", "/app/assistant?vue=connexions"), _row("Promotions", "« Lance une promo de 20 % sur la coupe jusqu'à dimanche »"),
+        _row("Prestations", f"« Passe {first} à 35 € », « Ajoute une prestation Déplacement à 25 € 30 minutes »"), _row("Clients", "« Ajoute le client Paul Roy 06 12 34 56 78 », « Écris à Nora : à demain »"),
+        _row("Avis et fidélité", "« Réponds à l'avis de Camille », « Ajoute un tampon à Nora »"), _row("Stock", "« Que dois-je commander ? », « J'ai reçu 3 cartons »"), _row("Plusieurs choses à la suite", "« Ferme le 2 janvier, puis écris à Nora : à lundi »", "/app/assistant?vue=missions"),
+             _row("Faire tout seul", "« Quand un client annule, préviens-moi »", "/app/assistant?vue=automatisations"), _row("Votre ordinateur", "« Retrouve le dernier devis sur mon ordinateur »", "/app/assistant?vue=connexions"), _row("Promotions", "« Lance une promo de 20 % jusqu'à dimanche »"),
         _row("Équipe et appels", "« Accepte le congé de Sarah », « Coupe la réponse aux appels manqués »"), _row("Aller quelque part", "« Ouvre mes avis »")], ask=["Organise ma journée", "As-tu des idées ?"],
         speech="Je peux gérer votre agenda, vos horaires, vos prix, vos clients, vos avis, la fidélité, vos promotions, votre stock et votre équipe. Dites-le avec vos mots : je vous demande toujours avant de changer quelque chose.")
 
@@ -385,8 +402,16 @@ async def _busy(q: Say, a: datetime, b: datetime, person) -> int:
 
 async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> dict:
     text = q.text if rest is None else rest
-    days = span(text, q.today)
     said = q.ask if len(q.ask) < 60 else "Ferme"
+    if m := re.search(rf"\b(?:sauf|excepte|a part|mais pas)(?: (?:le |la |les )?)((?:{WEEKDAY})(?: \d{{1,2}})?|demain)\b", text):   # « toute la semaine prochaine sauf vendredi »
+        whole = span(text[:m.start()].strip(), q.today)
+        skip = next((d for k in range((whole[1] - whole[0]).days + 1) if (d := whole[0] + timedelta(days=k)).weekday() == DAYS.index(m[1].split()[0])), None) if whole and m[1] != "demain" else None
+        if not skip:
+            return _missing("Quels jours, exactement ?", "Ferme")
+        parts = [(a, b) for a, b in ((max(whole[0], q.today), skip - timedelta(days=1)), (skip + timedelta(days=1), whole[1])) if a <= b]
+        asks = [f"Ferme {_dates(a, b)}" for a, b in parts]
+        return _reply(f"{day_name(skip).capitalize()} reste ouvert. " + ("Une carte par période, pour ne rien oublier. Je commence par laquelle ?" if len(asks) > 1 else "C'est bien cela ?"), ask=asks)
+    days = span(text, q.today)
     if not days:
         return _missing("Quel jour, ou de quelle date à quelle date ?", said, ["Demain"])
     first, last = days
@@ -429,9 +454,54 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
         person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
     n = await _busy(q, a, b, person["id"] if person else None)
     who = f"l'agenda de {person['name']}" if person else "tout l'agenda" if len(people) > 1 else "votre agenda"
+    leave = await _leave_kind(q, person, a, b, detail) if person else None
     warn = f" {n} rendez-vous déjà pris rest{'ent' if n > 1 else 'e'} en place : à vous de prévenir ces clients." if n else ""
+    if leave:
+        async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+            twin = await fetch_one(conn, "SELECT start_date, end_date FROM absence WHERE resource_id = :r AND status IN ('pending', 'approved') AND start_date <= :b AND end_date >= :a ORDER BY start_date LIMIT 1", r=person["id"], a=date.fromisoformat(leave["start_date"]), b=date.fromisoformat(leave["end_date"]))
+        if twin:   # dit avant l'accord, avec la suite
+            more = twin["end_date"] < date.fromisoformat(leave["end_date"])
+            return _reply(f"{person['name']} a déjà une absence notée {_dates(twin['start_date'], twin['end_date'])}." + (" Je peux noter la suite." if more else ""), [_row("Voir ses absences", "", "/app/employes")],
+                          ask=[f"{person['name'].split()[0]} est {'malade' if leave['type'] == 'sick' else 'en congé'} {_dates(twin['end_date'] + timedelta(days=1), date.fromisoformat(leave['end_date']))}"] if more else None)
+        return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}{detail}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.{warn}")
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
                         f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
+
+
+ABSENCES = {"cp": "Congé payé", "unpaid": "Congé sans solde", "rtt": "RTT", "recup": "Récupération", "sick": "Arrêt maladie", "other": "Absence"}
+
+
+async def _leave_kind(q: Say, person: dict, a: datetime, b: datetime, detail: str) -> dict | None:
+    """Le congé d'un employé, quand il peut être noté dans sa fiche : jours entiers, matin ou après-midi, et accord du responsable. Sinon, l'agenda seulement."""
+    if not _boss(q.auth) or ", de " in detail or "à partir" in detail:
+        return None
+    async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+        if not await employees.staffing.ready(conn):
+            return None
+    last = (b - timedelta(minutes=1)).astimezone(q.tz).date()
+    kind = "unpaid" if re.search(r"\bsans solde\b", q.text) else "rtt" if re.search(r"\brtt\b", q.text) else "recup" if re.search(r"\brecup", q.text) else "sick" if re.search(r"\bmalade\b|\barret\b", q.text) else "cp" if re.search(r"\bconges?\b|\bvacances\b", q.text) else "other"
+    return {"resource_id": str(person["id"]), "type": kind, "start_date": a.astimezone(q.tz).date().isoformat(), "end_date": last.isoformat(), "start_noon": "après-midi" in detail, "end_noon": "matin" in detail}
+
+
+async def _new_employee(q: Say) -> dict:
+    if not _boss(q.auth):
+        return _reply("L'équipe se gère par le responsable.")
+    return _reply("Un nouvel employé s'ajoute depuis la rubrique Employés : son nom, ses horaires et son accès. Je ne sais pas encore le faire en parlant.", [_row("Ajouter un employé", "Employés, puis « Ajouter »", "/app/employes")])
+
+
+async def _their_day(q: Say) -> dict:
+    """« Le planning de Fatima demain » : ses rendez-vous à elle."""
+    p = next((p for p in await q.people() if plain(p["name"].split()[0]) == q.m[1]), None)
+    days = span(q.text, q.today) or (q.today, q.today)
+    if not p:
+        return _reply(f"Je ne trouve pas « {q.part(1)} » dans votre équipe.", [_row("Votre équipe", "", "/app/employes")])
+    from .assistant_local import _booking_row, _coming
+    rows = [b for b in await _coming(q.auth, q.t, *days) if str(b["resource_id"]) == str(p["id"])]
+    return _reply(f"{len(rows) or 'Aucun'} rendez-vous pour {p['name']}, {_dates(*days)}.", [_booking_row(b, q.tz, days[0] != days[1]) for b in rows[:12]])
+
+
+async def _hand_over(q: Say) -> dict:
+    return _reply("Je ne sais pas encore confier un rendez-vous à quelqu'un d'autre en parlant. Rien n'est changé. Dans l'agenda : touchez le rendez-vous, « Déplacer », puis choisissez la personne.", [_row("Ouvrir l'agenda", "", "/app/agenda")])
 
 
 async def _away(q: Say) -> dict:
@@ -524,7 +594,7 @@ async def _set_price(q: Say) -> dict:
     if s["price_cents"] is None and _moved(q, 100_000, 1) != 1:   # « augmente de 5 € » sans prix de départ : surtout pas « 5 € »
         return _missing(f"« {s['name']} » n'a pas encore de prix. Quel est le nouveau prix ?", f"Passe {s['name']} à")
     cents = _moved(q, s["price_cents"] or 0, _cents(q.m[4] or q.m[7]))
-    return await q.card("prestation", {"id": s["id"], "set": {"price_cents": cents, "price_display": None}}, f"« {s['name']} » passe de {_price(s)} à {_euros(cents)}. Les rendez-vous déjà pris gardent leur prix.")
+    return await q.card("prestation", {"id": s["id"], "set": {"price_cents": cents, "price_display": None}}, f"« {s['name']} » passe de {_price(s)} à {_euros(cents)}. " + ("Les rendez-vous déjà pris gardent leur prix." if s.get("price_cents") is not None else "Les rendez-vous déjà pris n'avaient pas de prix : ils prendront celui-ci."))
 
 
 async def _set_length(q: Say) -> dict:
@@ -833,11 +903,21 @@ async def pending_leave(conn) -> list[dict]:
 
 
 async def _team(q: Say) -> dict:
+    asked = span(q.text, q.today)
+    if not asked and (m := re.search(rf"\ben ({'|'.join(MONTHS)})\b", q.text)):
+        n = MONTHS.index(m[1]) + 1
+        a = date(q.today.year + (n < q.today.month), n, 1)
+        asked = (a, (a + timedelta(days=32)).replace(day=1) - timedelta(days=1))
+    lo, hi = (max(asked[0], q.today), asked[1]) if asked and asked[1] >= q.today else (q.today, q.today + timedelta(days=14))
+    label = _dates(lo, hi) if asked else "dans les deux semaines"
     async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
         wait = await pending_leave(conn)
-        away = await fetch_all(conn, employees.ABSENCES + " WHERE a.status = 'approved' AND a.end_date >= :d AND a.start_date <= :e ORDER BY a.start_date LIMIT 12", d=q.today, e=q.today + timedelta(days=14))
+        away = await fetch_all(conn, employees.ABSENCES + " WHERE a.status = 'approved' AND a.end_date >= :d AND a.start_date <= :e ORDER BY a.start_date LIMIT 12", d=lo, e=hi)
+        others = await fetch_all(conn, "SELECT r.name, lower(o.time_range) AS a, upper(o.time_range) AS b FROM time_off o JOIN resource r ON r.id = o.resource_id WHERE r.is_active AND upper(o.time_range) > :d AND lower(o.time_range) < :e"
+                                       " AND NOT EXISTS (SELECT 1 FROM absence x WHERE x.time_off_id = o.id) ORDER BY 2 LIMIT 12", d=datetime.combine(lo, time(0), q.tz), e=datetime.combine(hi + timedelta(days=1), time(0), q.tz))
+    away = [*away, *({"name": o["name"], "start_date": o["a"].astimezone(q.tz).date(), "end_date": (o["b"] - timedelta(minutes=1)).astimezone(q.tz).date()} for o in others)]
     rows = [_row(f"{a['name']} demande un congé", _dates(a["start_date"], a["end_date"]).capitalize(), "/app/employes") for a in wait] + [_row(f"{a['name']} absent", _dates(a["start_date"], a["end_date"]).capitalize(), "/app/employes") for a in away]
-    return _reply((f"{len(wait)} demande{_s(len(wait))} de congé à traiter. " if wait else "") + (f"{len(away)} absence{_s(len(away))} dans les deux semaines." if away else "Personne n'est absent dans les deux semaines."), rows,
+    return _reply((f"{len(wait)} demande{_s(len(wait))} de congé à traiter. " if wait else "") + (f"{len(away)} absence{_s(len(away))} {label}." if away else f"Personne n'est absent {label}."), rows,
                   ask=[f"Accepte le congé de {wait[0]['name'].split(' ')[0]}"] if wait else [])
 
 
@@ -916,6 +996,13 @@ async def _plan(q: Say) -> dict:
     a = (await billing.billing(q.auth))["access"]
     text = {"trial": f"Votre essai gratuit se termine dans {a['days_left']} jour{_s(a['days_left'] or 0)}.", "active": "Votre abonnement est actif.", "past_due": "Le dernier paiement a échoué : mettez votre carte à jour.",
             "trial_expired": "Votre essai est terminé."}.get(a["state"], "Voici votre abonnement.")
+    if re.search(r"\bcombien (?:de (?:sms|credits))\b", q.text):
+        used = (await missed_calls.get_settings_(q.auth))["credits"]
+        left = None if used["limit"] is None else max(0, used["limit"] - used["used"])
+        return _reply(f"Il vous reste {left} SMS ce mois-ci, sur {used['limit']}." if left is not None else f"{used['used']} SMS utilisés ce mois-ci.", [_row("Abonnement et factures", "", "/app/abonnement")])
+    text += " Veanio coûte 39 € par mois, sans engagement, avec 100 SMS inclus. À l'année, le prix est réduit et l'engagement est de 12 mois."
+    if re.search(r"\barrete|\bresili", q.text):
+        text += " Pour arrêter, passez par la page Abonnement : je ne le fais pas à votre place. Vos données restent exportables depuis « Mon profil »."
     return _reply(text, [_row("Abonnement et factures", "Changer d'offre, carte, factures", "/app/abonnement")])
 
 
@@ -958,14 +1045,14 @@ async def _write_us(q: Say) -> dict:
 HANDLERS = {
     "aide": _help, "argent": _money, "aller": _go, "semaine": _week, "absence": _away, "fermer": _shut, "rouvrir": _reopen, "ouvrir": _open_day, "horaires": _hours, "prestations": _services, "prix": _set_price, "duree": _set_length,
     "prestation_cacher": _hide, "prestation_montrer": _hide, "prestation_nouvelle": _new_service, "client_nouveau": _new_client, "coordonnees": _contact, "note": _note, "absent": _came, "venu": _came, "avis": _reviews, "avis_repondre": _answer_review,
-    "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
+    "employe_nouveau": _new_employee, "equipe_planning": _their_day, "confier": _hand_over, "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
     "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
 }
 
 
 # ----------------------------------------------------------------------------- faire, après l'accord
 
-ADMIN_ONLY = {"semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication"}
+ADMIN_ONLY = {"absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication"}
 
 
 def complete(said: str, raw: str) -> str:
@@ -994,6 +1081,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
             keep = [settings_api.RuleIn(**x) for x in now.get(rid, []) if x["weekday"] != p["weekday"]]
             await settings_api.put_availability(UUID(rid), settings_api.AvailabilityIn(rules=[*keep, *(settings_api.RuleIn(weekday=p["weekday"], start_time=a, end_time=b) for a, b in plan)]), auth)
         return "/app/parametres?onglet=horaires"
+    if what == "absence":
+        await employees.add_absence(employees.AbsenceAdmin(**{k: v for k, v in p.items() if k != "do"}), auth)
+        return "/app/employes"
     if what == "appel_traite":
         for i in p["ids"]:
             await missed_calls.mark_handled(UUID(i), auth)
@@ -1002,6 +1092,13 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         await settings_api.create_time_off(settings_api.TimeOffIn(resource_id=p["resource_id"], starts_at=p["a"], ends_at=p["b"], reason="Fermé"), auth)
         return "/app/agenda?jour=" + datetime.fromisoformat(p["a"]).date().isoformat()
     if what == "rouvrir":
+        async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+            leave = await fetch_one(conn, "SELECT id FROM absence WHERE time_off_id = :i AND status = 'approved'", i=UUID(p["id"])) if await employees.staffing.ready(conn) else None
+        if leave:   # congé noté dans la fiche d'un employé : annulé là-bas, l'agenda se rouvre avec
+            if not _boss(auth):
+                raise api_error(403, "forbidden", "L'absence d'un employé s'annule par le responsable.")
+            await employees.decide(leave["id"], employees.DecisionIn(status="cancelled"), background, auth)
+            return "/app/employes"
         await settings_api.delete_time_off(UUID(p["id"]), auth)
         return "/app/agenda"
     if what == "ouvrir":

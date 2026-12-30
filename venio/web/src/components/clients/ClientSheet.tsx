@@ -47,6 +47,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
     const ok = full ? await patch({ note: note ?? "" }, "Note enregistrée", "note") : await run("note", () => api("/clients/note", { method: "PUT", body: { key: id, note: note ?? "", favorite: c!.favorite } }), "Note enregistrée");
     if (ok) setNote(null);
   };
+  const close = () => { if (c && note !== null && note !== c.note) void saveNote(); onClose(); };   // une note écrite n'est jamais perdue en fermant
   const star = () => (full ? patch({ favorite: !c!.favorite }) : run("patch", () => api("/clients/note", { method: "PUT", body: { key: id, note: c!.note, favorite: !c!.favorite } })));
 
   const events: ClientEvent[] = c?.events ?? (c?.bookings ?? []).map((b) => ({ kind: "booking", at: b.starts_at, title: b.status === "cancelled" ? "Rendez-vous annulé" : b.status === "no_show" ? "Absence au rendez-vous" : "Rendez-vous",
@@ -56,7 +57,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   const tel = c?.phone?.replace(/[^\d+]/g, "");
 
   return (
-    <Sheet title={c ? fullName(c) : "Fiche client"} onClose={onClose}
+    <Sheet title={c ? fullName(c) : "Fiche client"} onClose={close}
       subtitle={c && <span>{[c.visits ? `${c.visits} visite${c.visits > 1 ? "s" : ""}` : "Pas encore venu", c.last_visit && `dernière le ${showDay(c.last_visit)}`].filter(Boolean).join(", ")}</span>}>
       <div className="space-y-6">
         {error && <Alert>{error}</Alert>}
@@ -98,7 +99,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
 
             <section className="space-y-2">
               <label htmlFor="client-note" className="block text-sm font-semibold">Note privée</label>
-              <Textarea id="client-note" rows={3} maxLength={4000} value={note ?? c.note} onChange={(e) => setNote(e.target.value)} placeholder="Préférences, couleur utilisée, code de l'immeuble… Jamais visible par le client." />
+              <Textarea id="client-note" rows={3} maxLength={4000} value={note ?? c.note} onChange={(e) => setNote(e.target.value)} placeholder="Préférences, habitudes, code de l'immeuble… Jamais visible par le client." />
               {note !== null && note !== c.note && <div className="flex gap-2"><Button size="sm" loading={busy === "note"} onClick={saveNote}>Enregistrer la note</Button><Button size="sm" variant="ghost" onClick={() => setNote(null)}>Annuler</Button></div>}
             </section>
 

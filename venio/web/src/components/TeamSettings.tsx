@@ -48,7 +48,7 @@ export function TeamSettings() {
           description="Chaque collaborateur a sa colonne dans l'agenda et ses horaires. Avec une adresse email, il reçoit un accès réduit : il ne voit que ses rendez-vous et reçoit leurs notifications." />
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Prénom et nom"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Sarah Lemoine" /></Field>
-          <Field label="Poste (facultatif)"><Input value={form.job_title} onChange={(e) => setForm({ ...form, job_title: e.target.value })} placeholder="Coiffeuse" /></Field>
+          <Field label="Poste (facultatif)"><Input value={form.job_title} onChange={(e) => setForm({ ...form, job_title: e.target.value })} placeholder="Ex. assistante" /></Field>
           <Field label="Email pour son accès (facultatif)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="sarah@exemple.fr" /></Field>
         </div>
         <Button onClick={add} loading={busy} disabled={!form.name.trim()}><Plus aria-hidden className="h-4 w-4" />Ajouter</Button>

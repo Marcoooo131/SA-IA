@@ -218,7 +218,7 @@ function ServicesTab() {
       <Card className="space-y-3">
         <h2 className="font-semibold">Ajouter une prestation</h2>
         <form className="grid items-end gap-3 sm:grid-cols-[1fr_120px_120px_auto]" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <Field label="Nom"><Input required minLength={2} maxLength={120} value={adding.name} placeholder="Ex. Coupe + barbe" onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></Field>
+          <Field label="Nom"><Input required minLength={2} maxLength={120} value={adding.name} placeholder="Ex. Première visite" onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></Field>
           <Field label="Durée (min)"><Input required type="number" min={5} max={600} step={5} value={adding.duration} onChange={(e) => setAdding({ ...adding, duration: Number(e.target.value) })} /></Field>
           <Field label="Prix (€)"><Input inputMode="decimal" value={adding.price} placeholder="35" onChange={(e) => setAdding({ ...adding, price: e.target.value })} /></Field>
           <Button type="submit" loading={busy}><Plus aria-hidden className="h-4 w-4" />Ajouter</Button>

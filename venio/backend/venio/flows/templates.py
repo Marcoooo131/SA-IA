@@ -352,7 +352,7 @@ def _salon(key: str, name: str, duration: int, description: str) -> dict[str, An
 
 def _choix_prestation(title: str, next_step: str) -> dict[str, Any]:
     return {"id": "prestation", "type": "service", "title": title,
-            "help": "Durée et prix indiqués par le salon.", "next": next_step}
+            "help": "La durée est indiquée pour chaque prestation.", "next": next_step}
 
 
 COIFFURE: dict[str, Any] = {

@@ -297,7 +297,7 @@ function EmailBanner({ me }: { me: Me }) {
     <div className="mb-6"><Alert kind="info">
       Confirmez votre adresse email : un lien a été envoyé à <strong>{me.user.email}</strong>.{" "}
       {state === "sent" ? <>Nouveau lien envoyé.</> : state === "error" ? <>Envoi impossible pour le moment, réessayez plus tard.</> : (
-        <button type="button" onClick={resend} disabled={state === "sending"} className="font-semibold underline underline-offset-2">{state === "sending" ? "Envoi…" : "Renvoyer le lien"}</button>
+        <button type="button" onClick={resend} disabled={state === "sending"} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">{state === "sending" ? "Envoi…" : "Renvoyer le lien"}</button>
       )}
     </Alert></div>
   );

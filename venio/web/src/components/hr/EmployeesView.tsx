@@ -227,7 +227,7 @@ function AddSheet({ onClose, onDone }: { onClose: () => void; onDone: (id: strin
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <Field label="Prénom et nom"><Input autoFocus maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Sarah Lemoine" /></Field>
-        <Field label="Poste (facultatif)"><Input maxLength={60} value={f.job_title} onChange={(e) => setF({ ...f, job_title: e.target.value })} placeholder="Coiffeuse" /></Field>
+        <Field label="Poste (facultatif)"><Input maxLength={60} value={f.job_title} onChange={(e) => setF({ ...f, job_title: e.target.value })} placeholder="Ex. assistante" /></Field>
         <Field label="E-mail pour son accès (facultatif)" hint="Il ou elle reçoit une invitation pour voir ses rendez-vous et demander ses congés."><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="sarah@exemple.fr" /></Field>
         <p className="text-sm text-ink-muted">Ses horaires reprennent ceux de la première personne de l&apos;équipe et toutes les prestations sont cochées. Sa fiche s&apos;ouvre ensuite pour ajuster.</p>
       </div>

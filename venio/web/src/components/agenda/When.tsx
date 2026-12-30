@@ -38,7 +38,7 @@ export function When({ day, time, serviceId, resourceId, ignore, auto, onDay, on
           <span className="py-1 text-sm text-ink-muted">Aucun créneau libre ce jour-là.{next && <> <button type="button" className="font-medium text-ink underline" onClick={() => { onDay(next.date); onTime(next.slots[0].time, true); }}>Prochain : {longDay(next.date)} à {next.slots[0].time}</button></>}</span>
         )}
       </div>
-      <div className="flex flex-wrap gap-x-4 text-sm">{[[7, "+ 1 semaine"], [28, "+ 4 semaines"]].map(([n, l]) => <button key={n} type="button" className="text-ink-muted underline" onClick={() => onDay(plusDays(day, n as number))}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-x-4 text-sm">{[[7, "+ 1 semaine"], [28, "+ 4 semaines"]].map(([n, l]) => <button key={n} type="button" className="inline-flex min-h-11 items-center text-ink-muted underline" onClick={() => onDay(plusDays(day, n as number))}>{l}</button>)}</div>
     </div>
   );
 }

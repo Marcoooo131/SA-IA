@@ -28,7 +28,7 @@ const ALL_ROWS: [string, string, (v: unknown) => string | boolean][] = [
   ["feature.missed_calls", "Récupération des appels manqués", (v) => v === true],
   ["limit.phone_lines", "Lignes téléphoniques suivies", (v) => String(v ?? "—")],
   ["limit.sms_credits_per_month", "Crédits SMS inclus / mois", (v) => String(v ?? 0)],
-  ["limit.members", "Utilisateurs", (v) => String(v ?? "—")],
+  ["limit.members", "Utilisateurs", () => "Toute l'équipe"],
   ["limit.bookings_per_month", "Rendez-vous / mois", (v) => (v === null ? "Illimités" : String(v))],
   ["limit.flows", "Parcours publiés", (v) => (v === null ? "Illimités" : String(v))],
 ];

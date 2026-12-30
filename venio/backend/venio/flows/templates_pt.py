@@ -168,7 +168,7 @@ TEXTS_PT: dict[str, str] = {
     "Coiffure pour un mariage ou un événement.": "Penteado para um casamento ou outro evento.",
     "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.": "Olá! Escolha o serviço e depois o horário que lhe convém.",
     "Quelle prestation souhaitez-vous ?": "Que serviço deseja?",
-    "Durée et prix indiqués par le salon.": "Duração e preço indicados pelo salão.",
+    "La durée est indiquée pour chaque prestation.": "A duração está indicada em cada serviço.",
     "Quelle est la longueur de vos cheveux ?": "Qual é o comprimento do seu cabelo?",
     "Courts": "Curto",
     "Mi-longs": "Médio",

@@ -5,20 +5,26 @@ En face, l'équipe Veanio répond, corrige ce qui est justifié, et refuse le re
 
 ## Qui joue
 
-Un personnage par manche, à tour de rôle. Il parle comme dans la vraie vie : fautes, abréviations, phrases coupées, deux demandes à la fois, changements d'avis.
+Une vague de dix clients par jour, un agent indépendant chacun. Ils parlent comme dans la vraie vie : fautes, abréviations, phrases coupées, deux demandes à la fois, changements d'avis. Ils sont inventés : leurs notes et leurs phrases ne servent jamais de témoignages.
 
-| Personnage | Métier (`salon.py ouvrir …`) | Ce qu'il ne pardonne pas |
+| Client | Métier (`salon.py ouvrir …`) | Ce qu'il ne pardonne pas |
 |---|---|---|
-| Maëlle, 34 ans, coiffeuse, deux clientes en attente | `coiffure` | Répéter. Une réponse longue. Un rendez-vous au mauvais nom. |
-| Yann, 51 ans, artisan, les mains dans le plâtre, tout à la voix | `renovation` | Un mot d'informaticien. Devoir ouvrir trois écrans. Rater un appel. |
-| Sonia, 27 ans, prothésiste ongulaire, vient de Planity | `ongles` | Moins bien que Planity. Un prix flou. Une page de réservation lente ou laide. |
-| Denise, 62 ans, gère une équipe de ménage, peu à l'aise | `menage` | Ne pas savoir si c'est fait. Un message d'erreur sans solution. |
-| Karim, 40 ans, garage, compte chaque euro | `garage` | 39 € sans preuve que ça rapporte. Une promesse du site que l'app ne tient pas. |
-| Léa, 23 ans, baby-sitter, uniquement sur téléphone | `garde_enfants` | Un bouton trop petit. Un texte coupé. Attendre. |
+| Maëlle, 34 ans, deux clientes en attente | `coiffure` | Répéter. Une réponse longue. Un rendez-vous au mauvais nom. |
+| Yann, 51 ans, artisan, tout à la voix | `renovation` | Un mot d'informaticien. Devoir ouvrir trois écrans. |
+| Sonia, 27 ans, vient de Planity | `ongles` | Un prix flou. Une page de réservation lente ou laide. |
+| Denise, 62 ans, équipe de ménage, peu à l'aise | `menage` | Ne pas savoir si c'est fait. Une erreur sans solution. |
+| Karim, 40 ans, compte chaque euro | `garage` | 39 € sans preuve. Une promesse du site que l'app ne tient pas. |
+| Léa, 23 ans, tout sur téléphone, d'une main | `garde_enfants` | Un bouton trop petit. Un texte coupé. Attendre. |
+| Nico, 31 ans, coach, ancien développeur | `sport` | Une donnée perdue. Un double rendez-vous. Une page blanche. |
+| Claire, 45 ans, décide en dix secondes | `immobilier` | Ne pas comprendre ce que c'est, pour qui, combien. |
+| Paul, 55 ans, équipe de quatre, achète pour dix ans | `demenagement` | Perdre une donnée. Être prisonnier d'un logiciel. |
+| Inès, 38 ans, reçoit des confidences | `bien_etre` | Un mensonge, même petit. Un message parti sans son accord. |
+
+Chacun note dix regards sur 10 et en creuse un à fond. À chaque vague, il prend le suivant : A technique, B facilité de gestion, C design, D praticité, E confort, F rentabilité, G durabilité, H accroche, I confiance, J l'assistant (après J vient A).
 
 ## Les règles du débat
 
-1. **Le client attaque.** Au moins 30 phrases à l'assistant, un parcours dans l'app ou sur le site, sur téléphone. Il note de 0 à 10 et cite la phrase exacte et la réponse exacte. Pas de reproche sans preuve.
+1. **Les clients attaquent.** Au moins 15 phrases chacun à l'assistant (30 pour le regard J), puis les écrans de leur regard, sur téléphone. Ils notent de 0 à 10 et citent la phrase et la réponse exactes, ou l'écran et la mesure. Pas de reproche sans preuve.
 2. **L'équipe répond** à chaque reproche : *corrigé*, *refusé* (avec la raison) ou *à décider par Marco*. Un reproche se vérifie en le refaisant soi-même.
 3. **Le client réplique** une fois : il rejoue ses phrases et dit si c'est réglé. Un refus faible doit être défendu ou corrigé.
 4. Chaque correction de l'assistant laisse une phrase dans `backend/tests/test_exigeant.py` : elle ne peut plus casser sans qu'on le voie.
@@ -45,6 +51,73 @@ python exigeant/salon.py dire "Mets Nora jeudi à 14h"
 ## Journal
 
 Le plus récent en haut. Garder les 15 dernières manches ; résumer les plus anciennes en une ligne.
+
+### Vague 1, 30 décembre 2026 : les dix clients
+
+Note moyenne 5,9/10 avant corrections (91 notes ; « pas vu » n'est pas compté).
+
+| Regard | Note | Creusé par |
+|---|---|---|
+| C design | 7,0 | Sonia |
+| A technique | 6,9 | Nico |
+| H accroche | 6,7 | Claire |
+| B gestion | 6,1 | Denise |
+| D praticité | 5,9 | Léa |
+| E confort | 5,8 | Yann |
+| F rentabilité | 5,4 | Karim |
+| G durabilité | 5,2 | Paul |
+| I confiance | 5,0 | Inès |
+| J assistant | 4,8 | Maëlle |
+
+Deux clientes ont rejoué après corrections : Maëlle note l'assistant 7 (avant 5) ; Denise la gestion 6,5 (avant 5) et l'assistant 5 (avant 3). Les dangers qu'elles ont encore trouvés sont corrigés, sans nouvelle réplique. Inès et Karim n'ont pas pu rejouer : leurs points ont été vérifiés par l'équipe.
+
+**Corrigé**
+
+- Le bon rendez-vous quand une personne en a deux : l'heure ou la prestation dite, sinon Veanio demande. « À 15h » n'annule plus celui de 9h.
+- « elle veut finalement mercredi », « passe-le à 16h », « annule Nora et mets-la mercredi » : déplacer, plus de doublon.
+- « finalement », « plutôt », « non Sophie Martin » en fin de phrase ; « d'une heure plus tôt » ; « brushing 1h » ; « jeudi prochain » dit la veille.
+- « la semaine prochaine de lundi à mercredi », « sauf vendredi » : exactement ces jours.
+- Un congé dicté arrive dans la fiche employé, le planning et l'export de paie, avec son type (payé, sans solde, maladie). « Qui est absent ? » dit vrai. « avec Sylvie » choisit la bonne employée.
+- Changer un prix ne change plus les rendez-vous déjà pris (trois clients sur dix).
+- Effacer un client efface aussi ce que le journal de l'assistant gardait de lui.
+- « ne la préviens pas » est entendu ; « n'envoie jamais de demande d'avis » dit ce qui part quand même.
+- Page publique : la prestation touchée est celle qui est réservée, dans tous les métiers.
+- « combien tu m'as fait gagner » ne compte que ce qui vient de la page ou d'un appel manqué. « combien je paie » dit le prix.
+- Le vouvoiement, « pose », « ajoute », « dem1 », « rappelle nora », « écris à Rose je suis en bas ».
+- Écrans : « Terminé » sur un rendez-vous à venir demande confirmation ; la question d'annulation se voit ; l'interrupteur des appels manqués s'enregistre ; une note de fiche est gardée en fermant ; six petits boutons à 44 pixels ; « Utilisateurs : toute l'équipe » ; plus de « 100 % s'arrêtent en route » sans visiteur ; exemples sans shampoing pour les autres métiers.
+
+**Refusé**
+
+- Annuler ou écrire à tout le monde d'un coup : toujours un par un. Rendre un avis sur le style : les défauts se corrigent, le style est à Marco.
+
+**À décider par Marco**
+
+- La boule flottante couvre un bouton ou un texte : sept clients sur dix.
+- Couper la demande d'avis et le rappel, par client ou pour tous : aujourd'hui, aucun réglage.
+- Les ronds de l'écran de l'assistant, la page métier « agence immobilière » qui montre une rénovation, la vidéo qui tutoie.
+- Les points de la manche 1 ci-dessous.
+
+**Idées qui feraient payer ou rester**
+
+- Une carte en haut de l'accueil : « Ce mois-ci, Veanio vous a ramené 3 rendez-vous, 185 €. Il vous coûte 39 €. » (Karim)
+- « Fatima est malade demain » : l'arrêt, ses clients, qui est libre, une seule carte (Denise). « Je suis malade ou en retard » sur l'accueil (Léa).
+- « Ce que Rose va recevoir » : les messages prévus, leur texte, un interrupteur chacun (Inès).
+- « Mon classeur » : clients et rendez-vous en tableau, chaque mois, et le même pour importer (Paul).
+- Un mode chantier en gros (Yann), la fiche couleur (Maëlle), des suppléments avec prix et durée (Sonia), un carnet de séances (Nico), « Appelez-vous » à la fin de l'inscription (Claire).
+
+**Reste à faire**
+
+- Deux onglets qui s'écrasent : note de client, horaires, rendez-vous déplacé deux fois. Une saisie perdue au retour arrière ou au changement d'onglet.
+- Un salarié désactivé : ses rendez-vous disparaissent de la vue Jour de toute l'équipe.
+- Page publique : un créneau pris reste proposé après le refus ; « 1 / ~5 » pour huit étapes.
+- « Envois » sur téléphone : colonne « Statut » hors écran, impossible de relire un message envoyé.
+- Agenda sur téléphone : la flèche « jour suivant » se déplace, « 3 jours » n'en montre pas trois. Studio : « Aperçu en plein écran » le cache.
+- Erreurs sans solution : « invalides : 0. », « invalides : phone. ». Absences des Paramètres sans nom.
+- Le retour arrière efface l'inscription. Un client écrit sans accent (« ines ») est créé en double depuis l'agenda.
+- L'assistant : « remets Rose », « une heure plus tard », « non jeudi » qui oublie l'heure, deux personnes dans une phrase, confier un rendez-vous à une collègue, ajouter une employée.
+- Accueil de l'app trop long : prochains rendez-vous à 1 533 pixels. Grands caractères mal tenus.
+- Un premier prix saisi par erreur puis corrigé reste sur les rendez-vous déjà pris.
+- Le reste de la manche 2 ci-dessous.
 
 ### Manche 2, 30 décembre 2026 : Yann, artisan, tout à la voix
 

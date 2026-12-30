@@ -604,6 +604,7 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         others = await fetch_all(conn, "SELECT phone_key(phone) AS p, lower(email::text) AS e FROM contact WHERE client_id <> :c", c=client_id)
         phones = [p for p in phones if p not in {o["p"] for o in others}]
         emails = [e for e in emails if e not in {o["e"] for o in others}]
+        gone = [str(r["id"]) for r in await fetch_all(conn, "SELECT b.id FROM booking b JOIN case_file cf ON cf.id = b.case_file_id WHERE cf.contact_id = ANY(:c)", c=[c["id"] for c in contacts])]
         done, keys = await erase_contacts(conn, [c["id"] for c in contacts], phones)
         await execute(conn, "DELETE FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)", p=phones, e=emails)
         await execute(conn, "DELETE FROM notification WHERE to_address = ANY(:a) OR lower(to_address) = ANY(:a)", a=[*phones, *emails])
@@ -613,6 +614,15 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
         if await lots.ready40(conn):   # réponses de l'assistant qui citent cette personne
             await execute(conn, "UPDATE assistant_log SET question = NULL, answer = NULL WHERE answer::text LIKE :k OR answer::text ILIKE :n OR question ILIKE :n",
                           k=f"%{client_id}%", n=_like(head["first_name"]))
+            names = [n for n in {head["first_name"], head["last_name"]} if n]
+            whole = " ".join(n for n in (head["first_name"], head["last_name"]) if n)
+            short = f"{head['first_name']} {head['last_name'][0]}." if head["last_name"] else whole
+            await execute(conn, "DELETE FROM assistant_action WHERE payload::text LIKE :k OR payload->>'booking_id' = ANY(:b) OR summary ILIKE :w OR summary ILIKE :s", k=f"%{client_id}%", b=gone, w=_like(whole), s=_like(short))
+            if await lots.ready51(conn):   # ce que Veanio avait préparé, retenu ou noté à son sujet
+                await execute(conn, "DELETE FROM veanio_initiative WHERE :c = ANY(client_ids)", c=client_id)
+                if len(names) > 1:
+                    await execute(conn, "DELETE FROM veanio_task WHERE title ILIKE :w", w=_like(whole))
+                    await execute(conn, "DELETE FROM veanio_memory WHERE text ILIKE :w", w=_like(whole))
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})

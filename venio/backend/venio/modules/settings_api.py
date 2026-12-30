@@ -225,6 +225,7 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         fields = await _fields(conn)
         sets = ", ".join(f"{f} = :{f}" for f in fields)
+        await promotions.keep_prices(conn, service_id, body.price_cents)
         row = await fetch_one(
             conn, f"UPDATE service SET {sets} WHERE id = :id RETURNING id",
             id=service_id, **body.model_dump(include=set(fields)),

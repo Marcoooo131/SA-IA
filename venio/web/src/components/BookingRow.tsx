@@ -29,7 +29,7 @@ export function BookingRow({ b, tz, timeOnly, team, onAssign, hideCase }: {
           </select>
         )}
         {b.status !== "confirmed" && <Badge>{BOOKING_STATUS[b.status]}</Badge>}
-        {b.case_file_id && !hideCase && <Link className="text-xs underline" href={caseFilePath(b.case_file_id)}>Dossier</Link>}
+        {b.case_file_id && !hideCase && <Link className="inline-flex min-h-11 items-center px-1 text-xs underline" href={caseFilePath(b.case_file_id)}>Dossier</Link>}
       </div>
     </li>
   );
