@@ -64,7 +64,7 @@ Le niveau 5 de la vision (enchaîner plusieurs missions) existe avec un accord p
 ## Ce que Veanio ne fait pas, exprès ou pas encore
 
 - **Exprès** : paiements, abonnement, remboursements, suppressions définitives. Il ouvre la bonne page.
-- **Pas encore** : devis et factures, envoi d'une campagne ou d'une publication (il prépare, la personne envoie depuis l'écran), création d'un employé, parcours de réservation, studio de la page.
+- **Pas encore** : factures, envoi d'une campagne ou d'une publication (il prépare, la personne envoie depuis l'écran), création d'un employé, parcours de réservation, studio de la page.
 - La version simplifiée (`/m`), le back-office (`/crm`) et l'accès salarié n'ont pas l'icône.
 
 ## Ajouter un sujet
@@ -131,6 +131,23 @@ Exécution par la fonction de l'écran habituel → vérification de l'envoi ré
 - Aucun port ouvert : c'est l'ordinateur qui appelle Veanio. Un code de dix minutes, à usage unique, donne un jeton ; le retirer dans Veanio le rend inutile.
 - Les modèles qu'Ollama exécute sur internet sont écartés : la question sortirait de l'ordinateur.
 - Le texte d'un document n'est jamais transmis à un modèle d'IA distant.
+
+## Devis et plans
+
+On parle, le document se fait. Trois fichiers sans IA portent tout ce qui se calcule : `metre.py` (mesures dites à la française, surfaces), `modules/devis.py` (tarifs, lignes, TVA, totaux en centimes) et `plan.py` (place des objets, vues cotées).
+`modules/chantier.py` relie la conversation à ces fichiers, par deux chemins qui donnent le même résultat :
+
+- **avec une IA** acceptée par le propriétaire : elle lit la phrase et la photo (réduite à 1 400 pixels, sans position GPS), puis remplit les outils `faire_devis`, `dessiner_plan`, `enregistrer_tarifs`. Elle ne donne ni surface, ni total, ni prix : s'il en manque un, l'outil lui rend « il manque » et elle pose la question ;
+- **sans IA** : des règles comprennent les phrases courantes et les réponses courtes (« 2 m 50 », « 150 € », « 4 »).
+
+Règles tenues par le code, pas par le modèle :
+
+- un devis naît en brouillon ; l'envoi par e-mail est une carte à confirmer, refusée tant qu'il manque l'adresse, le SIRET ou le régime de TVA ; une fois parti, il ne se modifie plus, il se duplique ;
+- le lien du client ne marche qu'après l'envoi et n'ouvre qu'un devis ;
+- une dimension courante retenue faute de mesure porte « ≈ » et « à vérifier » ; un objet qui dépasse est refusé, un chevauchement ou une porte qui bute est signalé ;
+- une photo sans plan s'efface après 7 jours.
+
+Pas fait : factures (obligations légales, envoi électronique), signature en ligne, mesure automatique sur la photo, version portugaise. Tables : `0056_devis_plans.sql`.
 
 ## Décision : pas de RayScale dans Veanio
 

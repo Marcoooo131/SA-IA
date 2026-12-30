@@ -185,6 +185,7 @@ class Dessin:
     w: float
     h: float
     echelle: int
+    z: float = 1.0       # taille des chiffres et des repères : 1 sur le papier, plus sur un écran de téléphone
     ops: list[tuple] = field(default_factory=list)
 
     def trait(self, x1, y1, x2, y2, w=0.25, c=INK, dash=False) -> None:
@@ -205,7 +206,9 @@ class Dessin:
         self.ops.append(("text", x, y, str(s), size, c, anchor, bold, turn))
 
     def svg(self) -> str:
-        out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w:.1f} {self.h:.1f}" font-family="Inter, Arial, Helvetica, sans-serif" role="img"><title>{escape(self.nom)}</title><rect width="100%" height="100%" fill="#ffffff"/>']
+        xs = [x for op in self.ops for x in ((op[1], op[3]) if op[0] == "line" else [q[0] for q in op[1]] if op[0] == "poly" else (op[1] - 3 * self.z, op[1] + 3 * self.z))]
+        x0, x1 = max(0.0, min(xs, default=0) - 3), min(self.w, max(xs, default=self.w) + 3)   # à l'écran, pas de marge perdue
+        out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.1f} 0 {x1 - x0:.1f} {self.h:.1f}" font-family="Inter, Arial, Helvetica, sans-serif" role="img"><title>{escape(self.nom)}</title><rect x="0" y="0" width="{self.w:.1f}" height="{self.h:.1f}" fill="#ffffff"/>']
         for op in self.ops:
             if op[0] == "line":
                 _, x1, y1, x2, y2, w, c, dash = op
@@ -231,27 +234,27 @@ def _chain(d: Dessin, marks: list[float], pos: float, k: float, off: float, *, v
     at = lambda v: off + v * k if not vertical else off - v * k
     lo, hi = at(marks[0]), at(marks[-1])
     d.trait(*((lo, pos, hi, pos) if not vertical else (pos, lo, pos, hi)), 0.18, MUTED)
-    side = 0
+    side, z = 0, d.z
     for v in marks:
         q = at(v)
-        d.trait(*((q - 0.8, pos + 0.8, q + 0.8, pos - 0.8) if not vertical else (pos - 0.8, q + 0.8, pos + 0.8, q - 0.8)), 0.3)
+        d.trait(*((q - z * 0.8, pos + z * 0.8, q + z * 0.8, pos - z * 0.8) if not vertical else (pos - z * 0.8, q + z * 0.8, pos + z * 0.8, q - z * 0.8)), 0.3)
     for a, b in itertools.pairwise(marks):
         room, mid, n = abs(at(b) - at(a)), (at(a) + at(b)) / 2, round(b - a)
-        need, shift = len(str(n)) * 1.5 + 1, 1.9
+        need, shift = (len(str(n)) * 1.5 + 1) * z, 1.9 * z
         if room < need:
             side += 1
-            shift = -2.1 if side % 2 else 4.2
+            shift = (-2.1 if side % 2 else 4.2) * z
         else:
-            side = 0
+            side, z = 0, d.z
         if vertical:
-            d.texte(pos - shift * inward, mid, n, 2.5, turn=True)
+            d.texte(pos - shift * inward, mid, n, 2.5 * z, turn=True)
         else:
-            d.texte(mid, pos - shift * inward, n, 2.5)
+            d.texte(mid, pos - shift * inward, n, 2.5 * z)
 
 
 def _badge(d: Dessin, x: float, y: float, n: int) -> None:
-    d.rond(x, y, 2.3, lw=0.3, c=SIGNAL, fill="#ffffff")
-    d.texte(x, y, n, 2.7, SIGNAL, bold=True)
+    d.rond(x, y, 2.3 * d.z, lw=0.3, c=SIGNAL, fill="#ffffff")
+    d.texte(x, y, n, 2.7 * d.z, SIGNAL, bold=True)
 
 
 def _face(d: Dessin, s: Pose, x: float, y: float, w: float, h: float) -> None:
@@ -327,16 +330,17 @@ class Resultat:
     alertes: list[str]
 
 
+ECRAN = 1.7   # agrandissement des chiffres à l'écran
 W_MM, H_MM, PAD_L, PAD_R, PAD_T, PAD_B = 180.0, 112.0, 16.0, 16.0, 8.0, 20.0
 
 
-def face(plan: Plan, poses: list[Pose], mur: str) -> Dessin:
+def face(plan: Plan, poses: list[Pose], mur: str, z: float = 1.0) -> Dessin:
     long, high = _long(plan, mur), plan.hauteur or 250
     here = [s for s in poses if s.mur == mur]
-    scale = _scale(long, high, W_MM - PAD_L - PAD_R, H_MM - PAD_T - PAD_B)
+    scale = _scale(long, high, W_MM - (PAD_L + PAD_R) * z, H_MM - PAD_T - PAD_B)
     k = 10 / scale
     w, h = long * k, high * k
-    d = Dessin(f"Vue de face, {MURS[mur].lower()}", W_MM, h + PAD_T + PAD_B, scale)
+    d = Dessin(f"Vue de face, {MURS[mur].lower()}", W_MM, h + PAD_T + PAD_B * z, scale, z)
     x0, y0 = (W_MM - w) / 2, PAD_T
     floor = y0 + h
     d.rect(x0, y0, w, h, 0.7, fill="#ffffff")
@@ -351,39 +355,39 @@ def face(plan: Plan, poses: list[Pose], mur: str) -> Dessin:
     if here:
         edges = [0, long, *(v for s in here for v in (s.x, s.x + s.l))]
         for v in {e for e in edges if 0 < e < long}:
-            d.trait(x0 + v * k, floor + 2.4, x0 + v * k, floor + 6.6, 0.12, FAINT)
-        _chain(d, edges, floor + 6.5, k, x0)
+            d.trait(x0 + v * k, floor + 2.4, x0 + v * k, floor + 6.6 * z, 0.12, FAINT)
+        _chain(d, edges, floor + 6.5 * z, k, x0)
         ups = [0, high, *(v for s in here for v in (s.y, s.y + s.h) if 0 < v < high)]
-        _chain(d, ups, x0 + w + 7, k, floor, vertical=True, inward=-1)
-    _chain(d, [0, long], floor + 13.5, k, x0)
-    _chain(d, [0, high], x0 - 7, k, floor, vertical=True)
+        _chain(d, ups, x0 + w + 7 * z, k, floor, vertical=True, inward=-1)
+    _chain(d, [0, long], floor + 13.5 * z, k, x0)
+    _chain(d, [0, high], x0 - 7 * z, k, floor, vertical=True)
     return d
 
 
 def _spot(d: Dessin, s: Pose, x: float, y: float, w: float, h: float) -> None:
     """Le numéro de légende : dans l'objet s'il y tient, à côté sinon."""
-    if min(w, h) >= 6:
+    if min(w, h) >= 6 * d.z:
         _badge(d, x + w / 2, y + h / 2 if s.forme not in ("prise", "interrupteur") else y - 3.2, s.n)
     else:
-        d.trait(x + w / 2, y, x + w / 2 + 3, y - 3.4, 0.18, SIGNAL)
-        _badge(d, x + w / 2 + 4, y - 5, s.n)
+        d.trait(x + w / 2, y, x + w / 2 + 3 * d.z, y - 3.4 * d.z, 0.18, SIGNAL)
+        _badge(d, x + w / 2 + 4 * d.z, y - 5 * d.z, s.n)
 
 
-def dessus(plan: Plan, poses: list[Pose]) -> Dessin:
+def dessus(plan: Plan, poses: list[Pose], z: float = 1.0) -> Dessin:
     long, wide = plan.longueur, plan.largeur
     deep = wide or min(400, max([s.recul + s.p if s.mur == "sol" else s.p for s in poses if s.mur in ("fond", "sol")] or [60]) + 130)
-    scale = _scale(long + 20, deep + 20, W_MM - 40, 128 - 32)
+    scale = _scale(long + 20, deep + 20, W_MM - 40 * z, 128 - 32)
     k = 10 / scale
     w, h, t = long * k, deep * k, 10 * k   # murs dessinés à 10 cm
-    d = Dessin("Plan de dessus", W_MM, h + 2 * t + 34, scale)
-    x0, y0 = (W_MM - w) / 2, 17 + t
+    d = Dessin("Plan de dessus", W_MM, h + 2 * t + 34 * z, scale, z)
+    x0, y0 = (W_MM - w) / 2, 17 * z + t
     d.forme([(x0 - t, y0 - t), (x0 + w + t, y0 - t), (x0 + w + t, y0 + h + (t if wide else 0)), (x0 - t, y0 + h + (t if wide else 0))], 0.4, WALL, "#dcdce1")
     d.rect(x0, y0, w, h, 0.4, WALL, "#ffffff")
     if not wide:   # la pièce continue : trait de coupure, et c'est écrit
         n = 9
         d.rect(x0 - t - 1, y0 + h - 0.4, w + 2 * t + 2, 1.4, 0.01, "#ffffff", "#ffffff")
         d.forme([(x0 - t + (w + 2 * t) * i / n, y0 + h + (1.2 if i % 2 else -1.2)) for i in range(n + 1)], 0.3, MUTED, close=False)
-        d.texte(x0 + w / 2, y0 + h + 5, "Profondeur de la pièce non donnée", 2.5, MUTED)
+        d.texte(x0 + w / 2, y0 + h + 5 * z, "Profondeur de la pièce non donnée", 2.5 * z, MUTED)
 
     def frame(mur: str) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
         """Origine du mur (sa gauche, vue de l'intérieur), direction le long du mur, direction vers l'intérieur."""
@@ -412,9 +416,9 @@ def dessus(plan: Plan, poses: list[Pose]) -> Dessin:
         (ox, oy), u, v = frame(s.mur)
         far = (s.recul * k if s.mur == "sol" else 0) + (s.p * k / 2 if not s.ouverture else -t / 2)
         if s.p * k < 5 and not s.ouverture:
-            far = s.p * k + 3.4
+            far = s.p * k + 3.4 * z
         c = [ox + u[0] * (s.x + s.l / 2) * k + v[0] * far, oy + u[1] * (s.x + s.l / 2) * k + v[1] * far]
-        while any(abs(c[0] - bx) < 4.8 and abs(c[1] - by) < 4.8 for bx, by in busy):
+        while any(abs(c[0] - bx) < 4.8 * z and abs(c[1] - by) < 4.8 * z for bx, by in busy):
             c[0] += v[0] * 1.2
             c[1] += v[1] * 1.2
         busy.append((c[0], c[1]))
@@ -425,7 +429,7 @@ def dessus(plan: Plan, poses: list[Pose]) -> Dessin:
             continue
         chains = ([[0, size, *(q for s in here for q in (s.x, s.x + s.l))]] if here else []) + ([[0, size]] if mur in ("fond", "gauche") else [])
         for i, marks in enumerate(chains):
-            gap = t + 4 + i * 5.6
+            gap = t + (4 + i * 5.6) * z
             if mur == "fond":
                 _chain(d, marks, y0 - gap, k, x0)
             elif mur == "face":
@@ -437,11 +441,11 @@ def dessus(plan: Plan, poses: list[Pose]) -> Dessin:
     return d
 
 
-def dessiner(plan: Plan) -> Resultat:
+def dessiner(plan: Plan, z: float = 1.0) -> Resultat:
     poses, alerts = placer(plan)
     count = {m: sum(1 for s in poses if s.mur == m and not s.ouverture) for m in ("fond", "droite", "face", "gauche")}
     walls = [m for m in count if count[m]] or [next((s.mur for s in poses if s.mur != "sol"), "fond")]
-    return Resultat([*(face(plan, poses, m) for m in walls), dessus(plan, poses)], poses, alerts)
+    return Resultat([*(face(plan, poses, m, z) for m in walls), dessus(plan, poses, z)], poses, alerts)
 
 
 def legende(s: Pose) -> dict:

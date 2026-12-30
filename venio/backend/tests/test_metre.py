@@ -1,7 +1,7 @@
 """Le métré : des mesures dites comme sur un chantier, toujours lues de la même façon."""
 import pytest
 
-from venio.metre import Ouverture, Piece, absurde, lire, quantite
+from venio.metre import Ouverture, Piece, absurde, chiffres, lire, quantite
 
 CASES = [
     ("Devis pour Morel, salle de bain 3 m sur 2,40 m, hauteur 2,50 m, avec une porte", "Salle de bain", 300, 240, 250, [(83, 204, 1)]),
@@ -16,6 +16,8 @@ CASES = [
     ("Couloir 5 m 50 sur 1 m 2", "Couloir", 550, 120, None, []),
     ("peindre 3 portes, couloir 6m x 1m10 hauteur 2m50", "Couloir", 600, 110, 250, []),
     ("3 m 20 x 2 m 40 et 3 prises", "", 320, 240, None, []),
+    ("salle de bain trois mètres vingt sur deux mètres quarante, hauteur deux mètres cinquante, une porte de quatre-vingt-trois par deux cent quatre", "Salle de bain", 320, 240, 250, [(83, 204, 1)]),
+    ("chambre de quatre mètres par trois mètres, un mètre dix de haut", "Chambre", 400, 300, 110, []),
 ]
 
 
@@ -45,3 +47,8 @@ def test_a_wall_alone_and_impossible_sizes():
     assert "c'est bien ça" in absurde(Piece(longueur=30_000, largeur=300))
     assert "ouvertures" in absurde(Piece(longueur=100, largeur=100, hauteur=100, ouvertures=[Ouverture("fenetre", 300, 300)]))
     assert absurde(lire("cuisine 4 par 3")) is None
+
+
+def test_numbers_written_in_letters():
+    assert chiffres("une porte, deux fenêtres et un meuble de cent vingt centimètres à quatre-vingt-dix-sept euros") == "une porte, 2 fenêtres et un meuble de 120 centimètres à 97 euros"
+    assert [chiffres(w) for w in ("soixante et onze", "deux mille cinq cents", "quatre-vingts", "un mètre")] == ["71", "2500", "80", "1 mètre"]

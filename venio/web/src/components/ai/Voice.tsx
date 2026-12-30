@@ -4,6 +4,7 @@
 import { ArrowUp, Bell, CalendarCheck, CalendarX2, Check, Ear, Keyboard, Mail, MessageSquareText, Mic, Square, Volume2, VolumeX, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { DocCard } from "@/components/devis/Cards";
 import { Logo, cx } from "@/components/ui";
 import { calm } from "@/lib/motion";
 import { demand, wakeVoice } from "@/lib/voice";
@@ -91,6 +92,7 @@ function Reply({ turn, onNavigate, onDecide, onAsk }: { turn: Turn; onNavigate: 
   return (
     <div ref={box} className="scene-in space-y-4">
       <p className={cx("whitespace-pre-line text-pretty font-semibold tracking-[-0.025em]", title.length < 70 ? "text-[1.75rem] leading-[1.15] md:text-[2.4rem]" : title.length < 160 ? "text-[1.35rem] leading-snug md:text-[1.7rem]" : "text-lg leading-snug")}>{set(title)}</p>
+      {turn.documents?.map((d) => <div key={d.id} className="espace-carte text-ink"><DocCard doc={d} onNavigate={onNavigate} /></div>)}
       {turn.actions?.map((a) => { const Icon = ICON.find(([re]) => re.test(a.summary))?.[1] ?? Bell, open = isOpen(a), done = a.state === "done"; return (
         <section key={a.id} data-card={a.id} aria-label="Action préparée" className="rounded-frame bg-paper p-5 text-ink shadow-float">
           <p className="flex items-center gap-2.5 text-sm font-semibold"><span className={cx("grid h-9 w-9 place-items-center rounded-full", done ? "bg-success-soft text-success" : "bg-signal-soft text-signal-strong")}>{done ? <Check aria-hidden className="h-[18px] w-[18px]" /> : <Icon aria-hidden className="h-[18px] w-[18px]" />}</span>{STATE[a.state ?? "pending"]}</p>

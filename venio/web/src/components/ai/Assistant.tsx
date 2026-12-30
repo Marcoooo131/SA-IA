@@ -62,7 +62,7 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
   const quiet = p?.ready && (p.pause || !p.initiatives.length);
   const write = (
     <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2">
-      {home && !chat && <><WorkChips vertical={me.tenant.vertical} busy={talk.busy} onAsk={(q) => talk.ask(q)} /><QuickChips list={list} busy={talk.busy} onPick={talk.quick} /></>}
+      {home && !chat && <QuickChips list={list} busy={talk.busy} onPick={talk.quick} lead={<WorkChips vertical={me.tenant.vertical} busy={talk.busy} onAsk={(q) => talk.ask(q)} />} />}
       <Composer talk={talk} photo onVoice={() => setVoice(true)} className="mt-2 !border-line-strong" />
       <p className="mt-2 text-center text-xs leading-snug text-ink-muted">{ai ? <>{s.used} question{s.used > 1 && "s"} sur {s.limit} ce mois-ci, vérifiez les réponses. <Link href="/app/assistant?vue=connexions#ia" className="underline">Modèles</Link></>
         : "Compris dans votre abonnement."}</p>

@@ -17,7 +17,7 @@ from .. import storage
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
-from ..plan import Impossible, Plan, dessiner, legende
+from ..plan import ECRAN, Impossible, Plan, dessiner, legende
 from ..ratelimit import limit
 from . import clients, devis, lots
 from .privacy import audit
@@ -168,7 +168,7 @@ async def drawing(plan_id: UUID, n: int, auth: Auth = Depends(member)) -> Respon
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         await lots.need56(conn)
         r = await load(conn, plan_id)
-    views = dessiner(Plan(**r["spec"])).vues
+    views = dessiner(Plan(**r["spec"]), ECRAN).vues
     if not 0 <= n < len(views):
         raise api_error(404, "not_found", "Vue introuvable.")
     return Response(content=views[n].svg(), media_type="image/svg+xml", headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'", "Cache-Control": "private, max-age=3600"})

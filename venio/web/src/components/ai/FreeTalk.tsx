@@ -26,5 +26,5 @@ export function FreeTalk({ limit, onDone }: { limit: number; onDone: () => void 
 const TRADES = ["renovation", "demenagement", "generique", "garage", "immobilier"];
 export function WorkChips({ vertical, busy, onAsk }: { vertical: string; busy: boolean; onAsk: (q: string) => void }) {
   if (!TRADES.includes(vertical)) return null;
-  return <div className="mb-2 flex gap-2">{["Fais-moi un devis", "Dessine-moi un plan"].map((q) => <button key={q} type="button" disabled={busy} onClick={() => onAsk(q)} className="press min-h-11 rounded-full border border-signal/60 bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{q}</button>)}</div>;
+  return <>{["Fais-moi un devis", "Dessine-moi un plan"].map((q) => <button key={q} type="button" disabled={busy} onClick={() => onAsk(q)} className="press min-h-11 shrink-0 whitespace-nowrap rounded-full border border-signal/60 bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{q}</button>)}</>;
 }

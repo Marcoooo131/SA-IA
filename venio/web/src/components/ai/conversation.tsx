@@ -146,8 +146,8 @@ export function QuickList({ list, onPick }: { list: Quick[]; onPick: (key: strin
       <li key={k}><button type="button" onClick={() => onPick(k, l)} className="press-soft flex min-h-16 w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left font-medium shadow-card"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-signal-soft text-signal-strong"><Icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} /></span>{l}</button></li>))}</ul>
   );
 }
-export function QuickChips({ list, busy, onPick }: { list: Quick[]; busy: boolean; onPick: (key: string, label: string) => void }) {
-  return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-11 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
+export function QuickChips({ list, busy, onPick, lead }: { list: Quick[]; busy: boolean; onPick: (key: string, label: string) => void; lead?: React.ReactNode }) {
+  return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{lead}{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-11 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
 }
 
 /** La zone d'écriture. On parle, on écrit, ou on joint une photo : elle part avec la phrase. */

@@ -21,6 +21,42 @@ BY = r"\s*(?:x|×|\*|sur|par|fois)\s*"
 COUNT = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6}
 
 
+ONES = {w: i for i, w in enumerate("zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split())} | {"une": 1}
+TENS = {"vingt": 20, "vingts": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60}
+SAID = re.compile(rf"\b(?:{'|'.join([*ONES, *TENS, 'cent', 'cents', 'mille'])})(?:(?:[ -]| et )(?:{'|'.join([*ONES, *TENS, 'cent', 'cents', 'mille'])}))*\b")
+
+
+def _number(words: str) -> int:
+    total = part = 0
+    for w in re.findall(r"[a-z]+", words):
+        if w == "mille":
+            total, part = (total + (part or 1) * 1000), 0
+        elif w.startswith("cent"):
+            part = (part or 1) * 100
+        elif w.startswith("vingt") and part % 100 == 4:      # quatre-vingts
+            part += 76
+        elif w in TENS:
+            part += TENS[w]
+        elif w != "et":
+            part += ONES[w]
+    return total + part
+
+
+def chiffres(raw: str) -> str:
+    """« trois mètres vingt sur deux mètres quarante » : « 3 mètres 20 sur 2 mètres 40 ». Un micro écrit parfois les nombres en lettres ; « une porte » reste « une porte »."""
+    t = plain(raw)
+    if len(t) != len(raw):
+        raw = t
+    out, last = [], 0
+    for m in SAID.finditer(t):
+        after = t[m.end():m.end() + 14]
+        if m[0] in ("un", "une") and not re.match(r"\s*(?:metres?|centimetres?|m\b|cm\b)", after):
+            continue
+        out += [raw[last:m.start()], str(_number(m[0]))]
+        last = m.end()
+    return "".join(out) + raw[last:]
+
+
 def to_cm(value: str, unit: str | None, more: str | None = None) -> int:
     """« 3,20 », « 3 m 20 », « 320 cm », « 3200 » : 320. Sans unité : jusqu'à 20 ce sont des mètres, à partir de 1000 des millimètres."""
     v, u = Decimal(value.replace(",", ".")), (unit or "")
@@ -83,6 +119,7 @@ AREA = re.compile(rf"({NUM})\s*(?:m2|m²|metres? carres?)(?![a-z0-9])")
 
 def lire(raw: str) -> Piece:
     """Les dimensions d'une pièce, telles qu'elles sont dites. Ce qui n'est pas dit reste vide : rien n'est deviné, sauf une porte courante, et c'est écrit."""
+    raw = chiffres(raw)
     t, p = plain(raw).replace("m²", "m2"), Piece()
     if m := NAMED.search(t):
         p.nom = raw[m.start(1):m.end(1)] if len(raw) == len(t) else m[1]

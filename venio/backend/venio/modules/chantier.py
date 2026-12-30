@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from ..db import fetch_all, fetch_one, tx
 from ..deps import Auth
-from ..metre import AREA, BY, LEN, NAMED, NUM, OPEN, ROOM, TALL, UNITS, _cm, fr, lire
+from ..metre import AREA, BY, LEN, NAMED, NUM, OPEN, ROOM, TALL, UNITS, _cm, chiffres, fr, lire
 from ..plan import MURS, NOMS, Impossible, Objet, Plan, forme
 from . import clients, devis, lots, plans
 from .devis import Incomplete, ItemIn, LineIn, QuoteIn, RoomIn, euros
@@ -71,9 +71,7 @@ def _said_quote(q: dict) -> str:
     text = f"Devis {q['number']} prêt{' pour ' + q['client_name'] if q['client_name'] else ''} : {euros(t['ttc'])}{' TTC' if t['vat'] else ''}, en brouillon."
     if holes:
         text += f" {' ; '.join(holes)}."
-    if q["missing"]:
-        text += f" Avant de l'envoyer, complétez dans les réglages : {', '.join(q['missing'])}."
-    return text
+    return text   # ce qui manque avant l'envoi est écrit sur la carte
 
 
 # ----------------------------------------------------------------------------- outils confiés à l'IA
@@ -243,7 +241,7 @@ def pick(chunk: str, known: list[dict]) -> tuple[dict | None, list[dict]]:
 
 
 CUT = re.compile(r"\s*[;\n]\s*|\s*,\s*(?!\d)|\.\s+|\s+(?:et|puis|plus|ainsi que)\s+(?!demie?\b)")
-FOR = re.compile(r"(?i)\b(?:devis|plan(?: technique)?|chiffrage|chiffre)\b.{0,12}?\b(?:pour|chez|de|à|a)\s+((?:m\.|mme|mr|monsieur|madame)?\s*[A-ZÉÈÀÂÎÔÇ][\w'’-]+(?:\s+[A-ZÉÈÀÂÎÔÇ][\w'’-]+){0,3})")
+FOR = re.compile(r"\b(?i:devis|plans?|chiffrage|chiffre)\b.{0,40}?\b(?i:pour|chez|de|à)\s+((?i:m\.|mme|mr|monsieur|madame)?\s*[A-ZÉÈÀÂÎÔÇ][\w'’-]+(?:\s+[A-ZÉÈÀÂÎÔÇ][\w'’-]+){0,3})")
 
 
 def _blank(raw: str) -> str:
@@ -279,6 +277,7 @@ async def answer(auth: Auth, t: dict, raw: str, kind: str, ctx: dict | None = No
         await lots.need56(conn)
         known = await devis.items(conn)
     ctx = ctx or {}
+    raw = chiffres(raw)   # « trois mètres vingt », écrit en lettres par le micro
     if kind == "tarif":
         found = rates(raw)
         if not found:
@@ -290,21 +289,49 @@ async def answer(auth: Auth, t: dict, raw: str, kind: str, ctx: dict | None = No
             return _reply(out["refus"])
         n = len(out["enregistres"])
         return _reply(f"C'est noté : {n} tarif{'s' if n > 1 else ''} dans votre liste. Dites « Devis pour… » avec les dimensions de la pièce, je m'occupe du calcul." if n else "Je n'ai pas compris ce tarif. Dites par exemple « Carrelage au sol 45 € du m² ».", rows=out["ecran"], steps=[out["etape"]] if n else None)
-    said = f"{ctx['brief']} ; {raw}" if ctx.get("brief") and ctx.get("intent") == kind else raw
+    brief = ctx.get("brief") if ctx.get("intent") == kind else None
+    if brief and ctx.get("said"):
+        brief, raw = _complete(brief, raw, ctx["said"])
+    said = " ; ".join(x for x in (brief, raw) if x)
     return await (_plan if kind == "plan" else _quote)(auth, t, said[:1500], raw, known, ctx, photos or [])
+
+
+def _complete(brief: str, raw: str, asked: str) -> tuple[str, str]:
+    """La réponse la plus courte suffit : « 2 m 50 » après la question sur la hauteur, « 150 € » après celle sur un prix, « 4 » après celle sur un nombre."""
+    what, _, of = asked.partition(":")
+    bare = plain(raw).strip(" .!")
+    if what == "hauteur" and re.fullmatch(rf"(?:c'est |environ |elle fait )?{LEN}", bare):
+        return brief, f"hauteur {bare}"
+    number = re.fullmatch(rf"(?:c'est |environ |il y en a |mets |compte )?({NUM})\s*(?:€|euros?|e|u|m2|ml|h|unites?|heures?)?(?: ht)?", bare)
+    if number and what == "prix" and of in brief:
+        return brief.replace(of, f"{of} {number[1]} €", 1), ""
+    if number and what == "nombre":
+        return brief, f"{number[1]} {of}"
+    return brief, raw
+
+
+async def _name(auth: Auth, said: str) -> str:
+    """Le client nommé dans la phrase. Écrit sans majuscule (« devis pour morel »), il n'est retenu que s'il a une fiche."""
+    if (m := FOR.search(said)) and not NAMED.match(plain(m[1])):
+        return m[1].strip()
+    if m := re.search(r"\b(?:devis|plan)\b.{0,25}?\b(?:pour|chez)\s+((?:[a-z'-]{3,}\s?){1,2}?)\s*(?:[,;:]|$)", plain(said)):
+        async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+            if c := await _find_client(conn, m[1]):
+                return clients.fullname(c)
+    return ""
 
 
 async def _quote(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ctx: dict, photos: list[UUID]) -> dict:
     keep = lambda **k: {"intent": "devis", "brief": said, **k}
     if re.match(r"(?:envoie|envoyer|transmets|partage)\b", plain(raw)):
         return await _send(auth, t, raw, ctx.get("doc_id"))
-    p, name = lire(said), (m[1].strip() if (m := FOR.search(said)) and not NAMED.match(plain(m[1])) else "")
+    p, name = lire(said), await _name(auth, said)
     if ctx.get("doc_id"):   # le devis existe : « ajoute la dépose à 150 € », « remise de 5 % », « enlève la peinture »
         if (changed := await _amend(auth, raw, known, ctx["doc_id"])) is not None:
             return changed
         return _reply("Dites ce qu'il faut changer : « ajoute… », « enlève… », « remise de 5 % ». Ou « Nouveau devis pour… ».", context={"intent": "devis", "doc_id": ctx["doc_id"]})
     rest = _blank(said.replace(name, " ") if name else said)
-    lines, asks, seen = [], [], set()
+    lines, asks, seen, wanted = [], [], set(), ""
     for chunk in filter(None, (c.strip() for c in CUT.split(rest))):
         price = re.search(rf"({NUM})\s*(?:€|euros?)", plain(chunk))
         left = words(NAMED.sub(" ", plain(re.sub(rf"{NUM}\s*(?:€|euros?)", " ", chunk))))
@@ -315,6 +342,8 @@ async def _quote(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ct
         qty = Decimal(count[1].replace(",", ".")) if count else None
         if several:
             asks.append(f"« {chunk} » : {' ou '.join(x['name'] for x in several)} ?")
+        elif it and it["id"] in seen and qty is not None:   # « 4 prises », dit après coup
+            lines = [x.model_copy(update={"qty": qty}) if str(x.item_id) == it["id"] else x for x in lines]
         elif it and it["id"] not in seen:
             seen.add(it["id"])
             lines.append(LineIn(item_id=it["id"], qty=qty, price_cents=devis.cents(Decimal(price[1].replace(",", ".")) * 100) if price else None))
@@ -323,10 +352,11 @@ async def _quote(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ct
             lines.append(LineIn(label=label[0].upper() + label[1:], unit="forfait", qty=1, price_cents=devis.cents(Decimal(price[1].replace(",", ".")) * 100)))
         elif not it:
             asks.append(f"Je n'ai pas de tarif pour « {chunk} ». Quel est votre prix ?")
+            wanted = wanted or f"prix:{chunk}"
     if not known and not lines:
         return _reply("Commençons par vos tarifs : dictez-les, par exemple « Carrelage au sol 45 € du m², peinture des murs 18 € du m² ». Ensuite, je calcule vos devis.", context=keep())
     if asks:
-        return _reply(asks[0], context=keep())
+        return _reply(asks[0], context=keep(said=wanted[:200]) if wanted and "Je n'ai pas de tarif" in asks[0] else keep())
     if not lines:
         return _reply("Quelles prestations dans ce devis ?", context=keep(), ask=[x["name"] for x in known[:4]])
     try:
@@ -335,7 +365,9 @@ async def _quote(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ct
             q = await devis.write(conn, auth, QuoteIn(client_id=c["id"] if c else None, client_name=name, title=f"Travaux, {p.nom[0].lower() + p.nom[1:]}" if p.nom and p.nom != "WC" else f"Travaux{', WC' if p.nom else ''}",
                                                       rooms=[RoomIn(**p.data())] if p.longueur or p.surface else [], lines=lines))
     except Incomplete as exc:
-        return _reply(exc.needs[0] if exc.needs[0].endswith("?") else f"Il me manque {exc.needs[0]}.", context=keep())
+        first, of = exc.needs[0], re.search(r"« (.+) »", exc.needs[0])
+        hint = "hauteur" if "hauteur" in first else f"nombre:{of[1]}" if of and first.startswith(("le nombre", "la quantité")) else ""
+        return _reply(first if first.endswith("?") else f"Il me manque {first}.", context=keep(**({"said": hint} if hint else {})))
     except ValidationError:
         return _reply("Une des dimensions me paraît impossible. Redites-les, par exemple « 3 m sur 2,40, hauteur 2,50 ».", context={"intent": "devis"})
     return _reply(_said_quote(q), documents=[quote_doc(q)], context={"intent": "devis", "doc_id": q["id"]}, ask=["Remise de 5 %"] if not q["discount_pct"] else None, steps=["tarifs retrouvés", "surfaces calculées", f"devis {q['number']} créé"])
@@ -377,8 +409,8 @@ async def _amend(auth: Auth, raw: str, known: list[dict], doc_id: str) -> dict |
             return _reply("Je ne trouve pas cette ligne dans le devis." if kept else "Il ne resterait rien dans ce devis : supprimez-le plutôt depuis la page Devis.", context={"intent": "devis", "doc_id": doc_id})
         body.lines, done = kept, "ligne retirée"
     elif m := re.match(r"(?:ajoute|rajoute|mets|plus)\w*\s+(?:aussi\s+)?(.+)", low):
-        price = re.search(rf"({NUM})\s*(?:€|euros?)", m[1])
-        chunk = re.sub(rf"\s*(?:a|pour)?\s*{NUM}\s*(?:€|euros?).*$", "", m[1]).strip()
+        price, wish = re.search(rf"({NUM})\s*(?:€|euros?)", m[1]), raw[m.start(1):] if len(raw) == len(low) else m[1]   # avec ses accents
+        chunk = re.sub(rf"(?i)\s*(?:à|a|pour)?\s*{NUM}\s*(?:€|euros?).*$", "", wish).strip(" .!")
         it, several = pick(chunk, known)
         count = re.search(r"\b(\d{1,4}(?:[.,]\d+)?)\b", chunk)
         if several:
@@ -452,7 +484,7 @@ def objects(said: str) -> list[Objet]:
 async def _plan(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ctx: dict, photos: list[UUID]) -> dict:
     ids = [str(x) for x in photos] or ctx.get("photos") or []
     keep = {"intent": "plan", "brief": said, **({"photos": ids} if ids else {})}
-    p, name = lire(said), (m[1].strip() if (m := FOR.search(said)) and not NAMED.match(plain(m[1])) else "")
+    p, name = lire(said), await _name(auth, said)
     if not p.longueur and (m := re.search(rf"\bmur\b[^\d]{{0,20}}{LEN}|{LEN}\s+de (?:mur|long|large)", plain(said))):
         p.longueur = _cm(m, 1 if m[1] else 6)
     rest = _blank(said)
@@ -472,7 +504,7 @@ async def _plan(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ctx
         c = await _find_client(conn, name) if name else None
         d = await plans.write(conn, auth, plans.PlanIn(plan=plan, client_id=c["id"] if c else None, client_name=name, photo_ids=ids))
     walls = len(d["views"]) - 1
-    return _reply(f"Plan prêt : {'la vue de face' if walls == 1 else f'{walls} vues de face'} et le plan de dessus, avec les cotes." + (f" {d['alerts'][0]}" if d["alerts"] else ""), documents=[plan_doc(d)], context=keep, steps=["mesures lues", f"{len(things)} élément{'s' if len(things) > 1 else ''} placé{'s' if len(things) > 1 else ''}", "plan dessiné"])
+    return _reply(f"Plan prêt : {'la vue de face' if walls == 1 else f'{walls} vues de face'} et le plan de dessus, avec les cotes." + (" Relisez les points signalés sous le dessin." if d["alerts"] else ""), documents=[plan_doc(d)], context=keep, steps=["mesures lues", f"{len(things)} élément{'s' if len(things) > 1 else ''} placé{'s' if len(things) > 1 else ''}", "plan dessiné"])
 
 
 __all__ = ["MURS", "RULES", "TOOLS", "answer", "concerns"]

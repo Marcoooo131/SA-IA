@@ -87,12 +87,12 @@ async def test_a_quote_by_talking_without_ai(client_factory):
     doc = out["documents"][0]
     # 7,20 × 45 = 324 ; (27 − 1,69) × 52 = 1316,12 ; 7,20 × 22 = 158,40 ; TVA non choisie : 10 % par défaut
     assert [(x["label"], x["qty"], x["total"]) for x in doc["lines"]] == [("Carrelage au sol", "7,20 m²", 32400), ("Faïence murale", "25,31 m²", 131612), ("Peinture du plafond", "7,20 m²", 15840)]
-    assert doc["total"] == 197837 and "Claire Morel" in out["text"] and "Porte comptée en 83 × 204 cm" in out["text"] and "le SIRET" in out["text"] and out["steps"]
+    assert doc["total"] == 197837 and "Claire Morel" in out["text"] and "Porte comptée en 83 × 204 cm" in out["text"] and "le SIRET" in doc["missing"] and out["steps"]
     ctx = out["context"]
     out = await _ask(c, "ajoute la dépose", ctx)
     assert out["documents"][0]["total"] == 239637 and out["documents"][0]["id"] == doc["id"]
     out = await _ask(c, "ajoute déplacement à 45 €", ctx)
-    assert out["documents"][0]["lines"][-1] == {"label": "Deplacement", "qty": "1 forfait", "calc": "", "total": 4500}
+    assert out["documents"][0]["lines"][-1] == {"label": "Déplacement", "qty": "1 forfait", "calc": "", "total": 4500}
     out = await _ask(c, "remise de 5 %", ctx)
     out = await _ask(c, "enlève le déplacement", ctx)
     assert out["documents"][0]["total"] == 227655   # 2 178,52 − 5 % + 10 %
@@ -109,6 +109,19 @@ async def test_unknown_work_asks_its_price(client_factory):
     await _ask(c, "Peinture des murs 18 € du m²")
     out = await _ask(c, "Devis cuisine 4 par 3, hauteur 2,5, peinture des murs, pose d'une crédence en zellige")
     assert "Je n'ai pas de tarif pour « pose d'une crédence en zellige »" in out["text"] and not out["documents"]
+    out = await _ask(c, "650 €", out["context"])
+    assert [(x["label"], x["total"]) for x in out["documents"][0]["lines"]] == [("Peinture des murs", 63000), ("Pose d'une crédence en zellige", 65000)]
+
+
+async def test_the_shortest_answer_is_enough(client_factory):
+    c, _ = await _pro(client_factory)
+    await _ask(c, "Peinture des murs 18 € du m², pose de prise 35 € l'unité")
+    out = await _ask(c, "Devis chambre 4 par 3, peinture des murs et prises")
+    assert out["text"] == "Il me manque la hauteur sous plafond pour « Peinture des murs »."
+    out = await _ask(c, "2 m 50", out["context"])
+    assert out["text"] == "Il me manque le nombre pour « Pose de prise »."
+    out = await _ask(c, "4", out["context"])
+    assert [(x["qty"], x["total"]) for x in out["documents"][0]["lines"]] == [("35 m²", 63000), ("4 u", 14000)]
 
 
 async def test_sending_needs_the_company_an_address_and_a_yes(client_factory, database):
@@ -147,7 +160,7 @@ async def test_a_plan_by_talking_with_a_photo(client_factory):
     up = await c.post("/api/plans-cotes/photos", files={"file": ("mur.jpg", _jpg(), "image/jpeg")})
     assert up.status_code == 201
     assert (await c.post("/api/plans-cotes/photos", files={"file": ("a.pdf", b"%PDF-1", "application/pdf")})).status_code == 422
-    out = await _ask(c, "Fais-moi un plan technique pour Morel", photos=[up.json()["id"]])
+    out = await _ask(c, "Fais-moi un plan technique de ce mur pour Morel", photos=[up.json()["id"]])
     assert "Photo bien reçue" in out["text"] and out["context"]["photos"] == [up.json()["id"]]
     out = await _ask(c, "salle de bain 3 m sur 2,40, hauteur 2,50 ; meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite", out["context"])
     doc = out["documents"][0]

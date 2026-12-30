@@ -25,7 +25,7 @@ export function DevisView() {
   const talk = <Link href="/app/assistant" className={buttonClass("primary")}><Sparkles aria-hidden className="h-4 w-4" />Demander à Veanio</Link>;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-title font-semibold tracking-tight">Devis et plans</h1><p className="mt-1 text-ink-muted">Dites ce qu&apos;il vous faut, Veanio calcule et dessine.</p></div>{talk}</header>
+      <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">Devis et plans</h1><p className="mt-1 text-ink-muted">Dites ce qu&apos;il vous faut, Veanio calcule et dessine.</p></div>{talk}</header>
       {error && <Alert>{error}</Alert>}
       {!d ? !error && <Skeleton className="h-64" /> : !d.ready ? <Alert kind="info">Cette rubrique arrive dans quelques minutes, la mise à jour est en cours.</Alert> : <>
         <Tabs label="Devis et plans" value={view} onChange={(v) => go(v === "devis" ? "" : `?vue=${v}`)} items={[{ value: "devis", label: "Devis" }, { value: "plans", label: "Plans" }, { value: "tarifs", label: "Mes tarifs" }, { value: "entreprise", label: "Mon entreprise" }]} />
