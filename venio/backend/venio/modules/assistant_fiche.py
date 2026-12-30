@@ -282,6 +282,98 @@ async def _all_day_at(q: Ask) -> dict | None:
                                      f"{what}, {when}, toute la journée. Aucun autre client ne pourra réserver sur ce temps." + (f" {n} rendez-vous déjà pris reste{'nt' if n > 1 else ''} en place." if n else ""))]}
 
 
+async def _how_much(q: Ask) -> dict | None:
+    """« C'est combien la couleur ? » : son prix et sa durée."""
+    from .assistant_local import _named_services
+    from .assistant_site import _euros
+    named = _named_services(q.part("what") or q.part("w2"), [], await q.tools.services(q.auth, q.t))[0]
+    if not named or len(named) > 4:
+        return None
+    from . import settings_api
+    full = {str(s["id"]): s for s in await settings_api.list_services(q.auth)}
+    long = lambda n: f"{n // 60} h{f' {n % 60:02d}' if n % 60 else ''}" if n >= 60 else f"{n} min"   # noqa: E731
+    show = lambda s: (("à partir de " if s.get("price_from") else "") + _euros(s["price_cents"])) if s.get("price_cents") is not None else s.get("price_display") or "sans prix affiché"   # noqa: E731
+    rows = [_row(s["nom"], f"{show(full[s['id']])}, {long(s['duree_min'])}", "/app/parametres?onglet=prestations") for s in named]
+    return _reply(f"« {named[0]['nom']} » : {rows[0]['sub']}." if len(rows) == 1 else "Voici vos prix.", [] if len(rows) == 1 else rows)
+
+
+async def _best(q: Ask) -> dict | None:
+    """« Qui sont mes meilleurs clients ? » : les plus fidèles, d'après leurs visites."""
+    if not q.boss:
+        return _reply("Les chiffres sont réservés au responsable.")
+    from .assistant_site import _euros
+    async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+        rows = await fetch_all(conn, f"SELECT c.client_id, max(c.first_name) AS first_name, max(c.last_name) AS last_name, count(*)::int AS n, coalesce(sum({await promotions.revenue_sql(conn)}), 0)::bigint AS cents FROM booking b"
+                                     " JOIN service s ON s.id = b.service_id JOIN case_file f ON f.id = b.case_file_id JOIN contact c ON c.id = f.contact_id WHERE b.status IN ('confirmed', 'completed') AND b.starts_at < now() AND c.client_id IS NOT NULL"
+                                     " GROUP BY c.client_id ORDER BY 5 DESC, 4 DESC LIMIT 5")
+    if not rows:
+        return _reply("Aucune visite pour l'instant.")
+    name = lambda r: " ".join(x for x in (r["first_name"], r["last_name"]) if x)   # noqa: E731
+    what = lambda r: f"{r['n']} visite{_s(r['n'])}" + (f", environ {_euros(int(r['cents']))}" if r["cents"] else "")   # noqa: E731
+    return _reply(f"{name(rows[0])} : {what(rows[0])}.", [_row(name(r), what(r), f"/app/clients?fiche={r['client_id']}") for r in rows])
+
+
+async def _how_many(q: Ask) -> dict | None:
+    """« Combien de clientes j'ai eu en décembre ? »."""
+    p = past_period(q.said, q.today)
+    if not p or p[0] > q.today:
+        return None
+    a, b, label = p
+    lo, hi = datetime.combine(a, time(0), q.tz), min(datetime.combine(b + timedelta(days=1), time(0), q.tz), datetime.now(timezone.utc))
+    r = (await q.rows("SELECT count(*)::int AS n, count(DISTINCT c.client_id)::int AS people FROM booking b LEFT JOIN case_file f ON f.id = b.case_file_id LEFT JOIN contact c ON c.id = f.contact_id"
+                      " WHERE b.status IN ('confirmed', 'completed') AND b.starts_at >= :a AND b.starts_at < :b", a=lo, b=hi))[0]
+    return _reply(f"{r['people'] or 'Aucun'} client{_s(r['people'])} {label}, pour {r['n']} rendez-vous." if r["n"] else f"Aucun rendez-vous honoré {label}.", [_row("Voir l'agenda", "", f"/app/agenda?jour={a}")])
+
+
+WISHES = {"bonne annee": "une très bonne année", "une bonne annee": "une très bonne année", "la bonne annee": "une très bonne année", "bon anniversaire": "un bon anniversaire", "un bon anniversaire": "un bon anniversaire", "joyeux anniversaire": "un joyeux anniversaire",
+          "son anniversaire": "un bon anniversaire", "bonnes fetes": "de bonnes fêtes", "de bonnes fetes": "de bonnes fêtes", "joyeux noel": "un joyeux Noël", "un joyeux noel": "un joyeux Noël", "bon retablissement": "un bon rétablissement", "un bon retablissement": "un bon rétablissement"}
+
+
+async def _wish(q: Ask) -> dict | None:
+    """« Un mot à Karim pour lui souhaiter bonne année » : c'est ce qu'il dit, pas une relance."""
+    from .assistant_local import write_to
+    c, problem = await q.client(q.part("who"))
+    if not c or plain(q.part("what")) not in WISHES:
+        return problem if not c else None
+    return {**await write_to(q.auth, q.t, q.tools, c, f"Bonjour {c['first_name']}, je vous souhaite {WISHES[plain(q.part('what'))]}. À bientôt {chez(q.t['name'])}."), "context": {"client_id": c["key"]}}
+
+
+async def _remind_them(q: Ask) -> dict | None:
+    """« Rappelle à Nora son rendez-vous » : un message, pas un appel."""
+    from .assistant_local import _next_booking, write_to
+    c, problem = await q.client(q.part("who"))
+    if not c:
+        return problem
+    b = await _next_booking(q.auth, c["key"])
+    if not b:
+        return _reply(f"{c['first_name']} n'a pas de rendez-vous à venir.")
+    d = datetime.fromisoformat(b["starts_at"]).astimezone(q.tz)
+    return {**await write_to(q.auth, q.t, q.tools, c, f"Bonjour {c['first_name']}, je vous rappelle votre rendez-vous {day_name(d.date())} à {_h(d)}, {chez(q.t['name'])}. À bientôt !"), "context": {"client_id": c["key"]}}
+
+
+async def _also(q: Ask) -> dict | None:
+    """« Rose veut aussi une couleur demain » : son rendez-vous s'allonge, avec la seconde prestation écrite dessus."""
+    from .assistant_local import _fits, _named_services, _next_booking
+    named = _named_services(q.part("what"), [], await q.tools.services(q.auth, q.t))[0]
+    if len(named) != 1 or find_time(q.said):   # une heure est dite : c'est un rendez-vous à part
+        return None
+    c, problem = await q.client(q.part("who"))
+    if not c:
+        return problem
+    b = await _next_booking(q.auth, c["key"])
+    if not b:
+        return _reply(f"{c['first_name']} n'a pas de rendez-vous à venir. Dites le jour et l'heure pour le créer.")
+    day = find_period(q.said, q.today)[0]
+    if day and datetime.fromisoformat(b["starts_at"]).astimezone(q.tz).date() != day:
+        return None
+    row, s = await q.tools._booking(q.auth, b["id"]), named[0]
+    end, now = row["ends_at"] + timedelta(minutes=s["duree_min"]), int((row["ends_at"] - row["starts_at"]).total_seconds() // 60)
+    if not await _fits(q.auth, q.t, str(row["resource_id"]), row["ends_at"], end):
+        return _reply(f"« {s['nom']} » prend {s['duree_min']} minutes de plus, et la place juste après {c['first_name']} n'est pas libre. Déplacez son rendez-vous, puis redemandez-moi.", ask=[f"Déplace {c['first_name']}"], context={"client_id": c["key"]})
+    return {**_reply(READY, context={"client_id": c["key"]}), "actions": [await q.card("rallonger", {"id": str(b["id"]), "minutes": now + s["duree_min"], "note": f"Puis {s['nom']}"},
+                                                                                     f"{clients.fullname(c)}, {q.at(row)} : ajouter « {s['nom']} », fin à {_h(end.astimezone(q.tz))}. Aucun message ne part.")]}
+
+
 async def _until_noon(q: Ask) -> dict | None:
     """« Demain je finis à midi » : la suite de la journée est fermée."""
     at = find_time(q.said)
@@ -307,6 +399,14 @@ RULES = (
     (rf"^(?:{POSE} )?(?P<who>{WHO}) (?:tous les (?P<day>{SAME})s?|(?:un|1) (?P<day2>{SAME}) sur deux)(?: (?:sur deux|toutes les deux semaines))?(?: (?:a|vers))? (?P<at>\d{{1,2}} ?h(?: ?[0-5]\d)?)(?:(?: pendant| sur| pour)? (?P<n>\d{{1,2}}|une?|deux|trois|quatre|cinq|six) (?P<unit>semaines?|mois|fois))?(?P<rest>.*)$", _weekly),
     (rf"^(?=.*\b(?:chez|chantier)\b)(?:mets |bloque |reserve |note |prevois |je (?:serai|suis|vais etre) |on sera )?(?:(?:une |la |toute la |les )?journees? (?:entieres?|completes?)? ?|du .+? )?(?:chez |chantier (?:chez |de |d')?)(?P<who>{NAME}) (?:(?:le |du |de |tout|demain|toute|pendant|{SAME}).*)$", _all_day_at),
     (rf"^bloque (?:du |de |le ).*\bchantier (?:chez |de |d')?(?P<who>{NAME})$", _all_day_at),
+    (rf"^(?:ecris|envoie|prepare|fais)(?:[- ]moi)? (?:un |une )?(?:petit |gentil )*(?:mot|message|sms|mail|e-?mail|texto|carte) (?:a |pour )(?P<who>{NAME}) pour (?:lui )?souhaiter (?P<what>.+)$", _wish),
+    (rf"^souhaite (?P<what>.+?) a (?P<who>{NAME})$", _wish),
+    (rf"^rappelle(?:r)? a (?P<who>{NAME}) (?:son|qu'(?:elle|il) a) (?:un )?(?:rendez[- ]?vous|rdv)\b.*$", _remind_them),
+    (rf"^(?P<who>{NAME}) (?:elle |il )?(?:veut|voudrait|fait|fera|prend|prendra|demande) (?:aussi|en plus) (?:une? |la |le )?(?P<what>[a-z' -]+?)(?: (?:demain|aujourd'hui|{SAME}).*)?$", _also),
+    (rf"^(?:r?ajoute|mets) (?:une? |la |le )?(?P<what>[a-z' -]+?) (?:en plus )?(?:a|au rendez[- ]?vous de|sur le rendez[- ]?vous de|sur le rdv de) (?P<who>{NAME})(?: en plus)?(?: (?:demain|aujourd'hui|{SAME}).*)?$", _also),
+    (r"^(?:c'est |ca fait |ca coute |on prend |je prends |ca vaut )?combien (?:c'est |ca coute |coute |vaut |fait |pour )?(?:la |le |les |une? |pour une? |l'|mon |ma )(?P<what>(?!journee|semaine|abonnement|sms|rendez|rdv|temps)[a-z0-9' -]+)$|^(?:quel est |c'est quoi |donne[- ]moi )?(?:le |mon )?(?:prix|tarif) (?:de |d'|du |pour )(?:la |le |l'|une? |ma |mon )?(?P<w2>[a-z0-9' -]+)$", _how_much),
+    (r"^(?:qui (?:est|sont) )?(?:ma|mon|mes|la|le|les) (?:meilleure?s?|plus fideles?) (?:cliente?s?)$|^(?:qui (?:est|sont) )?(?:ma|mon|mes|la|le|les) cliente?s? (?:la |le |les )?(?:plus fideles?|meilleure?s?|plus reguliere?s?)$|^qui (?:vient|depense) le plus\b.*$", _best),
+    (r"^combien (?:de |d')(?:cliente?s?|personnes?|rendez[- ]?vous|rdvs?|visites?) (?:est[- ]ce que )?(?:j'ai|on a|ai[- ]je)? ?(?:eue?s?|vue?s?|faite?s?|recue?s?|accueillie?s?|honore\w*)\b.*$", _how_many),
     (r"^(?:et )?(?:combien (?:est[- ]ce que )?(?:j'ai|on a|ai[- ]je|a[- ]t[- ]on|je (?:fais|faisais)|ca a) (?:fait|gagne|encaisse|rentre|facture|rapporte)|combien (?:de )?(?:chiffre|ca)\b|(?:mon |le |quel est (?:mon|le) )?(?:chiffre d'affaires?|chiffre|ca|recettes?|total))\b.*$", _earned),
     (r"^combien d'heures? (?:a |est[- ]ce que )?(?:fait |travaille )?(?P<who>[a-z-]+)(?: a)?(?: (?:fait|travaille|bosse)\w*)?(?: .*)?$", _hours_of),
     (r"^(?:c'est qui|qui (?:c'est|est[- ]ce)|j'ai qui|qui (?:j'ai|est la|vient))\b.*\d ?h.*$", _who_is_at),

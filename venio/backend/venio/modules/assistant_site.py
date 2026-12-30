@@ -429,6 +429,8 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     hours_ = ranges(re.sub(r"\bdu .+? au [^ ]+(?: [a-z]+)?", " ", text) if first != last else text)
     a, b, detail = datetime.combine(first, time(0), q.tz), datetime.combine(last + timedelta(days=1), time(0), q.tz), ""
     lasting, _ = find_length(digits(text))
+    if not lasting and (m := re.search(r"\b(?:de|d'une?) (\d{1,3}) ?(?:min|minutes?|mn)\b|\bd'une (demi[- ]heure|heure)\b", digits(text))):   # « une pause à 13h de 30 min »
+        lasting = int(m[1]) if m[1] else 30 if m[2].startswith("demi") else 60
     if first == last:
         if not hours_ and lasting and (at := find_time(find_length(digits(text))[1])):   # « une pause mercredi à midi, pendant une heure »
             end = datetime.combine(first, at) + timedelta(minutes=lasting)
@@ -1195,6 +1197,8 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
     if what == "rallonger":
         from . import agenda
         await agenda.move(UUID(p["id"]), agenda.MoveIn(duration_min=p["minutes"], notify=False), auth)
+        if p.get("note"):
+            await agenda.add_note(UUID(p["id"]), agenda.NoteIn(body=p["note"]), auth)
         return f"/app/agenda?rdv={p['id']}"
     if what == "confier":
         return await _confide(auth, p)

@@ -276,6 +276,7 @@ def test_small_icon_helps_without_interrupting(open_page):
     box.get_by_role("button", name="Confirmer", exact=True).click()
     expect(price).to_have_value("35")
     expect(p.get_by_label("Description").first).to_have_value("Texte pas encore enregistré")
+    p.evaluate("scrollTo(0, 120)")   # au-dessus du panneau, sous la barre du haut
     p.get_by_role("button", name="Ajouter", exact=True).click()
     p.get_by_label("Nom", exact=True).fill("Essai")   # le panneau ouvert ne bloque pas la page
     # À la voix : rien entendu, il le dit ; puis une phrase, et un « oui ».
