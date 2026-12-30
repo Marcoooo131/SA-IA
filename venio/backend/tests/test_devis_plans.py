@@ -2,6 +2,7 @@
 import base64
 import io
 import json
+import re
 import uuid
 from decimal import Decimal
 
@@ -9,9 +10,10 @@ import pytest
 from conftest import signup
 from PIL import Image
 from test_brain import _claude, ai  # noqa: F401
+from venio.dessin import dessiner
 from venio.modules.chantier import concerns, objects, rates
 from venio.modules.devis import Company, deduce_basis, line, missing, totals
-from venio.plan import Impossible, Objet, Plan, dessiner, forme
+from venio.plan import Impossible, Objet, Plan, forme
 
 READY = {"nom": "Briand Rénovation", "adresse": "12 rue des Lilas, 35000 Rennes", "telephone": "06 39 98 00 41", "siret": "123 456 789 00012", "regime": "tva", "tva": "FR00123456789"}
 
@@ -62,9 +64,9 @@ def test_plan_places_things_and_says_what_is_wrong():
     room = {"longueur": 300, "largeur": 240, "hauteur": 250}
     r = dessiner(Plan(**room, objets=[Objet(nom="Meuble vasque", largeur=120, hauteur=85, profondeur=50, distance=40), Objet(nom="WC", depuis="droite", distance=30, largeur=38, hauteur=80, profondeur=68), Objet(nom="Miroir", depuis="au_dessus", repere="vasque", hauteur=70, largeur=120)]))
     assert [(s.x, s.y) for s in r.poses] == [(40, 0), (232, 0), (40, 100)] and r.alertes == []
-    assert [v.nom for v in r.vues] == ["Vue de face, mur du fond", "Plan de dessus"]
+    assert [v.nom for v in r.vues] == ["Vue de face, mur du fond", "Vue de dessus"]
     svg = r.vues[0].svg()
-    assert all(f">{n}<" in svg for n in (40, 120, 72, 38, 30, 300, 250))   # la chaîne de cotes, de mur à mur
+    assert all(f">{n}<" in svg for n in (400, 1200, 720, 380, 300, 3000, 2500))   # la chaîne de cotes, de mur à mur, en millimètres
     with pytest.raises(Impossible, match="dépasse de 30 cm"):
         dessiner(Plan(**room, objets=[Objet(nom="Baignoire", largeur=180, distance=150)]))
     with pytest.raises(Impossible, match="profondeur de la pièce"):
@@ -73,6 +75,57 @@ def test_plan_places_things_and_says_what_is_wrong():
     assert any("bute contre « Douche »" in a for a in bad) and any("se chevauchent" in a for a in bad) and any("à vérifier" in a for a in bad)
     assert [forme(n) for n in ("Meubles hauts", "W.C.", "Sèche-serviettes électrique", "Porte-fenêtre", "Statue")] == ["meuble_haut", "wc", "seche_serviettes", "fenetre", "autre"]
     assert "<script" not in dessiner(Plan(titre="x", longueur=300, objets=[Objet(nom="<script>")])).vues[0].svg()
+
+
+def _cuisine(**more) -> Plan:
+    """La cuisine en exemple dans le guide « Ma cuisine de A à Z », chapitre 20.8."""
+    suite = [("Réfrigérateur", 60), ("Évier", 80), ("Lave-vaisselle", 60), ("Plaque", 60), ("Four", 60), ("Tiroirs", 40)]
+    low = [Objet(nom=n, largeur=w, **({"depuis": "apres", "repere": suite[i - 1][0]} if i else {})) for i, (n, w) in enumerate(suite)]
+    return Plan(longueur=360, largeur=390, hauteur=250, objets=[*low, Objet(nom="Hotte", depuis="au_dessus", repere="Plaque"), Objet(nom="Îlot", mur="sol", largeur=240, profondeur=100, distance=60, recul=182)], **more)
+
+
+def test_kitchen_supplies_follow_the_guide():
+    r = dessiner(_cuisine(alimentations=True))
+    at = {(s.nom.split(",")[0] + ("," + s.nom.split(",")[1] if "," in s.nom else ""), s.x): s.y for s in r.poses if s.point and s.mur == "fond"}
+    assert at == {("Prise 16 A + T, réfrigérateur", 30): 20, ("Eau chaude + eau froide de l'évier, robinets d'arrêt", 100): 66, ("Eau froide du lave-vaisselle + robinet d'arrêt", 124): 66, ("Évacuation avec siphon double : évier + lave-vaisselle", 100): 45,
+                  ("Prise 16 A + T, lave-vaisselle", 210): 30, ("Sortie de câble 32 A, plaque", 230): 55, ("Prise 16 A + T, four", 340): 45, ("Prise 16 A + T, hotte", 230): 200,
+                  ("Prises 16 A + T doubles, plan de travail", 170): 110, ("Prises 16 A + T doubles, plan de travail", 340): 110}
+    assert [(s.x, s.recul) for s in r.poses if s.point and s.mur == "sol"] == [(180, 232)] and any("à faire valider par l'électricien" in a for a in r.alertes)
+    codes = [s.code for s in r.poses if s.nom.startswith("Prises")]
+    assert len(codes) == 2 and codes[0] == codes[1]                         # deux sorties identiques, une seule lettre
+    assert not any("la norme" in a for a in r.alertes)                      # rien au-dessus de l'évier ni de la plaque
+    svg = r.vues[0].svg()
+    assert all(f">{n}<" in svg for n in ("16A", "32A", 1000, 1240, 2300, 3400, 660, 550))    # positions et axes
+    way = lambda v: next((c for c in re.findall(r'fill="(#\w+)"[^>]*>1220<|fill="(#\w+)"[^>]*>500<', v.svg()) for c in c if c), "")   # noqa: E731
+    assert way(r.vues[1]) == "#4f7a3a"                                      # le passage devant l'îlot, en vert ; trop étroit, en rouge
+    assert way(dessiner(Plan(longueur=300, largeur=300, hauteur=250, objets=[Objet(nom="Évier"), Objet(nom="Îlot", mur="sol", distance=70, recul=110, profondeur=90)])).vues[1]) == "#b3261e"
+    assert not [s for s in dessiner(_cuisine()).poses if s.point]           # sans qu'on le demande, rien n'est ajouté
+
+
+def test_a_socket_already_placed_is_not_doubled_and_a_bad_one_is_told():
+    p = _cuisine(alimentations=True)
+    p.objets += [Objet(nom="Prise", depuis="derriere", repere="Réfrigérateur"), Objet(nom="Prise", distance=100, bas=110)]
+    r = dessiner(p)
+    assert [s.x for s in r.poses if s.forme == "prise" and s.y == 20] == [30]
+    assert any("au-dessus de « Évier » : la norme électrique l'interdit" in a for a in r.alertes)
+    assert any("Passage de 50 cm" in a for a in dessiner(Plan(longueur=300, largeur=250, hauteur=250, objets=[Objet(nom="Évier"), Objet(nom="Îlot", mur="sol", distance=60, recul=110, profondeur=90)])).alertes)
+
+
+def test_a_door_opens_from_its_hinge():
+    room = {"longueur": 360, "largeur": 390, "hauteur": 250}
+    door = lambda **k: Objet(nom="Porte", mur="droite", distance=270, largeur=90, hauteur=204, **k)   # noqa: E731
+    isle = Objet(nom="Îlot", mur="sol", largeur=240, hauteur=90, profondeur=100, distance=60, recul=182)
+    hits = [any("bute" in a for a in dessiner(Plan(**room, objets=[isle, d])).alertes) for d in (door(), door(charnieres="droite"), door(ouvre="exterieur"))]
+    assert hits == [True, False, False]
+
+
+def test_a_run_of_units_dictated_in_order():
+    got = objects("de gauche à droite : réfrigérateur 60, évier 80, tiroirs 595 mm, meuble haut de 140 à 60 cm de la gauche, îlot de 180 x 90 à 1 m 20 des meubles et à 1 m de la gauche")
+    assert [(o.forme, o.largeur, o.depuis, o.distance, o.repere) for o in got[:4]] == [("refrigerateur", 60, "gauche", 0, ""), ("evier", 80, "apres", 0, "réfrigérateur"), ("tiroirs", 59.5, "apres", 0, "évier"), ("meuble_haut", 140, "gauche", 60, "")]
+    assert (got[4].mur, got[4].largeur, got[4].profondeur, got[4].recul, got[4].distance) == ("sol", 180, 90, 180, 100)
+    assert [(o.mur, o.depuis) for o in objects("sur le mur de gauche, de droite à gauche : colonne four, plaque")] == [("gauche", "droite"), ("gauche", "avant")]
+    lost: list[str] = []
+    assert objects("évier centré, les prises", lost, True)[0].forme == "evier" and lost == []
 
 
 async def test_a_quote_by_talking_without_ai(client_factory):
@@ -164,9 +217,9 @@ async def test_a_plan_by_talking_with_a_photo(client_factory):
     assert "Photo bien reçue" in out["text"] and out["context"]["photos"] == [up.json()["id"]]
     out = await _ask(c, "salle de bain 3 m sur 2,40, hauteur 2,50 ; meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite", out["context"])
     doc = out["documents"][0]
-    assert doc["title"] == "Salle de bain Morel" and [v["name"] for v in doc["views"]] == ["Vue de face, mur du fond", "Plan de dessus"]
+    assert doc["title"] == "Salle de bain Morel" and [v["name"] for v in doc["views"]] == ["Vue de face, mur du fond", "Vue de dessus"]
     svg = await c.get(doc["views"][0]["svg"])
-    assert svg.headers["content-type"].startswith("image/svg+xml") and ">120<" in svg.text
+    assert svg.headers["content-type"].startswith("image/svg+xml") and ">1200<" in svg.text
     p = (await c.get(f"/api/plans-cotes/{doc['id']}")).json()
     assert len(p["photos"]) == 1 and (await c.get(p["photos"][0])).status_code == 200 and (await c.get(doc["pdf"])).content.startswith(b"%PDF-")
     x, _ = await _pro(client_factory)
@@ -180,7 +233,7 @@ async def test_sizes_given_for_an_object_are_kept(client_factory):
     out = await _ask(c, "Plan technique : meuble vasque 120 x 85 x 50 à 40 cm du mur de gauche, miroir 120 x 70 au-dessus de la vasque, douche 90 x 200 x 90 à 0 cm de la droite sur le mur de droite, salle de bain 3 m sur 2,40, hauteur 2,50")
     p = (await c.get(f"/api/plans-cotes/{out['documents'][0]['id']}")).json()
     assert (p["plan"]["longueur"], p["plan"]["largeur"], p["plan"]["hauteur"]) == (300, 240, 250)
-    assert [x["taille"] for x in p["legend"]] == ["120 × 85 × 50 cm", "120 × 70 cm", "90 × 200 × 90 cm"] and p["alerts"] == []
+    assert [x["taille"] for x in p["legend"]] == ["1200 × 850 × 500 mm", "1200 × 700 mm", "900 × 2000 × 900 mm"] and p["alerts"] == []
 
 
 async def test_a_place_not_said_is_asked(client_factory):
@@ -189,8 +242,9 @@ async def test_a_place_not_said_is_asked(client_factory):
     assert out["text"].startswith("Où placer radiateur ?") and not out["documents"]
     out = await _ask(c, "radiateur à 10 cm de la droite", out["context"])
     p = (await c.get(f"/api/plans-cotes/{out['documents'][0]['id']}")).json()
-    assert [(x["nom"], x["place"].split(", ", 1)[1]) for x in p["legend"]] == [("Télé", "à 102 cm de la gauche, bas à 90 cm du sol"), ("Prise", "à 170 cm de la gauche, bas à 128 cm du sol"),
-                                                                              ("Meuble", "à 74 cm de la gauche, posé au sol"), ("Radiateur", "à 260 cm de la gauche, bas à 15 cm du sol")]
+    assert [(x["code"], x["nom"], x["place"].split(", ", 1)[1]) for x in p["legend"]] == [("1", "Meuble", "à 750 mm de la gauche, posé au sol"), ("2", "Radiateur", "à 2600 mm de la gauche, bas à 150 mm du sol"),
+                                                                                         ("3", "Télé", "à 1025 mm de la gauche, bas à 900 mm du sol"), ("A", "Prise 16 A + T", "à 1750 mm de la gauche, axe à 1315 mm du sol")]
+    assert p["codes"] == ["3", "A", "1", "2"]
     assert not any("« Télé » et « Prise »" in a for a in p["alerts"])
 
 

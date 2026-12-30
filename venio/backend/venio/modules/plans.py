@@ -1,6 +1,6 @@
-"""Plans : une photo, une description, et la vue de face et le plan de dessus se dessinent, cotés.
+"""Plans : une photo, une description, et la vue de face et la vue de dessus se dessinent, cotées.
 
-La photo sert à comprendre le lieu ; aucune mesure n'en est tirée en silence. Les traits viennent de `plan.py`, jamais d'une IA.
+La photo sert à comprendre le lieu ; aucune mesure n'en est tirée en silence. Les places viennent de `plan.py` et les traits de `dessin.py`, jamais d'une IA.
 """
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ from .. import storage
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
-from ..plan import ECRAN, Impossible, Plan, dessiner, legende
+from ..dessin import ECRAN, dessiner, dessus
+from ..plan import Impossible, Plan, legende
 from ..ratelimit import limit
 from . import clients, devis, lots
 from .privacy import audit
@@ -52,8 +53,12 @@ async def load(conn, plan_id: UUID) -> dict:
 def view(r: dict, photos: list[str]) -> dict:
     plan = Plan(**r["spec"])
     res = dessiner(plan)
+    top = dessus(plan, res.poses, ECRAN)
+    x0, x1 = top.cadre()
+    codes = {s.i: s.code for s in res.poses if s.i is not None}
     return {"id": str(r["id"]), "title": r["title"], "client_id": str(r["client_id"]) if r["client_id"] else None, "client_name": r["client_name"], "plan": plan.model_dump(), "created_at": r["created_at"].isoformat(),
-            "views": [{"name": d.nom, "scale": d.echelle, "svg": f"/api/plans-cotes/{r['id']}/vues/{i}?v={int(r['updated_at'].timestamp())}"} for i, d in enumerate(res.vues)], "legend": [legende(s) for s in res.poses], "alerts": res.alertes,
+            "views": [{"name": d.nom, "scale": d.echelle, "svg": f"/api/plans-cotes/{r['id']}/vues/{i}?v={int(r['updated_at'].timestamp() * 1000)}"} for i, d in enumerate(res.vues)], "legend": legende(res.poses), "alerts": res.alertes, "codes": [codes[i] for i in range(len(plan.objets))],
+            "geo": {**top.geo, "box": [round(x0, 1), 0, round(x1 - x0, 1), round(top.h, 1)], "long": plan.longueur, "wide": plan.largeur},
             "photos": [f"/api/plans-cotes/photos/{p}" for p in photos], "pdf": f"/api/plans-cotes/{r['id']}/pdf"}
 
 
@@ -125,7 +130,7 @@ async def everything(auth: Auth = Depends(member)) -> list[dict]:
         if not await lots.ready56(conn):
             return []
         rows = await fetch_all(conn, "SELECT id, title, client_name, created_at, updated_at FROM plan_doc ORDER BY created_at DESC LIMIT 200")
-    return [{"id": str(r["id"]), "title": r["title"], "client_name": r["client_name"], "created_at": r["created_at"].isoformat(), "svg": f"/api/plans-cotes/{r['id']}/vues/0?v={int(r['updated_at'].timestamp())}"} for r in rows]
+    return [{"id": str(r["id"]), "title": r["title"], "client_name": r["client_name"], "created_at": r["created_at"].isoformat(), "svg": f"/api/plans-cotes/{r['id']}/vues/0?v={int(r['updated_at'].timestamp() * 1000)}"} for r in rows]
 
 
 @router.post("", status_code=201, dependencies=[Depends(limit("plan_write", 120, 600))])

@@ -22,12 +22,12 @@ export function Views({ views, className }: { views: View[]; className?: string 
   return (
     <div className={className}>
       <div role="tablist" aria-label="Vues du plan" className="flex gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none]">{views.map((x, i) => (
-        <button key={x.name} type="button" role="tab" aria-selected={x === v} onClick={() => setAt(i)} className={cx("press min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-medium", x === v ? "border-signal bg-signal text-ink" : "border-line-strong text-ink-muted")}>{x.name.replace("Vue de face, ", "Face : ").replace("Plan de dessus", "Dessus")}</button>))}</div>
+        <button key={x.name} type="button" role="tab" aria-selected={x === v} onClick={() => setAt(i)} className={cx("press min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-medium", x === v ? "border-signal bg-signal text-ink" : "border-line-strong text-ink-muted")}>{x.name.replace("Vue de face, ", "Face : ").replace("Vue de dessus", "Dessus")}</button>))}</div>
       <a href={v.svg} target="_blank" rel="noreferrer" title="Agrandir" className="block overflow-hidden rounded-field bg-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={v.svg} alt={`${v.name}, cotes en centimètres`} className="h-auto w-full" />
+        <img src={v.svg} alt={`${v.name}, cotes en millimètres`} className="h-auto w-full" />
       </a>
-      <p className="mt-1.5 text-xs text-ink-muted">Cotes en centimètres, échelle 1:{v.scale} sur le PDF</p>
+      <p className="mt-1.5 text-xs text-ink-muted">Cotes en millimètres, échelle 1:{v.scale} sur le PDF</p>
     </div>
   );
 }

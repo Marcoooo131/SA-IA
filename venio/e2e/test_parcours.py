@@ -1189,12 +1189,29 @@ def test_a_quote_and_a_plan_by_talking(open_page):
     plan = p.get_by_role("article", name="Plan")
     expect(plan.get_by_role("img", name=re.compile("Vue de face"))).to_be_visible()
     plan.get_by_role("tab", name="Dessus").click()
-    img = plan.get_by_role("img", name=re.compile("Plan de dessus"))
+    img = plan.get_by_role("img", name=re.compile("Vue de dessus"))
     expect(img).to_be_visible()
     assert img.evaluate("(i) => i.decode().then(() => i.naturalWidth > 0)")
     plan.get_by_role("link", name="Ouvrir").click()
     expect(p.get_by_alt_text("Photo du lieu")).to_be_visible()
     p.get_by_role("button", name="Corriger les mesures").click()
-    p.get_by_label("À, en cm").first.fill("390")
+    p.get_by_label("À, en mm").first.fill("3900")
     p.get_by_role("button", name="Redessiner").click()
     expect(p.get_by_text(re.compile("dépasse de"))).to_be_visible()        # ce qui ne rentre pas est refusé, et dit
+    p.get_by_role("button", name="Annuler").click()
+    p.get_by_role("button", name="Déplacer ou ajouter au doigt").click()   # la vue de dessus se modifie comme dans l'Atelier
+    sink, wash = (p.get_by_role("button", name=re.compile(n)) for n in ("^Évier, repère", "^Lave-vaisselle, repère"))
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 600 mm de la gauche")
+    box = sink.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    p.mouse.move(x, y)
+    p.mouse.down()
+    p.mouse.move(x - box["width"] * 0.72, y, steps=6)                      # 58 cm vers la gauche : il se colle au mur
+    p.mouse.up()
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 0 mm de la gauche")
+    expect(wash).to_have_accessible_name("Lave-vaisselle, repère 2, à 1400 mm de la gauche")   # le voisin ne bouge pas
+    p.get_by_label("Ajouter un élément").select_option("Tiroirs")
+    expect(p.get_by_role("button", name="Tiroirs, repère 2, à 800 mm de la gauche")).to_be_visible()   # dans la première place libre
+    p.get_by_role("button", name="Annuler").click()
+    p.get_by_role("button", name="Annuler").click()
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 600 mm de la gauche")

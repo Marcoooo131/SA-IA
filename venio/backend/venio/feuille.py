@@ -15,6 +15,8 @@ class Feuille(FPDF):
         self.foot = foot
         self.add_font("Inter", "", FONTS / "Inter-Regular.ttf")
         self.add_font("Inter", "B", FONTS / "Inter-SemiBold.ttf")
+        self.add_font("Mono", "", FONTS / "IBMPlexMono-Regular.ttf")
+        self.add_font("Mono", "B", FONTS / "IBMPlexMono-SemiBold.ttf")
         self.set_margins(16, 16, 16)
         self.set_auto_page_break(True, 20)
         self.set_creator("Veanio")

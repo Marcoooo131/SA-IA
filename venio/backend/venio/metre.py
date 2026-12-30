@@ -57,8 +57,7 @@ def chiffres(raw: str) -> str:
     return "".join(out) + raw[last:]
 
 
-def to_cm(value: str, unit: str | None, more: str | None = None) -> int:
-    """« 3,20 », « 3 m 20 », « 320 cm », « 3200 » : 320. Sans unité : jusqu'à 20 ce sont des mètres, à partir de 1000 des millimètres."""
+def _longueur(value: str, unit: str | None, more: str | None) -> Decimal:
     v, u = Decimal(value.replace(",", ".")), (unit or "")
     if u.startswith(("mm", "mill")):
         cm = v / 10
@@ -68,12 +67,22 @@ def to_cm(value: str, unit: str | None, more: str | None = None) -> int:
         cm = v * 100 + (Decimal(more) * (10 if len(more) == 1 else 1) if more else 0)
     else:
         cm = v * 100 if v <= 20 else v if v < 1000 else v / 10
-    return int(cm.to_integral_value(ROUND_HALF_UP))
+    return cm
+
+
+def to_cm(value: str, unit: str | None, more: str | None = None) -> int:
+    """« 3,20 », « 3 m 20 », « 320 cm », « 3200 » : 320. Sans unité : jusqu'à 20 ce sont des mètres, à partir de 1000 des millimètres."""
+    return int(_longueur(value, unit, more).to_integral_value(ROUND_HALF_UP))
 
 
 def _cm(m: re.Match, at: int) -> int:
     """Une longueur lue par LEN : cinq groupes, à partir du rang `at`."""
     return to_cm(m[at], m[at + 1] or m[at + 3], m[at + 2] or m[at + 4])
+
+
+def au_millimetre(m: re.Match, at: int) -> float:
+    """La même longueur, gardée au millimètre près pour un plan : « 595 mm » vaut 59,5 cm."""
+    return float(_longueur(m[at], m[at + 1] or m[at + 3], m[at + 2] or m[at + 4]).quantize(Decimal("0.1"), ROUND_HALF_UP))
 
 
 @dataclass
@@ -112,7 +121,7 @@ PIECES = ("salle de bains?", "salle d'eau", "cuisine", "chambre(?: \\d(?!\\d|\\s
           "combles", "mezzanine", "terrasse", "veranda", "dressing", "palier", "cage d'escalier", "studio", "piece principale")
 NAMED = re.compile(rf"\b({'|'.join(PIECES)})\b")
 OPEN = re.compile(rf"\b(?:(un|une|deux|trois|quatre|cinq|six|\d)\s+)?(porte[- ]fenetres?|baies?(?: vitrees?)?|portes?|fenetres?|velux)\b(?:\s+(?:standards?|chacune))?(?:\s*(?:de|d'|:|en|qui fait|faisant)?\s*{LEN}{BY}{LEN})?")
-TALL = re.compile(rf"(?:\b(?:hauteur|haut|hsp|h)\b(?:\s+(?:sous plafond|de|du|des|plafond|murs?|a|est|fait))*\s*:?\s*{LEN})|(?:{LEN}\s*(?:de\s+)?(?:haut(?:eur)?|sous plafond)\b(?!\s*(?:de|:|a)?\s*\d))")
+TALL = re.compile(rf"(?:\b(?:hauteur|(?<!meuble )(?<!meubles )haut|hsp|h)\b(?:\s+(?:sous plafond|de|du|des|plafond|murs?|a|est|fait))*\s*:?\s*{LEN})|(?:{LEN}\s*(?:de\s+)?(?:haut(?:eur)?|sous plafond)\b(?!\s*(?:de|:|a)?\s*\d))")
 ROOM = re.compile(rf"{LEN}{BY}{LEN}(?:{BY}{LEN})?")
 AREA = re.compile(rf"({NUM})\s*(?:m2|m²|metres? carres?)(?![a-z0-9])")
 
@@ -128,8 +137,9 @@ def dimensions(t: str) -> re.Match | None:
     return None
 
 
-def lire(raw: str) -> Piece:
-    """Les dimensions d'une pièce, telles qu'elles sont dites. Ce qui n'est pas dit reste vide : rien n'est deviné, sauf une porte courante, et c'est écrit."""
+def lire(raw: str, lu=_cm) -> Piece:
+    """Les dimensions d'une pièce, telles qu'elles sont dites. Ce qui n'est pas dit reste vide : rien n'est deviné, sauf une porte courante, et c'est écrit.
+    `lu` : comment lire une longueur, au centimètre pour un devis, au millimètre pour un plan."""
     raw = chiffres(raw)
     t, p = plain(raw).replace("m²", "m2"), Piece()
     if m := NAMED.search(t):
@@ -152,14 +162,14 @@ def lire(raw: str) -> Piece:
         p.ouvertures.append(o)
         left = left[:m.start()] + " " * (m.end() - m.start()) + left[m.end():]
     if m := TALL.search(left):
-        p.hauteur = _cm(m, 1 if m[1] else 6)
+        p.hauteur = lu(m, 1 if m[1] else 6)
         left = left[:m.start()] + " " * (m.end() - m.start()) + left[m.end():]
     if (m := dimensions(left)) and not m[11] and not p.hauteur and re.search(r"\b(?:mur|cloison|facade|pignon|credence)s?\b(?: de| du fond| fait| :|,)*\s*$", left[:m.start()]):
-        p.longueur, p.hauteur, p.seul = _cm(m, 1), _cm(m, 6), True
+        p.longueur, p.hauteur, p.seul = lu(m, 1), lu(m, 6), True
     elif m:
-        p.longueur, p.largeur = _cm(m, 1), _cm(m, 6)
+        p.longueur, p.largeur = lu(m, 1), lu(m, 6)
         if m[11]:
-            p.hauteur = p.hauteur or _cm(m, 11)
+            p.hauteur = p.hauteur or lu(m, 11)
     elif m := AREA.search(left):
         p.surface = int(Decimal(m[1].replace(",", ".")) * 10_000)
     return p

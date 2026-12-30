@@ -134,7 +134,10 @@ Exécution par la fonction de l'écran habituel → vérification de l'envoi ré
 
 ## Devis et plans
 
-On parle, le document se fait. Trois fichiers sans IA portent tout ce qui se calcule : `metre.py` (mesures dites à la française, surfaces), `modules/devis.py` (tarifs, lignes, TVA, totaux en centimes) et `plan.py` (place des objets, vues cotées).
+On parle, le document se fait. Quatre fichiers sans IA portent tout ce qui se calcule : `metre.py` (mesures dites à la française, surfaces), `modules/devis.py` (tarifs, lignes, TVA, totaux en centimes) `plan.py` (place des objets, repères, alimentations courantes) et `dessin.py` (vue de face, vue de dessus).
+
+Le dessin reprend le plan technique du guide « Ma cuisine de A à Z » (chapitre 20.8) et le plan 2D de son Atelier (macuisinedeaaz.net) : murs hachurés, façades, plan de travail et plinthe continus, meubles numérotés, lettres rouges pour l'électricité et bleues pour l'eau, cotes en millimètres, hauteurs à l'axe depuis le sol fini. `alimentations` place les sorties courantes d'une cuisine aux hauteurs du guide (20.7), toujours marquées à valider. Dans la page Devis, la vue de dessus se modifie au doigt ; le serveur redessine et contrôle à chaque fois.
+
 `modules/chantier.py` relie la conversation à ces fichiers, par deux chemins qui donnent le même résultat :
 
 - **avec une IA** acceptée par le propriétaire : elle lit la phrase et la photo (réduite à 1 400 pixels, sans position GPS), puis remplit les outils `faire_devis`, `dessiner_plan`, `enregistrer_tarifs`. Elle ne donne ni surface, ni total, ni prix : s'il en manque un, l'outil lui rend « il manque » et elle pose la question ;
