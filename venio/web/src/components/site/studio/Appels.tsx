@@ -101,13 +101,13 @@ export function Appels() {
   }, []);
   const vuAvant = useRef(false);
   return (
-    <Recit id="appels" nom="Appels manqués" lien={{ href: "/sms-appel-manque", suite: "les appels manqués" }} etapes={TEXTES.APPEL} className="recit-appels"
+    <Recit id="appels" nom="Appels manqués" lien={{ href: "/sms-appel-manque", suite: "les appels manqués", objet: ".tel-ecran" }} etapes={TEXTES.APPEL} className="recit-appels"
       suivre={(p, etape, vu) => { if (etape !== etat.current.etape || vu !== vuAvant.current) { etat.current.etape = etape; vuAvant.current = vu; animer(etape, vu); } }}
       pied={<p><span>Avec l&apos;application Android, ou un renvoi d&apos;appel sur iPhone et ligne fixe. </span>Veanio écrit, il ne parle pas à votre place. Exemple fictif.</p>}
       scene={(etape) => (
         <div className="plan">
           <Decor ref={decor} vue="telephone" photos={["nuit", "tout"]} focus={0.95} position="50% 60%" reglage={{ ville: 0.5, lampe: 0, ecran: 0.3, appel: 0.4 }} />
-          <div ref={ecran} aria-hidden className="tel-ecran" style={{ width: L, height: H }}><Ecrans etape={etape} /><span className="tel-reflet" /><Link href="/sms-appel-manque" prefetch={false} tabIndex={-1} className="objet-lien" /></div>
+          <div ref={ecran} aria-hidden className="tel-ecran" style={{ width: L, height: H }}><Ecrans etape={etape} /><span className="tel-reflet" /><Link href="/sms-appel-manque" prefetch={false} tabIndex={-1} data-zoom="" className="objet-lien" /></div>
           <span aria-hidden className="ombre-texte" />
         </div>)} />
   );

@@ -15,7 +15,7 @@ import { Composer, QuickChips, Turns, quickFor, useTalk, type Past } from "./con
 import { Noticed, PilotSheet, Tasks, usePilot } from "./Pilot";
 import { Automations } from "./Automations";
 import { Connect } from "./Connect";
-import { Clock, DayPanel, useNow, useToday } from "./Day";
+import { Clock, DayPanel, useNow, useToday, useWide } from "./Day";
 import { Core, useModules } from "./core/Core";
 import { Missions } from "./Missions";
 import { Voice } from "./Voice";
@@ -108,13 +108,6 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
       </Sheet>}
     </div>
   );
-}
-
-/** Grand écran : trois colonnes. Sinon, une seule, qui défile. */
-function useWide() {
-  const [wide, setWide] = useState(false);
-  useEffect(() => { const q = window.matchMedia("(min-width: 1024px)"), on = () => setWide(q.matches); on(); q.addEventListener("change", on); return () => q.removeEventListener("change", on); }, []);
-  return wide;
 }
 
 /** Une icône ; son nom s'affiche au survol et se lit à voix haute. */

@@ -31,7 +31,7 @@ export function Automatisations() {
           <ol>{TEXTES.TACHES.map((t, i) => { const I = ICONES[t.icone]; return (
             <li key={t.titre} data-on={i < faites || undefined} style={{ "--i": i } as React.CSSProperties}>
               <span aria-hidden className="taches-anneau" />
-              <div className="verre"><span className="plaque-icone"><I aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span><p className="taches-quand">{t.quand}</p><h3><Link href={t.href} prefetch={false} onFocus={(e) => montrer(i, e)} className="lien-carte">{t.titre}</Link></h3><p>{t.texte}</p></div>
+              <div className="verre"><span className="plaque-icone"><I aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span><p className="taches-quand">{t.quand}</p><h3><Link href={t.href} prefetch={false} data-zoom="^.verre" data-zoom-lueur="#4a2f14" onFocus={(e) => montrer(i, e)} className="lien-carte">{t.titre}</Link></h3><p>{t.texte}</p></div>
             </li>); })}</ol>
         </div>
       </div>

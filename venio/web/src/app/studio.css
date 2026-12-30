@@ -75,6 +75,13 @@
 .point-nom { position: absolute; left: calc(var(--ex) * 1%); top: calc(var(--ey) * 1%); translate: -50% -50%; display: flex; align-items: center; width: max-content; height: 28px; padding: 0 10px; border-radius: 99px; font-size: .82rem; font-weight: 550; white-space: nowrap; color: #f4f1ea; background: rgb(12 12 14 / .78); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 22px rgb(0 0 0 / .55); }
 .point-nom i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-signal); box-shadow: 0 0 12px 1px rgb(242 140 40 / .9); } .point-nom > span { display: grid; grid-template-columns: 1fr; } .point-nom > span > span { min-width: 0; overflow: hidden; text-indent: 7px; }
 .points-aide { display: none; }
+.point-dalle { position: absolute; left: 3.6%; top: 3.2%; width: 94%; height: 64.5%; overflow: hidden; border-radius: 1%; pointer-events: none; } .passage-ecran { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+/* le passage : l'objet touché grandit, les textes s'effacent, la lumière de l'objet remplit l'écran */
+.en-plongee { z-index: 38; pointer-events: none; will-change: transform; } section.en-plongee { position: relative; overflow: visible !important; content-visibility: visible !important; }
+.en-plongee :is(.ouverture-texte, .plaques, .points-aide, .point-nom, .recit-textes, .ombre-texte, .taches-tete, .cadre > h2) { opacity: 0 !important; transition: opacity 260ms !important; animation: none !important; } .en-plongee.scene:has(.plaques) .plaques { transition-duration: 420ms !important; }
+.passage { position: fixed; inset: 0; z-index: 39; opacity: 0; background: radial-gradient(75vmax 75vmax at 50% 50%, var(--lueur), #0a0a0b 82%); cursor: progress; }
+.passage::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--color-signal, #f28c28); opacity: 0; animation: passage-attend 1200ms ease-in-out 1900ms infinite; }
+@keyframes passage-attend { 50% { opacity: 1; transform: scale(1.5); } }
 @media (hover: hover) and (min-width: 900px) {
   .point-nom { transition: background-color 300ms; } .point-nom > span { grid-template-columns: 0fr; transition: grid-template-columns 420ms var(--ease-out-soft); } .point:is(:hover, :focus-visible) .point-nom > span { grid-template-columns: 1fr; }
   .points-aide { display: block; position: absolute; right: var(--bord); bottom: 34px; font-size: .92rem; color: #cfcac0; pointer-events: none; }
@@ -229,6 +236,14 @@
 @media (min-width: 640px) and (max-width: 899px) { .recit li > p, .chapeau { font-size: 1.24rem; } .recit time { font-size: 1.15rem; } .recit-planning { --rh: min(62px, 5.3svh); } .fiche-lieu { scale: 1.3; } .recit-pied { font-size: .95rem; } .preuves { font-size: 1rem; } .taches-tete p { font-size: 1.24rem; } }
 /* Sans animation, sur téléphone, les textes passent sous l'image au lieu de la recouvrir. */
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) { .recit-textes { padding-top: 100svh; padding-bottom: 34px; } .recit .scene > .plan, .recit .table3d { height: 100svh; bottom: auto; } .recit-pied { position: static; margin-top: 21px; padding: 0; text-align: left; background: none; } .fiche-lieu { top: 50svh; } .recit .scene > .ombre-texte { display: none; } }
+/* Démonstration : Veanio accompagne, puis s'ouvre en grand depuis l'endroit touché */
+.guide { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; padding: 16px 16px 18px; border-radius: 22px; color: #f4f7ff; box-shadow: inset 0 0 0 1px rgb(140 175 255 / .16), 0 24px 50px -24px #000; } .guide-orbe { position: relative; width: 74px; height: 74px; border-radius: 50%; } .guide-orbe canvas { mask-image: radial-gradient(closest-side, #000 72%, transparent 98%); } .guide-tete { display: grid; justify-items: center; align-content: start; gap: 2px; } .guide-mots { display: contents; } .guide-gestes { grid-column: 1 / -1; }
+@media (min-width: 1024px) { .guide { position: sticky; top: 96px; grid-template-columns: 1fr; justify-items: center; gap: 6px; padding: 22px 22px 26px; } .guide-orbe { width: 176px; height: 176px; } .guide-son { position: absolute; right: 12px; top: 12px; } .guide-mots { display: block; width: 100%; } .guide-gestes { margin-top: 16px; } }
+.guide-invite { position: absolute; right: 70px; top: 50%; translate: 0 -50%; padding: 9px 15px; border-radius: 99px; background: #f4f1ea; color: #14120f; font-size: .92rem; font-weight: 550; white-space: nowrap; box-shadow: 0 12px 30px rgb(0 0 0 / .5); animation: paraitre 500ms 900ms backwards; }
+.guide-bulle { bottom: calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 14px 34px rgb(0 0 0 / .6), 0 0 0 2px rgb(255 255 255 / .28); }
+.cockpit-demo { z-index: 60; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-motion="reduced"]) .cockpit-demo { animation: plonger 820ms cubic-bezier(.6, .02, .2, 1); } }
+@keyframes plonger { from { clip-path: circle(34px at var(--ox) var(--oy)); } to { clip-path: circle(150vmax at var(--ox) var(--oy)); } }
 /* Même économie pour le bas de page ; la taille réelle est mémorisée dès le premier passage. */
 /* Page assistant : son décor commence tout en haut, sous l'en-tête transparent. */
 .sous-tete { margin-top: calc(var(--tete) * -1); padding-top: var(--tete); }

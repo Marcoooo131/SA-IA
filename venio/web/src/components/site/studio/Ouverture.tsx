@@ -41,7 +41,7 @@ export function Ouverture() {
         <ol className="plaques" aria-label="Exemple, avec un nom fictif">
           {PLAQUES.map(({ Icone, quand, titre, texte, href }, i) => (
             <li key={titre} className="verre" style={{ "--i": i } as React.CSSProperties}>
-              <Link href={href} prefetch={false}><span className="plaque-icone"><Icone aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+              <Link href={href} prefetch={false} data-zoom=""><span className="plaque-icone"><Icone aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
               <span className="min-w-0"><b>{titre}</b><span>{texte}</span></span><time>{quand}</time></Link>
             </li>))}
         </ol>

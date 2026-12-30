@@ -21,7 +21,7 @@ export function Offre() {
       <h2 id="titre-offre" className="titre max-w-3xl text-[2.3rem] md:text-6xl">Une seule offre. Tout est dedans.</h2>
       <div className="offre mt-12 lg:grid-cols-[minmax(0,21fr)_minmax(0,16fr)]">
         <div className="verre offre-carte flex flex-col justify-between gap-12">
-          <Link href="/tarifs" prefetch={false} className="block rounded-xl">
+          <Link href="/tarifs" prefetch={false} data-zoom="" className="block rounded-xl">
             <p className="prix tabular">39<small>&nbsp;€ par mois</small></p>
             <p className="mt-6 max-w-md text-ink-muted">Par entreprise, sans engagement ni commission. Ou {PRICE.annual}. {VAT_REGISTERED ? "" : "TVA non applicable."}</p>
           </Link>
@@ -31,7 +31,7 @@ export function Offre() {
           </div>
         </div>
         <ul className="flex flex-col justify-center divide-y divide-line rounded-[20px] px-1 lg:px-8">
-          {INCLUS.map(([t, href]) => <li key={t}><Link href={href} prefetch={false} className="group flex gap-4 py-4 text-[1.06rem] text-ink"><Check aria-hidden className="mt-1 h-[18px] w-[18px] shrink-0 text-signal" strokeWidth={2.25} /><span className="flex-1">{t}</span><ArrowRight aria-hidden className="mt-1.5 h-4 w-4 shrink-0 text-ink-subtle transition-[translate,color] group-hover:translate-x-1 group-hover:text-signal-strong" /></Link></li>)}
+          {INCLUS.map(([t, href]) => <li key={t}><Link href={href} prefetch={false} data-zoom="" className="group flex gap-4 py-4 text-[1.06rem] text-ink"><Check aria-hidden className="mt-1 h-[18px] w-[18px] shrink-0 text-signal" strokeWidth={2.25} /><span className="flex-1">{t}</span><ArrowRight aria-hidden className="mt-1.5 h-4 w-4 shrink-0 text-ink-subtle transition-[translate,color] group-hover:translate-x-1 group-hover:text-signal-strong" /></Link></li>)}
         </ul>
       </div>
       <div className="mt-20">

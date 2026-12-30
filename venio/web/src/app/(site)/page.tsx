@@ -82,7 +82,7 @@ export default function Home() {
               <li key={t} className="relative grid grid-cols-[2.75rem_1fr] gap-4 pb-9 last:pb-0">
                 {i < STEPS.length - 1 && <span aria-hidden className="absolute bottom-0 left-[21px] top-11 w-0.5 bg-signal" />}
                 <span className="tabular grid h-11 w-11 place-items-center rounded-full bg-signal font-bold">{i + 1}</span>
-                <div className="pt-1.5"><p className="text-xl font-semibold text-ink"><Link href={href} prefetch={false} className="lien-carte">{t}</Link></p><p className="mt-1.5 text-ink-muted">{d}</p></div>
+                <div className="pt-1.5"><p className="text-xl font-semibold text-ink"><Link href={href} prefetch={false} data-zoom="^li" className="lien-carte">{t}</Link></p><p className="mt-1.5 text-ink-muted">{d}</p></div>
               </li>
             ))}
           </ol>

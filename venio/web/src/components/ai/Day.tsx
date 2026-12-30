@@ -47,12 +47,19 @@ export function DayPanel({ d, off, now, zone, className }: { d: Today | null; of
       {!d ? <Skeleton className="h-48" /> : <div className="space-y-3">
         {(here || next) && <div className="rounded-card bg-signal p-4 text-[#14213d]"><p className="text-sm font-medium">{here ? "En ce moment" : `Prochain rendez-vous, ${soon(Date.parse(next!.starts_at) - at)}`}</p><p className="mt-1 text-xl font-semibold leading-tight tracking-[-0.02em]">{who(here ?? next!)}</p><p className="text-sm">{(here ?? next!).service_name}, {here ? `jusqu'à ${hour(here.ends_at, zone)}` : hour(next!.starts_at, zone)}</p></div>}
         <div className="overflow-hidden rounded-card bg-surface shadow-card">
-          {d.today.length === 0 ? <p className="p-4 text-ink-muted">Aucun rendez-vous aujourd&apos;hui.</p> : <ul className="divide-y divide-line">{d.today.slice(0, 8).map((b) => { const past = Date.parse(b.ends_at) <= at, inner = <><span className="tabular w-12 shrink-0 font-semibold">{hour(b.starts_at, zone)}</span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{who(b)}</span><span className="block truncate text-sm text-ink-muted">{b.service_name}</span></span></>, row = cx("flex min-h-12 items-center gap-3 px-4 py-2", past && "opacity-55");
+          {d.today.length === 0 ? <p className="p-4 text-ink-muted">Aucun rendez-vous aujourd&apos;hui.</p> : <ul className="divide-y divide-line">{d.today.slice(0, 8).map((b) => { const past = Date.parse(b.ends_at) <= at, inner = <><span className="tabular w-12 shrink-0 font-semibold">{hour(b.starts_at, zone)}</span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{who(b)}</span><span className="block truncate text-sm text-ink-muted">{b.service_name}</span></span></>, row = cx("flex min-h-12 items-center gap-3 px-4 py-2", past && "opacity-70");
             return <li key={b.id}>{b.case_file_id ? <Link href={caseFilePath(b.case_file_id)} className={cx(row, "hover:bg-sunken")}>{inner}</Link> : <div className={row}>{inner}</div>}</li>; })}</ul>}
           {d.today.length > 8 && <Link href="/app/agenda" className="block border-t border-line px-4 py-3 text-sm font-medium text-signal-strong">Voir les {d.today.length} rendez-vous</Link>}
         </div>
-        <dl className="grid grid-cols-2 gap-3">{([["À venir", d.counts.coming ?? d.upcoming.length, "/app/agenda"], ["Attendent une réponse", d.counts.to_answer ?? 0, "/app/messages"]] as const).map(([k, n, href]) => <Link key={k} href={href} className="press-soft rounded-card bg-surface p-4 shadow-card"><dt className="text-sm text-ink-muted">{k}</dt><dd className="tabular text-2xl font-semibold tracking-[-0.03em]">{n}</dd></Link>)}</dl>
+        <div className="grid grid-cols-2 gap-3">{([["À venir", d.counts.coming ?? d.upcoming.length, "/app/agenda"], ["Attendent une réponse", d.counts.to_answer ?? 0, "/app/messages"]] as const).map(([k, n, href]) => <Link key={k} href={href} className="press-soft rounded-card bg-surface p-4 shadow-card"><span className="block text-sm text-ink-muted">{k}</span> <span className="tabular block text-2xl font-semibold tracking-[-0.03em]">{n}</span></Link>)}</div>
       </div>}
     </section>
   );
+}
+
+/** Grand écran : trois colonnes. Sinon, une seule, qui défile. */
+export function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const q = window.matchMedia("(min-width: 1024px)"), on = () => setWide(q.matches); on(); q.addEventListener("change", on); return () => q.removeEventListener("change", on); }, []);
+  return wide;
 }

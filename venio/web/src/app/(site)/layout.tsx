@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import "../studio.css";
 import { PageTransition } from "@/components/motion";
+import { Passage } from "@/components/site/Passage";
 import { PassageCounter } from "@/components/site/PassageCounter";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 
@@ -14,6 +15,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main id="contenu"><PageTransition quiet>{children}</PageTransition></main>
       <SiteFooter />
       <PassageCounter />
+      <Passage />
     </div>
   );
 }
