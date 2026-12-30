@@ -4,6 +4,8 @@ export type Demo = { ask: string; auto?: boolean; uses: number[]; say: string; k
 
 /** Les modules autour du cerveau, dans l'ordre d'une horloge. `uses` renvoie à ces rangs. */
 export const NODES = ["Agenda", "Clients", "Messages", "Appels", "Avis", "Stock", "Fidélité", "Équipe"] as const;
+/** La page du site qui présente chaque fonction, dans le même ordre. */
+export const NODE_LINKS = ["/logiciel-prise-de-rendez-vous", "/logiciel-gestion-clients", "/fonctionnalites#messages", "/sms-appel-manque", "/fonctionnalites#avis", "/fonctionnalites#stock", "/carte-de-fidelite-digitale", "/logiciel-planning-equipe"] as const;
 
 export const DEMOS: Demo[] = [
   { ask: "Fais-moi mon brief", uses: [0, 2], say: "3 rendez-vous aujourd'hui, le premier à 9 h avec Inès. Une personne attend votre réponse.", kind: "Votre journée", title: "Mardi", lines: [["09:00", "Inès, coupe"], ["11:30", "Hugo, coupe"], ["14:30", "Manon, couleur"]] },

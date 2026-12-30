@@ -19,7 +19,7 @@ export default function AssistantPage() {
   return (
     <>
       <JsonLd data={graph(webPage("/assistant", TITLE, DESCRIPTION), breadcrumbs(["Fonctionnalités", "/fonctionnalites"], ["Assistant", "/assistant"]))} />
-      <div className="night overflow-hidden text-white">
+      <div className="night sous-tete overflow-hidden text-white">
         <div className="mx-auto max-w-7xl px-5 pb-16 pt-12 md:pt-16">
           <div className="stagger mx-auto max-w-5xl text-center">
             <h1 className="caps text-[2.6rem] md:text-7xl">Vous parlez. <span className="block text-signal">Veanio s&apos;en occupe.</span></h1>
@@ -38,11 +38,11 @@ export default function AssistantPage() {
       </Section>
 
       <Section tone="night" title={<>Il voit <span className="text-signal">ce qui vous échappe.</span></>} intro="Pendant que vous travaillez, il surveille votre activité. Il ne vous dérange que s'il y a quelque chose à faire.">
-        <ul className="grid gap-px overflow-hidden rounded-frame bg-white/12 sm:grid-cols-2 lg:grid-cols-3">{NOTICES.map(([t, d]) => <li key={t} className="bg-[#0a1430] p-5"><p className="text-lg font-semibold leading-snug">{t}</p><p className="mt-2 text-white/75">{d}</p></li>)}</ul>
+        <ul className="grid gap-px overflow-hidden rounded-frame bg-white/12 sm:grid-cols-2 lg:grid-cols-3">{NOTICES.map(([t, d]) => <li key={t} className="bg-surface p-5"><p className="text-lg font-semibold leading-snug">{t}</p><p className="mt-2 text-white/75">{d}</p></li>)}</ul>
       </Section>
 
       <Section title="Tout votre espace, sur un seul écran." intro="L'heure, votre journée, ce qu'il a remarqué, vos tâches et la conversation. En plein écran sur l'ordinateur comme sur le téléphone.">
-        <div className="overflow-hidden rounded-frame bg-[#040814] shadow-float"><Capture src="app-assistant.jpg" width={2560} height={1600} alt="L'assistant de Veanio en plein écran : la journée à gauche, le cerveau et ses modules au centre, ce qu'il propose à droite (données fictives)" /></div>
+        <div className="overflow-hidden rounded-frame bg-paper shadow-float"><Capture src="app-assistant.jpg" width={2560} height={1600} alt="L'assistant de Veanio en plein écran : la journée à gauche, le cerveau et ses modules au centre, ce qu'il propose à droite (données fictives)" /></div>
       </Section>
 
       <Section tone="surface" title="Vous gardez la main." intro="Pour chaque sujet, vous choisissez jusqu'où il va. Une offre à un client, une réponse à un avis ou un congé attendent toujours votre accord.">

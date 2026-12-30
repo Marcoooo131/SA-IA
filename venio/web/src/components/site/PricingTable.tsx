@@ -38,7 +38,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
             <span aria-hidden className="glide absolute rounded-[5px] bg-ink" style={style} />
             {([["month", "Mensuel"], ["year", "Annuel · −15 %"]] as const).map(([v, l]) => (
               <button key={v} type="button" role="radio" aria-checked={interval === v} data-on={interval === v || undefined} onClick={() => setInterval_(v)}
-                className={cx("relative rounded-[5px] px-3 py-1.5 font-medium transition-colors", interval === v ? "text-white" : "text-ink-muted hover:text-ink")}>{l}</button>
+                className={cx("relative rounded-[5px] px-3 py-1.5 font-medium transition-colors", interval === v ? "text-paper" : "text-ink-muted hover:text-ink")}>{l}</button>
             ))}
           </div>
         </div>

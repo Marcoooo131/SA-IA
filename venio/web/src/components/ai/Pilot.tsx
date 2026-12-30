@@ -11,7 +11,7 @@ import { announce, useVeanio } from "@/lib/veanio";
 
 type Choice = { level: number; label: string; short: string };
 type Level = { key: string; label: string; what: string; level: number; choices: Choice[]; limit: string };
-export type Initiative = { id: string; kind: string; label: string; title: string; why: string; level: number; href: string | null; tel: string | null; messages: { name: string; channel: "email" | "sms"; text: string }[]; action: string | null; alone: boolean };
+export type Initiative = { id: string; kind: string; label: string; title: string; why: string; level: number; href: string | null; tel: string | null; messages: { name: string; channel: "email" | "sms"; text: string }[]; action: string | null; alone: boolean; verb?: string };
 export type Task = { id: string; title: string; due_on: string | null; due_at: string | null; urgent: boolean; done: boolean };
 export type PilotState = { ready: false } | { ready: true; pause: boolean; can_set: boolean; by: string | null; initiatives: Initiative[]; tasks: Task[]; levels: Level[] };
 type Entry = { id: string; kind: string; label: string; title: string; result: string | null; status: "done" | "undone" | "failed"; auto: boolean; at: string | null; undo: boolean; who: string | null };
@@ -25,7 +25,8 @@ export function usePilot(every = 120_000) {
   useVeanio(load);
   return { state, load };
 }
-type Pilot = ReturnType<typeof usePilot>;
+/** `call` : qui répond à la place du serveur. Seule la démonstration du site s'en sert. */
+export type Pilot = ReturnType<typeof usePilot> & { call?: typeof api };
 
 const VERB: Record<string, string> = { automatisation: "Envoyer", creneau: "Envoyer", relance: "Envoyer", reponse: "Envoyer", bilan: "Marquer « terminé »", tache: "Remettre à aujourd'hui", avis: "Publier la réponse", conge: "Accepter", tampon: "Ajouter les tampons" };
 
@@ -35,17 +36,17 @@ export function Noticed({ pilot, className }: { pilot: Pilot; className?: string
   return (
     <section aria-labelledby="remarque" className={className}>
       <h2 id="remarque" className="mb-3 text-lg font-semibold">{s.initiatives.length > 1 ? `J'ai remarqué ${s.initiatives.length} choses` : "J'ai remarqué une chose"}</h2>
-      <ul className="space-y-3">{s.initiatives.map((i) => <li key={i.id}><Proposal i={i} onChange={pilot.load} /></li>)}</ul>
+      <ul className="space-y-3">{s.initiatives.map((i) => <li key={i.id}><Proposal i={i} onChange={pilot.load} call={pilot.call ?? api} /></li>)}</ul>
     </section>
   );
 }
 
-function Proposal({ i, onChange }: { i: Initiative; onChange: () => void }) {
+function Proposal({ i, onChange, call }: { i: Initiative; onChange: () => void; call: typeof api }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false), [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const go = async (what: "confirm" | "cancel") => {
     setBusy(true);
-    try { const r = await api<{ result?: string }>(`${PILOT}/initiatives/${i.id}/${what}`, { method: "POST" }); if (what === "confirm") { setResult({ ok: true, text: r.result ?? "C'est fait." }); setTimeout(() => { onChange(); announce(); }, 3500); } else onChange(); }
+    try { const r = await call<{ result?: string }>(`${PILOT}/initiatives/${i.id}/${what}`, { method: "POST" }); if (what === "confirm") { setResult({ ok: true, text: r.result ?? "C'est fait." }); setTimeout(() => { onChange(); announce(); }, 3500); } else onChange(); }
     catch (e) { setResult({ ok: false, text: errorMessage(e) }); }
     setBusy(false);
   };
@@ -59,7 +60,7 @@ function Proposal({ i, onChange }: { i: Initiative; onChange: () => void }) {
       {i.action && !i.messages.length && !i.alone && ["avis", "conge"].includes(i.kind) && <p className="mt-3 break-words rounded-control bg-sunken px-4 py-3 text-sm text-ink-muted">{i.action}</p>}
       {i.alone ? <p className="mt-3 text-sm text-ink-muted">Je m&apos;en occupe dans les dix minutes, entre 8&nbsp;h et 20&nbsp;h.</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        {i.action && !i.alone && <Button size="sm" loading={busy} onClick={() => go("confirm")}>{VERB[i.kind] ?? "Confirmer"}</Button>}
+        {i.action && !i.alone && <Button size="sm" loading={busy} onClick={() => go("confirm")}>{i.verb ?? VERB[i.kind] ?? "Confirmer"}</Button>}
         {i.tel && <a href={`tel:${i.tel}`} className="press inline-flex min-h-9 items-center gap-2 rounded-control bg-ink px-4 text-sm font-medium text-white"><Phone aria-hidden className="h-4 w-4" />Appeler</a>}
         {!i.action && i.messages.length > 0 && <Button size="sm" variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Copier le texte</Button>}
         {i.href && <Link href={i.href} className="press inline-flex min-h-9 items-center rounded-control border border-line-strong px-4 text-sm font-medium">Voir</Link>}
@@ -80,20 +81,20 @@ function due(t: Task): { text: string; late: boolean } {
 }
 
 export function Tasks({ pilot, className }: { pilot: Pilot; className?: string }) {
-  const toast = useToast(), s = pilot.state;
+  const toast = useToast(), s = pilot.state, call = pilot.call ?? api;
   const [title, setTitle] = useState(""), [when, setWhen] = useState("");
   if (!s?.ready) return null;
   const act = async (f: () => Promise<unknown>) => { try { await f(); await pilot.load(); } catch (e) { toast(errorMessage(e), "error"); } };
-  const add = (e: FormEvent) => { e.preventDefault(); const t = title.trim(); if (!t) return; setTitle(""); act(() => api(`${PILOT}/tasks`, { method: "POST", body: { title: t, due_on: when || null } })); };
+  const add = (e: FormEvent) => { e.preventDefault(); const t = title.trim(); if (!t) return; setTitle(""); act(() => call(`${PILOT}/tasks`, { method: "POST", body: { title: t, due_on: when || null } })); };
   return (
     <section aria-labelledby="taches" className={className}>
       <h2 id="taches" className="mb-3 text-lg font-semibold">Mes tâches</h2>
       <Card className="!p-0">
         <ul className="divide-y divide-line">{s.tasks.map((t) => { const d = due(t); return (
           <li key={t.id} className="flex items-center gap-1 pl-2 pr-2">
-            <button type="button" role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={() => act(() => api(`${PILOT}/tasks/${t.id}`, { method: "PATCH", body: { done: !t.done } }))} className="press grid h-12 w-12 shrink-0 place-items-center"><span className={cx("grid h-6 w-6 place-items-center rounded-full border-2", t.done ? "border-success bg-success text-white" : "border-line-strong")}>{t.done && <Check aria-hidden className="h-4 w-4" />}</span></button>
+            <button type="button" role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={() => act(() => call(`${PILOT}/tasks/${t.id}`, { method: "PATCH", body: { done: !t.done } }))} className="press grid h-12 w-12 shrink-0 place-items-center"><span className={cx("grid h-6 w-6 place-items-center rounded-full border-2", t.done ? "border-success bg-success text-white" : "border-line-strong")}>{t.done && <Check aria-hidden className="h-4 w-4" />}</span></button>
             <span className="min-w-0 flex-1 py-3"><span className={cx("block break-words", t.done && "text-ink-muted line-through")}>{t.title}</span><span className={cx("text-sm", d.late && !t.done ? "font-medium text-danger" : "text-ink-muted")}>{d.text}{t.urgent && ", urgente"}</span></span>
-            <IconButton label={`Supprimer « ${t.title} »`} onClick={() => act(() => api(`${PILOT}/tasks/${t.id}`, { method: "DELETE" }))}><Trash2 aria-hidden className="h-4 w-4" /></IconButton>
+            <IconButton label={`Supprimer « ${t.title} »`} onClick={() => act(() => call(`${PILOT}/tasks/${t.id}`, { method: "DELETE" }))}><Trash2 aria-hidden className="h-4 w-4" /></IconButton>
           </li>); })}
           <li><form onSubmit={add} className="flex flex-wrap items-center gap-2 p-3">
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Nouvelle tâche" placeholder="Rappeler le fournisseur" className="h-11 min-w-0 flex-1 basis-44 rounded-control bg-sunken px-4 placeholder:text-ink-subtle" />

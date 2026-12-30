@@ -7,6 +7,7 @@ import { SOCIALS } from "@/content/veanio";
 import { HeaderBar, HeaderNav } from "./HeaderBar";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { MobileMenu } from "./MobileMenu";
+import { Decor } from "./studio/Decor";
 import { Reveal } from "./Motion";
 import { ANNUAIRE, COMPARER, LEGAL, METIERS_LIENS, NAV, PLUS, USAGES } from "./nav";
 
@@ -94,11 +95,14 @@ export function Section({ id, eyebrow, title, intro, children, tone = "paper", c
 
 export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="stagger mx-auto max-w-6xl px-5 pb-12 pt-14 md:pb-16 md:pt-20">
+    <div className="entete">
+      <Decor vue="bureau" photos={["tout"]} relief={false} position="58% 70%" reglage={{ ville: 1, lampe: 1, ecran: 1, appel: 1 }} />
+      <div className="stagger mx-auto max-w-6xl px-5 pb-12 pt-14 md:pb-16 md:pt-20">
       {eyebrow && <p className="mb-4 text-sm font-semibold text-signal-strong">{eyebrow}</p>}
       <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[1.05] text-ink md:text-6xl">{title}</h1>
       {intro && <p className="mt-6 max-w-2xl text-lg text-ink-muted md:text-xl">{intro}</p>}
       {children && <div className="mt-8">{children}</div>}
+      </div>
     </div>
   );
 }
