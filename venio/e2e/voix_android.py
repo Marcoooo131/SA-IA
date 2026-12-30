@@ -128,6 +128,7 @@ def main(apk: str) -> int:
         ear = shell("logcat -d -s VeanioEssai:I NetworkSpeechRecognizer:I VeanioVoix:I")
         assert "micro refermé" in ear or "User cancelled" in ear or "micro fermé" in ear, f"le micro est resté ouvert : {ear[-400:]}"
         assert "écoute " not in ear.rsplit("ferm", 1)[-1], f"une écoute a repris après la fermeture : {ear[-400:]}"
+        assert "application quittée" in ear, f"l'application n'a pas su qu'elle quittait l'écran : {ear[-400:]}"
         return "service de Google" if "User cancelled" in ear else "service d'essai" if "micro refermé" in ear else "fermé par Veanio"
 
     @scenario("La petite icône est là sur une page du site ouverte dans l'application")

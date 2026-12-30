@@ -94,6 +94,17 @@ def tap(label: str, seconds: int = 30, exact: bool = False) -> None:
     time.sleep(1.2)
 
 
+def steady(label: str, seconds: int = 20) -> None:
+    """Le clavier se referme et la page glisse : attendre que le bouton ne bouge plus, sinon l'appui tombe à côté."""
+    end, was = time.time() + seconds, None
+    while time.time() < end:
+        now = find(label)
+        if now and now == was:
+            return
+        was = now
+        time.sleep(0.5)
+
+
 def scroll(times: int = 1) -> None:
     for _ in range(times):
         shell("input swipe 540 1700 540 700 350")
@@ -539,7 +550,7 @@ def main(apk: str) -> int:
         @scenario("Bouton « Tester le SMS » : vrai résultat du réseau")
         def _():
             scroll(); tap("Tester le SMS"); tap("06 12 34 56 78", exact=True); shell("input text 0612000014"); time.sleep(2); shot("35-clavier")
-            tap("Envoyer un vrai SMS"); wait("Envoyé par votre opérateur", 60); shot("35-essai")
+            steady("Envoyer un vrai SMS"); tap("Envoyer un vrai SMS"); wait("Envoyé par votre opérateur", 60); shot("35-essai")
             assert "0612000014" in "".join(sms_sent())
     except Exception as e:  # noqa: BLE001
         # Un parcours interrompu compte comme un échec : sinon « Tester le SMS » manquerait au tableau sans que rien ne le dise.

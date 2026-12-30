@@ -52,7 +52,8 @@ class VeanioVoiceModule : Module() {
     OnActivityEntersBackground {
       main.post {
         val id = listening   // même entre deux services (rien d'ouvert, mais un autre essai prévu) : plus aucune écoute ne démarre
-        if (id != 0) { drop(); Log.i("VeanioVoix", "micro fermé : application quittée"); emit(id, "fin") }
+        Log.i("VeanioVoix", if (id != 0) "application quittée, l'écoute s'arrête" else "application quittée, aucune écoute")   // la page a pu la fermer juste avant
+        if (id != 0) { drop(); emit(id, "fin") }
         hush()
       }
     }
@@ -68,6 +69,7 @@ class VeanioVoiceModule : Module() {
   // ------------------------------------------------------------------ écouter
 
   private fun drop() {
+    if (listening != 0 || ear != null) Log.i("VeanioVoix", "micro fermé")
     listening = 0
     ear?.let { e -> ear = null; runCatching { e.cancel() }; runCatching { e.destroy() } }
   }
