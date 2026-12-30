@@ -109,7 +109,7 @@ function PromotionSheet({ draft, services, onClose, onDone }: { draft: Draft; se
   };
 
   return (
-    <Sheet title={d.id ? "Modifier la promotion" : "Nouvelle promotion"} onClose={onClose} footer={
+    <Sheet guard title={d.id ? "Modifier la promotion" : "Nouvelle promotion"} onClose={onClose} footer={
       <div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="promo" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
       <form id="promo" className="space-y-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label="Nom de l'offre" hint="Vu par vos clients"><Input required maxLength={60} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Offre de Noël" /></Field>

@@ -1,15 +1,16 @@
 "use client";
-import { Download, LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Alert, Button, Card, Field, Table, Td, Th } from "@/components/ui";
+import { Workbook } from "@/components/clients/Transfer";
 import { PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 
 type Session = { created_at: string; current: boolean };
-type Entry = { created_at: string; action: string; label: string; actor: string };
+type Entry = { created_at: string; action: string; label: string; detail?: string; actor: string };
 
 /** Paramètres > Mon compte : mot de passe, appareils connectés, export des données, journal d'activité. */
 export function AccountSettings() {
@@ -76,9 +77,10 @@ export function AccountSettings() {
         {me.role === "owner" && (
           <Card>
             <h2 className="font-semibold">Vos données</h2>
-            <p className="mt-2 text-sm text-ink-muted">Téléchargez toutes les données de votre espace (clients, demandes, rendez-vous, réglages) dans un fichier lisible. Utile pour vos archives ou pour changer d&apos;outil.</p>
-            <a href="/api/export" className="mt-3 inline-flex items-center gap-2 rounded-control border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:bg-sunken"><Download aria-hidden className="h-4 w-4" />Exporter mes données</a>
-            <p className="mt-3 text-xs text-ink-subtle">Pour supprimer un client et toutes ses données, ouvrez sa demande puis « Supprimer ce client ».</p>
+            <p className="mb-3 mt-2 text-sm text-ink-muted">Vos clients, vos rendez-vous et vos prestations dans un tableau Excel, avec leurs notes. Vos données sont à vous : téléchargez-les quand vous voulez, pour vos archives ou pour changer d&apos;outil.</p>
+            <Workbook />
+            <a href="/api/export" className="press mt-2 inline-flex min-h-11 items-center text-sm text-ink-muted underline underline-offset-2">Tout exporter pour un informaticien (fichier .json)</a>
+            <p className="mt-1 text-xs text-ink-muted">Le fichier .json contient aussi les réglages et l&apos;historique, mais pas les photos. Pour effacer un client, ouvrez sa fiche dans Clients.</p>
           </Card>
         )}
       </div>
@@ -86,11 +88,11 @@ export function AccountSettings() {
       {isAdmin && (
         <Card className="lg:col-span-2">
           <div className="flex items-center gap-2"><ShieldCheck aria-hidden className="h-5 w-5 text-ink-muted" /><h2 className="font-semibold">Journal d&apos;activité</h2></div>
-          <p className="mt-1 text-sm text-ink-muted">Les consultations de dossiers, ouvertures de fichiers, exports et suppressions sont enregistrés pendant un an.</p>
+          <p className="mt-1 text-sm text-ink-muted">Qui a corrigé, ouvert, exporté ou supprimé quoi. Gardé pendant un an.</p>
           {journal === null ? <p className="mt-3 text-sm text-ink-muted">Chargement…</p> : journal.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Aucune activité enregistrée pour l&apos;instant.</p> : (
             <div className="mt-3 overflow-x-auto">
               <Table><thead><tr><Th>Date</Th><Th>Action</Th><Th>Par</Th></tr></thead>
-                <tbody>{journal.map((j, i) => <tr key={i}><Td>{fmtDateTime(j.created_at, tz)}</Td><Td>{j.label}</Td><Td>{j.actor}</Td></tr>)}</tbody>
+                <tbody>{journal.map((j, i) => <tr key={i}><Td>{fmtDateTime(j.created_at, tz)}</Td><Td>{j.label}{j.detail && <span className="block text-ink-muted">{j.detail}</span>}</Td><Td>{j.actor}</Td></tr>)}</tbody>
               </Table>
             </div>
           )}

@@ -14,6 +14,7 @@ import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea, useToast
 import { LANGUE, PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
+import { differs, mayLeave, usePending } from "@/lib/retour";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 import { merge, useTexts, useVeanio } from "@/lib/veanio";
 import { PageSkeleton, Pills } from "@/components/motion";
@@ -35,7 +36,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
-      <Pills label="Réglages" value={tab} items={SHOWN} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
+      <Pills label="Réglages" value={tab} items={SHOWN} onChange={(k) => { if (!mayLeave()) return; setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
       <div key={tab} className="page-in">
       {tab === "page" && <ProfileTab />}
       {tab === "horaires" && <HoursTab />}
@@ -74,15 +75,16 @@ type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
 };
 
 function ProfileTab() {
-  const [p, setP] = useState<Profile | null>(null);
+  const [p, setP] = useState<Profile | null>(null), [first, setFirst] = useState<Profile | null>(null);
   const { busy, run, feedback } = useSaver();
+  usePending(!!first && differs(p, first));
   useEffect(() => {
-    api<RawProfile>("/settings/profile").then((r) => setP({
+    api<RawProfile>("/settings/profile").then((r) => ({
       ...r,
       branding: { primary_color: "#14213D", accent_color: "#F28C28", logo_url: null, cover_url: null, show_prices: true, ...r.branding },
       public_profile: { tagline: "", description: "", phone: "", email: "", address: "", service_area: "", opening_hours: "", reassurance: [], ...r.public_profile },
       settings: { postal_prefixes: [], cancel_notice_min: 120, ...r.settings },
-    }));
+    })).then((r) => { setP(r); setFirst(r); }).catch(() => {});
   }, []);
   useTexts(p?.public_profile, (t) => setP((now) => now && { ...now, public_profile: { ...now.public_profile, ...t } }));
   if (!p) return <PageSkeleton />;
@@ -90,7 +92,7 @@ function ProfileTab() {
   const setPP = (k: keyof Profile["public_profile"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, public_profile: { ...pp, [k]: e.target.value } });
 
   return (
-    <form className="grid gap-5 lg:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => api("/settings/profile", { method: "PUT", body: p })); }}>
+    <form className="grid gap-5 lg:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => api("/settings/profile", { method: "PUT", body: p }).then(() => setFirst(p))); }}>
       <Card className="space-y-4 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Apparence de votre page</h2>
@@ -156,6 +158,8 @@ function HoursTab() {
   const load = useCallback(() => api<Resource[]>("/settings/resources").then((r) => { const was = saved.current; saved.current = r; setResources((now) => merge(now, was, r)); }), []);
   useEffect(() => { load(); }, [load]);
   useVeanio(load);
+  usePending(!!resources && differs(resources.map((r) => r.rules), saved.current?.map((r) => r.rules)));
+  const [failed, setFailed] = useState("");   // la personne dont les horaires ont été refusés : l'explication s'affiche sur sa carte
   if (!resources) return <PageSkeleton />;
 
   const update = (rid: string, rules: Resource["rules"]) => setResources(resources.map((r) => (r.id === rid ? { ...r, rules } : r)));
@@ -167,10 +171,10 @@ function HoursTab() {
         <Card key={r.id} className="space-y-3">
           <h2 className="font-semibold">{r.name}</h2>
           <WeekEditor rules={r.rules} onChange={(rules) => update(r.id, rules)} />
-          <Button loading={busy} onClick={() => run(() => api(`/settings/resources/${r.id}/availability`, { method: "PUT", body: { rules: r.rules } }).then(() => { saved.current = saved.current?.map((x) => (x.id === r.id ? r : x)) ?? null; }), "Horaires enregistrés.")}>Enregistrer les horaires</Button>
+          {failed === r.id && feedback}
+          <Button loading={busy} onClick={() => { setFailed(r.id); run(() => api(`/settings/resources/${r.id}/availability`, { method: "PUT", body: { rules: r.rules, was: saved.current?.find((x) => x.id === r.id)?.rules } }).then(() => { saved.current = saved.current?.map((x) => (x.id === r.id ? r : x)) ?? null; return load(); }), "Horaires enregistrés."); }}>Enregistrer les horaires</Button>
         </Card>
       ))}
-      {feedback}
     </div>
   );
 }
@@ -194,6 +198,8 @@ function ServicesTab() {
   const load = useCallback(() => api<Service[]>("/settings/services").then((r) => { const was = saved.current; saved.current = r; setServices((now) => merge(now, was, r)); }), []);
   useEffect(() => { load(); }, [load]);
   useVeanio(load);
+  usePending(!!services && differs(services, saved.current));
+  const [failed, setFailed] = useState("");
   if (!services) return <PageSkeleton />;
   const set = (id: string, patch: Partial<Service>) => setServices(services.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
@@ -256,15 +262,16 @@ function ServicesTab() {
               <Field label="Mention sans montant" hint="Si aucun prix : « Gratuit », « Sur devis »…"><Input value={s.price_display ?? ""} onChange={(e) => set(s.id, { price_display: e.target.value || null })} /></Field>
             </div>
           </details>
-          <Button loading={busy} onClick={() => run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }).then(() => { saved.current = saved.current?.map((x) => (x.id === s.id ? s : x)) ?? null; }), "Prestation enregistrée.")}>Enregistrer</Button>
+          {failed === s.id && feedback}
+          <Button loading={busy} onClick={() => { setFailed(s.id); run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }).then(() => { saved.current = saved.current?.map((x) => (x.id === s.id ? s : x)) ?? null; }), "Prestation enregistrée."); }}>Enregistrer</Button>
         </Card>
       ))}
-      <div className="sticky bottom-4">{feedback}</div>
+      {!failed && <div className="sticky bottom-4">{feedback}</div>}
     </div>
   );
 }
 
-type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null };
+type TimeOff = { id: string; resource_id: string | null; resource_name?: string | null; hr?: boolean; starts_at: string; ends_at: string; reason: string | null };
 
 function TimeOffTab() {
   const me = useMe();
@@ -301,8 +308,8 @@ function TimeOffTab() {
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                <span><span className="first-letter:uppercase">{fmtDateTime(r.starts_at, me.tenant.timezone)}</span> → {fmtDateTime(r.ends_at, me.tenant.timezone)}{r.reason && <span className="text-ink-muted"> · {r.reason}</span>}</span>
-                <Button variant="ghost" onClick={() => run(async () => { await api(`/settings/time-off/${r.id}`, { method: "DELETE" }); await load(); }, "Période supprimée.")}>Supprimer</Button>
+                <span><span className="block font-medium">{r.resource_id ? r.resource_name ?? "Une personne" : "Toute l'entreprise"}</span><span className="first-letter:uppercase">{fmtDateTime(r.starts_at, me.tenant.timezone)}</span> → {fmtDateTime(r.ends_at, me.tenant.timezone)}{r.reason && <span className="text-ink-muted"> · {r.reason}</span>}</span>
+                {r.hr ? <a className="press inline-flex min-h-11 shrink-0 items-center px-2 underline underline-offset-2" href={withBase("/app/employes?onglet=planning")}>Gérer</a> : <Button variant="ghost" onClick={() => run(async () => { await api(`/settings/time-off/${r.id}`, { method: "DELETE" }); await load(); }, "Période supprimée.")}>Supprimer</Button>}
               </li>
             ))}
           </ul>

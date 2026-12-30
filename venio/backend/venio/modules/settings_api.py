@@ -239,6 +239,9 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
 
 # ----------------------------------------------------------------------------- collaborateurs et horaires
 
+WEEK = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+
 class RuleIn(BaseModel):
     weekday: int = Field(ge=1, le=7)
     start_time: time
@@ -247,12 +250,13 @@ class RuleIn(BaseModel):
     @model_validator(mode="after")
     def _order(self) -> "RuleIn":
         if self.end_time <= self.start_time:
-            raise ValueError("l'heure de fin doit suivre l'heure de début")
+            raise ValueError(f"{WEEK[self.weekday - 1]} : l'heure de fin ({self.end_time:%H:%M}) doit être après l'heure de début ({self.start_time:%H:%M})")
         return self
 
 
 class AvailabilityIn(BaseModel):
     rules: list[RuleIn] = Field(max_length=50)
+    was: list[RuleIn] | None = Field(default=None, max_length=50)   # les horaires affichés avant la saisie
 
     @model_validator(mode="after")
     def _no_overlap(self) -> "AvailabilityIn":
@@ -260,7 +264,7 @@ class AvailabilityIn(BaseModel):
             day = sorted((r.start_time, r.end_time) for r in self.rules if r.weekday == d)
             for (_, e1), (s2, _) in zip(day, day[1:]):
                 if s2 < e1:
-                    raise ValueError("plages horaires qui se chevauchent")
+                    raise ValueError(f"{WEEK[d - 1]} : deux plages se chevauchent, corrigez l'une des deux")
         return self
 
 
@@ -310,8 +314,13 @@ async def put_availability(resource_id: UUID, body: AvailabilityIn, auth: Auth =
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         if not await fetch_one(conn, "SELECT 1 FROM resource WHERE id = :r", r=resource_id):
             raise api_error(404, "not_found", "Collaborateur introuvable.")
+        rules = body.rules
+        if body.was is not None:   # deux écrans ouverts : seuls les jours changés ici sont écrits, les autres gardent leur dernière version
+            now = [RuleIn(**r) for r in await fetch_all(conn, "SELECT weekday, start_time, end_time FROM availability_rule WHERE resource_id = :r FOR UPDATE", r=resource_id)]
+            day = lambda rows, d: sorted((x.start_time, x.end_time) for x in rows if x.weekday == d)   # noqa: E731
+            rules = [x for d in range(1, 8) for x in (body.rules if day(body.rules, d) != day(body.was, d) else now) if x.weekday == d]
         await execute(conn, "DELETE FROM availability_rule WHERE resource_id = :r", r=resource_id)
-        for rule in body.rules:
+        for rule in rules:
             await execute(
                 conn, "INSERT INTO availability_rule (tenant_id, resource_id, weekday, start_time, end_time)"
                 " VALUES (:t, :r, :w, :s, :e)", t=auth.tenant_id, r=resource_id, w=rule.weekday,
@@ -341,7 +350,8 @@ class TimeOffIn(BaseModel):
 async def list_time_off(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
-            conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
+            conn, "SELECT id, resource_id, (SELECT r.name FROM resource r WHERE r.id = time_off.resource_id) AS resource_name, "
+            + ("EXISTS (SELECT 1 FROM absence a WHERE a.time_off_id = time_off.id AND a.status = 'approved')" if await staffing.ready(conn) else "false") + " AS hr, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
             # Les créneaux repris d'un agenda extérieur se gèrent avec cet agenda, pas un par un.
             " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + " ORDER BY lower(time_range)",
         )

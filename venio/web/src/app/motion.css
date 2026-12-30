@@ -209,7 +209,7 @@ html[data-app] [data-chrome], html[data-app]:not([data-voix]) [data-companion] {
 @media (max-width: 767px) { :root:has([data-tabs]) { --tabbar: calc(4.25rem + env(safe-area-inset-bottom)); } }
 html[data-app] { --tabbar: 0px !important; }
 /* Bouton rond d'action, toujours au-dessus de la barre d'onglets. */
-.fab { position: fixed; right: 1rem; bottom: calc(var(--tabbar, 0px) + 1rem); z-index: 30; }
+.fab { position: fixed; right: 1rem; bottom: calc(var(--tabbar, 0px) + 1rem); z-index: 30; transition: translate .25s ease; }
 
 /* Site : ce qui dépend du défilement est calculé par le navigateur, sans JavaScript. */
 .read-thread { transform: scaleX(0); }

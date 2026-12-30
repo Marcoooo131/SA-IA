@@ -64,7 +64,7 @@ function MailSheet({ supplier, onClose, onSaved }: { supplier: { id: string; nam
   const [email, setEmail] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); try { await api(`/stock/suppliers/${supplier.id}`, { method: "PUT", body: { name: supplier.name, email } }); onSaved(email); } catch (e) { setError(errorMessage(e)); setBusy(false); } };
   return (
-    <Sheet title={`E-mail de ${supplier.name}`} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-mail" type="submit" size="lg" className="w-full" loading={busy}>Préparer l&apos;e-mail</Button></div>}>
+    <Sheet guard title={`E-mail de ${supplier.name}`} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-mail" type="submit" size="lg" className="w-full" loading={busy}>Préparer l&apos;e-mail</Button></div>}>
       <form id="stock-mail" className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label="Adresse e-mail pour les commandes"><Input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="commandes@fournisseur.fr" /></Field>
         <p className="text-sm text-ink-muted">Votre messagerie s&apos;ouvre avec la liste déjà écrite. Vous relisez, puis vous envoyez.</p>

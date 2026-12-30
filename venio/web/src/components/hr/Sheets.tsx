@@ -41,7 +41,7 @@ export function AbsenceSheet({ people, who, day, self, onClose, onDone }: { peop
 
   if (moved) return <Sheet title="Absence enregistrée" onClose={onClose} footer={<Button className="w-full" onClick={onClose}>J&apos;ai compris</Button>}><ToMove bookings={moved} /></Sheet>;
   return (
-    <Sheet title={self ? "Demander un congé" : "Congé ou absence"} onClose={onClose}
+    <Sheet guard title={self ? "Demander un congé" : "Congé ou absence"} onClose={onClose}
       footer={<Button className="w-full" loading={busy} disabled={!self && !f.resource_id} onClick={save}>{self ? "Envoyer la demande" : "Enregistrer l'absence"}</Button>}>
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
@@ -145,7 +145,7 @@ export function HoursSheet({ people, who, self, onClose, onDone }: { people?: Pe
     } catch (e) { setError(errorMessage(e)); setBusy(false); }
   };
   return (
-    <Sheet title={self ? "Déclarer des heures supplémentaires" : "Heures"} onClose={onClose}
+    <Sheet guard title={self ? "Déclarer des heures supplémentaires" : "Heures"} onClose={onClose}
       footer={<Button className="w-full" loading={busy} disabled={minutes < 5 || (!self && !f.resource_id)} onClick={save}>{self ? "Envoyer" : "Enregistrer les heures"}</Button>}>
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}

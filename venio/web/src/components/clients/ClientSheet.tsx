@@ -4,12 +4,12 @@ import { LANGUE } from "@/langues/langue";
 import { LiquidHeart } from "@/components/motion/gestes";
 import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Pills } from "@/components/motion";
 import { Alert, Badge, Button, ConfirmDialog, Field, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { type ClientDetail, type ClientEvent, type Identity, fullName, showDay, showPhone } from "@/lib/clients";
 import { euros } from "@/lib/format";
@@ -43,11 +43,22 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   };
   const full = !!c?.events;   // fiche complète : la base a reçu la mise à jour
   const patch = (body: object, done?: string, name = "patch") => run(name, () => api(`/clients/${id}`, { method: "PATCH", body }), done);
+  const started = useRef("");   // la note telle qu'elle était quand la personne a commencé à écrire
   const saveNote = async () => {
-    const ok = full ? await patch({ note: note ?? "" }, "Note enregistrée", "note") : await run("note", () => api("/clients/note", { method: "PUT", body: { key: id, note: note ?? "", favorite: c!.favorite } }), "Note enregistrée");
-    if (ok) setNote(null);
+    setBusy("note"); setError("");
+    try {
+      if (full) await api(`/clients/${id}`, { method: "PATCH", body: { note: note ?? "", note_was: started.current } });
+      else await api("/clients/note", { method: "PUT", body: { key: id, note: note ?? "", favorite: c!.favorite } });
+      setNote(null); toast("Note enregistrée"); await load(); onChanged();
+    } catch (e) {
+      const now = e instanceof ApiError && e.code === "note_changed" ? String(e.extra.current ?? "") : null;
+      if (now !== null) { started.current = now; setNote(`${now}\n${note ?? ""}`.trim()); }   // rien ne se perd : les deux textes sont réunis
+      setError(errorMessage(e));
+      setBusy(""); return false;
+    }
+    setBusy(""); return true;
   };
-  const close = () => { if (c && note !== null && note !== c.note) void saveNote(); onClose(); };   // une note écrite n'est jamais perdue en fermant
+  const close = async () => { if (c && note !== null && note !== c.note && !(await saveNote())) return; onClose(); };   // une note écrite n'est jamais perdue en fermant
   const star = () => (full ? patch({ favorite: !c!.favorite }) : run("patch", () => api("/clients/note", { method: "PUT", body: { key: id, note: c!.note, favorite: !c!.favorite } })));
 
   const events: ClientEvent[] = c?.events ?? (c?.bookings ?? []).map((b) => ({ kind: "booking", at: b.starts_at, title: b.status === "cancelled" ? "Rendez-vous annulé" : b.status === "no_show" ? "Absence au rendez-vous" : "Rendez-vous",
@@ -99,7 +110,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
 
             <section className="space-y-2">
               <label htmlFor="client-note" className="block text-sm font-semibold">Note privée</label>
-              <Textarea id="client-note" rows={3} maxLength={4000} value={note ?? c.note} onChange={(e) => setNote(e.target.value)} placeholder="Préférences, habitudes, code de l'immeuble… Jamais visible par le client." />
+              <Textarea id="client-note" rows={3} maxLength={4000} value={note ?? c.note} onChange={(e) => { if (note === null) started.current = c.note; setNote(e.target.value); }} placeholder="Préférences, habitudes, code de l'immeuble… Jamais visible par le client." />
               {note !== null && note !== c.note && <div className="flex gap-2"><Button size="sm" loading={busy === "note"} onClick={saveNote}>Enregistrer la note</Button><Button size="sm" variant="ghost" onClick={() => setNote(null)}>Annuler</Button></div>}
             </section>
 

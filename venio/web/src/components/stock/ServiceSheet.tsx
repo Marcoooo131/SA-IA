@@ -16,7 +16,7 @@ export function ServiceSheet({ service, items, onClose, onDone }: { service: Sto
     try { await api(`/stock/services/${service.id}`, { method: "PUT", body }); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(false); }
   };
   return (
-    <Sheet title={service.name} subtitle="Quantité utilisée à chaque rendez-vous" onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-service" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
+    <Sheet guard title={service.name} subtitle="Quantité utilisée à chaque rendez-vous" onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-service" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
       <form id="stock-service" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <ul className="divide-y divide-line">{items.map((i) => <li key={i.id}><label className="flex items-center justify-between gap-3 py-2.5"><span className="min-w-0">{i.name}</span>
           <span className="flex shrink-0 items-center gap-2 text-sm text-ink-muted"><Input inputMode="decimal" className="!w-20 text-right" value={v[i.id]} onChange={(e) => { setV({ ...v, [i.id]: e.target.value }); setError(""); }} placeholder="0" /><span className="w-16">{plain(i) ? plural(i.pack_label, 2) : i.unit === "utilisation" ? "util." : unitName(i.unit, 2)}</span></span></label></li>)}</ul>

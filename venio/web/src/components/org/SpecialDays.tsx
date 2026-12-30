@@ -40,7 +40,7 @@ export function SpecialDays({ people }: { people: { id: string; name: string }[]
         <ul className="-my-1 divide-y divide-line">{list.map((s) => (
           <li key={`${s.day}${s.resource_id}`} className="flex items-center gap-2 py-3"><button type="button" onClick={() => { setError(""); setEdit(s); }} className="press-soft min-w-0 flex-1 text-left"><span className="block font-medium first-letter:uppercase">{label(s.day)}</span><span className="block text-sm text-ink-muted">{s.ranges.map((r) => `${hour(r.start)} à ${hour(r.end)}`).join(", ")}, {s.person ?? "toute l'équipe"}{s.note && `. ${s.note}`}</span></button>
             <button type="button" aria-label={`Revenir aux horaires habituels le ${label(s.day)}`} onClick={() => remove(s)} className="press rounded-control p-2.5 text-danger hover:bg-danger-soft"><Trash2 aria-hidden className="h-4 w-4" /></button></li>))}</ul>)}
-      {edit && <Sheet title="Horaires exceptionnels" subtitle="Ce jour-là seulement" onClose={() => setEdit(null)}><form onSubmit={save} className="space-y-5">
+      {edit && <Sheet guard title="Horaires exceptionnels" subtitle="Ce jour-là seulement" onClose={() => setEdit(null)}><form onSubmit={save} className="space-y-5">
         {error && <Alert>{error}</Alert>}
         <Field label="Jour"><Input required type="date" min={new Date().toISOString().slice(0, 10)} value={edit.day} onChange={(e) => set({ day: e.target.value })} /></Field>
         {people.length > 1 && <Field label="Pour"><Select value={edit.resource_id ?? ""} onChange={(e) => set({ resource_id: e.target.value || null })}><option value="">Toute l&apos;équipe</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>}

@@ -97,7 +97,7 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
     dragRef.current = d; setDrag(d); setHover(null);
   };
 
-  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? 104 : 118}px, 1fr))` };
+  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? 104 : 88}px, 1fr))` };
   return (
     <div ref={scroller} className="overflow-auto rounded-card bg-surface shadow-card md:max-h-[calc(100dvh-13rem)]" role="region" aria-label="Grille de l'agenda">
       <div className="min-w-fit">
@@ -180,7 +180,7 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
           </span>
         </span>
         {height >= 34 && <span className={cx("block truncate text-[13px] font-medium", off && "text-ink-muted line-through")}>{clientName(b)}</span>}
-        {height >= 50 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : b.service_name}{who && ` · ${who}`}</span>}
+        {height >= 46 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : b.service_name}{who && ` · ${who}`}</span>}
         {height >= 78 && b.note && <span className="mt-0.5 line-clamp-2 text-xs italic text-ink-muted">{b.note}</span>}
       </button>
       {movable && height >= 34 && <span aria-hidden onPointerDown={onResize} className="absolute inset-x-0 bottom-0 hidden h-1.5 cursor-ns-resize md:block" />}

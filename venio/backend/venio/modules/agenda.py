@@ -427,6 +427,7 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
 
 
 class MoveIn(BaseModel):
+    was: datetime | None = None   # l'heure affichée quand la personne a ouvert la fiche
     start: datetime | None = None
     resource_id: UUID | None = None
     duration_min: int | None = Field(default=None, ge=5, le=720)
@@ -447,6 +448,9 @@ async def move(booking_id: UUID, body: MoveIn, auth: Auth = Depends(member)) -> 
             raise api_error(404, "not_found", "Rendez-vous introuvable.")
         if b["status"] != "confirmed":
             raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.")
+        if body.was is not None and body.was.tzinfo and body.was != b["starts_at"] and body.start != b["starts_at"]:
+            at = b["starts_at"].astimezone(ZoneInfo(tenant["timezone"]))
+            raise api_error(409, "moved_meanwhile", f"Ce rendez-vous vient d'être déplacé sur un autre écran : il est maintenant le {at:%d/%m} à {at:%H:%M}. Rouvrez sa fiche avant de le changer.")
         resource_id = body.resource_id or b["resource_id"]
         if resource_id != b["resource_id"]:
             await _active_resource(conn, resource_id)

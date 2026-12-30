@@ -1,3 +1,4 @@
+import { Phone } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
 import { bookingPath, caseFilePath } from "@/lib/routes";
@@ -18,7 +19,7 @@ export function BookingRow({ b, tz, timeOnly, team, onAssign, hideCase }: {
         <span aria-hidden className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: b.resource_color ?? "var(--color-line-strong)" }} />
         <div className="min-w-0">
           <p className="text-sm font-medium first-letter:uppercase">{timeOnly ? fmtTime(b.starts_at, tz) : fmtDateTime(b.starts_at, tz)} · {b.source ? <>{b.first_name} {b.last_name}</> : <Link className="hover:underline" href={bookingPath(b.id)}>{b.first_name} {b.last_name}</Link>}</p>
-          <p className="truncate text-xs text-ink-muted">{b.service_name}{!canAssign && ` · ${b.resource_name}`}{b.phone && ` · ${b.phone}`}</p>
+          <p className="text-[13px] leading-snug text-ink-muted">{b.service_name}{!canAssign && `, avec ${b.resource_name}`}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -29,6 +30,7 @@ export function BookingRow({ b, tz, timeOnly, team, onAssign, hideCase }: {
           </select>
         )}
         {b.status !== "confirmed" && <Badge>{BOOKING_STATUS[b.status]}</Badge>}
+        {b.phone && b.status === "confirmed" && <a href={`tel:${b.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${[b.first_name, b.last_name].filter(Boolean).join(" ") || "ce client"}`} className="press grid h-11 w-11 place-items-center rounded-full bg-sunken text-ink"><Phone aria-hidden className="h-[18px] w-[18px]" /></a>}
         {b.case_file_id && !hideCase && <Link className="inline-flex min-h-11 items-center px-1 text-xs underline" href={caseFilePath(b.case_file_id)}>Dossier</Link>}
       </div>
     </li>

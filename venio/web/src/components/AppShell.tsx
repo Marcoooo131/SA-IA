@@ -15,13 +15,15 @@ import { Companion } from "@/components/ai/Companion";
 import { TalkContext, useConversation, type AssistantClient } from "@/components/ai/conversation";
 import { ACCOUNT, NAV as ALL_NAV, isOn, navFor, tabsFor } from "@/components/shell/nav";
 import { useActivity, type Activity } from "@/components/shell/useActivity";
-import { Alert, Avatar, Button, Logo, LogoMark, Skeleton, ToastProvider, cx } from "@/components/ui";
+import { Alert, Avatar, Button, Logo, LogoMark, Modal, Skeleton, ToastProvider, buttonClass, cx } from "@/components/ui";
 import { useLangueDeLEspace } from "@/langues/espace";
 import { LANGUE } from "@/langues/langue";
 import { ApiError, api } from "@/lib/api";
 import { isFirstVisit } from "@/lib/depart";
 import { buzz } from "@/lib/motion";
+import { forgetPanel } from "@/lib/retour";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+import { useFresh } from "@/lib/veanio";
 
 export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
@@ -68,6 +70,12 @@ function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("veanio:nom", renamed);
     return () => { window.removeEventListener("veanio:reponse-lue", read); window.removeEventListener("veanio:nom", renamed); };
   }, [router]);
+
+  useFresh();
+  useEffect(() => forgetPanel(), [path]);
+  // Session finie en plein travail : la page reste, avec ce qui est écrit, et la connexion s'ouvre à côté.
+  const [out, setOut] = useState(false);
+  useEffect(() => { const on = () => setOut(true); window.addEventListener("veanio:session", on); return () => window.removeEventListener("veanio:session", on); }, []);
 
   // Sans abonnement payé, seuls l'abonnement, le profil et le contact avec Veanio sont ouverts (la démo n'est jamais bloquée).
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
@@ -135,6 +143,9 @@ function Shell({ children }: { children: ReactNode }) {
         {assistant && <AssistantSheet path={path} client={assistant.client} onClose={() => setAssistant(null)} />}
         {panel === "search" && <Command me={me} locked={locked} onClose={() => setPanel(null)} />}
         {panel === "tour" && path === "/app" && <Tour onDone={endTour} />}
+        <Modal open={out} onClose={() => setOut(false)} title="Vous êtes déconnecté" size="sm" footer={<a href={withBase("/connexion")} target="_blank" rel="noreferrer" className={buttonClass("primary", "md")} onClick={() => setOut(false)}>Se reconnecter</a>}>
+          Par sécurité, votre connexion a pris fin. Reconnectez-vous dans l&apos;onglet qui s&apos;ouvre, puis revenez ici : ce que vous avez écrit est resté en place.
+        </Modal>
         {helper && path !== "/app/assistant" && <Companion talk={talk} name={me.user.full_name.split(" ")[0]} path={path} />}
       </ShellContext.Provider>
      </TalkContext.Provider>

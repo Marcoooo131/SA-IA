@@ -6,6 +6,17 @@ import { api } from "@/lib/api";
 const DONE = "veanio:fait";
 export const announce = () => window.dispatchEvent(new Event(DONE));
 
+/** Un autre onglet a enregistré, le réseau est revenu, ou la personne rouvre la page : l'écran se remet à jour. */
+export function useFresh() {
+  useEffect(() => {
+    let ch: BroadcastChannel | null = null, left = 0;
+    try { ch = new BroadcastChannel("veanio"); ch.onmessage = announce; } catch { /* navigateur ancien */ }
+    const seen = () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > 20_000) announce(); };
+    window.addEventListener("online", announce); document.addEventListener("visibilitychange", seen);
+    return () => { ch?.close(); window.removeEventListener("online", announce); document.removeEventListener("visibilitychange", seen); };
+  }, []);
+}
+
 /** Recharge l'écran quand Veanio vient de faire quelque chose. */
 export function useVeanio(reload: () => unknown) {
   const last = useRef(reload);

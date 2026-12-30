@@ -7,6 +7,7 @@ import { PilotTeaser } from "@/components/ai/Pilot";
 import { BookingRow, type Row } from "@/components/BookingRow";
 import { Customize } from "@/components/dashboard/Customize";
 import { DayThread } from "@/components/dashboard/DayThread";
+import { GainCard, type Gain } from "@/components/dashboard/GainCard";
 import { DEFAULT_STATS, STATS, type Home, type StatKey } from "@/components/dashboard/home";
 import { Count, PageSkeleton } from "@/components/motion";
 import { OnboardingCard } from "@/components/OnboardingCard";
@@ -15,13 +16,13 @@ import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
-import { abrege, fmtTime, pct } from "@/lib/format";
+import { abrege, fmtDate, fmtTime, pct } from "@/lib/format";
 import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
   new_cases: { id: string; created_at: string; summary: string; completeness: number; first_name: string; last_name: string | null; service_name: string }[];
-  counts: Record<string, number>; home?: Partial<Home> | null;
+  counts: Record<string, number>; home?: Partial<Home> | null; gain?: Gain | null;
   rates_30d: { conversion: number | null; abandon: number | null; no_show: number | null; sample_size: number; reliable: boolean };
 };
 type Status = { services: { key: string; label: string; state: "on" | "off" | "warn"; text: string; href: string }[]; week: { day: string; count: number }[] };
@@ -35,7 +36,7 @@ export default function DashboardPage() {
   const [d, setD] = useState<Dashboard | null>(null);
   const [st, setSt] = useState<Status | null>(null);
   const [error, setError] = useState("");
-  const [custom, setCustom] = useState(false);
+  const [custom, setCustom] = useState(false), [all, setAll] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const load = useCallback(() => {
     api<Dashboard>("/dashboard").then((r) => { setD(r); setError(""); }).catch((e) => setError(errorMessage(e)));
@@ -59,6 +60,8 @@ export default function DashboardPage() {
   };
   const live = (d?.today ?? []).filter((b) => b.status !== "cancelled");
   const next = live.find((b) => b.status === "confirmed" && Date.parse(b.starts_at) > now), wait = next ? Math.max(1, Math.round((Date.parse(next.starts_at) - now) / 60_000)) : 0;
+  // Rien d'autre aujourd'hui : le prochain rendez-vous, quel que soit le jour, reste sur le premier écran.
+  const later = next ? undefined : d?.upcoming[0], soon = next ?? later, calls = d?.counts.to_answer ?? 0;
   const left = live.filter((b) => Date.parse(b.starts_at) > now).length;
   const line = !d ? "" : live.length === 0 ? "Rien de prévu aujourd'hui. Partagez votre lien pour remplir la journée."
     : next ? `${left === live.length ? `${live.length} rendez-vous aujourd'hui` : `Encore ${left} rendez-vous`}, le prochain dans ${span(wait)}.` : `Journée terminée : ${live.length} rendez-vous.`;
@@ -66,20 +69,18 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 md:space-y-8">
       {error && <Alert>{error}</Alert>}
-      <OnboardingCard />
-
       <section className="night-panel relative overflow-hidden rounded-frame shadow-float" aria-label="Aujourd'hui">
         <div className="px-5 pb-3 pt-6 md:px-8 md:pt-8">
           <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[2.6rem]">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0]}</h1>
           <p className="mt-2 min-h-6 text-white/75 md:text-lg" aria-live="polite">{line}</p>
         </div>
-        <div className="px-1 md:px-4">{d ? <DayThread tz={tz} now={now} stops={live.map((b) => ({ id: b.id, at: b.starts_at, name: b.first_name ?? "Client", what: b.service_name, done: b.status === "completed", missed: b.status === "no_show", href: b.source ? "/app/agenda" : bookingPath(b.id) }))} /> : <div className="h-[132px]" />}</div>
+        <div className={cx("px-1 md:px-4", d && live.length === 0 && "max-md:hidden")}>{d ? <DayThread tz={tz} now={now} stops={live.map((b) => ({ id: b.id, at: b.starts_at, name: b.first_name ?? "Client", what: b.service_name, done: b.status === "completed", missed: b.status === "no_show", href: b.source ? "/app/agenda" : bookingPath(b.id) }))} /> : <div className="h-[132px]" />}</div>
         <div className="mt-2 flex flex-col gap-3 border-t border-white/10 bg-white/[0.04] px-5 py-4 md:flex-row md:items-center md:px-8">
-          {next ? (
+          {soon ? (
             <div className="flex min-w-0 flex-1 items-center gap-4">
-              <p className="tabular text-2xl font-semibold">{fmtTime(next.starts_at, tz)}</p>
-              <p className="min-w-0 flex-1 leading-tight"><Link href={next.source ? "/app/agenda" : bookingPath(next.id)} className="block truncate font-medium hover:underline">{person(next)}</Link><span className="block truncate text-sm text-white/65">{next.service_name}</span></p>
-              {next.phone && <a href={`tel:${next.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(next)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
+              <p className="shrink-0 leading-tight">{!next && <span className="block text-sm text-white/65 first-letter:uppercase">{fmtDate(soon.starts_at, tz)}</span>}<span className="tabular text-2xl font-semibold">{fmtTime(soon.starts_at, tz)}</span></p>
+              <p className="min-w-0 flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block truncate py-1 font-medium hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
+              {soon.phone && <a href={`tel:${soon.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(soon)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>
           ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}
           <div className="flex gap-2">
@@ -87,7 +88,16 @@ export default function DashboardPage() {
             <button type="button" onClick={share} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
           </div>
         </div>
+        {calls > 0 && <Link href="/app/messages" className="press-soft flex min-h-12 items-center gap-3 border-t border-white/10 px-5 py-2 text-sm md:px-8"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" /><span className="flex-1 font-medium">{calls > 1 ? `${calls} personnes attendent une réponse` : "1 personne attend une réponse"}</span><ArrowRight aria-hidden className="h-4 w-4 text-white/65" /></Link>}
       </section>
+
+      <OnboardingCard />
+      {d && shows("prochains") && d.upcoming.length > 0 && <Card>
+        <CardHeader title="Prochains rendez-vous" action={<More href="/app/agenda">Agenda</More>} />
+        <ul className="-my-1 divide-y divide-line">{d.upcoming.slice(0, all ? 10 : 3).map((b) => <BookingRow key={b.id} b={b} tz={tz} />)}</ul>
+        {d.upcoming.length > 3 && !all && <button type="button" onClick={() => setAll(true)} className="press -mb-2 mt-1 min-h-11 text-sm text-ink-muted underline underline-offset-2 hover:text-ink">Voir les suivants</button>}
+      </Card>}
+      {d?.gain && shows("gain") && <GainCard g={d.gain} tz={tz} onShare={share} />}
 
       {!DEMO && me.role !== "employee" && <PilotTeaser />}
       {shortcuts.length > 0 && (
@@ -113,10 +123,6 @@ export default function DashboardPage() {
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)]">
             <div className="min-w-0 space-y-6">
               {st && shows("semaine") && <WeekBars week={st.week} tz={tz} now={now} />}
-              {shows("prochains") && <Card>
-                <CardHeader title="Prochains rendez-vous" action={<More href="/app/agenda">Agenda</More>} />
-                {d.upcoming.length === 0 ? <p className="text-sm text-ink-muted">Aucun rendez-vous après aujourd&apos;hui.</p> : <ul className="-my-1 divide-y divide-line">{d.upcoming.slice(0, 6).map((b) => <BookingRow key={b.id} b={b} tz={tz} />)}</ul>}
-              </Card>}
               {!planity && shows("demandes") && d.new_cases.length > 0 && (
                 <Card>
                   <CardHeader title="Nouvelles demandes" action={<More href="/app/dossiers?status=new">Toutes</More>} />

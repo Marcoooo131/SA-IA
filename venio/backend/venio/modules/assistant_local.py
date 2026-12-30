@@ -18,7 +18,7 @@ from ..db import fetch_all, tx
 from ..deps import Auth
 from ..telephony import phone
 from ..words import chez
-from . import agenda, assistant_pilot, assistant_site, automations, clients, connect, inbox, missed_calls, missions, promotions
+from . import agenda, assistant_pilot, assistant_site, automations, clients, connect, gains, inbox, missed_calls, missions, promotions
 from .understand import CALLED, COMMON, DAYS, Wish, clash, corrected, day_name, find_part, find_period, plain, spoken, understand
 
 TALK = ("refus", "laisser", "politesse", "plainte", "retard", "annuler_tout", "bornes")
@@ -627,13 +627,9 @@ BROUGHT = re.compile(r"\b(?:tu m'as|veanio m'a|tu m'a|ca m'a|m'as[- ]tu) (?:fait
 
 async def _brought(auth: Auth, t: dict, w: Wish, today: date, online: bool) -> dict:
     """Seulement ce qui est venu de la page en ligne ou d'un appel manqué : jamais le travail entier de la personne."""
-    tz, a, b = ZoneInfo(t["timezone"]), w.day or today - timedelta(days=29), w.until or today
-    lo, hi = datetime.combine(a, time(0), tz), datetime.combine(b + timedelta(days=1), time(0), tz)
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        rows = await fetch_all(conn, f"SELECT b.id, {await promotions.revenue_sql(conn)} AS cents, EXISTS (SELECT 1 FROM missed_call_recovery r WHERE r.booking_id = b.id) AS call, coalesce(cf.source->>'channel', '') AS channel, b.intake_session_id IS NOT NULL AS page"
-                                     " FROM booking b JOIN service s ON s.id = b.service_id LEFT JOIN case_file cf ON cf.id = b.case_file_id"
-                                     " WHERE b.created_at >= :a AND b.created_at < :b AND b.status IN ('confirmed', 'completed')", a=lo, b=hi)
-    calls, page = [r for r in rows if r["call"]], [r for r in rows if r["page"] and not r["call"]]
+        calls, page = await gains.brought(conn, ZoneInfo(t["timezone"]), w.day or today - timedelta(days=29), w.until or today)
+        price = await gains.cost(conn)
     label = w.label or "sur les 30 derniers jours"
     if online:
         n = len(calls) + len(page)
@@ -641,7 +637,7 @@ async def _brought(auth: Auth, t: dict, w: Wish, today: date, online: bool) -> d
     cents = sum(r["cents"] or 0 for r in [*calls, *page])
     if not calls and not page:
         return _reply(f"Rien pour l'instant {label} : aucun rendez-vous n'est venu de votre page en ligne ni d'un appel manqué. Partagez votre lien pour que cela commence.", ask=["Quel est mon lien ?"])
-    return _reply(f"{len(calls) + len(page)} rendez-vous venus par Veanio {label} : {len(page)} par votre page en ligne, {len(calls)} après un appel manqué." + (f" Environ {_euros(cents)} à vos prix affichés." if cents else " Mettez vos prix pour en voir la valeur.") + " Je ne compte pas ceux que vous avez posés vous-même.")
+    return _reply(f"{len(calls) + len(page)} rendez-vous venus par Veanio {label} : {len(page)} par votre page en ligne, {len(calls)} après un appel manqué." + (f" Environ {_euros(cents)} à vos prix affichés." if cents else " Mettez vos prix pour en voir la valeur.") + f" Veanio vous coûte {_euros(price)} par mois. Je ne compte pas ceux que vous avez posés vous-même.")
 
 
 async def _what_if(auth: Auth, w: Wish) -> dict:

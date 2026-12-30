@@ -223,7 +223,7 @@ function AddSheet({ onClose, onDone }: { onClose: () => void; onDone: (id: strin
     } catch (e) { setError(errorMessage(e)); setBusy(false); }
   };
   return (
-    <Sheet title="Nouvel employé" onClose={onClose} footer={<Button className="w-full" loading={busy} disabled={!f.name.trim()} onClick={add}>Ajouter l&apos;employé</Button>}>
+    <Sheet guard title="Nouvel employé" onClose={onClose} footer={<Button className="w-full" loading={busy} disabled={!f.name.trim()} onClick={add}>Ajouter l&apos;employé</Button>}>
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <Field label="Prénom et nom"><Input autoFocus maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Sarah Lemoine" /></Field>

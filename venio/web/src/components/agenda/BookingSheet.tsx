@@ -9,6 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import { type Booking, type Detail, ORIGIN, clientName, clientTags, dayOf, hm, longDay, minutesOf, smsHref, spanLabel } from "@/lib/agenda";
 import { BOOKING_STATUS, euros, fmtDateTime, fmtTime, priceLabel } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
+import { useVeanio } from "@/lib/veanio";
 import { Sheet } from "./Sheet";
 
 export type Prefill = { client?: { key: string; name: string; phone: string | null; email: string | null }; serviceId?: string; resourceId?: string; day?: string; minutes?: number };
@@ -34,6 +35,16 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
   const b: Booking = d ?? booking;
   const load = useCallback(() => (booking.external ? Promise.resolve() : api<Detail>(`/agenda/bookings/${booking.id}`).then(setD).catch((e) => setError(errorMessage(e)))), [booking]);
   useEffect(() => { load(); }, [load]);
+  useVeanio(load);
+  /** Une note écrite n'est jamais perdue en fermant : elle est enregistrée, sinon le panneau reste ouvert et dit pourquoi. */
+  const close = async () => {
+    try {
+      if (d?.client?.key && clientNote !== null && clientNote !== d.client_note) await api("/clients/note", { method: "PUT", body: { key: d.client.key, note: clientNote, favorite: d.client.favorite, was: d.client_note } });
+      if (note.trim()) await api(`/agenda/bookings/${b.id}/notes`, { method: "POST", body: { body: note } });
+      if (note.trim() || (clientNote !== null && clientNote !== d?.client_note)) { toast("Note enregistrée"); onChanged(); }
+      onClose();
+    } catch (e) { setError(errorMessage(e)); }
+  };
 
   const act = async (key: string, fn: () => Promise<unknown>, done?: string, close = false) => {
     setBusy(key); setError("");
@@ -51,7 +62,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
   const price = priceLabel({ duration_min: length, price_cents: b.price_cents, price_from: b.price_from });
 
   return (
-    <Sheet title={clientName(b)} onClose={onClose}
+    <Sheet title={clientName(b)} onClose={close}
       subtitle={<span className="first-letter:uppercase">{when}</span>}
       footer={b.status === "confirmed" && !b.external && b.can_act !== false ? (
         <div className="grid grid-cols-2 gap-2">
@@ -83,7 +94,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
           {b.phone && <a className={big} href={`tel:${b.phone.replace(/\s/g, "")}`}><Phone aria-hidden className="h-5 w-5" />Appeler</a>}
           {b.phone && <a className={big} href={smsHref(b.phone, sms)}><MessageSquare aria-hidden className="h-5 w-5" />SMS</a>}
           {address && <a className={big} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`}><MapPin aria-hidden className="h-5 w-5" />Y aller</a>}
-          {!employee && b.status === "confirmed" && !b.external && <button type="button" className={big} onClick={() => onMove(b)}><CalendarClock aria-hidden className="h-5 w-5" />Déplacer</button>}
+          {!employee && b.status === "confirmed" && !b.external && <button type="button" className={big} onClick={() => onMove(b)}><CalendarClock aria-hidden className="h-5 w-5" />{team ? "Déplacer, confier" : "Déplacer"}</button>}
           {!employee && b.client?.key && <button type="button" className={big} onClick={() => onRebook({ client: { key: b.client!.key!, name: clientName(b), phone: b.phone, email: d?.email ?? null }, serviceId: b.service_id, resourceId: b.resource_id, day, minutes: minutesOf(b.starts_at, tz) })}><Repeat aria-hidden className="h-5 w-5" />Reprendre</button>}
         </div>
         {address && <p className="text-sm text-ink-muted">{address}</p>}
@@ -103,7 +114,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
                 <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">À savoir sur ce client</h3><Link href={`/app/clients?fiche=${encodeURIComponent(d.client.key)}`} className="text-sm font-medium underline underline-offset-2">Ouvrir sa fiche</Link></div>
                 <Textarea rows={2} maxLength={4000} aria-label="À savoir sur ce client" placeholder="Préférences, habitudes, code de l'immeuble… Affiché à chaque visite." value={clientNote ?? d.client_note} onChange={(e) => setClientNote(e.target.value)} />
                 {clientNote !== null && clientNote !== d.client_note && (
-                  <Button size="sm" loading={busy === "cnote"} onClick={() => act("cnote", async () => { await api("/clients/note", { method: "PUT", body: { key: d.client!.key, note: clientNote, favorite: d.client!.favorite } }); setClientNote(null); }, "Fiche client enregistrée.")}>Enregistrer</Button>
+                  <Button size="sm" loading={busy === "cnote"} onClick={() => act("cnote", async () => { await api("/clients/note", { method: "PUT", body: { key: d.client!.key, note: clientNote, favorite: d.client!.favorite, was: d.client_note } }); setClientNote(null); }, "Fiche client enregistrée.")}>Enregistrer</Button>
                 )}
               </section>
             )}

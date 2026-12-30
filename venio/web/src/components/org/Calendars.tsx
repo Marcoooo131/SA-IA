@@ -58,7 +58,7 @@ function AddLink({ people, onClose, onDone }: { people: Data["people"]; onClose:
   const [busy, setBusy] = useState(false);
   const save = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setError(""); try { await api("/calendars/links", { method: "POST", body: f }); toast("Agenda relié"); onDone(); } catch (err) { setError(errorMessage(err)); setBusy(false); } };
   return (
-    <Sheet title="Relier un agenda" onClose={onClose}><form onSubmit={save} className="space-y-5">
+    <Sheet guard title="Relier un agenda" onClose={onClose}><form onSubmit={save} className="space-y-5">
       <Tabs label="Type d'agenda" value={kind} onChange={setKind} items={[{ value: "google", label: "Google" }, { value: "apple", label: "Apple" }, { value: "outlook", label: "Outlook" }]} />
       <ol className="space-y-3 text-sm">{STEPS[kind].map((s, i) => <li key={s} className="flex gap-3"><span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold">{i + 1}</span>{s}</li>)}</ol>
       {error && <Alert>{error}</Alert>}

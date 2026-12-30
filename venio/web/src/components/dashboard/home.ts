@@ -7,4 +7,4 @@ export const STATS: Record<StatKey, { label: string; href?: string; hot?: boolea
   new_clients: { label: "Nouveaux clients, 30 jours", href: "/app/clients" }, cancelled: { label: "Annulations, 30 jours" }, no_show: { label: "Absences, 30 jours" },
 };
 export const DEFAULT_STATS: StatKey[] = ["new_requests", "pending", "bookings", "cancelled"];
-export const SECTIONS = [["services", "État des services"], ["semaine", "Les sept prochains jours"], ["prochains", "Prochains rendez-vous"], ["demandes", "Nouvelles demandes"], ["activite", "Activité"], ["formulaire", "Votre formulaire"]] as const;
+export const SECTIONS = [["gain", "Ce que Veanio rapporte"], ["services", "État des services"], ["semaine", "Les sept prochains jours"], ["prochains", "Prochains rendez-vous"], ["demandes", "Nouvelles demandes"], ["activite", "Activité"], ["formulaire", "Votre formulaire"]] as const;

@@ -1,6 +1,6 @@
 // Fiches clients : types renvoyés par /api/clients (backend/venio/modules/clients.py) et textes d'affichage.
 import { PAYS } from "@/langues/langue";
-export type ClientRow = {
+export type ClientRow = { found?: string | null;
   key: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number; no_shows: number;
   last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean; to_call?: boolean; tags?: string[];
 };

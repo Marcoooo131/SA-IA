@@ -49,7 +49,7 @@ export function ItemForm({ item, services, suppliers, onClose, onDone }: { item?
   const remove = async () => { setBusy(true); try { await api(`/stock/items/${item!.id}`, { method: "DELETE" }); onDone("Produit retiré"); } catch (e) { setError(errorMessage(e)); setBusy(false); setAsk(false); } };
 
   return (
-    <Sheet title={item ? "Modifier le produit" : "Nouveau produit"} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-item" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
+    <Sheet guard title={item ? "Modifier le produit" : "Nouveau produit"} onClose={onClose} footer={<div className="space-y-2">{error && <Alert>{error}</Alert>}<Button form="stock-item" type="submit" size="lg" className="w-full" loading={busy}>Enregistrer</Button></div>}>
       <form id="stock-item" className="space-y-8" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div className="space-y-4">
           <Field label="Nom du produit"><Input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Coloration châtain clair" /></Field>

@@ -86,7 +86,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const durations = [...new Set([15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, service?.duration_min ?? 60])].sort((a, b) => a - b);
 
   return (
-    <Sheet title={tab === "rdv" ? "Nouveau rendez-vous" : "Bloquer du temps"} onClose={onClose} footer={
+    <Sheet guard title={tab === "rdv" ? "Nouveau rendez-vous" : "Bloquer du temps"} onClose={onClose} footer={
       <div className="space-y-2">
         {error && <Alert kind={error.force ? "warning" : "error"}>{error.text}{error.force && <button type="button" className="ml-1 font-semibold underline" onClick={() => submit(true)}>Placer quand même</button>}</Alert>}
         <Button form="agenda-new" type="submit" className="w-full" size="lg" loading={busy}>{tab === "rdv" ? "Ajouter le rendez-vous" : "Bloquer"}</Button>

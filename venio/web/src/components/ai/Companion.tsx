@@ -13,6 +13,18 @@ import { Voice } from "./Voice";
 
 const SAY: Record<Mood, string> = { idle: "Parlez ou écrivez", listen: "Je vous écoute", think: "Je regarde", speak: "Touchez pour m'interrompre", act: "Je m'en occupe", done: "C'est fait", trouble: "Je n'ai pas pu" };
 const wide = () => window.matchMedia("(min-width: 768px)").matches;
+/** Sur téléphone, l'icône se range au bord de l'écran : elle ne couvre ni un bouton ni une date. Elle ne ressort qu'en haut de l'accueil. */
+function useTucked(path: string) {
+  const [out, setOut] = useState(false);
+  useEffect(() => {
+    if (path !== "/app") return setOut(false);
+    const read = () => setOut(window.scrollY < 24);
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, [path]);
+  return !out;
+}
 
 export function Companion({ talk, name, path }: { talk: Talk; name: string; path: string }) {
   const [open, setOpen] = useState(false), [full, setFull] = useState(false);
@@ -23,6 +35,7 @@ export function Companion({ talk, name, path }: { talk: Talk; name: string; path
 function Mini({ talk, path, open, setOpen, onFull }: { talk: Talk; path: string; open: boolean; setOpen: (o: boolean) => void; onFull: () => void }) {
   const v = useVoice(talk, { leave: () => setOpen(false), onTake: () => setOpen(true) }), pilot = usePilot(300_000);
   const [text, setText] = useState(""), field = useRef<HTMLTextAreaElement>(null), icon = useRef<HTMLButtonElement>(null), body = useRef<HTMLDivElement>(null);
+  const tucked = useTucked(path) && !["speak", "think", "act"].includes(v.mood);
   const { turns, status, busy } = talk, p = pilot.state, ideas = p?.ready && !p.pause ? p.initiatives.length : 0, listening = v.mood === "listen";
 
   const show = () => { wakeVoice(); setOpen(true); if (wide()) setTimeout(() => field.current?.focus(), 60); };
@@ -39,8 +52,8 @@ function Mini({ talk, path, open, setOpen, onFull }: { talk: Talk; path: string;
 
   const orb = <span aria-hidden className="absolute inset-0"><Orb mood={v.mood} signal={v.signal} turns={13} threads={false} slow /></span>;
   if (!open) return (
-    <button ref={icon} type="button" onClick={show} data-companion data-mood={v.mood} aria-label={`Parler à Veanio${ideas ? `, ${ideas} proposition${ideas > 1 ? "s" : ""}` : ""}${v.free ? ", mains libres" : ""}`} title="Parler à Veanio" className="companion night press">
-      {orb}{ideas > 0 && <span className="pop absolute -right-0.5 -top-0.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-signal px-1 text-xs font-bold text-ink ring-2 ring-paper">{ideas > 9 ? "9+" : ideas}</span>}
+    <button ref={icon} type="button" onClick={show} data-companion data-tucked={tucked || undefined} data-mood={v.mood} aria-label={`Parler à Veanio${ideas ? `, ${ideas} proposition${ideas > 1 ? "s" : ""}` : ""}${v.free ? ", mains libres" : ""}`} title="Parler à Veanio" className="companion night press">
+      {orb}{ideas > 0 && <span className="companion-count pop absolute -right-0.5 -top-0.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-signal px-1 text-xs font-bold text-ink ring-2 ring-paper">{ideas > 9 ? "9+" : ideas}</span>}
     </button>);
 
   const round = "press grid h-10 w-10 shrink-0 place-items-center rounded-full", quiet = `${round} text-white/80 hover:bg-white/10 hover:text-white`;

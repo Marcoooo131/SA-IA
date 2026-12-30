@@ -17,7 +17,7 @@ from .. import storage
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
-from . import deposits, lots, notifications
+from . import deposits, gains, lots, notifications
 from .complement import external_rows
 from .booking_core import SlotUnavailable, log_booking_event, reschedule
 from .privacy import audit
@@ -87,6 +87,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
                                      " (SELECT count(DISTINCT from_number) FROM missed_call_recovery WHERE stage IN ('nouveau', 'a_rappeler') AND from_number IS NOT NULL AND decision <> 'pending'"
                                      "   AND created_at > now() - interval '120 days') + (SELECT count(*) FROM contact_request WHERE stage IN ('nouveau', 'a_rappeler')"
                                      "   AND created_at > now() - interval '365 days') AS to_answer", s=since) if home is not None and not employee else {}
+        gain = await gains.card(conn, tz, today) if not employee else None
     counts = {**counts, **more}
     starts = counts["starts"]
     if employee:  # pas de statistiques de l'entreprise pour un salarié
@@ -98,6 +99,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         "new_cases": _sid(new_cases),
         "counts": counts,
         "home": home["home"] if home else None,
+        "gain": gain,
         "rates_30d": {
             "conversion": round(counts["bookings"] / starts, 3) if starts else None,
             "abandon": round(1 - counts["bookings"] / starts, 3) if starts else None,
@@ -109,12 +111,12 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
 
 
 STATS = {"new_requests", "pending", "bookings", "cancelled", "no_show", "new_clients", "to_answer", "coming"}
-SECTIONS = {"services", "semaine", "prochains", "demandes", "activite", "formulaire"}
+SECTIONS = {"gain", "services", "semaine", "prochains", "demandes", "activite", "formulaire"}
 
 
 class HomeIn(BaseModel):
     stats: list[str] = Field(max_length=4)
-    hidden: list[str] = Field(max_length=6)
+    hidden: list[str] = Field(max_length=7)
     shortcuts: list[str] = Field(max_length=6)
 
     @field_validator("stats")
