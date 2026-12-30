@@ -10,7 +10,7 @@ import { t } from "../langue";
 
 const LOOK: Record<Activity["kind"], [LucideIcon, string, string]> = {
   confirmed: [CalendarCheck, C.goodSoft, C.good], rescheduled: [CalendarClock, C.infoSoft, C.info], cancelled: [CalendarX, C.dangerSoft, C.danger], call: [PhoneMissed, C.signalSoft, C.signalStrong],
-  message: [MessageSquare, C.infoSoft, C.info], review: [Star, C.signalSoft, C.signalStrong], waitlist: [Hourglass, C.sunken, C.muted], absence: [Palmtree, "#fbf1dc", "#8a5a00"], support: [Headset, C.ink, "#fff"] };
+  message: [MessageSquare, C.infoSoft, C.info], review: [Star, C.signalSoft, C.signalStrong], waitlist: [Hourglass, C.sunken, C.muted], absence: [Palmtree, C.warningSoft, C.warning], support: [Headset, C.ink, C.onInk] };
 
 export function useActivity(on: boolean) {
   const [items, setItems] = useState<Activity[] | null>(null);

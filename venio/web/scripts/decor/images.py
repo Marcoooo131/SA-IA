@@ -19,15 +19,15 @@ def ecrit(a,n,q=(58,78)):
     i=Image.fromarray(((a+(rng.random(a.shape[:2])[...,None]-.5)/255)*255+.5).clip(0,255).astype(np.uint8)); i.save(OUT+n+'.avif',quality=q[0],speed=3,subsampling='4:2:0')
     if q[1]: i.save(OUT+n+'.webp',quality=q[1],method=6)
 def halo(b,s): return (gaussian_filter(b,(s,s,0))+gaussian_filter(b,(s*3,s*3,0)))*.045
-V={'large':'bureau','portrait_p':'bureau-p','tel':'telephone','tel_p':'telephone-p','table':'table'}
+V={'large':'bureau','portrait_p':'bureau-p','tel':'telephone','tel_p':'telephone-p','table':'table','table-p':'table-p'}   # table-p : le bord gauche de la table, pour un téléphone
 # Dosages par photo : ville, lampe, écran, appel, murs
 P={'bureau':{'nuit':(.62,0,.10,0,.25),'tout':(.62,1,.95,1,.8)},'telephone':{'nuit':(.5,.0,.3,.55,.3),'tout':(.55,.72,.5,.34,.6)},'table':{'tout':(.55,.85,0,0,.5)}}
 info=json.load(open(JS)) if os.path.exists(JS) else {}
 for src,nom in V.items():
     if len(sys.argv)>1 and src not in sys.argv[1:]: continue
     if not os.path.exists(SRC+src+'_.exr'): continue
-    L,z=lire(src); L['lampe']=orange(L['lampe']); cle,p=nom.split('-')[0],nom.endswith('-p'); mur=P[cle]['tout'][4]/P[cle]['tout'][0]
-    for k,w in P[cle].items(): ecrit(film(L['ville']*w[0]+(L['lampe']+halo(L['lampe'],24))*w[1]+L['ecran']*w[2]+(L['appel']+halo(L['appel'],30))*w[3]+L['mur']*w[4]),f'{nom}-{k}')
+    L,z=lire(src); L['lampe']=orange(L['lampe']); cle,p=nom.split('-')[0],nom.endswith('-p'); mur=P[cle]['tout'][4]/P[cle]['tout'][0]; e=z.shape[1]/(1000 if p else 2048)   # halos à l'échelle de la photo
+    for k,w in P[cle].items(): ecrit(film(L['ville']*w[0]+(L['lampe']+halo(L['lampe'],24*e))*w[1]+L['ecran']*w[2]+(L['appel']+halo(L['appel'],30*e))*w[3]+L['mur']*w[4]),f'{nom}-{k}')
     if not p:
         for k,a in (('ville',L['ville']+L['mur']*mur),('lampe',L['lampe']),('ecran',L['ecran']),('appel',L['appel'])): ecrit(code(a),f'{nom}-{k}',(50,0))
         # Relief : 1 tout près, 0 au loin. Les bords des objets débordent un peu pour ne pas être étirés.

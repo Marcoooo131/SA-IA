@@ -60,9 +60,9 @@ function SearchBar({ q, setQ, count }: { q: string; setQ: (v: string) => void; c
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 52, justifyContent: "center" }}>
       <Animated.View style={text} importantForAccessibility={open ? "no-hide-descendants" : "auto"}><Text style={{ fontSize: 16, color: C.muted }}>{count === null ? " " : count === 0 ? t("Aucun client") : t(count > 1 ? "{0} clients" : "{0} client", count)}</Text></Animated.View>
       <Animated.View style={[{ position: "absolute", right: 0, height: 52, borderRadius: 26, backgroundColor: C.ink, flexDirection: "row", alignItems: "center", overflow: "hidden" }, box]}>
-        <Touch accessibilityLabel={t("Rechercher un client")} haptic="tap" depth={0.9} disabled={open} onPress={() => go(true)} style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}><Search size={21} color="#fff" strokeWidth={2.1} /></Touch>
-        {open && <><Animated.View style={[{ flex: 1 }, typed]}><TextInput ref={field} autoFocus value={q} onChangeText={setQ} onBlur={() => { if (!q) go(false); }} placeholder={t("Nom, téléphone ou email")} placeholderTextColor="rgba(255,255,255,0.65)" cursorColor={C.signal} selectionColor={C.signal} returnKeyType="search" style={{ height: 52, fontSize: 16, color: "#fff", paddingVertical: 0 }} /></Animated.View>
-          <Touch accessibilityLabel={t("Fermer la recherche")} depth={0.9} onPress={() => go(false)} style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}><X size={19} color="#fff" /></Touch></>}
+        <Touch accessibilityLabel={t("Rechercher un client")} haptic="tap" depth={0.9} disabled={open} onPress={() => go(true)} style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}><Search size={21} color={C.onInk} strokeWidth={2.1} /></Touch>
+        {open && <><Animated.View style={[{ flex: 1 }, typed]}><TextInput ref={field} autoFocus value={q} onChangeText={setQ} onBlur={() => { if (!q) go(false); }} placeholder={t("Nom, téléphone ou email")} placeholderTextColor="rgba(20,18,15,0.6)" cursorColor={C.signal} selectionColor={C.signal} returnKeyType="search" style={{ height: 52, fontSize: 16, color: C.onInk, paddingVertical: 0 }} /></Animated.View>
+          <Touch accessibilityLabel={t("Fermer la recherche")} depth={0.9} onPress={() => go(false)} style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}><X size={19} color={C.onInk} /></Touch></>}
       </Animated.View>
     </View>
   );

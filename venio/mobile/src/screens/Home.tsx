@@ -13,6 +13,7 @@ import { Button, Card, Divider, ErrorText, LinkText, Loading, Rise, Section, Tou
 import { C, fmtDate, fmtTime, minutesOf, SHADOW, span, TITLE } from "../theme";
 import { t } from "../langue";
 
+const BUREAU = { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" } as const;
 type Dashboard = { today: Booking[]; upcoming: Booking[]; new_cases: { id: string; created_at: string; first_name: string; last_name: string | null; service_name: string }[]; counts: Record<string, number> };
 
 export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: Me; go: (tab: string) => void; open: (path: string, title?: string) => void; focus: number; activity: Activity[] | null; seen: number; onActivity: () => void }) {
@@ -40,7 +41,7 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
   const after = scrub === null ? undefined : live.find((b) => minutesOf(b.starts_at, tz) > scrub);
   const said = scrub === null ? line : during ? `${hm(scrub)}, ${nameOf(during)}, ${during.service_name}.` : after ? t("{0}, libre jusqu'à {1}.", hm(scrub), fmtTime(after.starts_at, tz)) : t("{0}, plus rien de prévu.", hm(scrub));
   const evening = scrub === null ? hour >= 18 || hour < 6 : scrub >= 1080, dusk = useSharedValue(0), sky = useAnimatedStyle(() => ({ opacity: dusk.value }));
-  useEffect(() => { dusk.value = withTiming(evening ? 0.82 : 0, { duration: 600 }); }, [evening, dusk]);
+  useEffect(() => { dusk.value = withTiming(evening ? 1 : 0, { duration: 600 }); }, [evening, dusk]);
   const share = () => Share.share({ message: t("Réservez votre rendez-vous en ligne : {0}", me.public_url) });
   const quick = [
     { label: t("Scanner une carte"), Icon: ScanLine, onPress: () => go("scan") }, { label: t("Appels manqués"), Icon: PhoneMissed, onPress: () => open("/app/appels", t("Appels manqués")) }, { label: t("Promotions"), Icon: Tag, onPress: () => open("/app/promotions", t("Promotions")) }];
@@ -49,11 +50,12 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
     <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 13, paddingBottom: 89, gap: 21 }} showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} colors={[C.signal]} tintColor={C.signal} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <Rise><View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: C.night, boxShadow: SHADOW }}>
-        <LinearGradient colors={[C.blueLight, C.blue, "#14213d"]} locations={[0, 0.55, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
-        <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#040814" }, sky]} />
-        <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -170, bottom: -190, width: 420, height: 420, opacity: 0.8 }} />
+        {/* Le bureau du site, à la même heure que le pro : la lumière du jour, puis la ville la nuit. */}
+        <Image source={require("../../assets/bureau-jour.webp")} style={BUREAU} resizeMode="cover" />
+        <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, sky]}><Image source={require("../../assets/bureau-nuit.webp")} style={BUREAU} resizeMode="cover" /></Animated.View>
+        <LinearGradient colors={["rgba(8,8,9,0.72)", "rgba(8,8,9,0.30)", "rgba(8,8,9,0.80)"]} locations={[0, 0.42, 0.86]} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
         <View style={{ paddingHorizontal: 21, paddingTop: 21, paddingBottom: 13 }}>
-          <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 40, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? t("Bonsoir") : t("Bonjour")} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
+          <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 39, letterSpacing: -1.2, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? t("Bonsoir") : t("Bonjour")} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
           <Text style={{ marginTop: 5, fontSize: 16, lineHeight: 23, minHeight: 46, color: "rgba(255,255,255,0.82)", fontVariant: ["tabular-nums"] }}>{said}</Text>
         </View>
         {d ? <DayThread bookings={live} tz={tz} now={now} scrub={scrub} onScrub={setScrub} onOpen={setPick} /> : <View style={{ height: 128 }} />}
@@ -69,11 +71,11 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
 
       {!!error && <ErrorText>{error}</ErrorText>}
       {pro && <View style={{ flexDirection: "row", gap: 8 }}>{quick.map((a, i) => (
-        <Rise key={a.label} i={i + 1} style={{ flex: 1 }}><Plate label={a.label} colors={["#2b4b8d", "#14285a"]} edge="#0b1838" onPress={a.onPress} style={{ justifyContent: "space-between", height: 92, padding: 13 }}><a.Icon size={23} color={C.signal} strokeWidth={2} /><Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 17, fontWeight: "700", color: "#fff" }}>{a.label}</Text></Plate></Rise>))}</View>}
+        <Rise key={a.label} i={i + 1} style={{ flex: 1 }}><Plate label={a.label} colors={["#2a2a2e", "#17171a"]} edge="#050506" onPress={a.onPress} style={{ justifyContent: "space-between", height: 92, padding: 13 }}><a.Icon size={23} color={C.signal} strokeWidth={2} /><Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 17, fontWeight: "700", color: "#fff" }}>{a.label}</Text></Plate></Rise>))}</View>}
 
       {st && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -21, marginVertical: -5 }} contentContainerStyle={{ paddingHorizontal: 21, paddingVertical: 5, gap: 8 }}>{st.services.map((x) => (
         <Touch key={x.key} haptic="tap" onPress={() => open(x.href, x.label)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 13, backgroundColor: C.surface, boxShadow: SHADOW }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: x.state === "on" ? C.good : x.state === "warn" ? C.danger : "#cfcbc1" }} /><Text style={{ fontWeight: "600", color: C.ink }}>{x.label}</Text><Text style={{ color: x.state === "warn" ? C.danger : C.muted }}>{x.text}</Text></Touch>))}</ScrollView>}
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: x.state === "on" ? C.good : x.state === "warn" ? C.danger : C.lineStrong }} /><Text style={{ fontWeight: "600", color: C.ink }}>{x.label}</Text><Text style={{ color: x.state === "warn" ? C.danger : C.muted }}>{x.text}</Text></Touch>))}</ScrollView>}
 
       {(!!d || !error) && <Relay ready={!!d} skeleton={<Loading />}>{d && <View style={{ marginTop: 13, gap: 34 }}>
         {!!activity?.length && <Rise i={3}><Section title={t("Activité")} action={<LinkText title={t("Tout voir")} onPress={onActivity} />}><Card style={{ paddingHorizontal: 13, paddingVertical: 5 }}>{activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} onPress={() => open(a.href, a.title)} />)}</Card></Section></Rise>}

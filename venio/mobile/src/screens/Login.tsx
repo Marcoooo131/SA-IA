@@ -1,6 +1,7 @@
 import { ChevronRight, Eye, EyeOff, WalletCards } from "lucide-react-native";
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Image, KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { api, ApiError, errorMessage, SITE } from "../api";
 import { Button, ErrorText, LogoMark, Rise, s, Touch, useShake } from "../components/ui";
@@ -33,8 +34,11 @@ export function Login({ onLogged, onCards }: { onLogged: () => void; onCards: ()
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 21, gap: 13 }}>
-        <Rise><View style={{ marginBottom: 8 }}><LogoMark size={56} /></View><Text style={{ fontFamily: TITLE, fontSize: 38, lineHeight: 46, color: C.ink }}>{t("Bon retour")}</Text><Text style={{ color: C.muted, fontSize: 16, marginTop: 5 }}>{t("Connectez-vous à votre espace Veanio.")}</Text></Rise>
+      {/* On entre dans le même bureau que sur le site : la ville en haut, le formulaire en bas, sous le pouce. */}
+      <Image source={require("../../assets/bureau-entree.webp")} style={{ position: "absolute", top: "-38%", left: 0, width: "100%", height: "100%" }} resizeMode="cover" />
+      <LinearGradient colors={["rgba(10,10,11,0.45)", "rgba(10,10,11,0.10)", "rgba(10,10,11,0.55)", C.paper]} locations={[0, 0.1, 0.24, 0.36]} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end", padding: 21, gap: 13 }}>
+        <Rise><View style={{ marginBottom: 8 }}><LogoMark size={56} /></View><Text style={{ fontFamily: TITLE, fontSize: 38, lineHeight: 46, letterSpacing: -1.6, color: C.ink }}>{t("Bon retour")}</Text><Text style={{ color: C.muted, fontSize: 16, marginTop: 5 }}>{t("Connectez-vous à votre espace Veanio.")}</Text></Rise>
         <Rise i={1}><Animated.View style={[{ gap: 13, marginTop: 5 }, style]}>
           <TextInput style={s.input} placeholder={t("Email")} accessibilityLabel={t("Email")} autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => pass.current?.focus()} value={email} onChangeText={setEmail} placeholderTextColor={C.subtle} />
           <View style={{ justifyContent: "center" }}><TextInput ref={pass} style={[s.input, { paddingRight: 52 }]} placeholder={t("Mot de passe")} accessibilityLabel={t("Mot de passe")} secureTextEntry={!show} autoCapitalize="none" autoComplete="password" returnKeyType="go" value={password} onChangeText={setPassword} onSubmitEditing={submit} placeholderTextColor={C.subtle} />

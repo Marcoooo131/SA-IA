@@ -14,7 +14,7 @@ import { langueActuelle, t } from "../langue";
 
 type Tab = "reglages" | "historique" | "verifier";
 const TABS: [Tab, string][] = [["reglages", "Réglages"], ["historique", "Historique"], ["verifier", "Diagnostic"]];
-const OFF = "#c4bfb3";   // interrupteur éteint sur fond clair
+const OFF = C.lineStrong;   // interrupteur éteint sur fond clair
 
 type Field = ComponentRef<typeof TextInput>;
 
@@ -145,7 +145,7 @@ export function AutoReply({ me, open }: { me: Me; open: (path: string, title?: s
         {tab === "historique" && <ReplyHistory calls={calls} reload={loadCalls} open={open} onSettings={boss ? showPart : undefined} />}
         {tab === "verifier" && <ReplyCheck phone={phone} list={list} onFix={fix} onRetry={async () => { setPhone((await VeanioCalls?.checkNow()) ?? phone); toast(t("Vérification lancée")); }} />}
       </ScrollView></View>
-      {dirty && tab === "reglages" && <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 21, backgroundColor: C.paper, boxShadow: "0 -14px 28px -18px rgba(20,33,61,0.35)" }}>
+      {dirty && tab === "reglages" && <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 21, paddingTop: 13, paddingBottom: 21, backgroundColor: C.paper, boxShadow: "0 -14px 28px -18px rgba(0,0,0,0.6)" }}>
         <Button title={t("Enregistrer les réglages")} onPress={save} busy={busy === "save"} disabled={!cfg.send_days.length || !(cfg.custom_text ?? "x").trim()} /></Animated.View>}
       {sheet === "consent" && <Consent onClose={() => setSheet("")} onAccept={accept} />}
       {sheet === "blocked" && <Blocked phone={phone} onClose={() => setSheet("")} />}
@@ -158,7 +158,7 @@ function Hero({ on, busy, mode, urgent, onChange, onFix }: { on: boolean; busy: 
   const text = !on ? t("Un client vous appelle, vous ne pouvez pas répondre : il reçoit votre message aussitôt.") : mode === "manual" ? t("Vos réponses sont préparées : une notification vous propose de les envoyer.") : mode === "off" ? t("Veanio ne voit plus vos appels : une autorisation manque.") : t("Vos appels manqués reçoivent votre message, même application fermée.");
   return (
     <Rise><View style={{ borderRadius: 21, overflow: "hidden", backgroundColor: C.night }}>
-      <LinearGradient colors={[C.blueLight, C.blue]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+      <LinearGradient colors={[C.nightLight, C.night]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
       <View style={{ padding: 21, gap: 13 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
           <View style={[s.round, { backgroundColor: "rgba(255,255,255,0.1)" }]}><PhoneMissed size={21} color={C.signal} strokeWidth={2} /></View>
@@ -205,11 +205,11 @@ function Message({ cfg, set, templates, standard, first, company, onTest, onEdit
 function When({ cfg, set }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) => void }) {
   const [pick, setPick] = useState<"" | "send_start" | "send_end">("");
   const time = (k: "send_start" | "send_end", label: string) => (
-    <View style={{ flex: 1 }}><Touch haptic="tap" accessibilityLabel={`${label} ${hour(cfg[k])}`} onPress={() => setPick(k)} style={{ borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingVertical: 8, paddingHorizontal: 13 }}><Text style={{ fontSize: 13, color: C.muted }}>{label}</Text><Text style={{ fontSize: 19, fontWeight: "700", color: C.ink }}>{hour(cfg[k])}</Text></Touch></View>);
+    <View style={{ flex: 1 }}><Touch haptic="tap" accessibilityLabel={`${label} ${hour(cfg[k])}`} onPress={() => setPick(k)} style={{ borderRadius: 14, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: C.surface, paddingVertical: 8, paddingHorizontal: 13 }}><Text style={{ fontSize: 13, color: C.muted }}>{label}</Text><Text style={{ fontSize: 19, fontWeight: "700", color: C.ink }}>{hour(cfg[k])}</Text></Touch></View>);
   return (
     <Section title={t("Quand répondre")}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 5 }}>{DAYS.map(([d, name]) => { const on = cfg.send_days.includes(d); return (
-        <Pressable key={d} accessibilityRole="checkbox" accessibilityLabel={t(name)} accessibilityState={{ checked: on }} onPress={() => { buzz.tap(); set({ send_days: on ? cfg.send_days.filter((x) => x !== d) : [...cfg.send_days, d].sort() }); }} style={{ flex: 1, maxWidth: 48, aspectRatio: 1, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.ink : C.surface, borderWidth: 1, borderColor: on ? C.ink : "#cfcbc1" }}><Text style={{ fontWeight: "700", fontSize: 16, color: on ? "#fff" : C.muted }}>{t(name).charAt(0).toUpperCase()}</Text></Pressable>); })}</View>
+        <Pressable key={d} accessibilityRole="checkbox" accessibilityLabel={t(name)} accessibilityState={{ checked: on }} onPress={() => { buzz.tap(); set({ send_days: on ? cfg.send_days.filter((x) => x !== d) : [...cfg.send_days, d].sort() }); }} style={{ flex: 1, maxWidth: 48, aspectRatio: 1, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.ink : C.surface, borderWidth: 1, borderColor: on ? C.ink : C.lineStrong }}><Text style={{ fontWeight: "700", fontSize: 16, color: on ? C.onInk : C.muted }}>{t(name).charAt(0).toUpperCase()}</Text></Pressable>); })}</View>
       {!cfg.send_days.length && <ErrorText>{t("Choisissez au moins un jour.")}</ErrorText>}
       <View style={{ flexDirection: "row", gap: 13 }}>{time("send_start", t("De"))}{time("send_end", t("À"))}</View>
       <Card>
@@ -218,7 +218,7 @@ function When({ cfg, set }: { cfg: ReplyConfig; set: (p: Partial<ReplyConfig>) =
       </Card>
       {!!pick && <Sheet title={pick === "send_start" ? t("Répondre à partir de") : t("Répondre jusqu'à")} subtitle={t("Entre 8 h et 21 h 30, jamais la nuit")} onClose={() => setPick("")}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{HOURS.filter((h) => (pick === "send_start" ? h < cfg.send_end : h > cfg.send_start)).map((h) => { const on = cfg[pick] === h; return (
-          <Touch key={h} haptic="tap" accessibilityState={{ selected: on }} onPress={() => { set({ [pick]: h }); setPick(""); }} style={{ minWidth: 84, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: on ? C.ink : C.sunken }}><Text style={{ fontWeight: "600", fontSize: 16, color: on ? "#fff" : C.ink }}>{hour(h)}</Text></Touch>); })}</View></Sheet>}
+          <Touch key={h} haptic="tap" accessibilityState={{ selected: on }} onPress={() => { set({ [pick]: h }); setPick(""); }} style={{ minWidth: 84, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: on ? C.ink : C.sunken }}><Text style={{ fontWeight: "600", fontSize: 16, color: on ? C.onInk : C.ink }}>{hour(h)}</Text></Touch>); })}</View></Sheet>}
     </Section>
   );
 }

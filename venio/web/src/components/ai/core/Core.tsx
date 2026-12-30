@@ -98,7 +98,7 @@ export function Core({ talk, modules, ideas, onTalk, alone = false, className }:
             </button>
           </li>); })}</ul>
       </div>
-      <div className="relative mx-auto flex min-h-[70px] w-full max-w-xl items-center gap-3 rounded-frame border border-white/12 bg-[#0b1430]/80 px-4 py-3">
+      <div className="relative mx-auto flex min-h-[70px] w-full max-w-xl items-center gap-3 rounded-frame border border-white/12 bg-surface/80 px-4 py-3">
         {shown && Icon ? (
           <><Icon aria-hidden className={cx("h-5 w-5 shrink-0", shown.on ? "text-[#55d6ff]" : "text-white/60")} /><p className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{shown.label}</span><span className="block text-sm leading-snug text-white/75">{shown.detail}</span>
               {shown.on && TRY[shown.key] && <button type="button" disabled={talk.busy} onClick={() => { setPick(null); talk.ask(TRY[shown.key]); }} className="press mt-1 text-left text-sm font-medium text-signal underline decoration-signal/40 underline-offset-4">«&nbsp;{TRY[shown.key].replace(" ?", "\u00a0?")}&nbsp;»</button>}</p>

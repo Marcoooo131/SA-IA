@@ -417,7 +417,19 @@
       "next": "longueur",
       "options": [],
       "required": true,
-      "routes": [],
+      "routes": [
+       {
+        "goto": "precisions",
+        "when": {
+         "field": "prestation",
+         "op": "in",
+         "value": [
+          "coupe_homme",
+          "coupe_enfant"
+         ]
+        }
+       }
+      ],
       "title": "Quelle prestation souhaitez-vous ?",
       "type": "service"
      },
