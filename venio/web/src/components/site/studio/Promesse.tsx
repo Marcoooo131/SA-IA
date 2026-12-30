@@ -14,7 +14,7 @@ export function Promesse() {
         <div className="plan"><Decor ref={decor} vue="bureau" photos={["nuit", "aube"]} focus={0.42} position="62% 60%" reglage={{ ville: 0.62, lampe: 0.75, ecran: 0.25, appel: 0, aube: 0 }} /></div>
         <span aria-hidden className="ombre-texte" />
         <div className="cadre"><h2>Moins de gestion. <span>Plus de temps pour votre métier.</span></h2></div>
-        <Points nom="Le bureau au matin, objet par objet" sans={["/secteurs"]} />
+        <Points nom="Le bureau au matin, objet par objet" sans={["/secteurs"]} aube />
       </div>
     </section>
   );

@@ -16,3 +16,23 @@ Pour refaire les images (Python 3.11+, `pip install bpy scipy OpenEXR pillow num
     python bureau.py large 1600 900 80 aube       # lever du jour
     python bureau.py portrait 900 1600 80 aube
     python images.py                              # ou : python images.py tel
+
+## Les gros plans du zoom
+
+Quand on touche un objet, la caméra avance jusqu'à y entrer (`src/components/site/studio/plongee.ts`). Pour que l'image reste nette,
+chaque objet est photographié de plus en plus près, depuis la même place, au lieu d'agrandir la photo entière. Les deux écrans
+(`net-ecran`, `net-appel`) sont de vraies images posées sur leur dalle. La ville est floue de loin, puis le point se fait sur elle.
+
+    python ville.py pres && python ciel.py pres   # la même ville, cinq fois plus fine
+    for n in lampe,43,41,27,29:9600:5400 anneau,51.8,46.8,10,10:24000:13500 tel,59,59.5,15,15:14000:7875 table,42,36,56,46:5120:2880; do
+      IFS=: read c w h <<< "$n"; python bureau.py large $w $h 28 gros=$c; python bureau.py large $w $h 20 gros=$c aube; done
+    for n in lampe,24,60,34,18:7000:12446 anneau,40.3,61.8,8.5,10:15000:26670 tel,41.6,68.1,12,12:10000:17780 table,22,61,72,19:3600:6401; do
+      IFS=: read c w h <<< "$n"; python bureau.py portrait $w $h 28 gros=$c; python bureau.py portrait $w $h 20 gros=$c aube; done
+    V=.43,.22,.70,.66
+    python bureau.py large 12000 6750 20 gros=ville2,57,14.5,21,21 plaque=ville2.exr,$V
+    python bureau.py large 6400 3600 20 gros=ville1,50,7,36,34 plaque=ville1.exr,$V
+    python bureau.py portrait 6500 11557 20 gros=ville2,56,45.5,20,20 plaque=ville2.exr,$V
+    python bureau.py portrait 3600 6401 20 gros=ville1,44,45,40,24 plaque=ville1.exr,$V
+    python gros.py                                # ou : python gros.py lampe tel
+
+Les images ne sont demandées qu'une fois la page affichée, jamais sur une connexion lente ou avec les animations réduites.

@@ -515,23 +515,35 @@ def test_the_desk_objects_open_their_page(open_page):
 
 
 def test_entering_an_object(browser):
-    """Animations permises : on plonge dans l'objet, puis sa page est là, sans voile qui reste. Ctrl + clic garde son effet habituel."""
+    """Animations permises : la caméra entre dans l'objet, puis sa page est là, sans rideau qui reste. Ctrl + clic garde son effet habituel."""
     c = browser.new_context(viewport=DESK, locale="fr-FR")
     p, errors = c.new_page(), []
     p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 and "/decor/" in r.url else None)
+    slow = dict(timeout=25_000)   # les serveurs de test dessinent la 3D sans carte graphique
     p.goto(f"{SITE}/")
-    pc = p.get_by_role("navigation", name="Le bureau, objet par objet").get_by_role("link", name=re.compile("^L'assistant"))
+    desk = p.get_by_role("navigation", name="Le bureau, objet par objet")
+    pc = desk.get_by_role("link", name=re.compile("^L'assistant"))
+    for link, path, title in ((pc, "/assistant", "Vous parlez"), (desk.get_by_role("link", name=re.compile("^Fonctions")), "/fonctionnalites", "Du premier contact"),
+                              (p.get_by_role("link", name=re.compile("Rendez-vous pris")), "/logiciel-prise-de-rendez-vous", "")):
+        link.click()
+        expect(p.locator(".plongee")).to_have_count(1)
+        p.wait_for_url(re.compile(f"{path}/?$"), **slow)
+        expect(p.locator(".plongee, .passage")).to_have_count(0, **slow)
+        expect(p.get_by_role("heading", level=1, name=re.compile(title))).to_be_visible()
+        p.go_back()
+        p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))
     pc.click()
-    expect(p.locator(".passage")).to_have_count(1)
-    p.wait_for_url(re.compile("/assistant/?$"))
-    expect(p.locator(".passage")).to_have_count(0, timeout=20_000)   # les serveurs de test dessinent la 3D sans carte graphique
-    expect(p.get_by_role("heading", level=1, name=re.compile("Vous parlez"))).to_be_visible()
+    p.wait_for_timeout(500)
+    p.mouse.click(300, 300)   # un appui presse le pas
+    p.wait_for_url(re.compile("/assistant/?$"), **slow)
+    expect(p.locator(".plongee")).to_have_count(0, **slow)
     p.go_back()
     p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))
     with c.expect_page() as other:
         pc.click(modifiers=["ControlOrMeta"])
     other.value.wait_for_url(re.compile("/assistant/?$"))
-    expect(p.locator(".passage")).to_have_count(0)
+    expect(p.locator(".plongee")).to_have_count(0)
     assert not errors, errors
     c.close()
 

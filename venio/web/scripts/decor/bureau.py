@@ -3,6 +3,7 @@ import bpy,math,os,sys,json,random,numpy as np
 from mathutils import Vector,Matrix,Euler
 from bpy_extras.object_utils import world_to_camera_view as W2C
 VUE,RW,RH,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]); AUBE='aube' in sys.argv; random.seed(3)
+GROS=next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('gros=')),None)   # gros=nom,x,y,w,h : un gros plan, en % de la photo ; largeur et hauteur sont celles de la photo entière à cette finesse
 D=os.path.join(os.environ.get('DECOR_TRAVAIL','travail'),'')
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.engine='CYCLES'; S.cycles.device='CPU'; VL=S.view_layers[0]
 for g in ('ville','lampe','ecran','appel','mur'): VL.lightgroups.add(name=g)
@@ -71,6 +72,9 @@ for x in (-4.7,-2.95,-1.2,.55,2.3,4.05): boite(.05,.11,3.05,sombre,(x,Y,1.52),r=
 boite(12,.11,.05,sombre,(0,Y,.08),r=.004); boite(12,.13,.16,sombre,(0,Y,2.98),r=.004); boite(12,.3,.06,noir,(0,Y-.1,.03))
 vm=bpy.data.materials.new('ville'); vm.use_nodes=True; N,L=vm.node_tree.nodes,vm.node_tree.links; N.clear(); t=N.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(D+('aube' if AUBE else 'nuit')+'.exr'); t.extension='EXTEND'; e=N.new('ShaderNodeEmission'); e.inputs[1].default_value=1.25 if AUBE else 1.0; o=N.new('ShaderNodeOutputMaterial'); L.new(t.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
 rect(33,16.5,vm,(-.2,20,1.55),(math.pi/2,0,0),'ville')
+PLAQUE=next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('plaque=')),None)   # plaque=fichier,u0,v0,u1,v1 : la même ville, plus fine, devant ; la mise au point se fait alors sur elle
+if PLAQUE:
+    a,bq,cq,dq=[float(v) for v in PLAQUE[1:]]; vp=vm.copy(); vp.node_tree.nodes['Image Texture'].image=bpy.data.images.load(D+PLAQUE[0]); rect(33*(cq-a),16.5*(dq-bq),vp,(-.2+((a+cq)/2-.5)*33,19.98,1.55+(.5-(bq+dq)/2)*16.5),(math.pi/2,0,0),'ville')
 gl=bpy.data.materials.new('vitre'); gl.use_nodes=True; N,L=gl.node_tree.nodes,gl.node_tree.links; N.clear(); tr=N.new('ShaderNodeBsdfTransparent'); gs=N.new('ShaderNodeBsdfGlossy'); gs.inputs['Roughness'].default_value=.0; fr=N.new('ShaderNodeFresnel'); fr.inputs[0].default_value=1.38; mx=N.new('ShaderNodeMixShader'); o=N.new('ShaderNodeOutputMaterial'); L.new(fr.outputs[0],mx.inputs[0]); L.new(tr.outputs[0],mx.inputs[1]); L.new(gs.outputs[0],mx.inputs[2]); L.new(mx.outputs[0],o.inputs[0])
 # (la vitre n'est pas modélisée : ses reflets montraient les projecteurs)
 # claustra de noyer et ligne de lumière
@@ -99,7 +103,7 @@ if VUE in('large','portrait','tel'):
     if VUE=='portrait': MX,MY,MR=1.06,1.56,math.radians(-7)
     q.append(plaque(.632,.367,.012,.011,sombre,(0,0,.235),(math.pi/2,0,0))); q.append(plaque(.612,.3445,.004,.0008,ecran('moniteur',os.path.join(os.path.dirname(os.path.abspath(__file__)),'ecran.jpg'),2.1 if not AUBE else 1.1),(0,-.0062,.2365),(math.pi/2,0,0),0)); me=q[-1].data; uv=me.uv_layers.new()
     for l in me.loops: v=me.vertices[l.vertex_index].co; uv.data[l.index].uv=(v.x/.612+.5,v.y/.3445+.5)
-    q[-1].lightgroup='ecran'; q.append(boite(.05,.012,.2,alu,(0,.03,.11),r=.003)); q.append(plaque(.2,.16,.012,.008,alu,(0,.03,.004))); groupe(q,(MX,MY,dz),(0,0,MR))
+    q[-1].lightgroup='ecran'; moniteur=q[-1]; q.append(boite(.05,.012,.2,alu,(0,.03,.11),r=.003)); q.append(plaque(.2,.16,.012,.008,alu,(0,.03,.004))); groupe(q,(MX,MY,dz),(0,0,MR))
     k=[boite(.30,.115,.007,alux,(0,0,.0045),r=.003)]+[boite(.0165,.0165,.0032,caou,(-.13+c*.0188+(r%2)*.004,.042-r*.0205,.009),r=.0014,seg=2) for r in range(5) for c in range(14)]
     if VUE!='tel': groupe(k,(MX-.03,1.13,dz),(0,0,MR*.6))
     if VUE!='tel': plaque(.15,.215,.006,.016,papier,(MX+.46,1.14,dz+.008),(0,0,math.radians(9))); tube([(0,0,0),(.0,.135,0)],.0042,alu,(MX+.44,1.07,dz+.021)); rot_solide([(0,.002),(.030,.002),(.036,.010),(.039,.080),(.0385,.082),(.0365,.080),(.034,.012),(0,.010)],cer,(MX+.52,1.44,dz))
@@ -130,10 +134,13 @@ if VUE=='portrait': cam.sensor_fit='HORIZONTAL'; vise((.56,-1.15,1.22),(.56,1.5,
 if VUE=='tel': cam.sensor_fit='HORIZONTAL'; vise((.57,.56,.885),(.60,1.16,.842),(61 if RW>RH else 41),.60,2.6,(-.195 if RW>RH else 0),(-.012 if RW>RH else .045))
 if VUE=='tel' and RW<RH: cam.sensor_width=9; cam.sensor_fit='HORIZONTAL'
 if VUE=='table': vise((.98,.36,1.62),(.98,1.26,.74),32,1.2,5.6)
-S.render.resolution_x,S.render.resolution_y=RW,RH; S.cycles.samples=SPP; S.cycles.use_adaptive_sampling=True; S.cycles.adaptive_threshold=.012; S.cycles.max_bounces=7; S.cycles.diffuse_bounces=3; S.cycles.glossy_bounces=5; S.cycles.transparent_max_bounces=8; S.cycles.sample_clamp_indirect=6; S.cycles.caustics_reflective=False; S.cycles.caustics_refractive=False; S.cycles.use_denoising=False; S.cycles.use_light_tree=True
+S.render.resolution_x,S.render.resolution_y=RW,RH
+if PLAQUE: cam.dof.focus_distance=21
+if GROS: gx,gy,gw,gh=[float(v)/100 for v in GROS[1:]]; S.render.use_border=S.render.use_crop_to_border=True; S.render.border_min_x,S.render.border_max_x,S.render.border_min_y,S.render.border_max_y=gx,gx+gw,1-gy-gh,1-gy
+S.cycles.samples=SPP; S.cycles.use_adaptive_sampling=True; S.cycles.adaptive_threshold=.012; S.cycles.max_bounces=7; S.cycles.diffuse_bounces=3; S.cycles.glossy_bounces=5; S.cycles.transparent_max_bounces=8; S.cycles.sample_clamp_indirect=6; S.cycles.caustics_reflective=False; S.cycles.caustics_refractive=False; S.cycles.use_denoising=False; S.cycles.use_light_tree=True
 VL.cycles.denoising_store_passes=True; S.render.use_compositing=True
 # ---------- nettoyage du grain, lumière par lumière
-g=bpy.data.node_groups.new('c','CompositorNodeTree'); S.compositing_node_group=g; r=g.nodes.new('CompositorNodeRLayers'); fo=g.nodes.new('CompositorNodeOutputFile'); nom=f"{VUE}{'_aube' if AUBE else ''}{'_p' if RW<RH else ''}"; fo.directory=D+'out/'; fo.file_name=nom+'_'; fo.format.media_type='MULTI_LAYER_IMAGE'; fo.format.file_format='OPEN_EXR_MULTILAYER'; fo.format.color_depth='16'
+g=bpy.data.node_groups.new('c','CompositorNodeTree'); S.compositing_node_group=g; r=g.nodes.new('CompositorNodeRLayers'); fo=g.nodes.new('CompositorNodeOutputFile'); nom=f"{VUE}{'_aube' if AUBE else ''}{'_p' if RW<RH else ''}"; fo.directory=D+'out/'; nom+=f'-{GROS[0]}' if GROS else ''; fo.file_name=nom+'_'; fo.format.media_type='MULTI_LAYER_IMAGE'; fo.format.file_format='OPEN_EXR_MULTILAYER'; fo.format.color_depth='16'
 outs={x.name:x for x in r.outputs}
 def sortie(n,src,den=True):
     fo.file_output_items.new('RGBA' if den else 'FLOAT',n)
@@ -143,6 +150,6 @@ for k in ('ville','lampe','ecran','appel','mur'): sortie(k,outs['Combined_'+k])
 sortie('prof',outs['Denoising Depth'],False)
 bpy.context.view_layer.update()
 def px(o,co): v=W2C(S,C,o.matrix_world@Vector(co)); return [round(v.x,5),round(1-v.y,5)]
-info={'dalle':[px(dalle,(x*sw/2,y*sh/2,.0001)) for x,y in((-1,1),(1,1),(1,-1),(-1,-1))],'ratio':sh/sw,'boule':px(boule,(0,0,0)),'anneau':px(ann,(cx,0,cz)),'bouleR':abs(px(boule,(3*K,0,0))[0]-px(boule,(0,0,0))[0])}
+info={'dalle':[px(dalle,(x*sw/2,y*sh/2,.0001)) for x,y in((-1,1),(1,1),(1,-1),(-1,-1))],'ratio':sh/sw,'boule':px(boule,(0,0,0)),'anneau':px(ann,(cx,0,cz)),'trou':abs(px(ann,(cx+3.2*K,0,cz))[0]-px(ann,(cx,0,cz))[0]),'pc':[px(moniteur,(x*.306,y*.17225,.0004)) for x,y in((-1,1),(1,1),(1,-1),(-1,-1))] if VUE!='table' else None,'bouleR':abs(px(boule,(3*K,0,0))[0]-px(boule,(0,0,0))[0])}
 json.dump(info,open(D+'out/'+nom+'.json','w'))
 import time; t=time.time(); bpy.ops.render.render(); print(nom,round(time.time()-t),'s',info)

@@ -70,7 +70,7 @@
 @property --rayon { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
 /* objets du bureau, cliquables : le cadre a exactement la taille et la place de la photo */
-.ouverture-texte, .promesse .cadre { pointer-events: none; } .ouverture-texte > *, .promesse h2 { pointer-events: auto; }
+.ouverture-texte, .promesse .cadre { pointer-events: none; } .ouverture-texte > * { pointer-events: auto; }
 .points { position: absolute; inset: 0; z-index: -1; container-type: size; pointer-events: none; }
 .points-cadre { --f: 1.77778; position: absolute; left: 62%; top: 60%; translate: -62% -60%; width: max(100cqw, 100cqh * var(--f)); aspect-ratio: var(--f); }
 .point { --x: var(--lx); --y: var(--ly); --w: var(--lw); --h: var(--lh); --ex: var(--lex); --ey: var(--ley); position: absolute; left: calc((var(--x) + var(--w) / 2) * 1%); top: calc((var(--y) + var(--h) / 2) * 1%); width: max(var(--w) * 1%, 48px); height: max(var(--h) * 1%, 48px); translate: -50% -50%; border-radius: 16px; pointer-events: auto; }
@@ -78,12 +78,15 @@
 .point-nom { position: absolute; left: calc(var(--ex) * 1%); top: calc(var(--ey) * 1%); translate: -50% -50%; display: flex; align-items: center; width: max-content; height: 28px; padding: 0 10px; border-radius: 99px; font-size: .82rem; font-weight: 550; white-space: nowrap; color: #f4f1ea; background: rgb(12 12 14 / .78); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 22px rgb(0 0 0 / .55); }
 .point-nom i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-signal); box-shadow: 0 0 12px 1px rgb(242 140 40 / .9); } .point-nom > span { display: grid; grid-template-columns: 1fr; } .point-nom > span > span { min-width: 0; overflow: hidden; text-indent: 7px; }
 .points-aide { display: none; }
-.point-dalle { position: absolute; left: 3.6%; top: 3.2%; width: 94%; height: 64.5%; overflow: hidden; border-radius: 1%; pointer-events: none; } .passage-ecran { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
-/* le passage : l'objet touché grandit, les textes s'effacent, la lumière de l'objet remplit l'écran */
-.en-plongee { z-index: 38; pointer-events: none; will-change: transform; } section.en-plongee { position: relative; overflow: visible !important; content-visibility: visible !important; }
-.en-plongee :is(.ouverture-texte, .plaques, .points-aide, .point-nom, .recit-textes, .ombre-texte, .taches-tete, .cadre > h2) { opacity: 0 !important; transition: opacity 260ms !important; animation: none !important; } .en-plongee.scene:has(.plaques) .plaques { transition-duration: 420ms !important; }
+/* le passage : on avance dans la scène, les textes passent de côté, l'objet remplit l'écran */
+.en-plongee { z-index: 38; pointer-events: none; } section.en-plongee { position: relative; overflow: visible !important; content-visibility: visible !important; }
+.en-plongee :is(.ouverture-texte, .plaques:not([data-vise]), .points-aide, .point-nom, .recit-textes, .ombre-texte, .taches-tete, .cadre > h2) { opacity: 0 !important; transition: opacity 460ms ease-out !important; animation: none !important; } .en-plongee .ouverture-texte > * { animation: none !important; }
+.en-plongee .plaques[data-vise] li:not([data-vise]) { opacity: 0; transition: opacity 460ms; }
+.plongee { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #0a0a0b; cursor: progress; touch-action: none; will-change: opacity, transform; transform-origin: 50% 50%; }
+.plongee.studio * { animation: none !important; transition: none !important; }
+.plongee-scene { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; } .plongee img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; will-change: transform, opacity; user-select: none; -webkit-user-drag: none; }
 .passage { position: fixed; inset: 0; z-index: 39; opacity: 0; background: radial-gradient(75vmax 75vmax at 50% 50%, var(--lueur), #0a0a0b 82%); cursor: progress; }
-.passage::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--color-signal, #f28c28); opacity: 0; animation: passage-attend 1200ms ease-in-out 1900ms infinite; }
+.passage::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--color-signal, #f28c28); opacity: 0; animation: passage-attend 1200ms ease-in-out 3400ms infinite; }
 @keyframes passage-attend { 50% { opacity: 1; transform: scale(1.5); } }
 @media (hover: hover) and (min-width: 900px) {
   .point-nom { transition: background-color 300ms; } .point-nom > span { grid-template-columns: 0fr; transition: grid-template-columns 420ms var(--ease-out-soft); } .point:is(:hover, :focus-visible) .point-nom > span { grid-template-columns: 1fr; }

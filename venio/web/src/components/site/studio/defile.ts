@@ -22,6 +22,7 @@ export function useDefile<T extends HTMLElement>(ref: RefObject<T | null>, suivr
     const lire = () => { const r = el.getBoundingClientRect(), h = window.innerHeight; return borne(-r.top / Math.max(1, r.height - h)); };
     // L'adoucissement suit l'horloge, pas le nombre d'images : même durée sur un vieux téléphone que sur un écran rapide.
     const pas = (t: number) => {
+      if (ref.current !== el) return;   // la page vient de changer
       const dt = avant ? Math.min(200, t - avant) : 17;
       raf = 0; avant = t;
       const but = lire();
@@ -30,7 +31,7 @@ export function useDefile<T extends HTMLElement>(ref: RefObject<T | null>, suivr
       if (vu && doux !== but) raf = requestAnimationFrame(pas); else avant = 0;
     };
     const demande = () => { if (vu && !raf) raf = requestAnimationFrame(pas); };
-    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) demande(); else { cancelAnimationFrame(raf); raf = 0; avant = 0; doux = lire(); cb.current(doux, false); } }, { rootMargin: "10% 0px" });
+    const io = new IntersectionObserver(([e]) => { if (ref.current !== el) return; vu = e.isIntersecting; if (vu) demande(); else { cancelAnimationFrame(raf); raf = 0; avant = 0; doux = lire(); cb.current(doux, false); } }, { rootMargin: "10% 0px" });
     io.observe(el);
     window.addEventListener("scroll", demande, { passive: true });
     window.addEventListener("resize", demande);

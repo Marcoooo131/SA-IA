@@ -1,5 +1,6 @@
 # Ville de nuit vue d'un étage élevé : vrais volumes, fenêtres allumées au hasard, rues éclairées. Sort une image HDR et sa profondeur.
 import bpy, numpy as np, math, os, sys, random
+PRES='pres' in sys.argv   # « pres » : la même ville photographiée de près, pour le zoom vers la fenêtre
 random.seed(7); R=np.random.default_rng(7)
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.engine='CYCLES'; S.cycles.device='CPU'
 def img(n,a):
@@ -13,6 +14,9 @@ def facade(k):
             if R.random()<(.9 if lit_row else p):
                 t=tone if band else R.random(); col=np.array([1,.58,.26]) if t<.62 else np.array([1,.76,.5]) if t<.86 else np.array([.72,.86,1.]); v=R.lognormal(-.4,.7)*(.7 if band else 1)
                 y0,x0=r*px*2+4,c*px+(1 if not band else 0); a[y0:y0+9,x0:x0+(6 if not band else 8)]=col*v
+    if PRES:   # de près, chaque fenêtre a un cadre et un plafond plus clair que le sol
+        a=a.repeat(4,0).repeat(4,1); Y,X=np.mgrid[:a.shape[0],:a.shape[1]]; y=(Y%(px*8)-16)/36; x=(X%(px*4)-(0 if band else 4))/(32 if band else 24)
+        g=(1.18-.55*y.clip(0,1))*np.where(np.abs(x-.5)<.045,.22,1)*np.where(np.abs(y-.68)<.02,.45,1); a=(a*np.where(a.max(-1)>.02,g,1)[...,None]).astype(np.float32)
     return a
 mats=[]
 for k in range(6):
@@ -66,6 +70,8 @@ dots(P,lamp,1.0); dots(C,car,.7); dots(T,tail,.7); dots(tops,red,1.6)
 gm=bpy.data.meshes.new('g'); gm.from_pydata([(-9000,-200,0),(9000,-200,0),(9000,12000,0),(-9000,12000,0)],[],[(0,1,2,3)]); gm.materials.append(flat('sol',(.012,.013,.018))); S.collection.objects.link(bpy.data.objects.new('g',gm))
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.10,.16,.34,1); w.node_tree.nodes['Background'].inputs[1].default_value=.10
 c=bpy.data.cameras.new('c'); c.lens=26; c.clip_end=20000; co=bpy.data.objects.new('c',c); co.location=(0,-60,118); co.rotation_euler=(math.radians(88.6),0,math.radians(-15)); S.collection.objects.link(co); S.camera=co
-S.render.resolution_x,S.render.resolution_y=3200,1600; S.cycles.samples=24; S.cycles.use_denoising=False; S.cycles.max_bounces=1; S.view_layers[0].use_pass_z=True; S.view_layers[0].use_pass_mist=False
-S.render.image_settings.media_type='MULTI_LAYER_IMAGE'; S.render.image_settings.file_format='OPEN_EXR_MULTILAYER'; S.render.image_settings.color_depth='32'; S.render.filepath=os.path.abspath(os.path.join(os.environ.get('DECOR_TRAVAIL','travail'),'city.exr'))
+S.render.resolution_x,S.render.resolution_y=(16000,8000) if PRES else (3200,1600)
+if PRES: S.render.use_border=S.render.use_crop_to_border=True; S.render.border_min_x,S.render.border_max_x,S.render.border_min_y,S.render.border_max_y=.43,.70,1-.66,1-.22
+S.cycles.samples=24; S.cycles.use_denoising=False; S.cycles.max_bounces=1; S.view_layers[0].use_pass_z=True; S.view_layers[0].use_pass_mist=False
+S.render.image_settings.media_type='MULTI_LAYER_IMAGE'; S.render.image_settings.file_format='OPEN_EXR_MULTILAYER'; S.render.image_settings.color_depth='32'; S.render.filepath=os.path.abspath(os.path.join(os.environ.get('DECOR_TRAVAIL','travail'),'city_pres.exr' if PRES else 'city.exr'))
 import time; t=time.time(); bpy.ops.render.render(write_still=True); print('ville',round(time.time()-t),'s',len(V))

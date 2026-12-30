@@ -6,17 +6,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { TEXTES } from "@/content/accueil";
 import { cx } from "@/components/ui";
 import { Decor, type DecorRef } from "./Decor";
+import { poser } from "./poser";
 import { Recit } from "./Recit";
 
 const L = 300, H = 667;   // taille logique de l'écran, au format de la dalle modélisée
-
-/** Matrice qui pose un rectangle L×H sur quatre points de l'image (haut gauche, haut droit, bas droit, bas gauche). */
-function poser([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]: [number, number][]) {
-  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, d = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / d, h = (dx1 * dy3 - dx3 * dy1) / d;
-  const [a, b, c, e, f, i] = [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0];
-  return `matrix3d(${[a / L, e / L, 0, g / L, b / H, f / H, 0, h / H, 0, 0, 1, 0, c, i, 0, 1].map((v) => +v.toFixed(7)).join(",")})`;
-}
 
 const Barre = ({ h, nuit }: { h: string; nuit?: boolean }) => <div className={cx("tel-barre", nuit && "text-white")}><span>{h}</span><span>5G</span></div>;
 const Qui = ({ children }: { children: string }) => <p className="tel-qui">{children}</p>;
@@ -83,7 +76,7 @@ function Ecrans({ etape }: { etape: number }) {
 
 export function Appels() {
   const decor = useRef<DecorRef>(null), ecran = useRef<HTMLDivElement>(null), sonne = useRef(0), etat = useRef({ etape: -1, lampe: 0 });
-  const placer = useCallback(() => { const c = decor.current?.coins(), e = ecran.current; if (c && e) { e.style.transform = poser(c); e.dataset.pose = ""; } }, []);
+  const placer = useCallback(() => { const c = decor.current?.coins(), e = ecran.current; if (c && e) { e.style.transform = poser(c, L, H); e.dataset.pose = ""; } }, []);
   useEffect(() => { placer(); window.addEventListener("resize", placer); return () => { window.removeEventListener("resize", placer); cancelAnimationFrame(sonne.current); }; }, [placer]);
 
   // La lampe s'allume quand Veanio intervient. Tant que le téléphone sonne, sa lumière bat ; ensuite elle se calme.
