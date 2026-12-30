@@ -9,7 +9,7 @@ from urllib.parse import urljoin, urlparse
 
 import psycopg
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, expect
 from server import url
 
 SITE = os.environ.get("VENIO_E2E_URL", "http://localhost:3000")
@@ -542,8 +542,17 @@ def test_entering_an_object(browser):
     expect(p.locator(".plongee")).to_have_count(0, **slow)
     p.go_back()
     p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))
-    with c.expect_page() as other:
-        pc.click(modifiers=["ControlOrMeta"])
+    # Au retour, l'objet se replace encore un instant : on attend qu'il soit posé, comme le ferait une main.
+    pc.scroll_into_view_if_needed()
+    p.wait_for_function("""(a) => { const r = a.getBoundingClientRect(), ici = [r.x, r.y, r.width, scrollY].map(Math.round).join();
+        if (window.__ici !== ici) { window.__ici = ici; window.__depuis = performance.now(); } return performance.now() - window.__depuis > 700; }""", arg=pc.element_handle())
+    p.evaluate("""() => { window.__gestes = []; for (const k of ['mousedown', 'mouseup', 'click']) addEventListener(k, (e) => { const g = [k, e.target.closest('a')?.getAttribute('href') ?? e.target.tagName, e.ctrlKey];
+        window.__gestes.push(g); setTimeout(() => g.push(e.defaultPrevented)); }, true); }""")
+    try:
+        with c.expect_page() as other:
+            pc.click(modifiers=["ControlOrMeta"])
+    except PlaywrightTimeout:
+        raise AssertionError(f"Ctrl + clic n'a pas ouvert d'onglet : {p.evaluate('window.__gestes')}")
     other.value.wait_for_url(re.compile("/assistant/?$"))
     expect(p.locator(".plongee")).to_have_count(0)
     assert not errors, errors
