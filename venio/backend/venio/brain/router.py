@@ -87,9 +87,9 @@ class Choice:
     refused: list[str] = field(default_factory=list)
 
 
-def choose(models: list[Model], settings: dict | None, question: str, *, spent: float = 0.0, budget: float = 0.0, now: float | None = None) -> Choice:
+def choose(models: list[Model], settings: dict | None, question: str, *, spent: float = 0.0, budget: float = 0.0, now: float | None = None, level: str | None = None) -> Choice:
     """La liste des modèles à essayer, dans l'ordre, et la raison du premier choix."""
-    p, now, level = policy(settings), time.monotonic() if now is None else now, difficulty(question)
+    p, now, level = policy(settings), time.monotonic() if now is None else now, level or difficulty(question)
     out = [m for m in models if m.provider == "local" or m.provider in p["providers"]]
     if p["mode"] == "local":
         out = [m for m in out if m.provider == "local"]

@@ -52,7 +52,7 @@ MISSING = (
     ("notion trello google tasks sheets drive onedrive slack", "Notion, Trello, Google Drive, OneDrive, Slack", "Pas de liaison directe. Un connecteur personnalisé vers Make ou Zapier permet d'y envoyer vos événements dès maintenant."),
     ("hubspot salesforce pipedrive", "HubSpot, Salesforce, Pipedrive", "Pas de liaison directe. Même solution : un connecteur personnalisé."),
     ("facebook tiktok linkedin", "Facebook, TikTok, LinkedIn", "La publication directe demande une application validée par chaque réseau. Veanio prépare les textes, le partage se fait depuis votre téléphone."),
-    ("devis facture facturation", "Devis et factures", "Pas encore dans Veanio. Une facture a des obligations légales : ce sera une vraie rubrique, pas un modèle de texte."),
+    ("facture facturation comptabilite", "Factures", "Pas dans Veanio. Une facture a des obligations légales, dont l'envoi électronique : gardez votre logiciel de facturation. Les devis, eux, se font dans Veanio."),
 )
 
 

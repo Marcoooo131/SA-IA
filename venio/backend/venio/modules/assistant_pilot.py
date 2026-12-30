@@ -196,7 +196,7 @@ async def call(auth: Auth, t: dict, tools, w: Wish, today: date) -> dict:
                       context={"client_id": c["key"]})
     items = [i for i in (await inbox.list_items("a_traiter", None, auth))["items"] if i["phone"]]
     limit = next((n for word, n in (("trois", 3), ("3", 3), ("deux", 2), ("2", 2), ("cinq", 5), ("5", 5)) if word in asked.split()), 5)
-    note = " Veanio ne gère pas encore les devis : voici les dernières personnes qui attendent une réponse." if "devis" in asked else ""
+    note = " Vos devis envoyés sont dans la page Devis. Voici les dernières personnes qui attendent une réponse." if "devis" in asked else ""
     rows = [_row(i["name"], f"{i['title']}, {i['display']}", f"tel:{phone.normalize(i['phone']) or i['phone']}") for i in items[:limit]]
     return _reply((f"{len(rows)} personne{_s(len(rows))} à rappeler. Touchez un nom pour lancer l'appel." if rows else "Personne n'attend votre appel.") + note, rows)
 

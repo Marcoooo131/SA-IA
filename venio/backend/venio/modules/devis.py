@@ -480,5 +480,8 @@ async def public_pdf(token: UUID) -> Response:
     return _file(await pdf_of(conn, r, c), f"Devis-{number(r)}")
 
 
+BASES_FR = {"sol": "surface au sol", "murs": "surface des murs", "plafond": "surface du plafond", "plinthes": "tour de la pièce", "libre": "quantité donnée"}
+
+
 def when(d: Any) -> str:
     return (d if isinstance(d, date) else date.fromisoformat(d[:10])).strftime("%d/%m/%Y")

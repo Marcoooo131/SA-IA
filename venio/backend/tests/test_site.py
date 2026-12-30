@@ -253,8 +253,8 @@ async def test_money_and_deletion_stay_with_the_person(client_factory):
 
 async def test_what_it_cannot_do_is_said(client_factory):
     pro, _ = await _pro(client_factory)
-    out = await _ask(pro, "Crée un devis pour Nora")
-    assert "pas encore les devis" in out["text"] and out["suggestions"] == ["Rappelle-moi de faire le devis de Nora demain"]
+    out = await _ask(pro, "Crée une facture pour Nora")
+    assert "ne fait pas de factures" in out["text"] and out["suggestions"] == ["Rappelle-moi de faire la facture de Nora demain"]
     out = await _ask(pro, "refais-moi la décoration de la vitrine")
     assert out["rows"][0]["href"] == "/app/ma-page" and not out["actions"]
 

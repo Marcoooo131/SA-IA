@@ -1,0 +1,201 @@
+"""Devis et plans : on parle, le document se fait. Les montants et les cotes sortent toujours du même calcul, avec ou sans IA."""
+import base64
+import io
+import json
+import uuid
+from decimal import Decimal
+
+import pytest
+from conftest import signup
+from PIL import Image
+from test_brain import _claude, ai  # noqa: F401
+from venio.modules.chantier import concerns, objects, rates
+from venio.modules.devis import Company, deduce_basis, line, missing, totals
+from venio.plan import Impossible, Objet, Plan, dessiner, forme
+
+READY = {"nom": "Briand Rénovation", "adresse": "12 rue des Lilas, 35000 Rennes", "telephone": "06 39 98 00 41", "siret": "123 456 789 00012", "regime": "tva", "tva": "FR00123456789"}
+
+
+async def _pro(client_factory):
+    c = client_factory()
+    return c, await signup(c)
+
+
+async def _ask(c, text, context=None, **more):
+    r = await c.post("/api/assistant/ask", json={"turns": [{"role": "user", "text": text}], "context": context, **more})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _jpg(w=800, h=600):
+    out = io.BytesIO()
+    Image.new("RGB", (w, h), (180, 170, 160)).save(out, "JPEG")
+    return out.getvalue()
+
+
+def test_totals_are_exact_per_rate():
+    lines = [line("a", "m2", Decimal("7.92"), 4500, Decimal(10)), line("b", "u", Decimal(1), 89000, Decimal(20)), line("c", "m2", Decimal("0.333"), 1000, Decimal("5.5"))]
+    t = totals(lines, 5)
+    assert lines[0]["total_cents"] == 35640 and lines[2]["qty"] == "0.33" and lines[2]["vat"] == "5.5" and lines[0]["vat"] == "10"
+    assert t["ht"] == sum(r["base"] for r in t["rates"]) == t["gross"] - t["discount"] and t["ttc"] == t["ht"] + t["vat"]
+    assert [r["rate"] for r in t["rates"]] == ["5.5", "10", "20"] and t["rates"][1] == {"rate": "10", "base": 33858, "vat": 3386}
+    assert totals(lines, 0, True)["vat"] == 0
+
+
+def test_what_a_price_measures_is_read_in_its_name():
+    assert [deduce_basis(n, u) for n, u in (("Carrelage au sol", "m2"), ("Faïence", "m2"), ("Peinture des murs", "m2"), ("Peinture plafond", "m2"), ("Plinthes", "ml"), ("Spot", "u"), ("Nettoyage", "m2"))] == ["sol", "murs", "murs", "plafond", "plinthes", "libre", "libre"]
+    assert "le régime de TVA" in missing(Company(nom="x")) and missing(Company(**READY)) == []
+
+
+def test_sentences_about_prices_quotes_and_plans():
+    assert [(x["nom"], x["unite"], x["prix_ht"]) for x in rates("Carrelage au sol 45 € du m², dépose 380 € au forfait et peinture des murs à 18 euros le mètre carré")] == [("Carrelage au sol", "m2", "45"), ("dépose", "forfait", "380"), ("peinture des murs", "m2", "18")]
+    kinds = {"Devis pour Morel": "devis", "Génère-moi un plan technique": "plan", "Peinture 18€/m²": "tarif", "Passe la coupe à 35 €": None, "Mets Nora jeudi à 14h": None, "Mets Morel mardi à 16h pour un devis": None, "Retrouve le devis Morel sur mon ordinateur": None,
+             "Propose-moi un plan d'action": None, "Fais-moi un plan pour relancer mes clients": None, "Rappelle-moi de faire le devis de Nora demain": None, "Fais une facture": None, "Dessine le mur de la cuisine en vue verticale": "plan"}
+    assert {k: concerns(k, None) for k in kinds} == kinds
+    assert concerns("voilà", None, [uuid.uuid4()]) == "plan"
+    got = objects("meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite, prise à 10 cm après le meuble vasque à 110 cm du sol, douche 90 x 200 x 90 sur le mur de droite")
+    assert [(o.nom, o.mur, o.largeur, o.bas, o.depuis, o.distance) for o in got] == [("meuble vasque", "fond", 120, None, "gauche", 40), ("miroir", "fond", None, None, "au_dessus", 0), ("WC", "fond", None, None, "droite", 30), ("prise", "fond", None, 110, "apres", 10),
+                                                                                     ("douche", "droite", 90, None, "gauche", 0)]
+
+
+def test_plan_places_things_and_says_what_is_wrong():
+    room = {"longueur": 300, "largeur": 240, "hauteur": 250}
+    r = dessiner(Plan(**room, objets=[Objet(nom="Meuble vasque", largeur=120, hauteur=85, profondeur=50, distance=40), Objet(nom="WC", depuis="droite", distance=30, largeur=38, hauteur=80, profondeur=68), Objet(nom="Miroir", depuis="au_dessus", repere="vasque", hauteur=70, largeur=120)]))
+    assert [(s.x, s.y) for s in r.poses] == [(40, 0), (232, 0), (40, 100)] and r.alertes == []
+    assert [v.nom for v in r.vues] == ["Vue de face, mur du fond", "Plan de dessus"]
+    svg = r.vues[0].svg()
+    assert all(f">{n}<" in svg for n in (40, 120, 72, 38, 30, 300, 250))   # la chaîne de cotes, de mur à mur
+    with pytest.raises(Impossible, match="dépasse de 30 cm"):
+        dessiner(Plan(**room, objets=[Objet(nom="Baignoire", largeur=180, distance=150)]))
+    with pytest.raises(Impossible, match="profondeur de la pièce"):
+        dessiner(Plan(longueur=300, objets=[Objet(nom="Radiateur", mur="gauche")]))
+    bad = dessiner(Plan(**room, objets=[Objet(nom="Douche", mur="droite", depuis="droite"), Objet(nom="Porte", mur="face", distance=20), Objet(nom="Lavabo", distance=10), Objet(nom="Placard", distance=50, hauteur=250)])).alertes
+    assert any("bute contre « Douche »" in a for a in bad) and any("se chevauchent" in a for a in bad) and any("à vérifier" in a for a in bad)
+    assert [forme(n) for n in ("Meubles hauts", "W.C.", "Sèche-serviettes électrique", "Porte-fenêtre", "Statue")] == ["meuble_haut", "wc", "seche_serviettes", "fenetre", "autre"]
+    assert "<script" not in dessiner(Plan(titre="x", longueur=300, objets=[Objet(nom="<script>")])).vues[0].svg()
+
+
+async def test_a_quote_by_talking_without_ai(client_factory):
+    c, _ = await _pro(client_factory)
+    out = await _ask(c, "Devis pour Claire Morel, salle de bain 3 m sur 2,40, carrelage au sol")
+    assert "Commençons par vos tarifs" in out["text"]
+    out = await _ask(c, "Carrelage au sol 45 € du m², faïence murale 52 € du m², peinture du plafond 22 € du m², dépose 380 € au forfait")
+    assert "4 tarifs" in out["text"] and out["rows"][0]["sub"] == "45,00 € HT / m², surface au sol"
+    out = await _ask(c, "Devis pour Claire Morel, salle de bain 3 m sur 2,40 m avec une porte, carrelage au sol, faïence et peinture plafond")
+    assert out["text"] == "Il me manque la hauteur sous plafond pour « Faïence murale »." and "documents" in out and not out["documents"]
+    out = await _ask(c, "hauteur 2 m 50", out["context"])
+    doc = out["documents"][0]
+    # 7,20 × 45 = 324 ; (27 − 1,69) × 52 = 1316,12 ; 7,20 × 22 = 158,40 ; TVA non choisie : 10 % par défaut
+    assert [(x["label"], x["qty"], x["total"]) for x in doc["lines"]] == [("Carrelage au sol", "7,20 m²", 32400), ("Faïence murale", "25,31 m²", 131612), ("Peinture du plafond", "7,20 m²", 15840)]
+    assert doc["total"] == 197837 and "Claire Morel" in out["text"] and "Porte comptée en 83 × 204 cm" in out["text"] and "le SIRET" in out["text"] and out["steps"]
+    ctx = out["context"]
+    out = await _ask(c, "ajoute la dépose", ctx)
+    assert out["documents"][0]["total"] == 239637 and out["documents"][0]["id"] == doc["id"]
+    out = await _ask(c, "ajoute déplacement à 45 €", ctx)
+    assert out["documents"][0]["lines"][-1] == {"label": "Deplacement", "qty": "1 forfait", "calc": "", "total": 4500}
+    out = await _ask(c, "remise de 5 %", ctx)
+    out = await _ask(c, "enlève le déplacement", ctx)
+    assert out["documents"][0]["total"] == 227655   # 2 178,52 − 5 % + 10 %
+    out = await _ask(c, "Envoie-le", ctx)
+    assert "ne peut pas partir sans" in out["text"] and not out["actions"]
+    r = await c.get(doc["pdf"])
+    assert r.status_code == 200 and r.content.startswith(b"%PDF-")
+    kept = (await c.get("/api/assistant/history")).json()
+    assert kept[0]["documents"] == [] or "documents" in kept[1]
+
+
+async def test_unknown_work_asks_its_price(client_factory):
+    c, _ = await _pro(client_factory)
+    await _ask(c, "Peinture des murs 18 € du m²")
+    out = await _ask(c, "Devis cuisine 4 par 3, hauteur 2,5, peinture des murs, pose d'une crédence en zellige")
+    assert "Je n'ai pas de tarif pour « pose d'une crédence en zellige »" in out["text"] and not out["documents"]
+
+
+async def test_sending_needs_the_company_an_address_and_a_yes(client_factory, database):
+    c, _ = await _pro(client_factory)
+    who = (await c.post("/api/clients", json={"first_name": "Claire", "last_name": "Morel", "email": "claire@exemple.fr", "phone": "0639980041"})).json()
+    item = (await c.post("/api/devis/tarifs", json={"name": "Carrelage au sol", "unit": "m2", "price_cents": 4500})).json()
+    body = {"client_id": who.get("id") or who.get("key"), "title": "Salle de bain", "rooms": [{"longueur": 300, "largeur": 240}], "lines": [{"item_id": item["id"]}]}
+    q = (await c.post("/api/devis", json=body)).json()
+    assert q["number"].endswith("-001") and q["client_name"] == "Claire Morel" and q["totals"]["ht"] == 32400
+    assert (await c.put(f"/api/devis/{q['id']}/reponse", json={"status": "envoye"})).status_code == 409
+    assert (await c.put("/api/devis/entreprise", json={**READY, "siret": "12"})).status_code == 422
+    assert (await c.put("/api/devis/entreprise", json=READY)).json()["missing"] == []
+    out = await _ask(c, "Envoie-le", {"intent": "devis", "doc_id": q["id"]})
+    assert "claire@exemple.fr" in out["actions"][0]["summary"]
+    import asyncpg
+    db = await asyncpg.connect(database["admin_url"])
+    try:
+        token = await db.fetchval("SELECT token FROM quote WHERE id = $1", uuid.UUID(q["id"]))
+        other = client_factory()
+        assert (await other.get(f"/api/public/devis/{token}")).status_code == 404   # pas encore envoyé : le lien ne donne rien
+        assert (await c.post(f"/api/assistant/actions/{out['actions'][0]['id']}/confirm")).status_code == 200
+        mail = await db.fetchrow("SELECT to_address, subject, body FROM notification WHERE template_key = 'reply' ORDER BY created_at DESC LIMIT 1")
+        assert mail["to_address"] == "claire@exemple.fr" and str(token) in mail["body"] and "356,40 € TTC" in mail["body"]
+        assert (await other.get(f"/api/public/devis/{token}")).content.startswith(b"%PDF-")
+    finally:
+        await db.close()
+    assert (await c.put(f"/api/devis/{q['id']}", json=body)).status_code == 409 and (await c.delete(f"/api/devis/{q['id']}")).status_code == 409   # parti : il ne change plus
+    assert (await c.post(f"/api/devis/{q['id']}/copie")).json()["number"].endswith("-002")
+    # Une autre entreprise ne voit rien.
+    x, _ = await _pro(client_factory)
+    assert (await x.get(f"/api/devis/{q['id']}")).status_code == 404 and (await x.get("/api/devis")).json()["quotes"] == []
+
+
+async def test_a_plan_by_talking_with_a_photo(client_factory):
+    c, _ = await _pro(client_factory)
+    up = await c.post("/api/plans-cotes/photos", files={"file": ("mur.jpg", _jpg(), "image/jpeg")})
+    assert up.status_code == 201
+    assert (await c.post("/api/plans-cotes/photos", files={"file": ("a.pdf", b"%PDF-1", "application/pdf")})).status_code == 422
+    out = await _ask(c, "Fais-moi un plan technique pour Morel", photos=[up.json()["id"]])
+    assert "Photo bien reçue" in out["text"] and out["context"]["photos"] == [up.json()["id"]]
+    out = await _ask(c, "salle de bain 3 m sur 2,40, hauteur 2,50 ; meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite", out["context"])
+    doc = out["documents"][0]
+    assert doc["title"] == "Salle de bain Morel" and [v["name"] for v in doc["views"]] == ["Vue de face, mur du fond", "Plan de dessus"]
+    svg = await c.get(doc["views"][0]["svg"])
+    assert svg.headers["content-type"].startswith("image/svg+xml") and ">120<" in svg.text
+    p = (await c.get(f"/api/plans-cotes/{doc['id']}")).json()
+    assert len(p["photos"]) == 1 and (await c.get(p["photos"][0])).status_code == 200 and (await c.get(doc["pdf"])).content.startswith(b"%PDF-")
+    x, _ = await _pro(client_factory)
+    assert [(await x.get(u)).status_code for u in (p["photos"][0], doc["pdf"], doc["views"][0]["svg"])] == [404, 404, 404]
+    assert (await c.delete(f"/api/plans-cotes/{doc['id']}")).status_code == 200 and (await c.get(p["photos"][0])).status_code == 404
+
+
+async def test_the_ai_fills_the_tools_and_never_the_amounts(client_factory, ai):  # noqa: F811
+    script, seen = ai
+    c, _ = await _pro(client_factory)
+    await c.put("/api/assistant/settings", json={"enabled": True})
+    item = (await c.post("/api/devis/tarifs", json={"name": "Carrelage au sol", "unit": "m2", "price_cents": 4500})).json()
+    from venio.config import get_settings
+    s = get_settings()
+    script[s.ai_model] = [_claude("", ("faire_devis", {"titre": "Salle de bain", "client_nom": "Morel", "pieces": [{"nom": "Salle de bain", "longueur_m": 3, "largeur_m": 2.4}], "lignes": [{"tarif_id": item["id"]}, {"libelle": "Dépose", "unite": "forfait"}]})),
+                          _claude("Quel est votre prix pour la dépose ?")]
+    out = await _ask(c, "Devis Morel salle de bain 3 par 2,40, carrelage au sol et dépose")
+    told = json.loads(seen[-1]["body"]["messages"][-1]["content"][0]["content"])
+    assert told["il_manque"] == ["le prix de « Dépose »"] and "documents" not in out and (await c.get("/api/devis")).json()["quotes"] == []
+    script[s.ai_model] = [_claude("", ("faire_devis", {"titre": "Salle de bain", "client_nom": "Morel", "pieces": [{"longueur_m": 3, "largeur_m": 2.4}], "lignes": [{"tarif_id": item["id"]}]})), _claude("Votre devis est prêt.")]
+    out = await _ask(c, "Devis Morel salle de bain 3 par 2,40, carrelage au sol")
+    assert out["documents"][0]["total"] == 35640 and out["steps"] == [f"surfaces et totaux calculés, devis {out['documents'][0]['title'][6:]} créé"] and out["context"]["doc_id"] == out["documents"][0]["id"]
+    # La photo part au modèle qui voit, réduite, avec la question ; le plan la garde.
+    up = (await c.post("/api/plans-cotes/photos", files={"file": ("mur.jpg", _jpg(4000, 3000), "image/jpeg")})).json()["id"]
+    script[s.ai_model_strong] = [_claude("", ("dessiner_plan", {"titre": "Mur de la cuisine", "mur_du_fond_m": 3.2, "hauteur_m": 2.5, "objets": [{"nom": "Évier", "mur": "fond", "depuis": "centre", "largeur_cm": 80}], "photos": ["pirate"]})), _claude("Le plan est prêt.")]
+    out = await _ask(c, "Voilà le mur, il fait 3 m 20. Mets l'évier au milieu.", photos=[up])
+    first = seen[-2]["body"]["messages"][-1]["content"]
+    assert [b["type"] for b in first] == ["image", "text"] and Image.open(io.BytesIO(base64.b64decode(first[0]["source"]["data"]))).size == (1400, 1050)
+    assert out["documents"][0]["type"] == "plan" and len((await c.get(f"/api/plans-cotes/{out['documents'][0]['id']}")).json()["photos"]) == 1
+
+
+async def test_photos_without_a_plan_do_not_stay(client_factory, database):
+    c, _ = await _pro(client_factory)
+    up = (await c.post("/api/plans-cotes/photos", files={"file": ("mur.jpg", _jpg(), "image/jpeg")})).json()["id"]
+    import asyncpg
+    from venio.db import tx
+    from venio.modules.privacy import purge
+    db = await asyncpg.connect(database["admin_url"])
+    try:
+        await db.execute("UPDATE site_photo SET created_at = now() - interval '8 days' WHERE id = $1", uuid.UUID(up))
+    finally:
+        await db.close()
+    async with tx() as conn:
+        assert await purge(conn) >= 1
+    assert (await c.get(f"/api/plans-cotes/photos/{up}")).status_code == 404
