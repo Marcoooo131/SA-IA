@@ -168,7 +168,7 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
   return (
     <div className="agenda-event absolute overflow-hidden rounded-control" data-status={b.status} data-dragging={dragging || undefined}
       style={{ ["--c" as string]: color, top: top + 1, height, left: `calc(${left}% + 2px)`, width: `calc(${width}% - 4px)` }}>
-      <button type="button" onClick={onOpen} onPointerDown={onGrab} className={cx("flex h-full w-full flex-col items-stretch justify-start overflow-hidden px-1.5 py-1 text-left leading-tight", movable && "md:cursor-grab")}
+      <button type="button" onClick={onOpen} onPointerDown={onGrab} className={cx("flex h-full w-full flex-col items-stretch justify-start overflow-hidden px-1.5 text-left [&>span]:shrink-0", height < 58 ? "py-[3px] [&_span]:!leading-[1.15]" : "py-1 leading-tight", movable && "md:cursor-grab")}
         aria-label={`${time}, ${clientName(b)}, ${b.service_name}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
         <span className="flex items-center gap-1 text-xs font-semibold">
           <span className="tabular shrink-0">{time}</span>

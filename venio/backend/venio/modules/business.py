@@ -39,7 +39,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         today = datetime.now(tz).date()
         day_start = datetime.combine(today, datetime.min.time(), tz)
         bookings_sql = (
-            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, s.name AS service_name, s.meeting_type,"
+            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.location, s.name AS service_name, s.meeting_type,"
             " c.first_name, c.last_name, c.phone, cf.summary, r.name AS resource_name, r.color AS resource_color"
             " FROM booking b JOIN service s ON s.id = b.service_id JOIN resource r ON r.id = b.resource_id"
             " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"

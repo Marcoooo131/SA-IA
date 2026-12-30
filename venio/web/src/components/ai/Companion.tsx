@@ -27,6 +27,9 @@ function Mini({ talk, path, open, setOpen, onFull }: { talk: Talk; path: string;
   const show = () => { wakeVoice(); setOpen(true); if (wide()) setTimeout(() => field.current?.focus(), 60); };
   const hide = () => { setOpen(false); if (!v.free) v.type(false); setTimeout(() => icon.current?.focus(), 60); };
   const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || busy) return; setText(""); v.write(q); };
+  // « Un imprévu ? » et les autres boutons de la page parlent à Veanio.
+  const ask = useRef(v.write); ask.current = v.write;
+  useEffect(() => { const on = (e: Event) => { setOpen(true); ask.current((e as CustomEvent<string>).detail); }; window.addEventListener("veanio:dire", on); return () => window.removeEventListener("veanio:dire", on); }, [setOpen]);
   // Sur téléphone, la page demandée ne reste pas cachée sous le panneau.
   const go = turns[turns.length - 1]?.go;
   useEffect(() => { if (go && !wide()) setOpen(false); }, [go, setOpen]);

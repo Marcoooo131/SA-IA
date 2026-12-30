@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, CalendarPlus, Link2, Palmtree, Phone, SlidersHorizontal, Tag } from "lucide-react";
+import { ArrowRight, CalendarPlus, Link2, MapPin, Palmtree, Phone, SlidersHorizontal, Tag } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
@@ -8,6 +8,7 @@ import { BookingRow, type Row } from "@/components/BookingRow";
 import { Customize } from "@/components/dashboard/Customize";
 import { DayThread } from "@/components/dashboard/DayThread";
 import { GainCard, type Gain } from "@/components/dashboard/GainCard";
+import { Unexpected } from "@/components/dashboard/Unexpected";
 import { DEFAULT_STATS, STATS, type Home, type StatKey } from "@/components/dashboard/home";
 import { Count, PageSkeleton } from "@/components/motion";
 import { OnboardingCard } from "@/components/OnboardingCard";
@@ -18,6 +19,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { abrege, fmtDate, fmtTime, pct } from "@/lib/format";
 import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
+import { LANGUE } from "@/langues/langue";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -62,6 +64,7 @@ export default function DashboardPage() {
   const next = live.find((b) => b.status === "confirmed" && Date.parse(b.starts_at) > now), wait = next ? Math.max(1, Math.round((Date.parse(next.starts_at) - now) / 60_000)) : 0;
   // Rien d'autre aujourd'hui : le prochain rendez-vous, quel que soit le jour, reste sur le premier écran.
   const later = next ? undefined : d?.upcoming[0], soon = next ?? later, calls = d?.counts.to_answer ?? 0;
+  const where = [soon?.location?.line, [soon?.location?.postal_code, soon?.location?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const left = live.filter((b) => Date.parse(b.starts_at) > now).length;
   const line = !d ? "" : live.length === 0 ? "Rien de prévu aujourd'hui. Partagez votre lien pour remplir la journée."
     : next ? `${left === live.length ? `${live.length} rendez-vous aujourd'hui` : `Encore ${left} rendez-vous`}, le prochain dans ${span(wait)}.` : `Journée terminée : ${live.length} rendez-vous.`;
@@ -80,6 +83,7 @@ export default function DashboardPage() {
             <div className="flex min-w-0 flex-1 items-center gap-4">
               <p className="shrink-0 leading-tight">{!next && <span className="block text-sm text-white/65 first-letter:uppercase">{fmtDate(soon.starts_at, tz)}</span>}<span className="tabular text-2xl font-semibold">{fmtTime(soon.starts_at, tz)}</span></p>
               <p className="min-w-0 flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium [overflow-wrap:anywhere] hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
+              {where && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} target="_blank" rel="noreferrer" aria-label={`Y aller : ${where}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><MapPin aria-hidden className="h-5 w-5" /></a>}
               {soon.phone && <a href={`tel:${soon.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(soon)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>
           ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}
@@ -88,6 +92,7 @@ export default function DashboardPage() {
             <button type="button" onClick={share} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
           </div>
         </div>
+        {soon && LANGUE === "fr" && !DEMO && me.role !== "employee" && <Unexpected today={!!next} when={next ? "aujourd'hui" : `le ${new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: tz }).format(new Date(soon.starts_at))}`} />}
         {calls > 0 && <Link href="/app/messages" className="press-soft flex min-h-12 items-center gap-3 border-t border-white/10 px-5 py-2 text-sm md:px-8"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" /><span className="flex-1 font-medium">{calls > 1 ? `${calls} personnes attendent une réponse` : "1 personne attend une réponse"}</span><ArrowRight aria-hidden className="h-4 w-4 text-white/65" /></Link>}
       </section>
 

@@ -309,6 +309,7 @@ TEXTES: dict[str, str] = {
     "Vous pouvez annoter seulement vos propres rendez-vous.": "Só pode anotar as suas próprias marcações.",
     "Impossible d'ajouter une note à ce rendez-vous.": "Não é possível adicionar uma nota a esta marcação.",
     "Collaborateur introuvable.": "Colaborador não encontrado.",
+    "Choisissez une autre personne.": "Escolha outra pessoa.",
     "Mettez l'application Veanio à jour pour activer la réponse automatique.": "Atualize a aplicação Veanio para ativar a resposta automática.",
     "L'espace de démonstration n'envoie jamais de vrai SMS.": "O espaço de demonstração nunca envia SMS reais.",
     "Un autre téléphone (*) répond déjà aux appels manqués. Le remplacer par celui-ci ?": "Outro telemóvel (*) já responde às chamadas perdidas. Substituí-lo por este?",

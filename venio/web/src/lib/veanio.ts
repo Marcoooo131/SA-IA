@@ -5,6 +5,8 @@ import { api } from "@/lib/api";
 
 const DONE = "veanio:fait";
 export const announce = () => window.dispatchEvent(new Event(DONE));
+/** Une demande faite d'un bouton de la page : la petite icône s'ouvre et prépare la carte, comme si on l'avait écrite. */
+export const tell = (text: string) => window.dispatchEvent(new CustomEvent("veanio:dire", { detail: text }));
 
 /** Un autre onglet a enregistré, le réseau est revenu, ou la personne rouvre la page : l'écran se remet à jour. */
 export function useFresh() {
