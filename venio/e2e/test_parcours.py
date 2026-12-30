@@ -471,6 +471,8 @@ def test_the_assistant_takes_the_whole_screen(open_page):
     expect(p.get_by_role("complementary", name="Conversation").get_by_text(re.compile("Créneaux libres pour"))).to_be_visible()
     p.set_viewport_size(PHONE)
     expect(p.get_by_label("Votre demande")).to_be_visible()   # la page change de disposition : la mesurer seulement une fois redessinée
+    p.wait_for_timeout(400)
+    expect(p.get_by_label("Votre demande")).to_be_visible()
     field = p.get_by_label("Votre demande").bounding_box()
     assert field["y"] + field["height"] <= PHONE["height"] and p.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
     p.get_by_role("link", name="Revenir à l'accueil").click()
