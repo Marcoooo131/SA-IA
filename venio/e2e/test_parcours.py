@@ -553,7 +553,7 @@ def test_entering_an_object(browser):
     pc.click()
     expect(p.locator(".passage")).to_have_count(1)
     p.wait_for_url(re.compile("/assistant/?$"))
-    expect(p.locator(".passage")).to_have_count(0)
+    expect(p.locator(".passage")).to_have_count(0, timeout=20_000)   # les serveurs de test dessinent la 3D sans carte graphique
     expect(p.get_by_role("heading", level=1, name=re.compile("Vous parlez"))).to_be_visible()
     p.go_back()
     p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))

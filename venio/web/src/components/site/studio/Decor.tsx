@@ -51,7 +51,7 @@ export function Decor({ vue, ref, reglage, photos, focus = 0.5, prioritaire, pos
     const lieu: Record<string, WebGLUniformLocation | null> = {};
     const trace = () => {
       raf = 0;
-      if (!gl || !pret || !vu) return;
+      if (!gl || !pret || !vu || b.closest(".en-plongee")) return;   // pendant le zoom, l'image se fige : seul le mouvement compte
       dx += (mx - dx) * 0.07; dy += (my - dy) * 0.07;
       const e = etat.current, W = b.clientWidth, H = b.clientHeight, q = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.round(W * q), h = Math.round(H * q);
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }

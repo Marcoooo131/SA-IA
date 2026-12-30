@@ -8,8 +8,10 @@ import { calm } from "@/lib/motion";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "", DUREE = 950, DOUX = "cubic-bezier(.62,.02,.22,1)";
 
+// Tout est minuté, sans attendre les images : sur un appareil lent, la page s'ouvre et le voile part quand même à l'heure.
 function lever(voile: HTMLElement) {
-  requestAnimationFrame(() => requestAnimationFrame(() => { voile.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "ease-out", fill: "forwards" }).onfinish = () => voile.remove(); }));
+  voile.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "ease-out", fill: "forwards" });
+  setTimeout(() => voile.remove(), 540);
   document.documentElement.style.overflowX = "";
 }
 
@@ -52,13 +54,14 @@ export function Passage() {
       window.addEventListener("wheel", bloquer, { passive: false }); window.addEventListener("touchmove", bloquer, { passive: false });
       router.prefetch(href);
       v.animate([{ opacity: 0 }, { opacity: 0, offset: plein ? 0.72 : 0.42 }, { opacity: 1 }], { duration: DUREE, easing: "linear", fill: "forwards" });
-      scene.animate([{ transform: "none" }, { transform: `translate3d(${W / 2 - x}px, ${H / 2 - y}px, 0) scale(${zoom})` }], { duration: DUREE, easing: DOUX, fill: "forwards" }).onfinish = () => {
+      scene.animate([{ transform: "none" }, { transform: `translate3d(${W / 2 - x}px, ${H / 2 - y}px, 0) scale(${zoom})` }], { duration: DUREE, easing: DOUX, fill: "forwards" });
+      setTimeout(() => {
         window.removeEventListener("wheel", bloquer); window.removeEventListener("touchmove", bloquer);
         // Une page qui affiche le site dans un cadre (l'aperçu privé) peut ouvrir la page à sa façon.
         if (!window.dispatchEvent(new CustomEvent("veanio:passage", { detail: href, cancelable: true }))) return;
         router.push(href);
         setTimeout(() => { if (voile.current === v) window.location.assign(url); }, 8000);   // réseau coupé en route : on retente en page entière
-      };
+      }, DUREE + 20);
     };
     window.addEventListener("click", clic, true);
     document.addEventListener("pointerover", venir, { passive: true }); document.addEventListener("touchstart", venir, { passive: true });
