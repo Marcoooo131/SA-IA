@@ -1,6 +1,7 @@
 package fr.veanio.voice
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -49,7 +50,12 @@ class VeanioVoiceModule : Module() {
     AsyncFunction("hush") { hush() }.runOnQueue(Queues.MAIN)
 
     OnActivityEntersBackground {
-      main.post { val id = listening; if (ear != null) { drop(); emit(id, "fin") }; hush() }
+      main.post {
+        val id = listening   // même entre deux services (rien d'ouvert, mais un autre essai prévu) : plus aucune écoute ne démarre
+        Log.i("VeanioVoix", if (id != 0) "application quittée, l'écoute s'arrête" else "application quittée, aucune écoute")   // la page a pu la fermer juste avant
+        if (id != 0) { drop(); emit(id, "fin") }
+        hush()
+      }
     }
     OnDestroy {
       main.post { drop(); voice?.shutdown(); voice = null; ready = null }
@@ -63,6 +69,7 @@ class VeanioVoiceModule : Module() {
   // ------------------------------------------------------------------ écouter
 
   private fun drop() {
+    if (listening != 0 || ear != null) Log.i("VeanioVoix", "micro fermé")
     listening = 0
     ear?.let { e -> ear = null; runCatching { e.cancel() }; runCatching { e.destroy() } }
   }
@@ -75,8 +82,20 @@ class VeanioVoiceModule : Module() {
       emit(id, "erreur", "cause" to "app-micro")
       return
     }
+    if (away()) {   // demandée juste avant de quitter l'application : trop tard, le micro reste fermé
+      drop()
+      emit(id, "fin")
+      return
+    }
     val services = services()
     if (services.isEmpty()) emit(id, "erreur", "cause" to "app-service") else open(id, services)
+  }
+
+  /** L'application n'est plus à l'écran (une fenêtre du téléphone posée devant, comme une autorisation, ne compte pas). */
+  private fun away(): Boolean {
+    val now = ActivityManager.RunningAppProcessInfo()
+    ActivityManager.getMyMemoryState(now)
+    return now.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
   }
 
   /** Le service choisi dans les réglages du téléphone (null), puis ceux de Google s'ils sont installés. */

@@ -18,6 +18,7 @@ import asyncio
 import logging
 import smtplib
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 from email.utils import parseaddr
 from typing import Any
@@ -86,27 +87,48 @@ def sms_reminders_on(tenant_settings: dict | None) -> bool:
 
 
 REVIEW_DELAY = timedelta(hours=2)
+REMINDERS = ("client_reminder", "client_reminder_sms", "client_review_request")
+STOPPED, MUTED = "arrêté par vous", "sans_messages"   # message coupé à la main ; clients qui ne reçoivent ni rappel ni demande d'avis
 RESCHEDULABLE = ("client_reminder", "client_review_request")
 
 
 async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict) -> None:
     now = datetime.now(timezone.utc)
+    settings_row = await fetch_one(conn, "SELECT settings, (SELECT client_id::text FROM contact WHERE id = :c) AS client FROM tenant WHERE id = :t", t=tenant["id"], c=contact["id"])
+    chosen = (settings_row["settings"] if settings_row else None) or {}
+    if settings_row and settings_row["client"] in chosen.get(MUTED, []):
+        return
+    # Un message coupé à la main ne revient pas quand le rendez-vous est déplacé.
+    off = {r["template_key"] for r in await fetch_all(conn, "SELECT DISTINCT template_key FROM notification WHERE booking_id = :b AND status = 'cancelled' AND last_error = :s", b=booking["id"], s=STOPPED)}
+    if chosen.get("auto_reminder") is False:
+        off |= {"client_reminder", "client_reminder_sms"}
+    if chosen.get("auto_review") is False:
+        off.add("client_review_request")
     for template_key, before in (("client_reminder", timedelta(hours=24)),):
         when = booking["starts_at"] - before
-        if when > now + timedelta(minutes=30):
+        if when > now + timedelta(minutes=30) and template_key not in off:
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], template_key, contact.get("email"), when)
     # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi). C'est un message lié
     # au rendez-vous, sans contenu commercial : le client en est informé avant de réserver et peut l'arrêter à tout moment.
-    settings_row = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant["id"])
-    if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone") and country_of(settings_row) == "FR":
+    if chosen.get("sms_reminders") and "client_reminder_sms" not in off and contact.get("phone") and country_of(settings_row) == "FR":
         from ..telephony.phone import normalize
         number = normalize(contact["phone"])
         when = booking["starts_at"] - timedelta(hours=24)
         if number and when > now + timedelta(minutes=30) and not await sms_stopped(conn, number):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_reminder_sms", number, when, channel="sms")
     # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
-    await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
-                   max(booking["ends_at"], now) + REVIEW_DELAY)
+    if "client_review_request" not in off:
+        await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
+                       _by_day(max(booking["ends_at"], now) + REVIEW_DELAY, tenant.get("timezone") or "Europe/Paris"))
+
+
+def _by_day(at: datetime, tz_name: str) -> datetime:
+    """Jamais la nuit : après 21 h, le lendemain à 10 h."""
+    local = at.astimezone(ZoneInfo(tz_name))
+    if 8 <= local.hour < 21:
+        return at
+    day = local.date() + timedelta(days=1 if local.hour >= 21 else 0)
+    return datetime(day.year, day.month, day.day, 10, tzinfo=ZoneInfo(tz_name)).astimezone(timezone.utc)
 
 
 async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only: bool = False) -> None:
@@ -125,12 +147,12 @@ async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only
         )
 
 
-async def on_booking_cancelled(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict | None, by: str) -> None:
+async def on_booking_cancelled(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict | None, by: str, notify: bool = True) -> None:
     await cancel_pending(conn, booking["id"])
     from .waitlist import on_slot_freed
     await on_slot_freed(conn, tenant["id"], booking["id"])
     now = datetime.now(timezone.utc)
-    if contact:
+    if contact and notify:   # le professionnel peut prévenir lui-même : aucun message ne part alors
         await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_cancellation", contact.get("email"), now)
     if by == "client":
         await _enqueue(conn, tenant["id"], booking["id"], None, "business_cancellation", tenant.get("notification_email"), now)
@@ -159,7 +181,14 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     link = {"client_review_request": ctx.get("review_url"), "client_cancellation": site_url(f"/r/{t['slug']}", lang)}.get(template_key, ctx.get("manage_url", ""))
     text = fill(with_link(ctx["custom"]), {"prenom": c.get("first_name"), "nom": c.get("last_name"), "date": day_time(b["starts_at"], t["timezone"], lang),
                                             "prestation": ctx["service"]["name"], "entreprise": t["name"], "lien": link})
-    return subject, text if template_key.endswith("_sms") else f"{text}{_signature(t, lang)}"
+    place = _place(ctx, lang) if template_key in ("client_confirmation", "client_reminder", "client_rescheduled") else ""
+    return subject, text if template_key.endswith("_sms") else f"{text}{chr(10) if place else ''}{place}{_signature(t, lang)}"
+
+
+def _place(ctx: dict[str, Any], lang: Lang) -> str:
+    """« Adresse : 12 rue des Lilas », quand le client vient chez le professionnel : sur sa page, elle peut être masquée."""
+    where = ((ctx["tenant"].get("public_profile") or {}).get("address") or "").strip() if ctx["service"]["meeting_type"] == "at_location" else ""
+    return f"\n{'Morada:' if lang == 'pt' else 'Adresse :'} {where}" if where else ""
 
 
 def _signature(tenant: dict[str, Any], lang: Lang) -> str:
@@ -180,16 +209,16 @@ def _standard_pt(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
     promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True), "pt")
-    signature = _signature(t, "pt")
+    signature, place = _signature(t, "pt"), _place(ctx, "pt")
     if template_key == "client_confirmation":
         return (f"Marcação confirmada — {when}",
-                f"Olá {first},\n\nA sua marcação «{service}»{staff}, {where}, está confirmada para {when}.{promo}\n\n"
+                f"Olá {first},\n\nA sua marcação «{service}»{staff}, {where}, está confirmada para {when}.{promo}{place}\n\n"
                 f"Para reagendar ou cancelar: {manage}{signature}")
     if template_key == "client_reminder_sms":
         return (None, f"Lembrete {t['name']}: «{service}», {when}. Imprevisto? {manage}")
     if template_key == "client_reminder":
         return (f"Lembrete: a sua marcação, {when}",
-                f"Olá {first},\n\nLembramos a sua marcação «{service}»{staff}, {where}: {when}.{promo}\n\n"
+                f"Olá {first},\n\nLembramos a sua marcação «{service}»{staff}, {where}: {when}.{promo}{place}\n\n"
                 f"Um imprevisto? Reagende ou cancele aqui: {manage}{signature}")
     if template_key == "client_review_request":
         return (f"A sua opinião sobre {t['name']}?",
@@ -203,7 +232,7 @@ def _standard_pt(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Pode voltar a marcar quando quiser: {site_url('/r/' + t['slug'], 'pt')}{signature}")
     if template_key == "client_rescheduled":
         return (f"Marcação alterada — {when}",
-                f"Olá {first},\n\nA sua marcação «{service}»{staff} passou para {when}.\n\n"
+                f"Olá {first},\n\nA sua marcação «{service}»{staff} passou para {when}.{place}\n\n"
                 f"Para alterar: {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nova marcação: {who} — {when}",
@@ -237,17 +266,17 @@ def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
     promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True))   # prix promis au client
-    signature = _signature(t, "fr")
+    signature, place = _signature(t, "fr"), _place(ctx, "fr")
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}{place}\n\n"
                 f"Pour le reporter ou l'annuler : {manage}{signature}")
     if template_key == "client_reminder_sms":
         short = fr_datetime(b["starts_at"], t["timezone"])
         return (None, f"Rappel {t['name']} : RDV « {service} » le {short}. Empêchement ? {manage}")
     if template_key == "client_reminder":
         return (f"Rappel : votre rendez-vous {when}",
-                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.{promo}\n\n"
+                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.{promo}{place}\n\n"
                 f"Un empêchement ? Reportez ou annulez ici : {manage}{signature}")
     if template_key == "client_review_request":
         return (f"Votre avis sur {t['name']} ?",
@@ -261,7 +290,7 @@ def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Vous pouvez reprendre rendez-vous à tout moment : {get_settings().public_base_url}/r/{t['slug']}{signature}")
     if template_key == "client_rescheduled":
         return (f"Rendez-vous déplacé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} a été déplacé au {when}.\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} a été déplacé au {when}.{place}\n\n"
                 f"Pour le modifier : {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nouveau rendez-vous : {contact_line.split(' · ')[0]} — {when}",
@@ -280,8 +309,12 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
     booking = await fetch_one(
         conn, "SELECT id, service_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b", b=notif["booking_id"]
     )
-    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings FROM tenant WHERE id = :t", t=notif["tenant_id"])
+    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings, public_profile FROM tenant WHERE id = :t", t=notif["tenant_id"])
     service = await fetch_one(conn, "SELECT name, meeting_type FROM service WHERE id = :s", s=booking["service_id"])
+    from .extras import of_bookings
+    more = (await of_bookings(conn, [booking["id"]])).get(str(booking["id"]))
+    if more and not notif["template_key"].endswith("_sms"):   # un SMS reste court
+        service = {**service, "name": f"{service['name']} {'com' if lang_of(tenant) == 'pt' else 'avec'} {', '.join(x['name'] for x in more)}"}
     contact = None
     case = None
     if booking["case_file_id"]:

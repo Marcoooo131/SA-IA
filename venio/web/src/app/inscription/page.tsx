@@ -10,6 +10,7 @@ import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
 import { calm } from "@/lib/motion";
 import { passage, type Passage } from "@/lib/passage";
+import { useBack } from "@/lib/retour";
 import { SOURCES } from "@/lib/pilot";
 import { LANGUE, PAYS } from "@/langues/langue";
 import { PassageCounter } from "@/components/site/PassageCounter";
@@ -35,6 +36,7 @@ const VERTICALS: Trade[] = [
   { code: "coaching", label: "Coaching", Icon: Compass, hint: "Appel découverte, séances en visio ou au cabinet, bilan" },
   { code: "generique", label: "Autre activité", Icon: Sparkles, hint: "Un parcours simple, adaptable à tout métier" },
 ];
+const KEEP = "veanio-inscription";
 const keyOf = (v: Trade) => v.key ?? v.code;
 const plain = (t: string) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -54,6 +56,10 @@ export default function Signup() {
   const [picked, setPicked] = useState(false);
   const go = (n: number) => { setWay(n < step ? "back" : "next"); if (n > 0) setPicked(true); setError(""); setStep(n); if (n > 0) count("metier"); if (n === 2) count("acces"); window.scrollTo({ top: 0 }); };
   const [error, setError] = useState("");
+  // Le bouton « retour » du téléphone revient à l'étape d'avant, et ce qui est écrit reste là (sauf le mot de passe, jamais gardé).
+  useBack(() => { go(step - 1); return false; }, step > 0);
+  useEffect(() => { try { if (form.company_name || form.full_name || form.email) sessionStorage.setItem(KEEP, JSON.stringify({ ...form, password: "", trade })); } catch { /* navigation privée */ } }, [form, trade]);
+  useEffect(() => { try { const k = JSON.parse(sessionStorage.getItem(KEEP) ?? "null") as (typeof form & { trade: string }) | null; if (k) { const { trade: t, ...f } = k; setForm((x) => ({ ...x, ...f, password: "" })); if (VERTICALS.some((v) => keyOf(v) === t)) { setTrade(t); setPicked(true); } } } catch { /* rien à reprendre */ } }, []);
   const [loading, setLoading] = useState(false);
   // Code vendeur (facultatif) : prérempli depuis le lien du commercial (?code=), vérifié à la saisie.
   const [code, setCode] = useState("");
@@ -81,6 +87,7 @@ export default function Signup() {
     try {
       await api("/auth/signup", { method: "POST", body: { ...form, vertical: chosen.code, accept_terms: acceptTerms, reseller_code: code.trim() || null, source: source || null, language: LANGUE, country: PAYS } });
       passage("inscription", "/inscription");
+      try { sessionStorage.removeItem(KEEP); } catch { /* rien */ }
       suivreLaPage();
       router.push("/app/demarrage");
     } catch (err) {
@@ -111,9 +118,9 @@ export default function Signup() {
             {!hits.length && <p role="status" className="mb-3 text-sm text-ink-muted">Pas encore de modèle pour ce métier. « Autre activité » convient à tous et se règle ensuite.</p>}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">{shown.map((v) => (
               <button type="button" key={keyOf(v)} onClick={() => { setTrade(keyOf(v)); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && trade === keyOf(v)}
-                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift max-sm:flex-col max-sm:items-start max-sm:gap-2", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
-                <span className="min-w-0 flex-1"><span className="block font-medium leading-tight">{v.label}</span><span className="text-sm text-ink-muted max-sm:hidden">{v.hint}</span></span>
+                className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift max-sm:min-h-16 max-sm:gap-2.5 max-sm:p-2.5", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink max-sm:h-9 max-sm:w-9"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
+                <span className="min-w-0 flex-1"><span className="block font-medium leading-tight max-sm:text-sm max-sm:hyphens-auto max-sm:[hyphenate-limit-chars:12] max-sm:[overflow-wrap:anywhere]">{v.label}</span><span className="text-sm text-ink-muted max-sm:hidden">{v.hint}</span></span>
               </button>))}</div>
           </fieldset>)}
         {step === 1 && <>

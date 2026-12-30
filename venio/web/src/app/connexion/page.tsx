@@ -39,7 +39,7 @@ export default function Login() {
       <form onSubmit={submit} className="stagger mt-8 space-y-4">
         <Field label="Email"><Input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
         <Field label="Mot de passe"><PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field>
-        <p className="-mt-2 text-right text-sm"><Link className="text-ink-muted underline underline-offset-2 hover:text-ink" href="/mot-de-passe-oublie">Mot de passe oublié ?</Link></p>
+        <p className="-mt-2 text-right text-sm"><Link className="inline-flex min-h-11 items-center text-ink-muted underline underline-offset-2 hover:text-ink" href="/mot-de-passe-oublie">Mot de passe oublié ?</Link></p>
         {code !== null && <Field label="Code de vérification" hint="Celui de votre app d'authentification, ou un code de secours."><Input required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={20} className="tabular text-lg tracking-widest" value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
         {error && <Alert>{error}</Alert>}
         <Button type="submit" loading={loading} size="lg" className="w-full">Se connecter</Button>

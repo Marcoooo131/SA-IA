@@ -17,7 +17,7 @@ type Profile = {
   name: string; slug: string; vertical: string; notification_email: string; timezone: string; holidays_country: string | null;
   branding: { primary_color: string; accent_color: string; logo_url: string | null; cover_url: string | null; show_prices: boolean };
   public_profile: { tagline: string; description: string; phone: string; email: string; address: string; service_area: string; opening_hours: string; reassurance: string[] };
-  settings: Record<string, unknown> & { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean };
+  settings: Record<string, unknown> & { postal_prefixes: string[]; cancel_notice_min: number; show_alternatives?: boolean; hide_address?: boolean };
   directory_listed: boolean; city: string | null; postal_code: string | null;
 };
 type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
@@ -146,7 +146,8 @@ export default function MyPage() {
           )}
           {step === "infos" && (
             <Card className="space-y-4">
-              <Field label="Adresse"><Input value={pp.address} onChange={setPP("address")} placeholder="12 rue de la République" autoComplete="street-address" /></Field>
+              <Field label="Adresse" hint={p.settings.hide_address ? undefined : "Visible par tous sur votre page."}><Input value={pp.address} onChange={setPP("address")} placeholder="12 rue de la République" autoComplete="street-address" /></Field>
+              <Checkbox checked={!!p.settings.hide_address} onChange={(e) => setP({ ...p, settings: { ...p.settings, hide_address: e.target.checked } })} label="Donner mon adresse seulement après la réservation" description="Votre page ne la montre plus. Vos clients la reçoivent avec leur confirmation." />
               <div className="grid grid-cols-[144px_1fr] gap-3">
                 <Field label="Code postal"><Input inputMode="numeric" maxLength={10} value={p.postal_code ?? ""} onChange={(e) => setP({ ...p, postal_code: e.target.value })} /></Field>
                 <Field label="Ville" hint="Utilisée par l'annuaire Veanio."><Input maxLength={80} value={p.city ?? ""} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>

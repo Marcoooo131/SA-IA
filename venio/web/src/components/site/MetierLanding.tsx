@@ -1,3 +1,4 @@
+import { PLAYS } from "@/content/journees";
 import { Cta } from "@/components/site/Cta";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -24,6 +25,8 @@ const LABELS: Record<string, string> = {
   "logiciel-reservation-baby-sitter": "Logiciel de réservation pour baby-sitter",
   "logiciel-reservation-creche": "Logiciel de rendez-vous pour crèche et micro-crèche",
   "logiciel-reservation-pet-sitting": "Logiciel de réservation pour pet sitter",
+  "logiciel-rendez-vous-massage": "Logiciel de rendez-vous massage et bien-être",
+  "logiciel-rendez-vous-coach-sportif": "Logiciel de rendez-vous pour coach sportif",
   "logiciel-rendez-vous-garage": "Logiciel de rendez-vous pour garage",
   "logiciel-rendez-vous-demenageur": "Logiciel de rendez-vous pour déménageur",
   "logiciel-rendez-vous-agence-immobiliere": "Logiciel de rendez-vous pour agence immobilière",
@@ -61,7 +64,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           <p className="mt-6 max-w-xl text-lg text-ink-muted md:text-xl">{m.intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Cta href={signupHref(m)} tone="ink">Essai gratuit</Cta>
-            <Link href="/demo" className={buttonClass("secondary", "lg")}>Voir la démo</Link>
+            <Link href={PLAYS.some((x) => x.id === m.sector) ? `/demo?metier=${m.sector}` : "/demo"} className={buttonClass("secondary", "lg")}>Voir la démo</Link>
           </div>
           <p className="mt-3 text-sm text-ink-subtle"><Link href="/tarifs" className="underline underline-offset-2 hover:text-ink">{PRICE.month}</Link> ensuite, sans engagement. 14 jours d&apos;essai, sans carte bancaire.</p>
         </div>

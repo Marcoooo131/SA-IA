@@ -62,6 +62,12 @@ export const DAYS: Day[] = [
       { at: 602, kind: "missed", title: "Appel manqué", text: "Vous êtes en séance. Le SMS part avec le lien" }, { at: 625, kind: "booked", title: "Nouveau rendez-vous", text: "Inès, Appel découverte à 11:30, sujet : reconversion" },
       { at: 780, kind: "reminder", title: "Rappel envoyé", text: "Marc confirme sa séance de 14:00" }, { at: 930, kind: "review", title: "Avis 5 sur 5", text: "Thomas : « J'y vois clair. »" }],
     gained: "Un appel manqué devenu un appel découverte." },
+  { id: "immobilier", label: "Agence immobilière", hello: "Bonjour Claire",
+    stops: [[570, "Mme Vidal", "Rendez-vous en agence", 0], [690, "M. et Mme Duval", "Estimation", 0], [840, "M. Garnier", "Estimation", 625], [960, "Lina", "Appel avec un conseiller", 0], [1050, "M. Perrin", "Rendez-vous en agence", 0]],
+    events: [
+      { at: 602, kind: "missed", title: "Appel manqué", text: "Vous êtes en visite. Le SMS part avec le lien" }, { at: 625, kind: "booked", title: "Nouvelle demande", text: "M. Garnier vend un T3 de 68 m², estimation à 14:00" },
+      { at: 780, kind: "reminder", title: "Rappel envoyé", text: "M. Perrin confirme son rendez-vous de 17:30" }, { at: 930, kind: "message", title: "Message de Lina", text: "« Je cherche un deux-pièces à louer. »" }],
+    gained: "Un appel manqué devenu une estimation." },
 ];
 
 // Journée à jouer (page Démo) : le visiteur agit à chaque heure. `lost` est la place qui se libère à 11 h.
@@ -106,4 +112,8 @@ export const PLAYS: Play[] = [
     qa: [["Animal", "Labrador, 2 ans"], ["Période", "Plusieurs jours"], ["Clés", "Boîte à clés"]], notes: ["Tire en laisse", "Friandises autorisées"],
     stops: [[540, "Oslo", "Promenade, 1 h"], [645, "Mimi et Plume", "Visite, 30 min"], [930, "Filou", "Promenade"], [1020, "Rex", "Garde du soir"]], lost: 930, fill: ["Praline", "Visite, 30 min", "Sa famille cherchait une visite aujourd'hui."],
     back: [["Moka", "gardé il y a 3 mois"], ["Félix", "gardé il y a 5 mois"], ["Ruby", "gardée l'été dernier"]], loyal: { name: "Rex", line: "10e garde", gift: "Une promenade offerte" } },
+  { id: "immobilier", pro: "Claire", busy: "Vous êtes en visite avec des acheteurs.", caller: "M. Garnier", need: "Estimation d'un T3", says: "« Je pense à vendre mon appartement. »", slots: [780, 840, 1080],
+    qa: [["Projet", "Vendre un bien"], ["Le bien", "Appartement, 68 m²"], ["Délai", "Dans les 3 mois"]], notes: ["Interphone au nom de Vidal", "Joignable après 18 h"],
+    stops: [[570, "Mme Vidal", "Rendez-vous en agence"], [690, "M. et Mme Duval", "Estimation"], [930, "Lina", "Appel avec un conseiller"], [1020, "M. Perrin", "Rendez-vous en agence"]], lost: 930, fill: ["Mme Costa", "Appel avec un conseiller", "Elle voulait un rendez-vous cette semaine."],
+    back: [["M. Aubry", "estimation il y a 3 mois"], ["Mme Kaya", "estimation il y a 5 mois"], ["M. Lenoir", "rencontré il y a 7 mois"]], loyal: { name: "M. Perrin", line: "10e passage", gift: "Un diagnostic offert" } },
 ];

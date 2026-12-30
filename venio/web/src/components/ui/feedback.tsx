@@ -4,7 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { DrawnCheck } from "@/components/motion";
 import { HoldButton } from "@/components/motion/gestes";
 import { useRelay } from "@/lib/relay";
+import { NO_NETWORK } from "@/lib/api";
 import { buzz, calm } from "@/lib/motion";
+import { announce } from "@/lib/veanio";
 import { Button } from "./actions";
 import { cx } from "./cx";
 
@@ -16,6 +18,12 @@ const KIND: Record<Kind, { box: string; Icon: React.ComponentType<{ className?: 
   info: { box: "bg-info-soft text-info border-info/20", Icon: Info },
 };
 
+/** Réseau coupé : le bouton relance l'écran, et un nouvel essai part seul toutes les six secondes. */
+function Retry() {
+  useEffect(() => { const t = setInterval(announce, 6000); return () => clearInterval(t); }, []);
+  return <button type="button" onClick={announce} className="press mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-2">Réessayer</button>;
+}
+
 /** Message dans la page (erreur de formulaire, confirmation, information). */
 export function Alert({ kind = "error", title, children, className }:
   { kind?: Kind; title?: ReactNode; children: ReactNode; className?: string }) {
@@ -26,6 +34,7 @@ export function Alert({ kind = "error", title, children, className }:
       <div className="min-w-0 [&_a]:underline">
         {title && <p className="font-semibold">{title}</p>}
         <div className={title ? "mt-0.5" : undefined}>{children}</div>
+        {children === NO_NETWORK && <Retry />}
       </div>
     </div>
   );

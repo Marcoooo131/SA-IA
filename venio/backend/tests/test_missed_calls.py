@@ -144,7 +144,7 @@ async def test_settings_validation_and_line_limit(client_factory):
     bad = await pro.put("/api/missed-calls/settings", json={"enabled": True, "config": {"send_start": "06:00"}})
     assert bad.status_code == 422 and "8 h" in bad.json()["detail"]["message"]
     long = await pro.put("/api/missed-calls/settings", json={"enabled": True, "config": {
-        "tone": "personnalise", "custom_text": "À bientôt " * 30 + "{lien}"}})
+        "tone": "personnalise", "custom_text": "À bientôt ş " * 30 + "{lien}"}})
     assert long.status_code == 422 and long.json()["detail"]["code"] == "sms_too_long"
     prev = (await pro.post("/api/missed-calls/preview", json={"tone": "court", "stop_mention": "STOP au 36173"})).json()
     assert prev["segments"] == 1 and prev["text"].endswith("STOP au 36173")

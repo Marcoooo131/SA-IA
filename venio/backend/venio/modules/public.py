@@ -20,14 +20,14 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j, tx
 from ..errors import api_error
 from ..flows.engine import (
-    AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
+    WISHED, AnswerError, is_answered, resolve_service_key, summarize, summary_text, validate_answer, walk,
 )
 from ..flows.schema import FlowDefinition
 from ..langues import country_of, day_time, lang_of
 from ..pricing import price_label
 from ..ratelimit import limit
 from ..security import new_token, token_hash, unsign_token
-from . import deposits, lots, notifications, page_design, promotions, reviews, staffing
+from . import deposits, extras, lots, notifications, page_design, promotions, reviews, staffing
 from .complement import complement_of
 from ..billing.stripe_api import StripeError, request as stripe_request
 from ..telephony import service as missed_call_service
@@ -36,7 +36,7 @@ from ..billing import service as billing_service
 from ..words import chez
 from .booking_core import (
     MAX_DAYS_PER_QUERY, SlotUnavailable, create_hold, group_slots_by_day, load_default_flow,
-    load_flow_version, load_public_tenant, price_columns, log_booking_event, reschedule, service_by_id, service_by_key,
+    load_flow_version, load_public_tenant, price_columns, log_booking_event, reschedule, same_length, service_by_id, service_by_key,
     service_slots, utcnow,
 )
 
@@ -91,12 +91,13 @@ def _state(defn: FlowDefinition, answers: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _active_hold(conn, session_id: UUID) -> dict[str, Any] | None:
-    return await fetch_one(
+    held = await fetch_one(
         conn,
         "SELECT id, starts_at, ends_at, hold_expires_at, service_id FROM booking"
         " WHERE intake_session_id = :s AND status = 'held' AND hold_expires_at > now()",
         s=session_id,
     )
+    return {**held, "extras": (await extras.of_bookings(conn, [held["id"]])).get(str(held["id"]), [])} if held else None
 
 
 async def _track(conn, tenant_id, session_id, flow_version_id, type_: str, step: str | None = None, props=None):
@@ -119,7 +120,7 @@ def _public_service(s: dict[str, Any], lang: str = "fr") -> dict[str, Any]:
 def _without_price(s: dict[str, Any]) -> dict[str, Any]:
     """Prix masqués par l'entreprise : la promotion reste annoncée, sans montant."""
     promo = s["promo"] and {**s["promo"], "price_cents": None, "old_price_cents": None, "old_price_label": None}
-    return {**s, "price_label": None, "price_cents": None, "price_display": None, "promo": promo}
+    return {**s, "price_label": None, "price_cents": None, "price_display": None, "promo": promo, "extras": [{**x, "price_cents": None} for x in s.get("extras") or []]}
 
 
 # ----------------------------------------------------------------------------- page publique
@@ -131,7 +132,8 @@ async def public_page(slug: str) -> dict:
     async with tx(tenant_id=tenant["id"]) as conn:
         flow = await load_default_flow(conn)
         promos = await promotions.active(conn)
-        services = [_public_service(promotions.apply(r, promos), lang_of(tenant)) for r in await fetch_all(
+        more = await extras.by_service(conn)
+        services = [{**_public_service(promotions.apply(r, promos), lang_of(tenant)), "extras": more.get(str(r["id"]), [])} for r in await fetch_all(
             conn,
             "SELECT id, key, name, description, meeting_type, duration_min, price_display,"
             f" {'category' if await lots.ready(conn) else 'NULL AS category'}, {await price_columns(conn)} FROM service WHERE is_active ORDER BY created_at",
@@ -151,7 +153,8 @@ async def public_page(slug: str) -> dict:
         "language": lang_of(tenant), "country": country_of(tenant),
         # Salon de démonstration des vendeurs : la page peut s'afficher au nom du prospect (?pour=…).
         "sales_demo": bool(tenant.get("sales_demo")),
-        "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": tenant["public_profile"],
+        "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": _shown_profile(tenant),
+        "address_after": _private_address(tenant),
         # Membre de l'annuaire : la page propose de trouver un autre professionnel disponible à proximité.
         "directory": {"listed": True, "postal_code": tenant.get("postal_code"), "city": tenant.get("city"),
                       "alternatives": bool((tenant.get("settings") or {}).get("show_alternatives"))}
@@ -167,6 +170,7 @@ async def public_page(slug: str) -> dict:
         else [_without_price(x) for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
         "cancel_notice_min": cancel_notice, "sms_reminders": notifications.sms_reminders_on(tenant.get("settings")),
+        "auto": {"reminder": (tenant.get("settings") or {}).get("auto_reminder", True), "review": (tenant.get("settings") or {}).get("auto_review", True)},
         "rating": rating, "team": team,
     }
 
@@ -239,6 +243,16 @@ async def answer(slug: str, session_id: UUID, body: AnswerIn, x_resume_token: st
             raise api_error(409, "already_completed", "Cette demande est déjà envoyée.")
         defn = await load_flow_version(conn, sess["flow_version_id"])
         answers: dict[str, Any] = dict(sess["answers"])
+        if body.step == WISHED:
+            if defn.service_step() or not await service_by_key(conn, str(body.value)):
+                raise api_error(404, "unknown_step", "Question inconnue.")
+            answers[WISHED] = str(body.value)
+            await execute(conn, "UPDATE intake_session SET answers = CAST(:a AS jsonb), updated_at = now() WHERE id = :i", a=j(answers), i=session_id)
+            state, hold = _state(defn, answers), await _active_hold(conn, session_id)
+            if hold and state["service_key"] and (await service_by_key(conn, state["service_key"]))["id"] != hold["service_id"]:
+                await execute(conn, "UPDATE booking SET status = 'expired' WHERE id = :b", b=hold["id"])
+                hold = None
+            return {"answers": answers, "state": state, "hold": hold}
         st = walk(defn, answers)
         # On ne peut répondre qu'à l'étape courante ou modifier une étape déjà vue (récapitulatif).
         if body.step != st.current and body.step not in st.visited:
@@ -331,13 +345,15 @@ def _chosen(who: dict[str, Any], staff: UUID | None) -> UUID | None:
 @router.get("/{slug}/sessions/{session_id}/slots", dependencies=[Depends(limit("slots", 120, 600))])
 async def slots(slug: str, session_id: UUID, start: date | None = Query(default=None, alias="from"),
                 days: int = Query(default=7, ge=1, le=MAX_DAYS_PER_QUERY), staff: UUID | None = None,
-                x_resume_token: str | None = Header(default=None)) -> dict:
+                plus: list[UUID] = Query(default=[], max_length=extras.MAX_EXTRAS), x_resume_token: str | None = Header(default=None)) -> dict:
     async with tx(public_slug=slug) as conn:
         tenant = await _tenant_or_404(conn, slug)
     _ensure_accepting(tenant)
     async with tx(tenant_id=tenant["id"]) as conn:
         sess = await _session(conn, session_id, x_resume_token)
         _, service = await _qualified_service(conn, sess)
+        offered = (await extras.by_service(conn, [service["id"]])).get(str(service["id"]), [])
+        service = await extras.pick(conn, service, plus)
         today = datetime.now(ZoneInfo(tenant["timezone"])).date()
         day_from = max(start or today, today)
         day_to = day_from + timedelta(days=days - 1)
@@ -347,13 +363,17 @@ async def slots(slug: str, session_id: UUID, start: date | None = Query(default=
         found = [] if who["mode"] == "required" and not only else await service_slots(conn, tenant, service, day_from, day_to, only=only)
         horizon_end = today + timedelta(days=service["max_horizon_days"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "slots_view", props={"count": len(found)})
-    return {"service": _public_service(service, lang_of(tenant)), "from": day_from.isoformat(), "to": day_to.isoformat(),
+    seen = {**_public_service(service, lang_of(tenant)), "extras": offered}
+    if (tenant["branding"] or {}).get("show_prices", True) is False:
+        seen = _without_price(seen)
+    return {"service": seen, "from": day_from.isoformat(), "to": day_to.isoformat(),
             "has_more": day_to < horizon_end, "staff": who, "days": group_slots_by_day(found, tenant["timezone"])}
 
 
 class HoldIn(BaseModel):
     start: datetime
     staff: UUID | None = None   # personne choisie par le client
+    extras: list[UUID] = Field(default=[], max_length=extras.MAX_EXTRAS)   # suppléments choisis
 
 
 @router.post("/{slug}/sessions/{session_id}/hold", dependencies=[Depends(limit("hold", 30, 600))])
@@ -368,6 +388,7 @@ async def hold(slug: str, session_id: UUID, body: HoldIn, x_resume_token: str | 
         if sess["status"] != "in_progress":
             raise api_error(409, "already_completed", "Cette demande est déjà envoyée.")
         _, service = await _qualified_service(conn, sess)
+        service = await extras.pick(conn, service, body.extras)
         who = await staffing.choices(conn, tenant, service["id"])
         only = _chosen(who, body.staff)
         if who["mode"] == "required" and not only:
@@ -377,10 +398,12 @@ async def hold(slug: str, session_id: UUID, body: HoldIn, x_resume_token: str | 
         except SlotUnavailable:
             raise api_error(409, "slot_taken", "Ce créneau vient d'être pris. Choisissez-en un autre.") from None
         await promotions.freeze(conn, booking["id"], service)
+        await extras.attach(conn, tenant["id"], booking["id"], service)
         if only:
             await staffing.mark_requested(conn, booking["id"])
         await _track(conn, tenant["id"], session_id, sess["flow_version_id"], "hold")
-    return {"hold": {k: booking[k] for k in ("id", "starts_at", "ends_at", "hold_expires_at")}}
+        added = (await extras.of_bookings(conn, [booking["id"]])).get(str(booking["id"]), [])
+    return {"hold": {**{k: booking[k] for k in ("id", "starts_at", "ends_at", "hold_expires_at")}, "extras": added}}
 
 
 class AddressIn(BaseModel):
@@ -453,6 +476,7 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
         if service["meeting_type"] in ("on_site", "phone") and not body.phone:
             raise api_error(422, "phone_required", "Un numéro de téléphone est nécessaire pour ce rendez-vous.")
 
+        await _welcome(conn, tenant, body.email, body.phone)
         items = summarize(defn, sess["answers"], lang_of(tenant))
         address = body.address.model_dump() if body.address else None
         contact = await fetch_one(
@@ -580,11 +604,30 @@ async def payment_status(slug: str, session_id: UUID, x_resume_token: str | None
 
 # ----------------------------------------------------------------------------- lien de gestion
 
+async def _welcome(conn, tenant: dict[str, Any], email: str | None, tel: str | None) -> None:
+    """Un client que l'entreprise n'accepte plus : reconnu à son e-mail ou à son numéro, quel que soit le prénom donné."""
+    refused = (tenant.get("settings") or {}).get("refuses") or []
+    if refused and await fetch_one(conn, "SELECT 1 FROM client k LEFT JOIN contact c ON c.client_id = k.id AND c.deleted_at IS NULL WHERE k.id = ANY(CAST(:r AS uuid[]))"
+                                         " AND (lower(k.email::text) = lower(:e) OR lower(c.email::text) = lower(:e) OR phone_key(k.phone) = phone_key(:p) OR phone_key(c.phone) = phone_key(:p)) LIMIT 1",
+                                   r=refused, e=email, p=tel):
+        raise api_error(409, "not_accepted", "La réservation en ligne n'est pas possible avec ces coordonnées. Contactez directement l'entreprise.")
+
+
+def _private_address(tenant: dict[str, Any]) -> bool:
+    """Le professionnel reçoit chez lui : l'adresse n'est donnée qu'aux personnes qui ont réservé."""
+    return bool((tenant.get("settings") or {}).get("hide_address") and (tenant["public_profile"] or {}).get("address"))
+
+
+def _shown_profile(tenant: dict[str, Any]) -> dict[str, Any]:
+    p = tenant["public_profile"] or {}
+    return {**p, "address": ""} if _private_address(tenant) else p
+
+
 async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = False) -> dict[str, Any]:
     b = await fetch_one(
         conn,
         "SELECT b.id, b.starts_at, b.ends_at, b.status, b.location, s.name AS service_name, s.meeting_type,"
-        " s.duration_min, c.first_name FROM booking b JOIN service s ON s.id = b.service_id"
+        " round(extract(epoch FROM b.ends_at - b.starts_at) / 60)::int AS duration_min, c.first_name FROM booking b JOIN service s ON s.id = b.service_id"
         " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id WHERE b.id = :b",
         b=booking_id,
     )
@@ -592,7 +635,9 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
     view = {
         "booking": {**b, "id": str(b["id"])},
         "tenant": {"name": tenant["name"], "slug": tenant["slug"], "timezone": tenant["timezone"],
-                   "phone": (tenant["public_profile"] or {}).get("phone")},
+                   "phone": (tenant["public_profile"] or {}).get("phone"),
+                   # Rendez-vous pris : l'adresse où venir, même si la page ne la montre pas.
+                   "address": (tenant["public_profile"] or {}).get("address") if b["meeting_type"] == "at_location" and b["status"] == "confirmed" else None},
         "can_modify": b["status"] == "confirmed" and utcnow() < cutoff,
     }
     asked = await staffing.requested_staff(conn, b["id"])
@@ -601,6 +646,7 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
     if promo and (tenant["branding"] or {}).get("show_prices", True) is False:
         promo = {**promo, "price_cents": None, "old_price_cents": None}
     view["booking"]["promo"] = promo
+    view["booking"]["extras"] = [x["name"] for x in (await extras.of_bookings(conn, [b["id"]])).get(str(b["id"]), [])]
     if include_link:
         view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"], lang_of(tenant))
         view["manage_token"] = view["manage_url"].rsplit("/", 1)[-1]
@@ -740,7 +786,7 @@ async def manage_slots(slug: str, token: str, start: date | None = Query(default
         tenant = await _tenant_or_404(conn, slug)
     async with tx(tenant_id=tenant["id"]) as conn:
         booking = await _managed(conn, tenant, token)
-        service = await service_by_id(conn, booking["service_id"])
+        service = same_length(await service_by_id(conn, booking["service_id"]), booking)
         today = datetime.now(ZoneInfo(tenant["timezone"])).date()
         day_from = max(start or today, today)
         day_to = day_from + timedelta(days=days - 1)

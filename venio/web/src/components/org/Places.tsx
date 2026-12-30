@@ -36,7 +36,7 @@ export function Places() {
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{line(p).map(([l, v]) => <div key={l}><dd className="tabular text-lg font-semibold">{v}</dd><dt className="text-ink-muted">{l}</dt></div>)}</dl>
           {!p.current && <Button className="mt-4" size="sm" variant="secondary" loading={busy === p.id} onClick={() => go(p.id)}>Ouvrir ce lieu<ArrowRight aria-hidden className="h-4 w-4" /></Button>}</Card></li>))}</ul>
       <p className="text-sm text-ink-muted">Les 30 derniers jours additionnent le prix affiché des rendez-vous honorés, pas les encaissements.</p>
-      {adding && <Sheet title="Ajouter un lieu" onClose={() => setAdding(false)}><form onSubmit={add} className="space-y-4">{error && <Alert>{error}</Alert>}
+      {adding && <Sheet guard title="Ajouter un lieu" onClose={() => setAdding(false)}><form onSubmit={add} className="space-y-4">{error && <Alert>{error}</Alert>}
         <Field label="Nom de l'établissement"><Input required minLength={2} maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex. Salon Rennes centre" /></Field>
         <Field label="Métier"><Select required value={f.vertical} onChange={(e) => setF({ ...f, vertical: e.target.value })}><option value="" disabled>Choisir…</option>{d.verticals.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</Select></Field>
         <Alert kind="info">Chaque lieu a son propre abonnement. Il n&apos;est jamais facturé sans que vous l&apos;activiez.</Alert>

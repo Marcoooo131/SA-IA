@@ -173,7 +173,12 @@ DEMENAGEMENT: dict[str, Any] = {
                  {"value": "moins_100km", "label": "À moins de 100 km", "icon": "truck"},
                  {"value": "plus_100km", "label": "À plus de 100 km", "icon": "route"},
                  {"value": "international", "label": "À l'étranger", "icon": "globe"}],
+             "next": "etage_arrivee"},
+            {"id": "etage_arrivee", "type": "number", "required": False, "title": "À quel étage emménagez-vous ?",
+             "help": "0 pour un rez-de-chaussée. Passez si vous ne savez pas encore.", "min": 0, "max": 40,
+             "routes": [{"when": {"field": "etage_arrivee", "op": "gt", "value": 0}, "goto": "ascenseur_arrivee"}],
              "next": "date_souhaitee"},
+            {"id": "ascenseur_arrivee", "type": "yes_no", "title": "Y a-t-il un ascenseur à l'arrivée ?", "next": "date_souhaitee"},
             {"id": "date_souhaitee", "type": "date", "title": "À quelle date souhaitez-vous déménager ?", "next": "flexibilite"},
             {"id": "flexibilite", "type": "single_choice", "title": "Cette date est-elle flexible ?",
              "options": [
@@ -298,6 +303,9 @@ IMMOBILIER: dict[str, Any] = {
         {"key": "rdv_agence", "name": "Rendez-vous en agence", "meeting_type": "at_location",
          "duration_min": 45, "min_notice_min": 240, "max_horizon_days": 30,
          "description": "Un échange en agence pour préparer votre projet."},
+        {"key": "visite_bien", "name": "Visite d'un bien", "meeting_type": "at_location",
+         "duration_min": 45, "buffer_after_min": 30, "min_notice_min": 240, "max_horizon_days": 30,
+         "description": "Rendez-vous à l'agence, puis visite avec votre conseiller. Dites-nous quel bien vous intéresse."},
         {"key": "appel_conseil", "name": "Appel avec un conseiller", "meeting_type": "phone",
          "duration_min": 20, "min_notice_min": 120, "max_horizon_days": 21,
          "description": "Un premier échange téléphonique."},
@@ -324,8 +332,8 @@ IMMOBILIER: dict[str, Any] = {
              "min": 10, "max": 500, "step": 5, "unit": "m²", "next": "pieces"},
             {"id": "pieces", "type": "number", "required": False, "title": "Combien de pièces ?",
              "min": 1, "max": 20, "next": "delai"},
-            {"id": "recherche", "type": "long_text", "title": "Décrivez le bien que vous recherchez",
-             "placeholder": "Secteur, type de bien, surface, budget…", "next": "delai"},
+            {"id": "recherche", "type": "long_text", "title": "Quel bien vous intéresse, ou que cherchez-vous ?",
+             "placeholder": "Référence ou adresse de l'annonce, sinon secteur, surface, budget…", "next": "delai"},
             {"id": "delai", "type": "single_choice", "title": "Dans quel délai ?", "options": DELAI_OPTIONS,
              "next": "photos"},
             _photos(),
@@ -352,7 +360,7 @@ def _salon(key: str, name: str, duration: int, description: str) -> dict[str, An
 
 def _choix_prestation(title: str, next_step: str) -> dict[str, Any]:
     return {"id": "prestation", "type": "service", "title": title,
-            "help": "Durée et prix indiqués par le salon.", "next": next_step}
+            "help": "La durée est indiquée pour chaque prestation.", "next": next_step}
 
 
 COIFFURE: dict[str, Any] = {
@@ -372,7 +380,8 @@ COIFFURE: dict[str, Any] = {
     "flow": {
         "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
         "steps": [
-            _choix_prestation("Quelle prestation souhaitez-vous ?", "longueur"),
+            {**_choix_prestation("Quelle prestation souhaitez-vous ?", "longueur"),   # la longueur ne change rien à une coupe homme ou enfant : droit au créneau
+             "routes": [{"when": {"field": "prestation", "op": "in", "value": ["coupe_homme", "coupe_enfant"]}, "goto": "precisions"}]},
             {"id": "longueur", "type": "single_choice", "title": "Quelle est la longueur de vos cheveux ?",
              "options": [
                  {"value": "courts", "label": "Courts", "icon": "scissors"},

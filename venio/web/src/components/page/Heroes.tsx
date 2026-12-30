@@ -217,7 +217,6 @@ function Atelier(p: HeroProps) {
   const { page } = p, r = random(p.d.seed), cell = "border-[var(--brand-text)]/40 px-3 py-2.5 text-sm";
   const box = [["Métier", tradeLabel(page)], ["Secteur", page.profile.service_area || where(page)], ["Téléphone", page.profile.phone], ["Horaires", page.profile.opening_hours?.split("\n")[0]]].filter(([, v]) => v) as [string, string][];
   const dim = (text: string, cls = "") => <div aria-hidden className={`flex items-center gap-2 text-xs text-[var(--brand-text)] ${cls}`}><span className="h-3 w-px bg-current" /><span className="h-px flex-1 bg-current" /><span>{text}</span><span className="h-px flex-1 bg-current" /><span className="h-3 w-px bg-current" /></div>;
-  const mm = 800 + Math.round(r() * 60) * 20;
   return (
     <header className="pp-hero mx-auto max-w-7xl p-3 md:p-8">
       <div className="relative border-[1.5px] border-[var(--brand-text)] bg-paper/70">
@@ -225,7 +224,7 @@ function Atelier(p: HeroProps) {
           <div className="flex flex-col p-5 md:p-10">
             <LogoImg p={p} className="mb-6 h-16 w-16" />
             <Name p={p} className="text-[var(--brand-text)]" style={{ fontSize: `min(${fitWord(page.name, p.d.font, 80, 7)}, max(3.4rem, ${fitWord(page.name, p.d.font, 48, 7)}))` }} />
-            {dim(`${mm} mm`, "mt-4")}
+            {dim(where(page) || tradeLabel(page), "mt-4")}
             {page.profile.tagline && <p className="mt-6 max-w-lg text-lg md:text-xl">{page.profile.tagline}</p>}
             <Plus p={p} className="mt-4 text-ink-muted" /><Rate p={p} className="mt-4" />
             <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 pt-8"><Cta p={p} className="max-md:w-full" /></div>
@@ -249,20 +248,20 @@ function Devanture(p: HeroProps) {
   return (
     <header className="pp-hero overflow-hidden" style={{ background: "color-mix(in srgb, var(--brand) 14%, var(--color-paper))" }}>
       <div className="mx-auto max-w-6xl md:px-8 md:pt-10">
-        <div className="relative z-10 flex min-h-36 flex-col items-center justify-center gap-1 bg-[var(--brand)] px-5 py-7 text-center text-[var(--brand-fg)] md:min-h-44 md:rounded-t-card">
+        <div className="relative z-10 flex min-h-28 flex-col items-center justify-center gap-1 bg-[var(--brand)] px-5 py-5 md:py-7 text-center text-[var(--brand-fg)] md:min-h-44 md:rounded-t-card">
           <LogoImg p={p} className="mb-2 h-14 w-14" />
           <Name p={p} style={{ fontSize: fitWord(page.name, p.d.font, 84, 6) }} />
           <p className="mt-3 text-sm md:text-base">{[tradeLabel(page), where(page)].filter(Boolean).join(", ")}</p>
         </div>
         <div aria-hidden className="pp-awning relative z-10 -mx-2 md:-mx-6" style={{ backgroundImage: stripe }} />
         <div className="relative -mt-8 bg-[var(--brand)] p-4 pt-12 md:-mt-10 md:grid md:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] md:gap-6 md:p-8 md:pb-0 md:pt-16">
-          <div className="pp-mask relative aspect-[4/3] md:mb-8 md:aspect-auto md:min-h-[26rem]" data-mask={p.d.mask === "arche" ? "arche" : "droit"} style={p.d.mask === "arche" ? { borderRadius: "min(18cqw, 12rem) min(18cqw, 12rem) 0 0" } : undefined}>
+          <div className="pp-mask relative aspect-[16/9] md:mb-8 md:aspect-auto md:min-h-[26rem]" data-mask={p.d.mask === "arche" ? "arche" : "droit"} style={p.d.mask === "arche" ? { borderRadius: "min(18cqw, 12rem) min(18cqw, 12rem) 0 0" } : undefined}>
             <Visual p={p} eager tone="paper" sizes="(min-width: 768px) 60vw, 92vw" />
             <span aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(115deg, rgb(255 255 255 / .28) 0 12%, transparent 12% 20%, rgb(255 255 255 / .16) 20% 24%, transparent 24%)" }} />
           </div>
           {/* La porte, avec sa pancarte */}
-          <div className="relative mt-4 flex flex-col items-center bg-paper px-5 pb-7 pt-12 text-center md:mt-0 md:rounded-t-card md:pt-16">
-            <span aria-hidden className="absolute top-0 h-12 w-px bg-ink/50 md:h-16" />
+          <div className="relative mt-4 flex flex-col items-center bg-paper px-5 pb-7 pt-9 text-center md:mt-0 md:rounded-t-card md:pt-16">
+            <span aria-hidden className="absolute top-0 h-9 w-px bg-ink/50 md:h-16" />
             <div className="pp-hang w-full max-w-xs rounded-card border-2 border-[var(--brand-text)] bg-surface p-5 shadow-float">
               <p className="pp-display text-[calc(1.6rem*var(--pp-size))]">Réservez à toute heure</p>
               {page.profile.tagline && <p className="mt-2 text-ink-muted">{page.profile.tagline}</p>}

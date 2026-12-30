@@ -84,7 +84,7 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
           <div className="flex min-h-0 flex-col lg:h-full">
             {!wide && !chat && <div className="flex items-end justify-between gap-4 px-4 pt-3"><Clock now={now} zone={zone} /><p className="max-w-[46%] pb-0.5 text-right text-sm leading-snug text-ink-muted">Bonjour {first}, {mood}</p></div>}
             {wide && <p className="px-6 pt-5 text-center text-xl font-semibold tracking-[-0.02em] xl:text-2xl">{chat ? `Autre chose, ${first} ?` : `Bonjour ${first}, ${mood}`}</p>}
-            <Core talk={talk} modules={modules} ideas={p?.ready && !p.pause ? p.initiatives.length : 0} onTalk={() => setVoice(true)} className={cx("px-3", wide ? "min-h-0 flex-1" : chat ? "h-[330px]" : "h-[min(56dvh,500px)] min-h-[410px]")} />
+            <Core talk={talk} modules={modules} ideas={p?.ready && !p.pause ? p.initiatives.length : 0} onTalk={() => setVoice(true)} alone={!wide && chat} className={cx("px-3", wide ? "min-h-0 flex-1" : chat ? "h-[200px]" : "h-[min(56dvh,500px)] min-h-[410px]")} />
             {wide && write}
           </div>
           {wide ? <aside aria-label={chat ? "Conversation" : "Ce que Veanio propose"} className="cockpit-side space-y-6 px-6 pb-6 pt-4">{chat ? <Turns talk={talk} /> : ideas}</aside>

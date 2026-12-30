@@ -1,7 +1,7 @@
 "use client";
 // Cadre de l'espace pro. Ordinateur : menu à gauche, recherche et notifications en haut.
 // Téléphone : barre d'onglets sous le pouce, le reste dans le panneau Menu.
-import { Bell, ChevronsUpDown, Compass, ExternalLink, LayoutGrid, LifeBuoy, LogOut, type LucideIcon, RotateCcw, Search, ShieldCheck, Smartphone } from "lucide-react";
+import { Bell, ChevronsUpDown, Compass, ExternalLink, LayoutGrid, LifeBuoy, LogOut, type LucideIcon, RotateCcw, Search, ShieldCheck, Smartphone, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,13 +15,15 @@ import { Companion } from "@/components/ai/Companion";
 import { TalkContext, useConversation, type AssistantClient } from "@/components/ai/conversation";
 import { ACCOUNT, NAV as ALL_NAV, isOn, navFor, tabsFor } from "@/components/shell/nav";
 import { useActivity, type Activity } from "@/components/shell/useActivity";
-import { Alert, Avatar, Button, Logo, LogoMark, Skeleton, ToastProvider, cx } from "@/components/ui";
+import { Alert, Avatar, Button, IconButton, Logo, LogoMark, Modal, Skeleton, ToastProvider, buttonClass, cx } from "@/components/ui";
 import { useLangueDeLEspace } from "@/langues/espace";
 import { LANGUE } from "@/langues/langue";
 import { ApiError, api } from "@/lib/api";
 import { isFirstVisit } from "@/lib/depart";
 import { buzz } from "@/lib/motion";
+import { forgetPanel } from "@/lib/retour";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
+import { useFresh } from "@/lib/veanio";
 
 export type Me = {
   user: { id: string; email: string; full_name: string; email_verified?: boolean };
@@ -68,6 +70,12 @@ function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("veanio:nom", renamed);
     return () => { window.removeEventListener("veanio:reponse-lue", read); window.removeEventListener("veanio:nom", renamed); };
   }, [router]);
+
+  useFresh();
+  useEffect(() => forgetPanel(), [path]);
+  // Session finie en plein travail : la page reste, avec ce qui est écrit, et la connexion s'ouvre à côté.
+  const [out, setOut] = useState(false);
+  useEffect(() => { const on = () => setOut(true); window.addEventListener("veanio:session", on); return () => window.removeEventListener("veanio:session", on); }, []);
 
   // Sans abonnement payé, seuls l'abonnement, le profil et le contact avec Veanio sont ouverts (la démo n'est jamais bloquée).
   const locked = !!me?.access?.public_blocked && !me.tenant.is_demo;
@@ -128,13 +136,16 @@ function Shell({ children }: { children: ReactNode }) {
               </div>
             </main>
           </div>
-          <TabBar me={me} path={path} locked={locked} menuOpen={panel === "menu"} onMenu={() => setPanel("menu")} />
+          <TabBar me={me} path={path} locked={locked} veanio={helper} menuOpen={panel === "menu"} onMenu={() => setPanel("menu")} />
         </div>}
         {panel === "activity" && <Sheet title="Activité" subtitle="30 derniers jours" onClose={closeActivity}>{feed.items ? <ActivityList items={feed.items} seen={feed.seen} onPick={closeActivity} /> : <Skeleton className="h-64" />}</Sheet>}
         {panel === "menu" && <MenuSheet me={me} path={path} locked={locked} logout={logout} onClose={() => setPanel(null)} onTour={() => { router.push("/app"); setPanel("tour"); }} />}
         {assistant && <AssistantSheet path={path} client={assistant.client} onClose={() => setAssistant(null)} />}
         {panel === "search" && <Command me={me} locked={locked} onClose={() => setPanel(null)} />}
         {panel === "tour" && path === "/app" && <Tour onDone={endTour} />}
+        <Modal open={out} onClose={() => setOut(false)} title="Vous êtes déconnecté" size="sm" footer={<a href={withBase("/connexion")} target="_blank" rel="noreferrer" className={buttonClass("primary", "md")} onClick={() => setOut(false)}>Se reconnecter</a>}>
+          Par sécurité, votre connexion a pris fin. Reconnectez-vous dans l&apos;onglet qui s&apos;ouvre, puis revenez ici : ce que vous avez écrit est resté en place.
+        </Modal>
         {helper && path !== "/app/assistant" && <Companion talk={talk} name={me.user.full_name.split(" ")[0]} path={path} />}
       </ShellContext.Provider>
      </TalkContext.Provider>
@@ -240,13 +251,13 @@ function TopBar({ me, unseen, onSearch, onBell }: { me: Me; unseen: number; onSe
   );
 }
 
-function TabBar({ me, path, locked, menuOpen, onMenu }: { me: Me; path: string; locked: boolean; menuOpen: boolean; onMenu: () => void }) {
+function TabBar({ me, path, locked, veanio, menuOpen, onMenu }: { me: Me; path: string; locked: boolean; veanio: boolean; menuOpen: boolean; onMenu: () => void }) {
   const tabs = locked ? [] : tabsFor(me), inTabs = tabs.some((t) => isOn(t.href, path)), menuOn = menuOpen || !inTabs;
   const { box, rect, at } = useGlide<HTMLDivElement>(`${path}${menuOn}${tabs.length}`);
-  const item = "press relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium";
+  const item = "press relative flex flex-1 flex-col items-center justify-center gap-1 text-[clamp(11px,0.6875rem,12.5px)] font-medium";
   return (
     <nav data-chrome data-tabs aria-label="Onglets" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-line/70 pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div ref={box} className="relative mx-auto flex h-[4.25rem] max-w-lg px-1">
+      <div ref={box} className={cx("relative mx-auto flex h-[4.25rem] max-w-lg pl-1", veanio ? "pr-[66px]" : "pr-1")}>
         {/* Le point orange du logo suit l'onglet choisi. */}
         <span aria-hidden className="glide absolute top-0 h-[3px] rounded-b-full bg-signal" style={at(rect ? rect.w / 2 - 12 : 0)} />
         {tabs.map(({ href, label, Icon }) => {
@@ -284,22 +295,24 @@ function MenuSheet({ me, path, locked, logout, onClose, onTour }: { me: Me; path
   );
 }
 
+const LATER = "veanio-adresse-plus-tard";
 /** Adresse email non confirmée : rappel discret, avec renvoi du lien (jamais pour un espace de démonstration). */
 function EmailBanner({ me }: { me: Me }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const path = usePathname().replace(/\/$/, "");
-  if (me.user.email_verified !== false || me.tenant.is_demo || (path === "/app" && isFirstVisit())) return null;
+  const [later, setLater] = useState(false);
+  useEffect(() => { try { setLater(!!sessionStorage.getItem(LATER)); } catch { /* sans mémoire, on l'affiche */ } }, []);
+  if (later || me.user.email_verified !== false || me.tenant.is_demo || (path === "/app" && isFirstVisit())) return null;
   const resend = async () => {
     setState("sending");
     try { await api("/auth/email/resend", { method: "POST" }); setState("sent"); } catch { setState("error"); }
   };
   return (
-    <div className="mb-6"><Alert kind="info">
-      Confirmez votre adresse email : un lien a été envoyé à <strong>{me.user.email}</strong>.{" "}
-      {state === "sent" ? <>Nouveau lien envoyé.</> : state === "error" ? <>Envoi impossible pour le moment, réessayez plus tard.</> : (
-        <button type="button" onClick={resend} disabled={state === "sending"} className="font-semibold underline underline-offset-2">{state === "sending" ? "Envoi…" : "Renvoyer le lien"}</button>
-      )}
-    </Alert></div>
+    <div className="mb-4 flex min-h-11 flex-wrap items-center gap-x-2 rounded-control bg-sunken pl-3.5 text-sm">
+      <p role="status" className="min-w-[8.5rem] flex-1 py-2 leading-snug">{state === "sent" ? <>Lien renvoyé à {me.user.email}</> : state === "error" ? <>Envoi impossible, réessayez plus tard.</> : <>Confirmez votre e-mail</>}</p>
+      {state !== "sent" && <button type="button" onClick={resend} disabled={state === "sending"} className="inline-flex min-h-11 shrink-0 items-center px-3 font-semibold underline underline-offset-2">{state === "sending" ? "Envoi…" : "Renvoyer le lien"}</button>}
+      <IconButton label="Masquer pour aujourd'hui" onClick={() => { try { sessionStorage.setItem(LATER, "1"); } catch { /* le bandeau revient, rien de grave */ } setLater(true); }}><X className="h-4 w-4" /></IconButton>
+    </div>
   );
 }
 

@@ -6,6 +6,8 @@ import { Alert, Badge, Button, Card, Textarea, useToast } from "@/components/ui"
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { PageSkeleton } from "@/components/motion";
+import { AutoMessages } from "@/components/messages/Planned";
+import { DEMO } from "@/lib/routes";
 
 type R = { id: string; author: string; rating: number; comment: string | null; service: string | null; visit_at: string; submitted_at: string;
   reply: string | null; status: string; reported: boolean };
@@ -37,6 +39,7 @@ export default function ReviewsPage() {
         {d?.summary && <RatingBadge rating={d.summary} />}
       </div>
       <p className="text-sm text-ink-muted">Après chaque rendez-vous honoré, votre client reçoit un e-mail pour vous noter. Les avis s&apos;affichent sur votre page de réservation et dans l&apos;annuaire. Vous pouvez répondre publiquement ; un avis abusif se signale à l&apos;équipe Veanio.</p>
+      {!DEMO && <AutoMessages only="review" />}
       {error && <Alert>{error}</Alert>}
       {!d ? <PageSkeleton rows={3} /> : d.reviews.length === 0 ? <Card><p className="text-sm text-ink-muted">Pas encore d&apos;avis : les premières demandes partent 2 heures après vos prochains rendez-vous.</p></Card> : (
         <div className="space-y-3">

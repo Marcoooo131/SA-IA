@@ -63,7 +63,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "pour_qui",
@@ -256,7 +256,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "sujet",
@@ -411,13 +411,25 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "longueur",
       "options": [],
       "required": true,
-      "routes": [],
+      "routes": [
+       {
+        "goto": "precisions",
+        "when": {
+         "field": "prestation",
+         "op": "in",
+         "value": [
+          "coupe_homme",
+          "coupe_enfant"
+         ]
+        }
+       }
+      ],
       "title": "Quelle prestation souhaitez-vous ?",
       "type": "service"
      },
@@ -608,7 +620,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "age",
@@ -937,7 +949,7 @@
      {
       "id": "distance",
       "max_files": 5,
-      "next": "date_souhaitee",
+      "next": "etage_arrivee",
       "options": [
        {
         "icon": "map-pin",
@@ -964,6 +976,38 @@
       "routes": [],
       "title": "Où déménagez-vous ?",
       "type": "single_choice"
+     },
+     {
+      "help": "0 pour un rez-de-chaussée. Passez si vous ne savez pas encore.",
+      "id": "etage_arrivee",
+      "max": 40.0,
+      "max_files": 5,
+      "min": 0.0,
+      "next": "date_souhaitee",
+      "options": [],
+      "required": false,
+      "routes": [
+       {
+        "goto": "ascenseur_arrivee",
+        "when": {
+         "field": "etage_arrivee",
+         "op": "gt",
+         "value": 0
+        }
+       }
+      ],
+      "title": "À quel étage emménagez-vous ?",
+      "type": "number"
+     },
+     {
+      "id": "ascenseur_arrivee",
+      "max_files": 5,
+      "next": "date_souhaitee",
+      "options": [],
+      "required": true,
+      "routes": [],
+      "title": "Y a-t-il un ascenseur à l'arrivée ?",
+      "type": "yes_no"
      },
      {
       "id": "date_souhaitee",
@@ -1407,7 +1451,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "enfants",
@@ -1933,10 +1977,10 @@
       "max_files": 5,
       "next": "delai",
       "options": [],
-      "placeholder": "Secteur, type de bien, surface, budget…",
+      "placeholder": "Référence ou adresse de l'annonce, sinon secteur, surface, budget…",
       "required": true,
       "routes": [],
-      "title": "Décrivez le bien que vous recherchez",
+      "title": "Quel bien vous intéresse, ou que cherchez-vous ?",
       "type": "long_text"
      },
      {
@@ -2073,6 +2117,16 @@
      "name": "Rendez-vous en agence"
     },
     {
+     "buffer_after_min": 30,
+     "description": "Rendez-vous à l'agence, puis visite avec votre conseiller. Dites-nous quel bien vous intéresse.",
+     "duration_min": 45,
+     "key": "visite_bien",
+     "max_horizon_days": 30,
+     "meeting_type": "at_location",
+     "min_notice_min": 240,
+     "name": "Visite d'un bien"
+    },
+    {
      "description": "Un premier échange téléphonique.",
      "duration_min": 20,
      "key": "appel_conseil",
@@ -2094,7 +2148,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "frequence",
@@ -2327,7 +2381,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "ongles_actuels",
@@ -2516,7 +2570,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "animaux",
@@ -3206,7 +3260,7 @@
     ],
     "steps": [
      {
-      "help": "Durée et prix indiqués par le salon.",
+      "help": "La durée est indiquée pour chaque prestation.",
       "id": "prestation",
       "max_files": 5,
       "next": "objectif",

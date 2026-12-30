@@ -80,7 +80,7 @@ async def test_inbox_groups_calls_and_follows_stages(client_factory, db):
     assert await db.fetchval("SELECT status FROM contact_request WHERE tenant_id = $1", t) == "handled"   # l'ancien écran voit la même chose
     n = await db.fetchrow("SELECT to_address, subject, body FROM notification WHERE tenant_id = $1 AND template_key = 'reply'", t)
     assert n["to_address"] == "nina@exemple.fr" and "Réponse de" in n["subject"] and "Oui, bien sûr." in n["body"]
-    await notifications.run_due_jobs(50)
+    await notifications.run_due_jobs(2000)   # la base de test est partagée : les envois des autres essais passent avant
     assert (await pro.get(f"/api/inbox/{msg}")).json()["events"][-1]["state"] == "logged"
     # Dans l'autre sens : l'ancien bouton « traité / à traiter » fait bouger l'étape.
     req = msg[2:]

@@ -1,7 +1,7 @@
 // Rubriques de la page publique. Leur contenu est commun, leur mise en forme dépend du modèle.
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
 import type { ReactNode } from "react";
-import { MEETING_LABELS, byCategory, durationLabel, priceLabel } from "@/lib/format";
+import { MEETING_LABELS, byCategory, durationLabel, euros, priceLabel } from "@/lib/format";
 import { type PageDesign, type SectionKey, SECTION_LABELS, type Template } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
 import { OldPrice, Price, PromoTag } from "@/components/Price";
@@ -22,16 +22,17 @@ function ServiceList({ page, d }: SecProps) {
   const look = LIST[d.template], book = page.accepting_bookings, meet = new Set(page.services.map((s) => s.meeting_type)).size > 1;
   const wrap = (key: string, cls: string, inner: ReactNode) => book ? <PickService serviceKey={key} className={`${cls} w-full text-left`}>{inner}</PickService> : page.external_booking ? <a href={page.external_booking.url} target="_blank" rel="noopener" className={cls}>{inner}</a> : <div className={cls}>{inner}</div>;
   const info = (s: PublicPageData["services"][number]) => `${durationLabel(s.duration_min)}${meet ? `, ${MEETING_LABELS[s.meeting_type].toLowerCase()}` : ""}`;
-  const desc = (s: PublicPageData["services"][number]) => s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>;
+  const desc = (s: PublicPageData["services"][number]) => (s.description || !!s.extras?.length) && <>{s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>}
+    {!!s.extras?.length && <span className="mt-1 block text-sm text-ink-muted">En plus, si vous voulez : {s.extras.map((x) => (x.price_cents ? `${x.name} (+${euros(x.price_cents)})` : x.name)).join(", ")}</span>}</>;
   if (look === "grand") return (
     <ul className="border-t-2 border-ink">{page.services.map((s) => <li key={s.key} className="border-b-2 border-ink">{wrap(s.key, "group flex items-baseline justify-between gap-4 py-4 transition-colors hover:bg-[var(--brand)] hover:text-[var(--brand-fg)] md:px-4 md:py-5",
       <><span><span className="pp-display block text-[calc(1.5rem*var(--pp-size))] md:text-[calc(2.6rem*var(--pp-size))]">{s.name}<PromoTag promo={s.promo} /></span><span className="text-sm">{info(s)}</span></span><span className="tabular shrink-0 text-xl font-semibold md:text-3xl"><Price s={s} /></span></>)}</li>)}</ul>);
   if (look === "fiche") return (
     <div className="border-[1.5px] border-[var(--brand-text)] bg-surface">{page.services.map((s, i) => <div key={s.key} className={i ? "border-t border-[var(--brand-text)]/30" : ""}>{wrap(s.key, "grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-3.5 hover:bg-sunken md:grid-cols-[1fr_7rem_8rem]",
-      <><span className="font-medium">{s.name}<PromoTag promo={s.promo} />{desc(s)}</span><span className="tabular text-sm text-ink-muted max-md:row-start-2">{info(s)}</span><span className="tabular text-right font-semibold max-md:row-span-2 max-md:row-start-1 max-md:col-start-2"><Price s={s} empty="Sur devis" /></span></>)}</div>)}</div>);
+      <><span className="font-medium">{s.name}<PromoTag promo={s.promo} />{desc(s)}</span><span className="tabular text-sm text-ink-muted max-md:row-start-2">{info(s)}</span><span className="tabular text-right font-semibold max-md:row-span-2 max-md:row-start-1 max-md:col-start-2"><Price s={s} empty="Prix sur demande" /></span></>)}</div>)}</div>);
   if (look === "menu") return (
     <ul className="grid gap-x-14 gap-y-1 md:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]">{page.services.map((s) => <li key={s.key}>{wrap(s.key, "group block py-3",
-      <><span className="flex items-baseline gap-2"><span className="text-lg font-medium decoration-1 underline-offset-4 group-hover:underline">{s.name}</span><PromoTag promo={s.promo} /><span aria-hidden className="mb-1 min-w-4 flex-1 border-b-2 border-dotted border-line-strong" /><span className="tabular shrink-0 text-lg font-semibold"><Price s={s} /></span></span><span className="text-sm text-ink-muted">{info(s)}</span>{desc(s)}</>)}</li>)}</ul>);
+      <><span className="flex items-baseline gap-2"><span className="text-lg font-medium decoration-1 underline-offset-4 group-hover:underline">{s.name}</span><PromoTag promo={s.promo} />{priceLabel(s) && <span aria-hidden className="mb-1 min-w-4 flex-1 border-b-2 border-dotted border-line-strong" />}<span className="tabular shrink-0 text-lg font-semibold"><Price s={s} /></span></span><span className="text-sm text-ink-muted">{info(s)}</span>{desc(s)}</>)}</li>)}</ul>);
   const pill = look === "pastilles";
   return (
     <ul className={pill ? "grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]" : "grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]"}>{page.services.map((s) => <li key={s.key}>{wrap(s.key, `flex h-full items-center justify-between gap-3 border border-line bg-surface transition-colors hover:border-[var(--brand-text)] ${pill ? "rounded-frame px-5 py-4" : "rounded-control p-3"}`,
@@ -59,6 +60,7 @@ export function Infos({ page, d }: SecProps) {
   return (
     <ul className="space-y-3">
       {p.address && row(MapPin, <>{p.address}{city && !p.address.includes(page.directory?.city ?? "\0") && `, ${city}`}<a className="mt-0.5 block font-medium underline underline-offset-4" target="_blank" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address} ${city}`)}`}>Itinéraire</a></>)}
+      {page.address_after && row(MapPin, <>{city && <>{city}. </>}L&apos;adresse exacte vous est donnée avec la confirmation.</>)}
       {p.service_area && row(MapPin, <>Zone d&apos;intervention : {p.service_area}</>)}
       {p.phone && row(Phone, <a className="underline underline-offset-4" href={`tel:${p.phone}`}>{p.phone}</a>)}
       {p.email && row(Mail, <a className="break-all underline underline-offset-4" href={`mailto:${p.email}`}>{p.email}</a>)}
@@ -83,7 +85,7 @@ export function hasContent(key: SectionKey, { page, d }: SecProps): boolean {
     case "equipe": return !!page.team?.length;
     case "presentation": return !!p.description;
     case "questions": return d.questions.length > 0;
-    case "infos": return !!(p.phone || p.email || p.address || p.service_area || p.opening_hours || Object.values(d.links).some(Boolean));
+    case "infos": return !!(p.phone || p.email || p.address || page.address_after || p.service_area || p.opening_hours || Object.values(d.links).some(Boolean));
     default: return true;
   }
 }

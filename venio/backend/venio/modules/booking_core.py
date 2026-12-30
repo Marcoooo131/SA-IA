@@ -151,15 +151,26 @@ async def service_slots(
     )
     busy = await fetch_all(
         conn,
-        "SELECT resource_id, lower(time_range) AS s, upper(time_range) AS e FROM booking"
-        " WHERE resource_id = ANY(:ids) AND time_range && tstzrange(:a, :b)"
-        " AND (status = 'confirmed' OR (status = 'held' AND hold_expires_at > now()))"
-        " AND (CAST(:ignore AS uuid) IS NULL OR id <> CAST(:ignore AS uuid))"
+        # Le temps gardé après un rendez-vous suit le réglage d'aujourd'hui, même pour ceux déjà pris : « 15 minutes pour aérer » vaut tout de suite.
+        "SELECT b.resource_id, least(lower(b.time_range), b.starts_at - make_interval(mins => s.buffer_before_min)) AS s,"
+        " greatest(upper(b.time_range), b.ends_at + make_interval(mins => s.buffer_after_min)) AS e FROM booking b JOIN service s ON s.id = b.service_id"
+        " WHERE b.resource_id = ANY(:ids) AND b.time_range && tstzrange(CAST(:a AS timestamptz) - interval '4 hours', CAST(:b AS timestamptz) + interval '4 hours')"
+        " AND (b.status = 'confirmed' OR (b.status = 'held' AND b.hold_expires_at > now()))"
+        " AND (CAST(:ignore AS uuid) IS NULL OR b.id <> CAST(:ignore AS uuid))"
         " UNION ALL"
         " SELECT resource_id, lower(time_range), upper(time_range) FROM time_off"
         " WHERE (resource_id IS NULL OR resource_id = ANY(:ids)) AND time_range && tstzrange(:a, :b)",
         ids=ids, a=range_start, b=range_end, ignore=ignore_booking_id,
     )
+    if ignore_booking_id:   # déplacer un rendez-vous à plusieurs : seules restent les heures où tout le monde est libre
+        from .renforts import of_bookings
+        team = [UUID(p["id"]) for p in (await of_bookings(conn, [ignore_booking_id])).get(str(ignore_booking_id), [])]
+        if team:
+            theirs = await fetch_all(
+                conn, "SELECT starts_at AS s, ends_at AS e FROM booking WHERE resource_id = ANY(:r) AND status = 'confirmed' AND id <> :i AND time_range && tstzrange(:a, :b)"
+                      " UNION ALL SELECT lower(time_range), upper(time_range) FROM time_off WHERE resource_id = ANY(:r) AND booking_id IS DISTINCT FROM :i AND time_range && tstzrange(:a, :b)",
+                r=team, i=ignore_booking_id, a=range_start, b=range_end)
+            busy = [*busy, *({"resource_id": None, **x} for x in theirs)]
     from .hours import special
     extra = await special(conn, ids, day_from, day_to)
     schedules = []
@@ -231,11 +242,16 @@ async def create_hold(
     raise SlotUnavailable()
 
 
+def same_length(service: dict[str, Any], booking: dict[str, Any]) -> dict[str, Any]:
+    """Déplacé, un rendez-vous garde sa durée : suppléments choisis, ou temps ajusté par le professionnel."""
+    return {**service, "duration_min": round((booking["ends_at"] - booking["starts_at"]).total_seconds() / 60)}
+
+
 async def reschedule(
     conn: AsyncConnection, tenant: dict[str, Any], booking: dict[str, Any], start: datetime, actor: str,
     only: UUID | None = None,
 ) -> dict[str, Any]:
-    service = await service_by_id(conn, booking["service_id"])
+    service = same_length(await service_by_id(conn, booking["service_id"]), booking)
     start = start.astimezone(timezone.utc)
     await one_at_a_time(conn, tenant["id"])
     slot = await find_slot(conn, tenant, service, start, ignore_booking_id=booking["id"], only=only)

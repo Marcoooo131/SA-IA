@@ -1,10 +1,14 @@
 "use client";
 // Fiche d'un employé : prestations, horaires, congés et heures, informations du contrat.
 import { ArrowLeft, Mail, Plus, UserMinus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMe } from "@/components/AppShell";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Switch, Tabs, Textarea, useToast, type BadgeTone } from "@/components/ui";
 import { PALETTE } from "@/lib/agenda";
 import { api, errorMessage } from "@/lib/api";
+import { fmtDateTime } from "@/lib/format";
+import { differs, mayLeave, usePending } from "@/lib/retour";
 import { type Absence, CONTRACTS, type Entry, type Member, type Overview, type Profile, dateLabel, daysLabel } from "@/lib/hr";
 import { Balances, Face, type Rule, WeekEditor } from "./parts";
 import { AbsenceDetail, AbsenceRow, AbsenceSheet, EntryRow, HoursSheet } from "./Sheets";
@@ -24,7 +28,7 @@ export function MemberView({ m, data, onBack, onChanged }: { m: Member; data: Ov
   };
   return (
     <div className="space-y-5">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Tous les employés</button>
+      <button type="button" onClick={() => { if (mayLeave()) onBack(); }} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Tous les employés</button>
       <div className="flex items-center gap-4">
         <Face name={m.name} color={m.color} size="lg" />
         <div className="min-w-0">
@@ -32,11 +36,11 @@ export function MemberView({ m, data, onBack, onChanged }: { m: Member; data: Ov
           <p className="text-sm text-ink-muted first-letter:uppercase">{[m.job_title, m.is_active ? m.today.label.toLowerCase() : "inactif"].filter(Boolean).join(", ")}</p>
         </div>
       </div>
-      <Tabs<Tab> label="Fiche de l'employé" value={tab} onChange={setTab} items={[{ value: "prestations", label: "Prestations et agenda" }, { value: "horaires", label: "Horaires" }, { value: "conges", label: "Congés et heures" }, { value: "fiche", label: "Fiche" }]} />
+      <Tabs<Tab> label="Fiche de l'employé" value={tab} onChange={(t) => { if (mayLeave()) setTab(t); }} items={[{ value: "prestations", label: "Prestations et agenda" }, { value: "horaires", label: "Horaires" }, { value: "conges", label: "Congés et heures" }, { value: "fiche", label: "Fiche" }]} />
       {tab === "prestations" && <ServicesTab m={m} data={data} team={team} profile={profile} onChanged={onChanged} />}
       {tab === "horaires" && <HoursTab m={m} onChanged={onChanged} />}
       {tab === "conges" && <LeaveTab m={m} data={data} onChanged={onChanged} />}
-      {tab === "fiche" && <RecordTab key={m.id} m={m} team={team} profile={profile} onChanged={onChanged} onBack={onBack} />}
+      {tab === "fiche" && <RecordTab key={m.id} m={m} others={data.members.filter((x) => x.is_active && x.id !== m.id)} team={team} profile={profile} onChanged={onChanged} onBack={onBack} />}
     </div>
   );
 }
@@ -104,15 +108,16 @@ function ServicesTab({ m, data, team, profile, onChanged }: { m: Member; data: O
 
 function HoursTab({ m, onChanged }: { m: Member; onChanged: () => void }) {
   const toast = useToast();
-  const [rules, setRules] = useState<Rule[] | null>(null);
+  const [rules, setRules] = useState<Rule[] | null>(null), kept = useRef<Rule[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { api<{ id: string; rules: Rule[] }[]>("/settings/resources").then((l) => setRules(l.find((r) => r.id === m.id)?.rules ?? [])).catch((e) => setError(errorMessage(e))); }, [m.id]);
+  usePending(!!rules && !!kept.current && differs(rules, kept.current));   // des horaires changés ne se perdent pas en silence
+  useEffect(() => { api<{ id: string; rules: Rule[] }[]>("/settings/resources").then((l) => { kept.current = l.find((r) => r.id === m.id)?.rules ?? []; setRules(kept.current); }).catch((e) => setError(errorMessage(e))); }, [m.id]);
   if (!rules) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const minutes = rules.reduce((n, r) => { const f = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)); return n + Math.max(0, f(r.end_time) - f(r.start_time)); }, 0);
   const save = async () => {
     setBusy(true); setError("");
-    try { await api(`/settings/resources/${m.id}/availability`, { method: "PUT", body: { rules } }); toast("Horaires enregistrés."); onChanged(); } catch (e) { setError(errorMessage(e)); }
+    try { await api(`/settings/resources/${m.id}/availability`, { method: "PUT", body: { rules } }); kept.current = rules; toast("Horaires enregistrés."); onChanged(); } catch (e) { setError(errorMessage(e)); }
     setBusy(false);
   };
   return (
@@ -155,7 +160,7 @@ function LeaveTab({ m, data, onChanged }: { m: Member; data: Overview; onChanged
   );
 }
 
-function RecordTab({ m, team, profile, onChanged, onBack }: { m: Member; team: Patch; profile: (b: Record<string, unknown>, done?: string) => Promise<boolean>; onChanged: () => void; onBack: () => void }) {
+function RecordTab({ m, others, team, profile, onChanged, onBack }: { m: Member; others: Member[]; team: Patch; profile: (b: Record<string, unknown>, done?: string) => Promise<boolean>; onChanged: () => void; onBack: () => void }) {
   const toast = useToast();
   const p: Profile = m.profile;
   const [f, setF] = useState({ name: m.name, job_title: m.job_title ?? "", phone: p.phone ?? "", contract_type: p.contract_type ?? "", start_date: p.start_date ?? "", end_date: p.end_date ?? "",
@@ -196,6 +201,7 @@ function RecordTab({ m, team, profile, onChanged, onBack }: { m: Member; team: P
       </Card>
       <Card className="space-y-4">
         <Switch checked={m.is_active} onChange={(v) => { if (v || confirm(`Désactiver ${m.name} ? Plus aucun client ne pourra réserver avec cette personne. Ses rendez-vous restent dans l'agenda.`)) team({ is_active: v }, v ? "Employé réactivé." : "Employé désactivé."); }} label="Dans l'équipe" description="Désactivez une personne partie : son historique est gardé." />
+        <Handover m={m} team={others} />
         {!m.is_active && (
           <div className="border-t border-line pt-4 text-sm">
             <p className="text-ink-muted">Ses absences et ses heures s&apos;effacent toutes seules après 5 ans. Vous pouvez tout effacer avant.</p>
@@ -208,6 +214,31 @@ function RecordTab({ m, team, profile, onChanged, onBack }: { m: Member; team: P
         {p.start_date && <p className="text-sm text-ink-muted">Dans l&apos;équipe depuis le {dateLabel(p.start_date)}.</p>}
         <p className="text-sm text-ink-muted">Congés restants : {daysLabel(m.balance.leave_left)}.</p>
       </Card>
+    </div>
+  );
+}
+
+type Coming = { id: string; starts_at: string; service_name: string; client: string };
+/** Une personne partie laisse des rendez-vous : on les confie à quelqu'un, sans changer les heures et sans déranger les clients. */
+function Handover({ m, team }: { m: Member; team: Member[] }) {
+  const toast = useToast(), zone = useMe().tenant.timezone, [rows, setRows] = useState<Coming[]>([]), [to, setTo] = useState(""), [busy, setBusy] = useState(false), [kept, setKept] = useState<string | null>(null);
+  const load = useCallback(() => api<{ bookings: Coming[] }>(`/team/${m.id}/coming`).then((r) => setRows(r.bookings)).catch(() => {}), [m.id]);
+  useEffect(() => { load(); }, [load]);
+  if (m.is_active || !rows.length) return null;
+  const give = async () => {
+    setBusy(true);
+    try { const r = await api<{ given: number; stay: Coming[] }>(`/team/${m.id}/handover`, { method: "POST", body: { to } }), who = team.find((x) => x.id === to)?.name ?? "";
+      if (r.given) toast(r.given > 1 ? `${r.given} rendez-vous confiés à ${who}.` : `Rendez-vous confié à ${who}.`);
+      setKept(r.stay.length ? who : null); await load(); } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-3 rounded-control bg-warning-soft/60 p-4">
+      <p className="font-semibold">{rows.length > 1 ? `${rows.length} rendez-vous à venir sont encore à son nom` : "Un rendez-vous à venir est encore à son nom"}</p>
+      <ul className="space-y-1 text-sm">{rows.slice(0, 5).map((b) => <li key={b.id}><Link href={`/app/agenda?rdv=${b.id}`} className="underline underline-offset-2">{b.client || "Sans nom"}, {fmtDateTime(b.starts_at, zone)}</Link></li>)}{rows.length > 5 && <li className="text-ink-muted">{`et ${rows.length - 5} de plus`}</li>}</ul>
+      {kept && <Alert kind="warning">{`${kept} n'est pas libre à ces heures. Choisissez quelqu'un d'autre, ou déplacez ces rendez-vous depuis l'agenda.`}</Alert>}
+      {team.length > 0 && <div className="flex flex-wrap gap-2"><Select aria-label="Confier à" value={to} onChange={(e) => setTo(e.target.value)} className="sm:!w-auto"><option value="">Confier à…</option>{team.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select><Button disabled={!to} loading={busy} onClick={give}>Confier</Button></div>}
+      <p className="text-sm text-ink-muted">Les heures ne changent pas et aucun message ne part.</p>
     </div>
   );
 }

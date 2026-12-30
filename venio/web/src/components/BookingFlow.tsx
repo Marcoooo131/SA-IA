@@ -8,15 +8,18 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { OldPrice, PromoTag } from "@/components/Price";
+import { ExtraPicker } from "@/components/ExtraPicker";
+import { asked, type Extra, names, withExtras } from "@/lib/extras";
 import { type Promo, promoText } from "@/lib/promotions";
 import { MEETING_LABELS, byCategory, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
-import { DEMO } from "@/lib/routes";
+import { useBack } from "@/lib/retour";
+import { DEMO, withBase } from "@/lib/routes";
 import { type Answers, type FlowDefinition, type FlowState, type Step, displayValue } from "@/lib/flow";
 import { DrawnCheck } from "@/components/motion";
 import { buzz } from "@/lib/motion";
 
-type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
-type Service = Priced & { category?: string | null; key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
+type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null; extras?: Extra[] } | null;
+type Service = Priced & { category?: string | null; key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null; extras?: Extra[] };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
@@ -24,15 +27,15 @@ type Contact = {
   address: { line: string; postal_code: string; city: string };
   accept_privacy: boolean;
 };
-type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null }; manage_url: string };
+type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null; extras?: string[] }; tenant?: { address?: string | null }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
   accept_privacy: false,
 };
 
-export function BookingFlow({ slug, tenantName, timezone, services, intro, cancelNoticeMin = 120, smsReminders = false }: {
-  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string; cancelNoticeMin?: number; smsReminders?: boolean;
+export function BookingFlow({ slug, tenantName, timezone, services, intro, cancelNoticeMin = 120, smsReminders = false, auto }: {
+  slug: string; tenantName: string; timezone: string; services: Service[]; intro?: string; cancelNoticeMin?: number; smsReminders?: boolean; auto?: { reminder: boolean; review: boolean };
 }) {
   const storageKey = `venio:${slug}`;
   const [session, setSession] = useState<{ id: string; token: string } | null>(null);
@@ -53,11 +56,26 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   // Personne choisie par le client, si l'entreprise le propose pour cette prestation.
   const [staff, setStaff] = useState<string | null>(null);
   const [choice, setChoice] = useState<SlotsResponse["staff"]>(undefined);
+  const [plus, setPlus] = useState<string[]>([]);   // suppléments cochés
+  const [told, setTold] = useState<string[]>([]);  // cochés d'après les réponses, une seule fois : la personne peut les retirer
+  const [fresh, setFresh] = useState(0);   // un créneau vient d'être pris par quelqu'un d'autre : la liste se relit
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});   // les photos choisies, visibles sans attendre
   const topRef = useRef<HTMLDivElement>(null);
+  // Coordonnées gardées le temps de la visite : un retour en arrière ou un rechargement ne les efface pas. L'accord se redonne.
+  useEffect(() => { try { const c = sessionStorage.getItem(`${storageKey}:coord`); if (c) setContact({ ...emptyContact, ...JSON.parse(c), accept_privacy: false }); } catch { /* navigation privée */ } }, [storageKey]);
+  useEffect(() => { if (contact === emptyContact) return; try { sessionStorage.setItem(`${storageKey}:coord`, JSON.stringify({ ...contact, accept_privacy: undefined })); } catch { /* navigation privée */ } }, [contact, storageKey]);
 
   const headers = useMemo(() => (session ? { "X-Resume-Token": session.token } : undefined), [session]);
   const base = session ? `/public/${slug}/sessions/${session.id}` : "";
-  const service = services.find((s) => s.key === state?.service_key) ?? null;
+  const plain = services.find((s) => s.key === state?.service_key) ?? null, offered = plain?.extras ?? [];
+  const picked = offered.filter((x) => plus.includes(x.id)), service = plain && withExtras(plain, picked);
+  useEffect(() => { if (hold?.extras) setPlus(hold.extras.map((x) => x.id)); }, [hold]);   // le créneau gardé fait foi, même après un rechargement
+  useEffect(() => {
+    if (phase !== "slots" || hold) return;
+    const more = asked(definition, answers, offered).map((x) => x.id).filter((i) => !told.includes(i));
+    if (more.length) { setTold((l) => [...l, ...more]); setPlus((l) => [...new Set([...l, ...more])]); }
+  }, [phase, hold, definition, answers, state?.service_key]);
+  const wishedName = services.find((s) => s.key === answers._prestation)?.name ?? null;
 
   const applyServer = useCallback((d: { answers: Answers; state: FlowState; hold?: Hold; definition?: FlowDefinition }) => {
     if (d.definition) setDefinition(d.definition);
@@ -159,12 +177,21 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     }
   }
 
+  async function wish(key: string) {
+    try {
+      const d = await api<{ answers: Answers; state: FlowState; hold: Hold }>(`${base}/answers`, { method: "PUT", body: { step: "_prestation", value: key }, headers });
+      applyServer(d);
+      if (d.state.qualification_done && !d.hold && (phase === "details" || phase === "recap")) setPhase("slots");
+    } catch (e) { setError(errorMessage(e)); }
+  }
+
   // Prestation touchée plus haut dans la page : elle répond d'avance à la question « quelle prestation ? ».
   const pickRef = useRef<(key: string) => void>(() => {}), wanted = useRef<string | null>(null);
   pickRef.current = (key) => {
     // Touchée pendant le démarrage : on garde le choix et on l'applique dès que les questions sont là.
     if (booting || !definition || !state) { wanted.current = key; return; }
     const step = definition.steps.find((s) => s.type === "service");
+    if (!step && !busy && phase !== "done") { void wish(key); return; }   // ce parcours ne demande pas la prestation : celle qui est touchée compte
     if (!step || busy || phase === "done" || !step.options.some((o) => o.value === key)) return;
     if (step.id !== state.current_step && !state.visited.includes(step.id)) return;
     if (answers[step.id] === key && phase !== "questions") return;
@@ -200,28 +227,29 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   }
 
   const serviceKey = state?.service_key ?? null;
-  useEffect(() => { setStaff(null); setChoice(undefined); }, [serviceKey]);
+  const last = useRef<string | null>(null);
+  useEffect(() => { setStaff(null); setChoice(undefined); if (last.current && last.current !== serviceKey) { setPlus([]); setTold([]); } last.current = serviceKey; }, [serviceKey]);
   const loadSlots = useCallback(async (from: string, days: number) => {
     try {
-      const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}`, { headers });
+      const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}${plus.map((i) => `&plus=${i}`).join("")}`, { headers });
       setChoice(r.staff);
       return r;
     } catch (e) {
       if (e instanceof ApiError && e.code === "staff_unavailable") setStaff(null);
       throw e;
     }
-  }, [base, headers, staff]);
+  }, [base, headers, staff, plus]);
   const chosen = choice?.members.find((m) => m.id === staff)?.name ?? hold?.staff_name ?? null;
 
   async function pick(startIso: string) {
     setPickingStart(startIso); setWay("next"); buzz();
     setError("");
     try {
-      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff }, headers });
+      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff, extras: plus }, headers });
       setHold(d.hold && { ...d.hold, staff_name: choice?.members.find((m) => m.id === staff)?.name ?? null });
       setPhase("details");
     } catch (e) {
-      setError(errorMessage(e));
+      if (e instanceof ApiError && e.status === 409) { setFresh((n) => n + 1); setError(`${errorMessage(e)} Voici les heures encore libres.`); } else setError(errorMessage(e));
     } finally {
       setPickingStart(null);
     }
@@ -239,10 +267,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       if ("payment" in d) { window.location.assign(d.payment.checkout_url); return; }
       setDone(d);
       setPhase("done"); buzz(30);
-      localStorage.removeItem(storageKey);
+      localStorage.removeItem(storageKey); try { sessionStorage.removeItem(`${storageKey}:coord`); } catch { /* rien */ }
     } catch (e) {
       if (e instanceof ApiError && (e.code === "hold_expired" || e.code === "slot_taken")) {
-        setHold(null);
+        setHold(null); setFresh((n) => n + 1);
         setPhase("slots");
       } else if (e instanceof ApiError && e.status === 422) {
         setPhase("details");
@@ -253,22 +281,28 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     }
   }
 
+  const first = phase === "questions" && (!state || state.visited.length === 0 || shownStepId === state.visited[0]);
+  // Le bouton « retour » du téléphone revient à la question d'avant, au lieu de quitter la page.
+  useBack(() => { back(); return false; }, !booting && phase !== "done" && !first);
+
   if (booting) return <div className="min-h-[36rem] space-y-4 pt-2" aria-busy="true"><span className="shimmer block h-3 rounded-full bg-sunken" /><span className="shimmer mt-8 block h-8 w-3/4 rounded-control bg-sunken" /><span className="grid grid-cols-2 gap-3 pt-3">{[0, 1, 2, 3].map((i) => <span key={i} className="shimmer block h-24 rounded-card bg-sunken" />)}</span></div>;
   if (!definition || !state) return <Alert>{error || "Le parcours de réservation est indisponible."}</Alert>;
 
-  const progress = phase === "questions" ? Math.min(state.progress, 95) * 0.7
-    : phase === "slots" ? 75 : phase === "details" ? 85 : phase === "recap" ? 95 : 100;
+  // Trois temps annoncés, toujours vrais quel que soit le nombre de questions ; la barre, elle, avance à chaque écran.
+  const part = phase === "questions" ? "1 sur 3 : votre demande" : phase === "slots" ? "2 sur 3 : le créneau" : "3 sur 3 : vos coordonnées";
+  const total = state.estimated_total + 3;
+  const at = phase === "questions" ? Math.min((viewStep ? state.visited.indexOf(viewStep) : state.answered) + 1, state.estimated_total) : phase === "slots" ? total - 2 : phase === "details" ? total - 1 : total;
+  const progress = phase === "done" ? 100 : (100 * at) / (total + 0.5);
 
   return (
     <div ref={topRef} className="scroll-mt-4">
       {phase !== "done" && (
         <div className="mb-6 flex items-center gap-3">
-          <button onClick={back} disabled={phase === "questions" && (state.visited.length === 0 || shownStepId === state.visited[0])}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-muted transition-colors hover:border-[var(--brand)] hover:text-ink disabled:invisible" aria-label="Retour"><ArrowLeft aria-hidden className="h-4 w-4" /></button>
+          <button onClick={back} disabled={first}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-muted transition-colors hover:border-[var(--brand)] hover:text-ink disabled:hidden" aria-label="Retour"><ArrowLeft aria-hidden className="h-4 w-4" /></button>
           <div className="flex-1"><ThreadProgress value={progress} label="Progression de votre demande" /></div>
           <span className="whitespace-nowrap text-right text-xs text-ink-muted">
-            {phase === "questions" ? `${Math.min((viewStep ? state.visited.indexOf(viewStep) : state.answered) + 1, state.estimated_total)} / ~${state.estimated_total}` :
-              phase === "slots" ? "Créneau" : phase === "details" ? "Coordonnées" : "Vérification"}
+            {part}
           </span>
         </div>
       )}
@@ -282,9 +316,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
 
       {phase === "questions" && shownStep && (
         <div key={shownStep.id} className={`step-${way}`}>
+          {wishedName && <p className="mb-3 text-sm font-medium">Vous réservez : {wishedName}</p>}
           {state.visited.length === 0 && !viewStep && intro && <p className="mb-3 text-ink-muted">{intro}</p>}
           <StepView step={shownStep} value={answers[shownStep.id]} busy={busy} onAnswer={(v) => answer(shownStep, v)}
-            uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} services={services} />
+            uploadUrl={`${base}/files`} headers={headers} files={files} onFilesChange={setFiles} thumbs={thumbs} onThumbs={(t) => setThumbs((x) => ({ ...x, ...t }))} services={services} />
         </div>
       )}
 
@@ -293,9 +328,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <PromoLine promo={service?.promo} />
+          <ExtraPicker title="Envie d'ajouter quelque chose ?" hint={told.some((i) => plus.includes(i)) ? "Coché d'après vos réponses. Vous pouvez l'enlever." : undefined} offered={offered} value={plus} onChange={(v) => { setPlus(v); setHold(null); }} />
           {choice && choice.mode !== "off" && <StaffPicker slug={slug} choice={choice} value={staff} onChange={setStaff} />}
           <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
-            <SlotPicker load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
+            <SlotPicker key={`${staff ?? ""}${plus.join()}`} fresh={fresh} load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
             <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
           </div>
           {<WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
@@ -303,7 +339,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       )}
 
       {phase === "details" && hold && (
-        <div className={`step-${way}`}><ContactForm smsReminders={smsReminders} contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
+        <div className={`step-${way}`}><ContactForm smsReminders={smsReminders} auto={auto} contact={contact} setContact={setContact} meetingType={service?.meeting_type ?? ""} tenantName={tenantName}
           hold={hold} timezone={timezone} onNext={() => { setError(""); setWay("next"); setPhase("recap"); }} /></div>
       )}
 
@@ -313,16 +349,17 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
             <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}{chosen && `, avec ${chosen}`}</p>
             {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
+            {picked.length > 0 && <p className="text-sm text-ink-muted">Avec {names(picked)}</p>}
             <PromoLine promo={service?.promo} />
           </RecapBlock>
-          <RecapBlock title="Votre projet">
+          <RecapBlock title="Votre demande">
             <dl className="divide-y divide-line">
               {state.visited.map((id) => {
                 const st = definition.steps.find((s) => s.id === id)!;
                 return (
                   <div key={id} className="flex items-start justify-between gap-3 py-2">
-                    <div><dt className="text-xs text-ink-muted">{st.title}</dt><dd className="text-sm">{displayValue(st, answers[id])}</dd></div>
-                    <button className="text-xs underline" onClick={() => { setViewStep(id); setPhase("questions"); }}>Modifier</button>
+                    <div><dt className="text-xs text-ink-muted">{st.title}</dt><dd className="text-sm">{st.type === "photos" && Array.isArray(answers[id]) && (answers[id] as string[]).some((f) => thumbs[f]) ? <span className="mt-1 flex flex-wrap gap-2">{(answers[id] as string[]).map((f) => thumbs[f] && <img key={f} src={thumbs[f]} alt="" className="h-16 w-16 rounded-control object-cover" />)}</span> : displayValue(st, answers[id])}</dd></div>
+                    <button className="press -my-1.5 inline-flex min-h-11 shrink-0 items-center px-1 text-sm underline underline-offset-2" onClick={() => { setViewStep(id); setPhase("questions"); }}>Modifier</button>
                   </div>
                 );
               })}
@@ -383,19 +420,19 @@ function RecapBlock({ title, onEdit, children }: { title: string; onEdit?: () =>
     <section className="rounded-card border border-line bg-surface p-4">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
-        {onEdit && <button className="text-xs underline" onClick={onEdit}>Modifier</button>}
+        {onEdit && <button className="press -my-2 inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-2" onClick={onEdit}>Modifier</button>}
       </div>
       {children}
     </section>
   );
 }
 
-function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFilesChange, services }: {
-  step: Step; value: unknown; busy: boolean; onAnswer: (v: unknown) => void;
+function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFilesChange, thumbs, onThumbs, services }: {
+  step: Step; value: unknown; busy: boolean; onAnswer: (v: unknown) => void; thumbs: Record<string, string>; onThumbs: (t: Record<string, string>) => void;
   uploadUrl: string; headers?: Record<string, string>;
   files: { id: string; original_name: string }[]; onFilesChange: (f: { id: string; original_name: string }[]) => void; services: Service[];
 }) {
-  const [draft, setDraft] = useState<unknown>(value ?? (step.type === "multi_choice" || step.type === "photos" ? [] : step.type === "slider" ? Math.round(((step.min ?? 0) + (step.max ?? 100)) / 2) : ""));
+  const [draft, setDraft] = useState<unknown>(value ?? (step.type === "multi_choice" || step.type === "photos" ? [] : step.type === "slider" ? null : ""));   // un curseur part sans valeur : un chiffre que la personne n'a pas choisi serait faux
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -495,11 +532,12 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
         )}
         {step.type === "slider" && (
           <div>
-            <p className="text-center text-4xl font-semibold">{String(draft)} <span className="text-lg font-normal text-ink-muted">{step.unit}</span></p>
+            <p className="flex min-h-11 items-center justify-center text-center">{draft === null ? <span className="text-ink-muted">Faites glisser pour choisir</span> : <span className="text-4xl font-semibold">{String(draft)} <span className="text-lg font-normal text-ink-muted">{step.unit}</span></span>}</p>
             <input type="range" className="mt-4 w-full accent-[var(--brand)]" min={step.min} max={step.max} step={step.step ?? 1}
-              value={Number(draft)} onChange={(e) => setDraft(Number(e.target.value))} aria-label={step.title} />
+              value={draft === null ? Math.round(((step.min ?? 0) + (step.max ?? 100)) / 2) : Number(draft)} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={(e) => setDraft(Number(e.currentTarget.value))} aria-label={step.title} />
             <div className="flex justify-between text-xs text-ink-muted"><span>{step.min} {step.unit}</span><span>{step.max} {step.unit}</span></div>
-            {next(draft)}
+            {next(draft, draft !== null)}
+            {draft === null && skip}
           </div>
         )}
         {step.type === "date" && (
@@ -530,6 +568,7 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
                       const r = await api<{ id: string; name: string }>(uploadUrl, { method: "POST", form, headers });
                       ids = [...ids, r.id];
                       added.push({ id: r.id, original_name: r.name });
+                      if (f.type.startsWith("image/")) onThumbs({ [r.id]: URL.createObjectURL(f) });
                     } catch (err) { setUploadError(`${f.name} : ${errorMessage(err)}`); }
                   }
                   setDraft(ids);
@@ -542,8 +581,8 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
             <ul className="mt-3 space-y-1">
               {(draft as string[]).map((id) => (
                 <li key={id} className="flex items-center justify-between rounded-control bg-surface px-3 py-2 text-sm">
-                  <span className="flex items-center gap-2"><Paperclip aria-hidden className="h-4 w-4 text-ink-muted" />{files.find((f) => f.id === id)?.original_name ?? "Fichier"}</span>
-                  <button className="text-xs underline" onClick={() => setDraft((draft as string[]).filter((x) => x !== id))}>Retirer</button>
+                  <span className="flex min-w-0 items-center gap-3 break-all">{thumbs[id] ? <img src={thumbs[id]} alt="" className="h-14 w-14 shrink-0 rounded-control object-cover" /> : <Paperclip aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />}{files.find((f) => f.id === id)?.original_name ?? "Fichier"}</span>
+                  <button className="press inline-flex min-h-11 shrink-0 items-center px-2 text-sm underline underline-offset-2" onClick={() => setDraft((draft as string[]).filter((x) => x !== id))}>Retirer</button>
                 </li>
               ))}
             </ul>
@@ -556,9 +595,9 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
   );
 }
 
-function ContactForm({ smsReminders, contact, setContact, meetingType, tenantName, hold, timezone, onNext }: {
+function ContactForm({ smsReminders, auto, contact, setContact, meetingType, tenantName, hold, timezone, onNext }: {
   contact: Contact; setContact: (c: Contact) => void; meetingType: string; tenantName: string;
-  hold: NonNullable<Hold>; timezone: string; onNext: () => void; smsReminders: boolean;
+  hold: NonNullable<Hold>; timezone: string; onNext: () => void; smsReminders: boolean; auto?: { reminder: boolean; review: boolean };
 }) {
   const needsAddress = meetingType === "on_site";
   const needsPhone = meetingType === "on_site" || meetingType === "phone";
@@ -594,6 +633,7 @@ function ContactForm({ smsReminders, contact, setContact, meetingType, tenantNam
         </>
       )}
       {smsReminders && contact.phone && <p className="text-sm text-ink-muted">Vous recevrez un rappel par SMS la veille. Vous pourrez l&apos;arrêter depuis le lien du message.</p>}
+      <p className="text-sm text-ink-muted">Par e-mail, vous recevrez la confirmation{auto?.reminder !== false && ", un rappel la veille"}{auto?.review !== false && ", puis une demande d'avis après le rendez-vous"}. <a href={withBase("/legal/confidentialite")} target="_blank" rel="noreferrer" className="underline underline-offset-2">Ce que deviennent vos données</a></p>
       <Checkbox style={{ "--check": "var(--brand)" } as React.CSSProperties} required checked={contact.accept_privacy}
         onChange={(e) => setContact({ ...contact, accept_privacy: e.target.checked })}
         label={<>J&apos;accepte que {tenantName} utilise ces informations pour organiser ce rendez-vous et me recontacter à son sujet. Elles ne sont ni revendues ni partagées avec d&apos;autres entreprises.</>} />
@@ -618,7 +658,8 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
       <DrawnCheck burst className="mx-auto h-20 w-20 text-success" />
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
       <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
-      <p className="text-ink-muted">{done.booking.service_name} · {MEETING_LABELS[done.booking.meeting_type]}</p>
+      <p className="text-ink-muted">{done.booking.service_name}{!!done.booking.extras?.length && ` avec ${done.booking.extras.join(", ")}`} · {MEETING_LABELS[done.booking.meeting_type]}</p>
+      {done.tenant?.address && <p>{done.tenant.address}. <a className="font-medium underline underline-offset-4" target="_blank" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(done.tenant.address)}`}>Itinéraire</a></p>}
       <PromoLine promo={done.booking.promo} />
       <p className="text-sm text-ink-muted">{DEMO ? "Démonstration : aucun email n'est envoyé." : "Un email de confirmation vous est envoyé."} {tenantName} a bien reçu votre demande.</p>
       <div className="flex flex-col gap-2">

@@ -17,7 +17,7 @@ from .. import storage
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
-from . import deposits, lots, notifications
+from . import carnets, deposits, gains, lots, notifications
 from .complement import external_rows
 from .booking_core import SlotUnavailable, log_booking_event, reschedule
 from .privacy import audit
@@ -39,7 +39,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         today = datetime.now(tz).date()
         day_start = datetime.combine(today, datetime.min.time(), tz)
         bookings_sql = (
-            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, s.name AS service_name, s.meeting_type,"
+            "SELECT b.id, b.starts_at, b.ends_at, b.status, b.case_file_id, b.location, s.name AS service_name, s.meeting_type,"
             " c.first_name, c.last_name, c.phone, cf.summary, r.name AS resource_name, r.color AS resource_color"
             " FROM booking b JOIN service s ON s.id = b.service_id JOIN resource r ON r.id = b.resource_id"
             " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
@@ -87,6 +87,9 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
                                      " (SELECT count(DISTINCT from_number) FROM missed_call_recovery WHERE stage IN ('nouveau', 'a_rappeler') AND from_number IS NOT NULL AND decision <> 'pending'"
                                      "   AND created_at > now() - interval '120 days') + (SELECT count(*) FROM contact_request WHERE stage IN ('nouveau', 'a_rappeler')"
                                      "   AND created_at > now() - interval '365 days') AS to_answer", s=since) if home is not None and not employee else {}
+        gain = await gains.card(conn, tz, today) if not employee else None
+        s = await carnets.summary(conn) if not employee else None
+        follow = {"owed": len(s["dues"]), "owed_cents": s["total_cents"], "low": len(s["low"])} if s else None
     counts = {**counts, **more}
     starts = counts["starts"]
     if employee:  # pas de statistiques de l'entreprise pour un salarié
@@ -98,6 +101,7 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
         "new_cases": _sid(new_cases),
         "counts": counts,
         "home": home["home"] if home else None,
+        "gain": gain, "follow": follow,
         "rates_30d": {
             "conversion": round(counts["bookings"] / starts, 3) if starts else None,
             "abandon": round(1 - counts["bookings"] / starts, 3) if starts else None,
@@ -109,12 +113,12 @@ async def dashboard(auth: Auth = Depends(current_auth)) -> dict:
 
 
 STATS = {"new_requests", "pending", "bookings", "cancelled", "no_show", "new_clients", "to_answer", "coming"}
-SECTIONS = {"services", "semaine", "prochains", "demandes", "activite", "formulaire"}
+SECTIONS = {"gain", "services", "semaine", "prochains", "demandes", "activite", "formulaire"}
 
 
 class HomeIn(BaseModel):
     stats: list[str] = Field(max_length=4)
-    hidden: list[str] = Field(max_length=6)
+    hidden: list[str] = Field(max_length=7)
     shortcuts: list[str] = Field(max_length=6)
 
     @field_validator("stats")
@@ -211,6 +215,7 @@ class BookingPatch(BaseModel):
     status: Literal["confirmed", "completed", "no_show", "cancelled"] | None = None
     start: datetime | None = None
     resource_id: UUID | None = None   # attribuer le rendez-vous à un autre collaborateur
+    notify: bool = True               # annulation : écrire ou non au client
 
 
 @router.patch("/bookings/{booking_id}")
@@ -271,7 +276,7 @@ async def patch_booking(booking_id: UUID, body: BookingPatch, auth: Auth = Depen
             elif body.status in ("completed", "no_show"):
                 await deposits.mark_kept(conn, booking_id)
             if body.status == "cancelled":
-                await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business")
+                await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business", notify=body.notify)
         row = await fetch_one(conn, "SELECT b.id, b.starts_at, b.ends_at, b.status, b.resource_id, r.name AS resource_name FROM booking b"
                                     " JOIN resource r ON r.id = b.resource_id WHERE b.id = :b", b=booking_id)
     return _sid([row])[0]
@@ -398,7 +403,8 @@ async def list_notifications(limit: int = Query(default=100, le=500), auth: Auth
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
             conn,
-            "SELECT id, template_key, channel, to_address, status, provider, scheduled_for, sent_at, attempts, last_error"
-            " FROM notification ORDER BY scheduled_for DESC LIMIT :n", n=limit,
+            "SELECT n.id, n.template_key, n.channel, n.to_address, n.status, n.provider, n.scheduled_for, n.sent_at, n.attempts, n.last_error, n.booking_id,"
+            " nullif(concat_ws(' ', c.first_name, c.last_name), '') AS person"
+            " FROM notification n LEFT JOIN contact c ON c.id = n.contact_id ORDER BY n.scheduled_for DESC LIMIT :n", n=limit,
         )
     return _sid(rows)

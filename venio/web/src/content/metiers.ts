@@ -23,7 +23,7 @@ export type Metier = {
 
 const COMMON_FAQ = [
   { q: "Combien coûte Veanio ?", a: `Une seule offre à ${PRICE.monthPerCompany}, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire.` },
-  { q: "Faut-il installer une application ?", a: "Pour le SMS automatique après un appel manqué, oui : l'application Veanio, sur votre téléphone Android (sur iPhone, un renvoi d'appel suffit). Pour le reste, votre espace s'utilise aussi depuis le navigateur. Vos clients, eux, n'installent rien : ils réservent depuis un simple lien." },
+  { q: "Faut-il installer une application ?", a: "Pour le SMS automatique après un appel manqué, oui : l'application Veanio, sur votre téléphone Android (sur iPhone, un renvoi d'appel suffit, une fois abonné). Pour le reste, votre espace s'utilise aussi depuis le navigateur. Vos clients, eux, n'installent rien : ils réservent depuis un simple lien." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
 
@@ -103,8 +103,8 @@ export const METIERS: Metier[] = typo([
     title: "Logiciel de réservation pour ménage à domicile",
     description: "Femmes de ménage et aides ménagères : vos clients choisissent la prestation, la fréquence et la surface, puis réservent en ligne. Essai gratuit 14 jours.",
     h1: "Vos ménages réservés en ligne, sans passer vos soirées au téléphone.",
-    intro: "Ménage, repassage, fin de bail : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    intro: "Seule ou en équipe : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
+    capture: { src: "mobile-menage.jpg", alt: "Réservation d'un ménage à domicile sur téléphone : choix de la durée (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Ménage 2 h, 3 h, grand ménage, repassage, fin de bail : chaque prestation affiche sa durée et votre prix." },
       { title: "Le trajet est compté", text: "Un battement est prévu après chaque intervention : vous n'êtes jamais réservée chez deux clients à la fois." },
@@ -115,6 +115,7 @@ export const METIERS: Metier[] = typo([
     ],
     steps: ["Choisissez « Ménage à domicile » à l'inscription : les prestations courantes sont prêtes.", "Ajoutez vos prix, vos horaires et votre zone d'intervention.", "Partagez votre lien : SMS, WhatsApp, Facebook, Google."],
     faq: [
+      { q: "Nous sommes plusieurs : est-ce prévu ?", a: "Oui. Chaque personne a ses horaires et sa colonne dans l'agenda. Si l'une est malade, Veanio montre qui est libre et lui confie ses ménages, avec votre accord. Congés et heures se notent au même endroit, sans supplément par personne." },
       { q: "Puis-je proposer une première visite avant un ménage régulier ?", a: "Oui, une prestation « Première visite » de 30 minutes est prévue. Vous pouvez la garder, la modifier ou la désactiver." },
       { q: "Le client indique-t-il la surface et la fréquence ?", a: "Oui : la réservation demande la fréquence souhaitée, la surface, le type de logement, les produits et la présence d'animaux." },
       ...COMMON_FAQ,
@@ -127,7 +128,7 @@ export const METIERS: Metier[] = typo([
     description: "Les parents réservent votre baby-sitting en ligne : type de garde, âge des enfants, consignes et créneau, soirées comprises. Essai gratuit 14 jours.",
     h1: "Les parents réservent vos gardes en ligne, soirées comprises.",
     intro: "Garde de quelques heures, sortie d'école, soirée, journée complète : les familles choisissent, voient votre tarif et réservent le créneau libre.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-garde_enfants.jpg", alt: "Réservation d'une garde d'enfants sur téléphone : choix du type de garde et de sa durée (données de démonstration)" },
     benefits: [
       { title: "Types de garde et tarifs", text: "Garde 3 h, sortie d'école, soirée, journée : chaque type de garde affiche sa durée et votre prix." },
       { title: "Tous les jours, jusqu'à 23 h", text: "Les horaires par défaut couvrent les soirées et les week-ends. Vous les ajustez à vos disponibilités." },
@@ -263,7 +264,7 @@ export const METIERS: Metier[] = typo([
     description: "Visites, inscriptions, adaptation : les parents réservent en ligne, vous connaissez l'âge de l'enfant et la date d'entrée. Essai gratuit 14 jours.",
     h1: "Les visites et inscriptions de votre crèche, réservées en ligne.",
     intro: "Micro-crèche ou crèche : les parents choisissent une visite ou un rendez-vous d'inscription, disent l'âge de l'enfant et la date d'entrée souhaitée, puis réservent un créneau libre.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-creche.jpg", alt: "Réservation d'une crèche sur téléphone : visite, inscription ou adaptation (données de démonstration)" },
     benefits: [
       { title: "Visites sans appels", text: "Les parents réservent la visite de la crèche sur votre agenda, au lieu d'appeler pendant les temps de change ou de repas." },
       { title: "La demande déjà qualifiée", text: "Âge de l'enfant, date d'entrée, jours et type d'accueil souhaités : vous savez avant la visite si une place peut convenir." },
@@ -286,7 +287,7 @@ export const METIERS: Metier[] = typo([
     description: "Visites, promenades et gardes réservées en ligne, avec le type d'animal, la période et la remise des clés. Essai gratuit 14 jours, sans carte.",
     h1: "Vos visites et promenades réservées en ligne, même pendant les vacances.",
     intro: "Visite de 30 minutes, promenade, garde en soirée : vos clients choisissent, voient votre tarif, décrivent leurs animaux et réservent.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-pet_sitting.jpg", alt: "Réservation d'une visite d'animaux sur téléphone : choix de la prestation et de sa durée (données de démonstration)" },
     benefits: [
       { title: "Prestations et tarifs", text: "Visite 30 min ou 1 h, promenade, garde en soirée, rencontre : chaque prestation affiche sa durée et votre prix." },
       { title: "Tout savoir sur les animaux", text: "Chien, chat, lapin, oiseau, nombre d'animaux et consignes : repas, caractère, traitement à donner." },
@@ -303,13 +304,61 @@ export const METIERS: Metier[] = typo([
     ],
   },
   {
+    slug: "logiciel-rendez-vous-coach-sportif",
+    sector: "sport",
+    title: "Logiciel de rendez-vous pour coach sportif",
+    description: "Séances en salle ou à domicile réservées en ligne, carnets de 10 séances décomptés tout seuls, rappel la veille. Essai gratuit 14 jours, sans carte.",
+    h1: "Vos séances réservées en ligne, vos carnets décomptés tout seuls.",
+    intro: "Séance d'essai, individuelle, en duo ou à domicile : vos clients choisissent, voient votre tarif et prennent une heure libre. Vous coachez, Veanio tient l'agenda.",
+    capture: { src: "mobile-sport.jpg", alt: "Réservation d'une séance de sport sur téléphone : choix de la séance et de sa durée (données de démonstration)" },
+    benefits: [
+      { title: "Carnets de séances", text: "« Rose a pris 10 séances » : chaque séance faite se décompte, et Veanio vous prévient quand il en reste deux." },
+      { title: "Le même créneau chaque semaine", text: "« Karim tous les mardis à 18 h pendant 6 semaines » : tous ses rendez-vous sont posés d'un coup, et Veanio dit quelles dates étaient déjà prises." },
+      { title: "La séance manquée", text: "Client absent : vous décidez si la séance compte sur son carnet. Un appui, et vous pouvez revenir en arrière." },
+      { title: "Vous connaissez l'objectif", text: "Objectif, rythme actuel, matériel, date d'une course : la réservation pose vos questions avant la séance d'essai." },
+      { title: "À domicile, trajet compté", text: "Un temps libre est gardé après chaque séance, et l'adresse est dans le rendez-vous." },
+      { title: "Votre assistant, à la voix", text: "« Décale Inès à jeudi 18 h » entre deux séances : Veanio prépare, vous confirmez d'un appui. Rien ne part sans vous." },
+    ],
+    steps: ["Choisissez « Coach sportif » à l'inscription : les séances courantes sont prêtes.", "Ajoutez vos tarifs et vos horaires, tôt le matin comme en soirée.", "Partagez votre lien : Instagram, WhatsApp, SMS."],
+    faq: [
+      { q: "Puis-je gérer des cours collectifs ?", a: "Pas pour l'instant : un créneau est réservé par une personne, ou par deux en duo. Les cours avec un nombre de places ne sont pas gérés." },
+      { q: "Comment fonctionne le carnet de séances ?", a: "Vous notez combien de séances la personne a prises. Chaque rendez-vous honoré en compte une. Un rendez-vous annulé ne compte pas ; pour une absence, vous décidez. Veanio ne vend pas le carnet et n'encaisse rien à votre place." },
+      { q: "Est-ce que le formulaire parle de santé ?", a: "Non. Ces informations se partagent de vive voix. Ce que vous notez vous-même sur la fiche d'un client reste visible par votre équipe seulement." },
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: "logiciel-rendez-vous-massage",
+    sector: "bien-etre",
+    title: "Logiciel de rendez-vous massage et bien-être",
+    description: "Massage, réflexologie, soin du visage : vos séances réservées en ligne à la bonne durée, avec du temps pour aérer. Essai gratuit 14 jours, sans carte.",
+    h1: "Vos séances réservées en ligne, pendant que vos mains travaillent.",
+    intro: "Massage d'une heure ou d'une heure et demie, soin du visage, duo : vos clients choisissent, voient votre tarif et prennent une heure libre. Vous restez dans votre séance.",
+    capture: { src: "mobile-bien_etre.jpg", alt: "Réservation d'une séance de massage bien-être sur téléphone : choix de la séance et de sa durée (données de démonstration)" },
+    benefits: [
+      { title: "La bonne durée, à chaque fois", text: "Trente minutes, une heure, une heure et demie : chaque séance bloque le temps qu'il faut, et votre prix s'affiche si vous le souhaitez." },
+      { title: "Le temps d'aérer", text: "Un réglage unique garde quelques minutes libres après chaque rendez-vous, pour changer les draps et souffler." },
+      { title: "Votre adresse, seulement après", text: "Vous recevez chez vous ? Votre page ne montre que la ville. L'adresse part avec la confirmation." },
+      { title: "Vous choisissez vos clients", text: "Une personne ne vous convient pas ? Vous n'acceptez plus ses réservations en ligne, sans message et sans explication à donner." },
+      { title: "Carnets et suppléments", text: "Un carnet de cinq séances se décompte tout seul. Huiles chaudes ou pierres : le supplément ajoute son prix et sa durée." },
+      { title: "Rien sur la santé en ligne", text: "Le formulaire ne pose aucune question de santé : ces informations se partagent de vive voix." },
+    ],
+    steps: ["Choisissez « Bien-être et massage » à l'inscription : les séances courantes sont prêtes.", "Ajoutez vos tarifs, vos horaires et le temps entre deux rendez-vous.", "Partagez votre lien : Instagram, WhatsApp, fiche Google."],
+    faq: [
+      { q: "Puis-je vendre des bons cadeaux ?", a: "Pas pour l'instant. Un client peut dire en réservant que la séance est un cadeau, mais Veanio ne vend pas et ne suit pas de bon cadeau." },
+      { q: "Mon adresse personnelle est-elle visible ?", a: "Vous choisissez. Avec « Donner mon adresse seulement après la réservation », votre page n'affiche que votre ville, et l'adresse exacte est envoyée aux personnes qui ont réservé." },
+      { q: "Comment refuser un client ?", a: "Sur sa fiche, un interrupteur : ses réservations en ligne ne sont plus acceptées. Il est reconnu à son e-mail ou à son numéro. Avec d'autres coordonnées, il ne peut pas être reconnu." },
+      ...COMMON_FAQ,
+    ],
+  },
+  {
     slug: "logiciel-rendez-vous-garage",
     sector: "garages",
     title: "Logiciel de rendez-vous pour garage automobile",
     description: "Entretien, diagnostic, pneus : vos clients décrivent le besoin de leur véhicule et réservent en ligne, 24 h/24. Essai gratuit 14 jours, sans engagement.",
     h1: "Les rendez-vous de votre atelier, pris en ligne.",
     intro: "Entretien, panne, pneus, freins : le client décrit le besoin de son véhicule, indique la marque et le modèle, puis choisit un créneau atelier. Vous restez sous le capot.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-garage.jpg", alt: "Réservation d'un garage sur téléphone : ce dont le véhicule a besoin (données de démonstration)" },
     benefits: [
       { title: "Le besoin avant l'arrivée", text: "Entretien, panne ou bruit anormal, pneus, freins, climatisation, carrosserie, préparation au contrôle technique : vous savez quoi préparer." },
       { title: "Le véhicule identifié", text: "Marque, modèle, année et kilométrage sont demandés au client : vous commandez la bonne pièce avant le rendez-vous." },
@@ -332,7 +381,7 @@ export const METIERS: Metier[] = typo([
     description: "Vos prospects décrivent leur déménagement et réservent une visite d'estimation ou une visio. Essai gratuit 14 jours, sans carte bancaire.",
     h1: "Les visites d'estimation de vos déménagements, réservées en ligne.",
     intro: "Type de logement, surface, étage, ascenseur, distance : le prospect décrit son déménagement, puis réserve une visite sur place ou une estimation en visio.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-demenagement.jpg", alt: "Réservation d'un déménageur sur téléphone : logement ou locaux professionnels (données de démonstration)" },
     benefits: [
       { title: "Le volume avant la visite", text: "Studio, T2, T3, maison, surface approximative : vous préparez votre estimation avant de vous déplacer." },
       { title: "Les accès connus", text: "Étage et ascenseur au départ, distance du déménagement : les contraintes sont posées dès la demande." },
@@ -355,7 +404,7 @@ export const METIERS: Metier[] = typo([
     description: "Estimations, rendez-vous en agence, appels conseil : vos prospects décrivent leur projet et réservent en ligne. Essai gratuit 14 jours.",
     h1: "Les rendez-vous de votre agence immobilière, pris en ligne.",
     intro: "Vendre, mettre en location, acheter ou louer : le prospect décrit son projet et son bien, puis réserve une estimation, un rendez-vous en agence ou un appel.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-immobilier.jpg", alt: "Réservation d'une agence immobilière sur téléphone : vendre, louer ou acheter (données de démonstration)" },
     benefits: [
       { title: "Le projet qualifié", text: "Vente, mise en location, achat ou location : chaque demande arrive avec son contexte." },
       { title: "Le bien décrit", text: "Type de bien, surface, nombre de pièces et délai du projet : vous préparez l'estimation avant la visite." },
@@ -410,7 +459,7 @@ export const METIERS: Metier[] = typo([
       { title: "Filtrage des appels", text: "Démarchage, appels raccrochés aussitôt, clients ayant déjà un rendez-vous : les règles évitent les SMS inutiles." },
       { title: "Vos horaires respectés", text: "Hors de vos horaires, aucun SMS n'est envoyé : vous choisissez quand Veanio répond pour vous." },
       { title: "Suivi des appels récupérés", text: "Appels manqués, SMS envoyés, rendez-vous obtenus : vous voyez ce que la fonction vous rapporte." },
-      { title: "Avec l'application Veanio", text: "Sur Android, elle envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, un renvoi d'appel vers votre numéro Veanio suffit." },
+      { title: "Avec l'application Veanio", text: "Sur Android, elle envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, un renvoi d'appel vers votre numéro Veanio suffit, une fois abonné." },
     ],
     steps: ["Créez votre espace et votre page de réservation.", "Installez l'application Veanio sur votre téléphone Android et activez la réponse automatique (sur iPhone : le renvoi d'appel).", "Personnalisez le SMS et vos horaires."],
     faq: [

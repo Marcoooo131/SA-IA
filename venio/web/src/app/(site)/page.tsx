@@ -21,7 +21,7 @@ import { Promesse } from "@/components/site/studio/Promesse";
 
 const STEPS = [
   ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct.", "/inscription"],
-  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio.", "/application"],
+  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio, avec l'abonnement.", "/application"],
   ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous.", "/fonctionnalites#rappels"],
 ] as const;
 
@@ -34,8 +34,8 @@ const SECTORS = [
   { Icon: Baby, label: "Baby-sitters", href: "/logiciel-reservation-baby-sitter" },
   { Icon: School, label: "Crèches", href: "/logiciel-reservation-creche" },
   { Icon: Dog, label: "Pet sitters", href: "/logiciel-reservation-pet-sitting" },
-  { Icon: Leaf, label: "Bien-être", href: "/secteurs#bien-etre" },
-  { Icon: Dumbbell, label: "Coachs sportifs", href: "/secteurs#sport" },
+  { Icon: Leaf, label: "Bien-être", href: "/logiciel-rendez-vous-massage" },
+  { Icon: Dumbbell, label: "Coachs sportifs", href: "/logiciel-rendez-vous-coach-sportif" },
   { Icon: Compass, label: "Coachs", href: "/secteurs#coaching" },
   { Icon: KeyRound, label: "Immobilier", href: "/logiciel-rendez-vous-agence-immobiliere" },
   { Icon: Truck, label: "Déménagement", href: "/logiciel-rendez-vous-demenageur" },

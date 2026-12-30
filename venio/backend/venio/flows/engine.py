@@ -174,10 +174,15 @@ def validate_answer(step: Step, value: Any) -> Any:
     raise AnswerError(step.id, "Type de question inconnu.")
 
 
+WISHED = "_prestation"   # réponse à part : la prestation touchée sur la page, vérifiée avant d'être gardée
+
+
 def resolve_service_key(defn: FlowDefinition, answers: dict[str, Any]) -> str:
     chosen = defn.service_step()
     if chosen is not None and is_answered(answers.get(chosen.id)) and chosen.id in walk(defn, answers).visited:
         return str(answers[chosen.id])  # le client a choisi sa prestation lui-même
+    if chosen is None and answers.get(WISHED):
+        return str(answers[WISHED])   # touchée sur la page, dans un parcours qui ne pose pas la question
     for rule in defn.service_rules:
         if rule.when is None or evaluate(rule.when, answers):
             return rule.service

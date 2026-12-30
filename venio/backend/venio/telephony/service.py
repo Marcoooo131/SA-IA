@@ -271,7 +271,9 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
         template = f"{template.rstrip()} {{lien}}"
     needs_link = "{lien}" in template
     values = {**(await _caller_name(conn, number) if number and known_contact else {}), **sms.call_moment(call["started_at"].astimezone(tz), lang)}
-    text = sms.render(template, tenant["name"], link_url("XXXXXXXX", lang), cfg.stop_mention, values)
+    # SMS payé à l'unité : « Garage Benoît » ne coûte pas trois SMS à cause d'un accent. Depuis le téléphone, le texte part tel quel.
+    cheap = (lambda x: x) if on_app else (lambda x: sms.economical(x, lang))
+    text = cheap(sms.render(template, tenant["name"], link_url("XXXXXXXX", lang), cfg.stop_mention, values))
     credits_needed = sms.segments(text)["segments"]
     sent_today = (await fetch_one(
         conn, f"SELECT count(*) AS n FROM missed_call_recovery WHERE decision = 'sent' AND decided_at > :s{really}",
@@ -329,7 +331,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
         return "not_sent"
 
     code = new_link_code()
-    body = sms.render(template, tenant["name"], link_url(code, lang), cfg.stop_mention, values)
+    body = cheap(sms.render(template, tenant["name"], link_url(code, lang), cfg.stop_mention, values))
     seg = sms.segments(body)["segments"]
     await execute(conn, "INSERT INTO recovery_link (code, tenant_id, recovery_id) VALUES (:c, :t, :r)",
                   c=code, t=tenant["id"], r=recovery_id)

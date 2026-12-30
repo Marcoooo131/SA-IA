@@ -10,7 +10,8 @@ les notes de ses rendez-vous.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+import re
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -24,7 +25,8 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..langues import lang_of
 from ..scheduling.holidays import is_holiday
-from . import hours, notifications, promotions, staffing
+from ..scheduling.slots import closing
+from . import carnets, extras, hours, lots, notifications, promotions, renforts, staffing
 from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
 from .complement import external_rows
@@ -117,13 +119,16 @@ async def _deposits(conn, ids: list[UUID]) -> dict[UUID, dict]:
 async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     stats = await _client_stats(conn, sorted({r["client_key"] for r in rows if r["client_key"]}))
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
+    more = await extras.of_bookings(conn, [r["id"] for r in rows])
+    seats = await carnets.covered(conn) if rows else set()
+    team = await renforts.of_bookings(conn, [r["id"] for r in rows])
     out = []
     for r in map(promotions.fold, rows):
         key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
-                "deposit": deposits.get(r["id"]), "can_act": auth.role != "employee" or mine}
+                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "covered": str(r["id"]) in seats, "people": team.get(str(r["id"]), []), "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
-            item.update(price_cents=None, price_from=False, origin=None, promo=None)
+            item.update(price_cents=None, price_from=False, origin=None, promo=None, extras=[{**x, "price_cents": None} for x in item["extras"]])
             if item["client"]:
                 item["client"]["key"] = None   # la fiche client complète reste réservée au responsable
         out.append(item)
@@ -154,7 +159,7 @@ async def agenda(start: date = Query(alias="from"), end: date = Query(alias="to"
         ids = [r["id"] for r in resources]
         rules = await fetch_all(conn, "SELECT resource_id, weekday, start_time, end_time FROM availability_rule"
                                       " WHERE resource_id = ANY(:ids) ORDER BY weekday, start_time", ids=ids)
-        off = await fetch_all(conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason FROM time_off"
+        off = await fetch_all(conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason" + (", booking_id" if await lots.ready55(conn) else "") + " FROM time_off"
                                     " WHERE time_range && tstzrange(:a, :b) AND (resource_id IS NULL OR resource_id = ANY(:ids))"
                                     " ORDER BY lower(time_range)", a=a, b=b, ids=ids)
         extra = await hours.special(conn, ids, start, end)
@@ -219,11 +224,18 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
         upcoming_reminder = await fetch_one(
             conn, "SELECT min(scheduled_for) AS at FROM notification WHERE booking_id = :b AND status = 'scheduled'"
                   " AND template_key IN ('client_reminder', 'client_reminder_sms')", b=booking_id)
+        from .outbox import of_booking
+        messages = await of_booking(conn, booking_id) if not employee else []
+        person = await fetch_one(conn, "SELECT c.client_id FROM contact c JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c AND c.client_id IS NOT NULL", c=case_id) if case_id else None
+        offered = (await extras.by_service(conn, [row["service_id"]])).get(str(row["service_id"]), []) if not employee else []
+        packs = (await carnets.packs_of(conn, [person["client_id"]])).get(str(person["client_id"]), []) if person else []
+        dues = (await carnets.dues_of(conn, [person["client_id"]])).get(str(person["client_id"]), []) if person and not employee else []
     return {**item, "email": email, "client_note": client_note, "spent_cents": spent if not employee else None,
             "answers": (case or {}).get("answers") or [], "files": files["n"] if files else 0,
-            "notes": [_out(n) for n in notes],
+            "notes": [_out(n) for n in notes], "pack": carnets.seat(packs, booking_id), "missed": carnets.missed(packs, row) if not employee else None, "dues": dues, "offered": offered,
+            "client_id": str(person["client_id"]) if person and not employee else None,
             "history": [_out(h) for h in history if str(h["id"]) != str(booking_id)][:8],
-            "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None,
+            "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None, "messages": messages,
             "manage_url": None if employee else notifications.manage_url(tenant["slug"], booking_id, lang_of(tenant))}
 
 
@@ -272,7 +284,8 @@ async def _outside(conn, tenant: dict, resource_id: UUID, start: datetime, end: 
         return Refused("holiday", "Ce jour est férié.", True)
     rules = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = :r AND weekday = :w",
                             r=resource_id, w=s.isoweekday())
-    if s.date() != e.date() or not any(x["start_time"] <= s.time() and e.time() <= x["end_time"] for x in rules):
+    night = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = :r AND weekday = :w AND start_time = '00:00'", r=resource_id, w=(s.date() + timedelta(days=1)).isoweekday()) if s.date() != e.date() or e.time() > time(23, 58) else []
+    if not any(x["start_time"] <= s.time() and end <= closing(s.date(), x["end_time"], tz, [(y["start_time"], y["end_time"]) for y in night]) for x in rules):
         return Refused("outside_hours", "Ce créneau est en dehors des horaires d'ouverture.", True)
     return None
 
@@ -333,6 +346,9 @@ class BookingIn(BaseModel):
     force: bool = False
     repeat_weeks: int = Field(default=0, ge=0, le=12)   # 0 = pas de répétition
     repeat_count: int = Field(default=1, ge=1, le=26)
+    price_cents: int | None = Field(default=None, ge=0, le=100_000_000)   # prix convenu pour ce rendez-vous ; le tarif ne change pas
+    people: list[UUID] = Field(default=[], max_length=renforts.MOST)   # viennent aussi : leur agenda est pris au même moment
+    extras: list[UUID] = Field(default=[], max_length=extras.MAX_EXTRAS)   # suppléments ; `duration_min`, s'il est donné, les comprend déjà
 
     @field_validator("start")
     @classmethod
@@ -379,9 +395,17 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
         service = await service_by_id(conn, body.service_id)
         if not service:
             raise api_error(404, "not_found", "Prestation introuvable.")
+        service = await extras.pick(conn, service, body.extras)
         resource = await _active_resource(conn, body.resource_id)
         contact = await _contact(conn, auth, body)
         location = {"line": body.address.strip()} if body.address.strip() else None
+        if body.client_key and re.fullmatch(r"[0-9a-f-]{36}", body.client_key):   # chez un client connu : son adresse suit, et une nouvelle adresse reste sur sa fiche
+            from .clients import address_of
+            known = await address_of(conn, body.client_key)
+            if location and not known:
+                await execute(conn, "UPDATE contact SET address = CAST(:a AS jsonb) WHERE id = :c", a=j(location), c=contact["id"])
+            elif not location and service.get("meeting_type") == "on_site":
+                location = known
         tz = ZoneInfo(tenant["timezone"])
         first_local = body.start.astimezone(tz)
         length = timedelta(minutes=body.duration_min or service["duration_min"])
@@ -406,6 +430,9 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
                 continue
             if body.promo:
                 await promotions.freeze(conn, row["id"], service)
+            await extras.attach(conn, auth.tenant_id, row["id"], service, promo=body.promo)
+            if body.price_cents is not None and await promotions.ready(conn):
+                await execute(conn, "UPDATE booking SET promo_price_cents = :p, promo_name = NULL, promo_label = NULL, promo_base_cents = NULL WHERE id = :b", p=body.price_cents, b=row["id"])
             case = await fetch_one(
                 conn, "INSERT INTO case_file (tenant_id, contact_id, service_id, status, summary, answers, source)"
                       " VALUES (:t, :c, :s, 'confirmed', 'Rendez-vous ajouté depuis l''agenda', '[]', CAST(:src AS jsonb)) RETURNING id",
@@ -414,6 +441,9 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
             if body.note.strip():
                 await execute(conn, "INSERT INTO note (tenant_id, case_file_id, author_id, body) VALUES (:t, :c, :u, :b)",
                               t=auth.tenant_id, c=case["id"], u=auth.user_id, b=body.note.strip())
+            if body.people:
+                await lots.need55(conn)
+                await renforts.attach(conn, auth, row["id"], body.people, body.force)
             await log_booking_event(conn, auth.tenant_id, row["id"], f"user:{auth.user_id}", "created_by_business")
             if body.notify and start > now:
                 if i == 0:   # une seule confirmation, puis un rappel avant chaque rendez-vous
@@ -427,6 +457,7 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
 
 
 class MoveIn(BaseModel):
+    was: datetime | None = None   # l'heure affichée quand la personne a ouvert la fiche
     start: datetime | None = None
     resource_id: UUID | None = None
     duration_min: int | None = Field(default=None, ge=5, le=720)
@@ -440,48 +471,82 @@ async def move(booking_id: UUID, body: MoveIn, auth: Auth = Depends(member)) -> 
     if body.start is not None and body.start.tzinfo is None:
         raise api_error(422, "invalid_date", "Fuseau horaire manquant.")
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        tenant = await _tenant(conn, auth)
-        b = await fetch_one(conn, "SELECT id, service_id, resource_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b"
-                                  " AND status NOT IN ('held', 'expired') FOR UPDATE", b=booking_id)
-        if not b:
-            raise api_error(404, "not_found", "Rendez-vous introuvable.")
-        if b["status"] != "confirmed":
-            raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.")
-        resource_id = body.resource_id or b["resource_id"]
-        if resource_id != b["resource_id"]:
-            await _active_resource(conn, resource_id)
-        service = await service_by_id(conn, b["service_id"])
-        start = body.start.astimezone(timezone.utc) if body.start else b["starts_at"]
-        end = start + (timedelta(minutes=body.duration_min) if body.duration_min else b["ends_at"] - b["starts_at"])
-        if (start, end, resource_id) == (b["starts_at"], b["ends_at"], b["resource_id"]):
-            return {"ok": True, "emailed": False}
+        return await _move(conn, auth, await _tenant(conn, auth), booking_id, body)
 
-        async def write(x: datetime, y: datetime) -> dict:
-            return await fetch_one(conn, "UPDATE booking SET starts_at = :st, ends_at = :en, time_range = tstzrange(:a, :b), resource_id = :r"
-                                         " WHERE id = :id RETURNING id, starts_at, ends_at", st=start, en=end, a=x, b=y, r=resource_id, id=booking_id)
-        try:
-            row = await _place(conn, tenant, service, resource_id, start, end, body.force, write, ignore=booking_id)
-        except Refused as why:
-            raise why.http() from None
-        moved = start != b["starts_at"]
-        await log_booking_event(conn, auth.tenant_id, booking_id, f"user:{auth.user_id}", "rescheduled" if moved else "reassigned" if resource_id != b["resource_id"] else "resized",
-                                {"from": b["starts_at"], "to": start} if moved else None)
-        contact = await fetch_one(conn, "SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
-                                        " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=b["case_file_id"]) if b["case_file_id"] else None
-        emailed = False
-        if moved and contact:
-            if body.notify and start > datetime.now(timezone.utc):
-                # L'entreprise est à l'origine du déplacement : inutile de lui écrire.
-                await notifications.on_booking_rescheduled(conn, {**tenant, "notification_email": None}, {**b, **row}, contact)
-                emailed = bool(contact["email"])
-            else:
-                had = await fetch_one(conn, "SELECT 1 FROM notification WHERE booking_id = :b AND status = 'scheduled'"
-                                            " AND template_key = ANY(:k) LIMIT 1", b=booking_id,
-                                      k=["client_reminder", "client_reminder_sms", "client_review_request"])
-                if had:   # les rappels déjà prévus suivent la nouvelle heure
-                    await notifications.cancel_pending(conn, booking_id, reminders_only=True)
-                    await notifications.schedule_reminders(conn, tenant, {**b, **row}, contact)
+
+async def _move(conn, auth: Auth, tenant: dict, booking_id: UUID, body: MoveIn) -> dict:
+    b = await fetch_one(conn, "SELECT id, service_id, resource_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b"
+                              " AND status NOT IN ('held', 'expired') FOR UPDATE", b=booking_id)
+    if not b:
+        raise api_error(404, "not_found", "Rendez-vous introuvable.")
+    if b["status"] != "confirmed":
+        raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.")
+    if body.was is not None and body.was.tzinfo and body.was != b["starts_at"] and body.start != b["starts_at"]:
+        at = b["starts_at"].astimezone(ZoneInfo(tenant["timezone"]))
+        raise api_error(409, "moved_meanwhile", f"Ce rendez-vous vient d'être déplacé sur un autre écran : il est maintenant le {at:%d/%m} à {at:%H:%M}. Rouvrez sa fiche avant de le changer.")
+    resource_id = body.resource_id or b["resource_id"]
+    if resource_id != b["resource_id"]:
+        await _active_resource(conn, resource_id)
+    service = await service_by_id(conn, b["service_id"])
+    start = body.start.astimezone(timezone.utc) if body.start else b["starts_at"]
+    end = start + (timedelta(minutes=body.duration_min) if body.duration_min else b["ends_at"] - b["starts_at"])
+    if (start, end, resource_id) == (b["starts_at"], b["ends_at"], b["resource_id"]):
+        return {"ok": True, "emailed": False}
+
+    team = [UUID(p["id"]) for p in (await renforts.of_bookings(conn, [booking_id])).get(str(booking_id), [])]
+    if resource_id in team:   # la personne qui venait en renfort tient maintenant le rendez-vous
+        await execute(conn, "DELETE FROM time_off WHERE booking_id = :b AND resource_id = :r", b=booking_id, r=resource_id)
+        team.remove(resource_id)
+    if team and not body.force and (why := await renforts.conflict(conn, team, start, end, booking_id)):
+        raise api_error(409, "helper_busy", why, forceable=True)
+
+    async def write(x: datetime, y: datetime) -> dict:
+        return await fetch_one(conn, "UPDATE booking SET starts_at = :st, ends_at = :en, time_range = tstzrange(:a, :b), resource_id = :r"
+                                     " WHERE id = :id RETURNING id, starts_at, ends_at", st=start, en=end, a=x, b=y, r=resource_id, id=booking_id)
+    try:
+        row = await _place(conn, tenant, service, resource_id, start, end, body.force, write, ignore=booking_id)
+    except Refused as why:
+        raise why.http() from None
+    moved = start != b["starts_at"]
+    await log_booking_event(conn, auth.tenant_id, booking_id, f"user:{auth.user_id}", "rescheduled" if moved else "reassigned" if resource_id != b["resource_id"] else "resized",
+                            {"from": b["starts_at"], "to": start} if moved else None)
+    contact = await fetch_one(conn, "SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
+                                    " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=b["case_file_id"]) if b["case_file_id"] else None
+    emailed = False
+    if moved and contact:
+        if body.notify and start > datetime.now(timezone.utc):
+            # L'entreprise est à l'origine du déplacement : inutile de lui écrire.
+            await notifications.on_booking_rescheduled(conn, {**tenant, "notification_email": None}, {**b, **row}, contact)
+            emailed = bool(contact["email"])
+        else:
+            had = await fetch_one(conn, "SELECT 1 FROM notification WHERE booking_id = :b AND status = 'scheduled'"
+                                        " AND template_key = ANY(:k) LIMIT 1", b=booking_id,
+                                  k=["client_reminder", "client_reminder_sms", "client_review_request"])
+            if had:   # les rappels déjà prévus suivent la nouvelle heure
+                await notifications.cancel_pending(conn, booking_id, reminders_only=True)
+                await notifications.schedule_reminders(conn, tenant, {**b, **row}, contact)
     return {"ok": True, "emailed": emailed}
+
+
+class SwapIn(BaseModel):
+    a: UUID
+    b: UUID
+    notify: bool = True
+
+
+@router.post("/swap")
+async def swap(body: SwapIn, auth: Auth = Depends(member)) -> dict:
+    """Échanger deux rendez-vous à venir : chacun prend la place de l'autre et garde sa durée. Les deux, ou rien."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        tenant, now = await _tenant(conn, auth), datetime.now(timezone.utc)
+        two = {r["id"]: r for r in await fetch_all(conn, "SELECT id, starts_at, resource_id FROM booking WHERE id = ANY(:i) AND status = 'confirmed' AND starts_at > :n ORDER BY id FOR UPDATE", i=[body.a, body.b], n=now)}
+        if len(two) != 2:
+            raise api_error(409, "not_confirmed", "Ces deux rendez-vous ne peuvent plus être échangés.")
+        a, b = two[body.a], two[body.b]
+        await one_at_a_time(conn, auth.tenant_id)
+        await execute(conn, "UPDATE booking SET time_range = 'empty' WHERE id = ANY(:i)", i=[body.a, body.b])   # les deux places se libèrent, le temps de l'échange
+        told = [await _move(conn, auth, tenant, x["id"], MoveIn(start=y["starts_at"], resource_id=y["resource_id"], notify=body.notify)) for x, y in ((a, b), (b, a))]
+    return {"ok": True, "emailed": any(r["emailed"] for r in told)}
 
 
 @router.post("/bookings/{booking_id}/reopen")

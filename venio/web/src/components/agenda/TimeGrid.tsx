@@ -4,7 +4,7 @@
 import { Check, CircleAlert, Euro, Heart, Sparkles, Star, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
-import { type Agenda, type Booking, type Resource, type Span, type TimeOff, clientName, clientTags, clip, colorOf, dayOf, hm, lanes, minutesOf, openSpans, shortDay, subtract } from "@/lib/agenda";
+import { type Agenda, type Booking, type Resource, type Span, type TimeOff, clientName, clientTags, clip, colorOf, dayOf, hm, lanes, minutesOf, openSpans, serviceTitle, shortDay, subtract } from "@/lib/agenda";
 
 export type Column = { id: string; day: string; resource: Resource | null; external?: boolean; title: string; sub?: string };
 type Drag = { b: Booking; mode: "move" | "resize"; col: number; start: number; end: number; grab: number; x: number; y: number; on: boolean };
@@ -28,7 +28,10 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
       && (c.external ? b.external : c.resource ? b.resource_id === c.resource.id : true));
     const people = c.resource ? [c.resource] : data.resources.filter((r) => r.is_active);
     const offs = data.time_off.filter((o) => (c.resource ? !o.resource_id || o.resource_id === c.resource.id : true))
-      .map((o) => ({ o, span: clip(o.starts_at, o.ends_at, c.day, tz) })).filter((x): x is { o: TimeOff; span: Span } => !!x.span);
+      .map((o) => ({ o, span: clip(o.starts_at, o.ends_at, c.day, tz) })).filter((x): x is { o: TimeOff; span: Span } => !!x.span)
+      // Toute l'équipe dans une colonne : l'absence de Karim est une fine bande à son nom, pas une journée fermée.
+      .map((x) => ({ ...x, one: !c.resource && people.length > 1 && x.o.resource_id ? data.resources.find((r) => r.id === x.o.resource_id)?.name ?? null : null }))
+      .filter((x) => !(x.one && x.o.booking_id));
     // Ouvert dès qu'une des personnes affichées travaille.
     const open = people.flatMap((r) => openSpans(r, c.day, data.holidays));
     return { ...c, open, closed: c.external ? [] : subtract([[0, 1440]], open), offs,
@@ -97,7 +100,7 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
     dragRef.current = d; setDrag(d); setHover(null);
   };
 
-  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? 104 : 118}px, 1fr))` };
+  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? (columns[0]?.resource ? 62 : 104) : 88}px, 1fr))` };
   return (
     <div ref={scroller} className="overflow-auto rounded-card bg-surface shadow-card md:max-h-[calc(100dvh-13rem)]" role="region" aria-label="Grille de l'agenda">
       <div className="min-w-fit">
@@ -129,14 +132,15 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
                 {c.closed.map(([a, b]) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && <div key={a} aria-hidden className="agenda-closed pointer-events-none absolute inset-x-0" style={{ top: y(s), height: (e - s) * PX }} />; })}
                 {hours.map((h) => <div key={h} aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: y(h) }} />)}
                 {hours.map((h) => <div key={`d${h}`} aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dotted border-line" style={{ top: y(h + 30) }} />)}
-                {c.offs.map(({ o, span: [a, b] }) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && (
-                  <button key={o.id} type="button" onClick={() => onTimeOff(o)} className="agenda-off absolute inset-x-0.5 flex items-start overflow-hidden rounded-control p-1 text-left text-xs font-medium text-ink-muted" style={{ top: y(s) + 1, height: (e - s) * PX - 2 }}>
-                    <span className="truncate rounded bg-surface/85 px-1">{o.reason || "Bloqué"}</span>
+                {c.offs.map(({ o, one, span: [a, b] }, i) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && (
+                  <button key={o.id} type="button" onClick={() => onTimeOff(o)} aria-label={one ? `${one} : ${o.reason || "absence"}` : undefined} className={cx("absolute flex items-start overflow-hidden rounded-control text-left text-xs font-medium text-ink-muted", one ? "z-[1] w-max max-w-[calc(100%-4px)] border-l-4 border-line-strong bg-sunken px-1.5 py-1" : "agenda-off inset-x-0.5 p-1")}
+                    style={one ? { top: y(s) + 1 + 26 * c.offs.slice(0, i).filter((x) => x.one && x.span[0] === a).length, left: 2 } : { top: y(s) + 1, height: (e - s) * PX - 2 }}>
+                    <span className="truncate rounded bg-surface/85 px-1">{one ? `${one.split(" ")[0]} : ${o.reason || "absence"}` : o.reason || "Bloqué"}</span>
                   </button>); })}
                 {hover?.col === ci && <div aria-hidden className="pointer-events-none absolute inset-x-1 rounded-control border border-dashed border-ink/40 bg-surface/80 px-1.5 text-xs font-medium text-ink-muted" style={{ top: y(hover.at), height: 30 * PX }}>+ {hm(hover.at)}</div>}
                 {c.events.map(({ b, span, lane, of }) => (
                   <Event key={b.id} b={b} color={colorOf(b, data)} tz={tz} top={y(span[0])} height={Math.max(22, (span[1] - span[0]) * PX - 2)} left={(100 * lane) / of} width={100 / of}
-                    dragging={!!drag?.on && drag.b.id === b.id} movable={editable && b.status === "confirmed" && !b.external} who={!c.resource && data.resources.length > 1 ? b.resource_name : null}
+                    dragging={!!drag?.on && drag.b.id === b.id} movable={editable && b.status === "confirmed" && !b.external} who={!c.resource && data.resources.length > 1 ? [b.resource_name, ...(b.people ?? []).map((x) => x.name)].map((x, _, l) => (l.length > 1 ? x.split(" ")[0] : x)).join(" + ") : null}
                     onOpen={() => { if (!moved.current) onOpen(b); moved.current = false; }}
                     onGrab={(e) => grab(e, b, span, ci, "move")} onResize={(e) => grab(e, b, span, ci, "resize")} />
                 ))}
@@ -168,11 +172,11 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
   return (
     <div className="agenda-event absolute overflow-hidden rounded-control" data-status={b.status} data-dragging={dragging || undefined}
       style={{ ["--c" as string]: color, top: top + 1, height, left: `calc(${left}% + 2px)`, width: `calc(${width}% - 4px)` }}>
-      <button type="button" onClick={onOpen} onPointerDown={onGrab} className={cx("flex h-full w-full flex-col items-stretch justify-start overflow-hidden px-1.5 py-1 text-left leading-tight", movable && "md:cursor-grab")}
-        aria-label={`${time}, ${clientName(b)}, ${b.service_name}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
+      <button type="button" onClick={onOpen} onPointerDown={onGrab} className={cx("flex h-full w-full flex-col items-stretch justify-start overflow-hidden px-1.5 text-left [&>span]:shrink-0", height < 58 ? "py-[3px] [&_span]:!leading-[1.15]" : "py-1 leading-tight", movable && "md:cursor-grab")}
+        aria-label={`${time}, ${clientName(b)}, ${serviceTitle(b)}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
         <span className="flex items-center gap-1 text-xs font-semibold">
           <span className="tabular shrink-0">{time}</span>
-          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}</span>}
+          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}<span className="text-ink-muted">, {serviceTitle(b)}</span></span>}
           <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ink-muted">
             {b.status === "completed" && <Check aria-hidden className="h-3.5 w-3.5 text-success" />}
             {b.note && <StickyNote aria-hidden className="h-3 w-3" />}
@@ -180,7 +184,7 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
           </span>
         </span>
         {height >= 34 && <span className={cx("block truncate text-[13px] font-medium", off && "text-ink-muted line-through")}>{clientName(b)}</span>}
-        {height >= 50 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : b.service_name}{who && ` · ${who}`}</span>}
+        {height >= 46 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : serviceTitle(b)}{who && ` · ${who}`}</span>}
         {height >= 78 && b.note && <span className="mt-0.5 line-clamp-2 text-xs italic text-ink-muted">{b.note}</span>}
       </button>
       {movable && height >= 34 && <span aria-hidden onPointerDown={onResize} className="absolute inset-x-0 bottom-0 hidden h-1.5 cursor-ns-resize md:block" />}

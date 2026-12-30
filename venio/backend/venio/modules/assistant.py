@@ -33,7 +33,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
+from . import agenda, assistant_jour, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
 from .notifications import fr_datetime
 from .understand import understand
 
@@ -148,7 +148,7 @@ async def prepare_message(auth: Auth, t: dict, client_id: str = "", canal: str =
     return await _prepare(auth, "message", {"client_id": client_id, "channel": canal, "body": text}, f"{'SMS' if canal == 'sms' else 'E-mail'} à {clients.fullname(c)} : « {text[:300]} »")
 
 
-async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", nouveau: dict | None = None, minutes: int | None = None, **_: Any) -> dict:
+async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", nouveau: dict | None = None, minutes: int | None = None, notify: bool = True, note: str = "", address: str = "", weekly: tuple[int, int] | None = None, plus: list[dict] | None = None, force: bool = False, price: int | None = None, people: list[str] | None = None, **_: Any) -> dict:
     """`nouveau` : une personne sans fiche (prénom, nom, téléphone, e-mail). La fiche naît avec le rendez-vous, après l'accord."""
     c, known = nouveau or await _client(auth, client_id), await services(auth, t)
     s = next((x for x in known["prestations"] if x["id"] == prestation_id), None)
@@ -156,15 +156,23 @@ async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne
     start = datetime.fromisoformat(debut)
     if not s or not p or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Prestation, personne ou horaire invalide. Reprends un début exact donné par creneaux_libres."}
-    long = {"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}
-    until = f"{fr_datetime(start, t['timezone'])}, jusqu'à {(start + timedelta(minutes=minutes or s['duree_min'])).astimezone(ZoneInfo(t['timezone'])):%H:%M}"   # la fin est dite avant l'accord
+    more = plus or []
+    if more:   # suppléments nommés : `minutes` les comprend
+        minutes = minutes or s["duree_min"] + sum(x["minutes"] for x in more)
+    long = {**({"extras": [x["id"] for x in more]} if more else {}), **({"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}), **({"note": note} if note else {}), **({"address": address} if address else {}), **({"repeat_weeks": weekly[0], "repeat_count": weekly[1]} if weekly else {}), **({"force": True} if force else {}), **({"price_cents": price} if price is not None else {}), **({"people": people} if people else {})}
+    along = [x["nom"] for x in known["equipe"] if people and x["id"] in people]   # viennent aussi
+    chosen = " avec " + " et ".join(x["name"] for x in more) if more else ""
+    extra = "".join([f" Puis {'chaque semaine' if weekly[0] == 1 else f'toutes les {weekly[0]} semaines'} à la même heure, {weekly[1]} rendez-vous en tout, jusqu'au {start.astimezone(ZoneInfo(t['timezone'])).date() + timedelta(weeks=weekly[0] * (weekly[1] - 1)):%d/%m/%Y}." if weekly else "",
+                     f" Adresse : {address}." if address else "", f" Note : {note}." if note else "", f" Prix convenu : {f'{price / 100:.2f}'.replace('.', ',').removesuffix(',00')} €, votre tarif ne change pas." if price is not None else "", " En dehors de vos horaires." if force else ""])
+    end_ = (start + timedelta(minutes=minutes or s["duree_min"])).astimezone(ZoneInfo(t["timezone"]))
+    until = f"{fr_datetime(start, t['timezone'])}, jusqu'à {f'{end_:%H:%M}' if end_.date() == start.astimezone(ZoneInfo(t['timezone'])).date() else 'minuit' if end_.time() == datetime.min.time() else f'{end_:%H:%M} dans la nuit'}"   # la fin est dite avant l'accord
     if nouveau:
         reach = ", ".join(x for x in (phone.display(c["phone"]) if c["phone"] else "", c["email"] or "") if x)
         return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, **{k: v or "" for k, v in nouveau.items()}},
-                              f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)} (nouvelle fiche{', ' + reach if reach else ''}), {until}, avec {p['nom']}."
+                              f"Rendez-vous « {s['nom']} »{chosen} pour {clients.fullname(c)} (nouvelle fiche{', ' + reach if reach else ''}), {until}, avec {' et '.join([p['nom'], *along])}.{extra}"
                               + f" {_told(c['email'], 'Une confirmation lui sera envoyée')}")
-    return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, "client_key": client_id},
-                          f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)}, {until}, avec {p['nom']}. {_told(c['email'], 'Une confirmation lui sera envoyée')}")
+    return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, "client_key": client_id, **({} if notify else {"notify": False})},
+                          f"Rendez-vous « {s['nom']} »{chosen} pour {clients.fullname(c)}, {until}, avec {' et '.join([p['nom'], *along])}.{extra} {_told(c['email'], 'Une confirmation lui sera envoyée', await _then(auth, client_id, start)) if notify else SILENT}")
 
 
 async def _mail_of(auth: Auth, b: dict) -> str | None:
@@ -174,9 +182,22 @@ async def _mail_of(auth: Auth, b: dict) -> str | None:
     return row["email"] if row else None
 
 
-def _told(email: str | None, what: str) -> str:
+SILENT = "Aucun message ne partira : prévenez cette personne vous-même."
+
+
+async def _then(auth: Auth, client_id: str, start: datetime) -> str:
+    """Ce qui partira ensuite tout seul, d'après les réglages du moment : dit avant l'accord."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        s = (await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}
+    if client_id in s.get("sans_messages", []):
+        return ""
+    more = ["un rappel la veille"] if s.get("auto_reminder", True) and start - timedelta(hours=24, minutes=30) > datetime.now(timezone.utc) else []
+    return ", puis " + " et ".join(more + ["une demande d'avis après"] * bool(s.get("auto_review", True))) if more or s.get("auto_review", True) else ""
+
+
+def _told(email: str | None, what: str, then: str = "") -> str:
     """Qui sera prévenu, et comment. La confirmation part par e-mail : sans adresse, rien ne part, et c'est dit avant."""
-    return f"{what} par e-mail." if email else "Sans adresse e-mail sur sa fiche, aucun message ne partira : prévenez cette personne vous-même."
+    return f"{what} par e-mail{then}." if email else "Sans adresse e-mail sur sa fiche, aucun message ne partira : prévenez cette personne vous-même."
 
 
 async def supersede(auth: Auth, kind: str | None = None, key: str = "", value: str = "") -> list[str]:
@@ -192,7 +213,7 @@ async def _booking(auth: Auth, booking_id: str) -> dict:
         return await agenda._load(conn, auth, UUID(booking_id))
 
 
-async def prepare_move(auth: Auth, t: dict, rendez_vous_id: str = "", debut: str = "", **_: Any) -> dict:
+async def prepare_move(auth: Auth, t: dict, rendez_vous_id: str = "", debut: str = "", notify: bool = True, **_: Any) -> dict:
     b, start = await _booking(auth, rendez_vous_id), datetime.fromisoformat(debut)
     if b["status"] != "confirmed" or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Seul un rendez-vous confirmé se déplace, vers une date à venir."}
@@ -200,15 +221,15 @@ async def prepare_move(auth: Auth, t: dict, rendez_vous_id: str = "", debut: str
         why = await agenda._outside(conn, await agenda._tenant(conn, auth), b["resource_id"], start, start + (b["ends_at"] - b["starts_at"]))
     if why:
         return {"erreur": f"{fr_datetime(start, t['timezone'])} : {why.message[0].lower()}{why.message[1:]} Choisissez un autre moment, ou passez par l'agenda pour le placer quand même."}
-    return await _prepare(auth, "move", {"booking_id": rendez_vous_id, "start": start.isoformat()},
-                          f"Déplacer le rendez-vous de {_short(b['first_name'], b['last_name'])} du {fr_datetime(b['starts_at'], t['timezone'])} au {fr_datetime(start, t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu')}")
+    return await _prepare(auth, "move", {"booking_id": rendez_vous_id, "start": start.isoformat(), **({} if notify else {"notify": False})},
+                          f"Déplacer le rendez-vous de {_short(b['first_name'], b['last_name'])} du {fr_datetime(b['starts_at'], t['timezone'])} au {fr_datetime(start, t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu') if notify else SILENT}")
 
 
-async def prepare_cancel(auth: Auth, t: dict, rendez_vous_id: str = "", **_: Any) -> dict:
+async def prepare_cancel(auth: Auth, t: dict, rendez_vous_id: str = "", notify: bool = True, **_: Any) -> dict:
     b = await _booking(auth, rendez_vous_id)
     if b["status"] != "confirmed":
         return {"erreur": "Ce rendez-vous n'est pas à venir."}
-    return await _prepare(auth, "cancel", {"booking_id": rendez_vous_id}, f"Annuler le rendez-vous de {_short(b['first_name'], b['last_name'])}, {fr_datetime(b['starts_at'], t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu')}")
+    return await _prepare(auth, "cancel", {"booking_id": rendez_vous_id, **({} if notify else {"notify": False})}, f"Annuler le rendez-vous de {_short(b['first_name'], b['last_name'])}, {fr_datetime(b['starts_at'], t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu') if notify else SILENT}")
 
 
 async def by_rules(auth: Auth, t: dict, phrase: str = "", **_: Any) -> dict:
@@ -323,7 +344,7 @@ async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | No
             return {"text": "Ajoutez une prestation pour voir vos créneaux libres.", "rows": []}
         d = (await free_slots(auth, t, known[0]["id"], today.isoformat(), 7))["creneaux"]
         return {"text": f"Créneaux libres pour « {known[0]['nom']} » sur 7 jours." if d else "Aucun créneau libre sur les 7 prochains jours.",
-                "rows": [{"title": _day(date.fromisoformat(x["jour"])), "sub": f"{x['nombre']} créneaux, dont {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
+                "rows": [{"title": _day(date.fromisoformat(x["jour"])), "sub": f"{x['nombre']} {'créneaux, dont' if x['nombre'] > 1 else 'créneau :'} {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
     d = await numbers(auth, t, 30)
     if "refus" in d:
         return {"text": d["refus"], "rows": []}
@@ -388,6 +409,14 @@ async def history(auth: Auth = Depends(member)) -> list[dict]:
     for r in rows:
         for a in r["answer"].get("actions", []):
             a["state"] = states.get(a["id"], "expired")
+        if cards := r["answer"].get("actions"):   # l'historique dit ce qui a été accepté, pas ce qui était proposé
+            done = [a["summary"].split("\n")[0].split(". ")[0].rstrip(".") for a in cards if a["state"] == "done"]
+            if done:
+                r["answer"]["text"] = f"Fait : {' ; '.join(done)}."
+            elif all(a["state"] == "cancelled" for a in cards):
+                r["answer"]["text"] = "Vous avez refusé : rien n'a changé."
+            elif not any(a["state"] == "pending" for a in cards):
+                r["answer"]["text"] = "Vous n'avez pas confirmé : rien n'a été fait."
     return [{"id": str(r["id"]), "question": r["question"], "at": r["created_at"], **r["answer"], **({"text": plain(r["answer"]["text"])} if r["ai"] and r["answer"].get("text") else {})} for r in rows]
 
 
@@ -435,9 +464,13 @@ class Context(BaseModel):
     client_id: str | None = Field(default=None, max_length=60)
     booking_id: UUID | None = None
     service_id: UUID | None = None
+    extras: list[UUID] = Field(default_factory=list, max_length=12)
     day: date | None = None
     times: list[str] = Field(default_factory=list, max_length=6)
+    card: bool | None = None   # une carte est affichée pour cette heure : « une heure plus tard » part de là
+    asked: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")   # l'heure voulue, quand elle n'était pas possible : « non, jeudi » la garde
     minutes: int | None = Field(default=None, ge=5, le=720)   # la durée demandée, tant que l'heure se cherche
+    first: str | None = Field(default=None, max_length=200)   # la phrase entière, quand la question porte sur la prestation : « non, plutôt 15h »
     choices: list[str] = Field(default_factory=list, max_length=6)   # les noms proposés : « la première »
 
     @field_validator("times")
@@ -542,7 +575,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in (*assistant_pilot.KINDS, *assistant_local.TALK) or (ctx or {}).get("intent") in ("idees", "site", "qui") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question)
     choice = None if own else await _choose(auth, t, question)
     if not choice or not choice.models:
-        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+        out = await _by_rules(auth, t, question, body.client_id, ctx)
         await _remember(auth, question, out, ai=False)
         return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
@@ -568,9 +601,38 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
         await _remember(auth, question, answer, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), model=m, took=time.monotonic() - t0, route=choice.why)
         return {**answer, "tools": sorted(set(talk.used)), "model": {"name": m.label, "place": m.place, "why": choice.why}}
     # Aucun modèle ne répond : les règles prennent le relais, et c'est dit.
-    out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+    out = await _by_rules(auth, t, question, body.client_id, ctx)
     await _remember(auth, question, out, ai=False)
     return {**out, "model": {"name": None, "place": None, "why": "L'IA ne répond pas pour le moment : réponse sans IA."}}
+
+
+async def _by_rules(auth: Auth, t: dict, question: str, client_id: str | None, ctx: dict | None) -> dict:
+    """La réponse des règles. « Lui », « elle » : si la phrase seule n'est pas comprise, elle est relue avec le nom de la personne dont on vient de parler."""
+    about = client_id or (ctx or {}).get("client_id")
+    if about and assistant_jour.SPOKEN.match(question.strip(" .!?")):   # « appelle-la », « note qu'elle aime le thé »
+        question = assistant_jour.named(question.strip(" .!?"), clients.fullname(await _client(auth, str(about)))) or question
+    out = await assistant_local.answer(auth, t, sys.modules[__name__], question, client_id, dict(ctx) if ctx else ctx)
+    if about and not out.get("actions") and (out["text"].startswith(assistant_jour.LOST) or assistant_jour.SHEET.match(out["text"])) and not (ctx or {}).get("intent") == "qui":
+        c = await _client(auth, str(about))
+        said = assistant_jour.named(question, clients.fullname(c)) if c else None
+        if said and " de " + clients.fullname(c) in said and not assistant_jour.find_period(assistant_jour.plain(said), date.today())[0] and (b := await assistant_local._next_booking(auth, str(about))):   # « et sa fille à 11h30 » : le même jour
+            at = datetime.fromisoformat(b["starts_at"]).astimezone(ZoneInfo(t["timezone"]))
+            said += f" le {at.day}/{at.month:02d}"
+        again = await assistant_local.answer(auth, t, sys.modules[__name__], said, client_id, {"client_id": str(about)}) if said else None
+        if again and not again["text"].startswith(assistant_jour.LOST):
+            out, question = again, said
+    if assistant_jour.SHEET.match(out["text"]) and not out.get("actions") and assistant_jour.unheard(question, out["text"]):   # montrer une fiche n'est pas répondre à une demande
+        key = (out.get("context") or {}).get("client_id")
+        keep = assistant_jour.worth_keeping(question, assistant_jour.WHOSE.split(out["text"])[0]) if key else ""
+        if keep:   # « Nora a changé les clés, c'est sous le pot » : au moins, c'est écrit là où ça servira
+            c = await _client(auth, str(key))
+            card = await _prepare(auth, "site", {"do": "client_note", "id": str(key), "text": keep}, f"Ajouter à la fiche de {clients.fullname(c)} : « {keep} »")
+            out = {**out, "text": "Je peux l'écrire sur sa fiche : je vous le rappelle à chaque réservation. Si vous vouliez autre chose, dites-le autrement." + assistant_jour.warn_health(keep), "actions": [{"id": card["action_id"], "summary": card["resume"][:500]}]}
+        else:
+            out = {**out, "text": "Je n'ai pas compris toute la demande. Dites-la autrement, avec le jour ou le montant s'il y en a. En attendant, voici sa fiche. " + out["text"]}
+    if about and not (out.get("context") or {}).get("client_id") and not out.get("actions"):   # « merci », « c'est noté ? » : on parle toujours de la même personne
+        out = {**out, "context": {**(out.get("context") or {}), "client_id": str(about)}}
+    return out
 
 
 @dataclass
@@ -642,10 +704,10 @@ async def confirm(action_id: UUID, background: BackgroundTasks, auth: Auth = Dep
             out = await agenda.create(agenda.BookingIn(**p), auth)
             href = f"/app/agenda?rdv={out['created'][0]['id']}"
         elif a["kind"] == "move":
-            await agenda.move(UUID(p["booking_id"]), agenda.MoveIn(start=p["start"]), auth)
+            await agenda.move(UUID(p["booking_id"]), agenda.MoveIn(start=p["start"], notify=p.get("notify", True)), auth)
             href = f"/app/agenda?rdv={p['booking_id']}"
         elif a["kind"] == "cancel":
-            await business.patch_booking(UUID(p["booking_id"]), business.BookingPatch(status="cancelled"), auth)
+            await business.patch_booking(UUID(p["booking_id"]), business.BookingPatch(status="cancelled", notify=p.get("notify", True)), auth)
             href = f"/app/agenda?rdv={p['booking_id']}"
         elif a["kind"] == "site":
             href = await assistant_site.run(auth, action_id, p, background)

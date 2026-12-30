@@ -151,7 +151,7 @@ async def team_activity(jours: int = Query(default=30, ge=7, le=180), auth: Auth
         rules = await fetch_all(conn, "SELECT resource_id, weekday, start_time, end_time FROM availability_rule")
         extra = await hours.special(conn, [p["id"] for p in people], start, end)
         link = " AND calendar_link_id IS NULL" if await lots.ready(conn) else ""
-        off = await fetch_all(conn, f"SELECT resource_id, lower(time_range) AS s, upper(time_range) AS e FROM time_off WHERE time_range && tstzrange(:a, :b){link}", a=a, b=b)
+        off = await fetch_all(conn, f"SELECT resource_id, lower(time_range) AS s, upper(time_range) AS e FROM time_off WHERE time_range && tstzrange(:a, :b){link} AND to_jsonb(time_off)->>'booking_id' IS NULL", a=a, b=b)
     out = []
     now = datetime.now(timezone.utc)
     for p in people:

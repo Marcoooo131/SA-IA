@@ -65,7 +65,7 @@ function EditItem({ item, variables, readOnly, onClose, onDone }: { item: Item; 
   }, [body, item]);
   const run = async (name: string, fn: () => Promise<unknown>, done: string) => { setBusy(name); try { await fn(); toast(done); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(""); } };
   return (
-    <Sheet title={item.title} subtitle={item.when} onClose={onClose} footer={!readOnly && <div className="flex flex-wrap gap-2"><Button loading={busy === "save"} disabled={!body.trim() || body === item.body} onClick={() => run("save", () => api(`/templates/${item.key}`, { method: "PUT", body: { body } }), "Texte enregistré")}>Enregistrer</Button>{item.changed && <Button variant="ghost" loading={busy === "reset"} onClick={() => run("reset", () => api(`/templates/${item.key}`, { method: "DELETE" }), "Texte de départ rétabli")}>Revenir au texte de départ</Button>}</div>}>
+    <Sheet guard title={item.title} subtitle={item.when} onClose={onClose} footer={!readOnly && <div className="flex flex-wrap gap-2"><Button loading={busy === "save"} disabled={!body.trim() || body === item.body} onClick={() => run("save", () => api(`/templates/${item.key}`, { method: "PUT", body: { body } }), "Texte enregistré")}>Enregistrer</Button>{item.changed && <Button variant="ghost" loading={busy === "reset"} onClick={() => run("reset", () => api(`/templates/${item.key}`, { method: "DELETE" }), "Texte de départ rétabli")}>Revenir au texte de départ</Button>}</div>}>
       <div className="space-y-5">
         {error && <Alert>{error}</Alert>}
         {readOnly && <Alert kind="info">Seul un responsable peut modifier ce texte.</Alert>}
@@ -85,7 +85,7 @@ function EditReply({ reply, variables, onClose, onDone }: { reply: Reply | null;
   const [busy, setBusy] = useState("");
   const run = async (name: string, fn: () => Promise<unknown>, done: string) => { setBusy(name); try { await fn(); toast(done); onDone(); } catch (e) { setError(errorMessage(e)); setBusy(""); } };
   return (
-    <Sheet title={reply ? "Réponse rapide" : "Nouvelle réponse rapide"} onClose={onClose} footer={<div className="flex gap-2"><Button loading={busy === "save"} disabled={!title.trim() || !body.trim()} onClick={() => run("save", () => api("/templates/replies", { method: "POST", body: { key: reply?.key ?? null, title, body } }), "Réponse enregistrée")}>Enregistrer</Button>
+    <Sheet guard title={reply ? "Réponse rapide" : "Nouvelle réponse rapide"} onClose={onClose} footer={<div className="flex gap-2"><Button loading={busy === "save"} disabled={!title.trim() || !body.trim()} onClick={() => run("save", () => api("/templates/replies", { method: "POST", body: { key: reply?.key ?? null, title, body } }), "Réponse enregistrée")}>Enregistrer</Button>
       {reply?.key && <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} loading={busy === "del"} onClick={() => run("del", () => api(`/templates/${encodeURIComponent(reply.key!)}`, { method: "DELETE" }), "Réponse supprimée")}>Supprimer</Button>}</div>}>
       <div className="space-y-4">{error && <Alert>{error}</Alert>}<Field label="Titre"><Input maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Je vous rappelle" /></Field>
         <Body value={body} onChange={setBody} rows={5} variables={Object.entries(variables).filter(([k]) => ["prenom", "entreprise", "lien"].includes(k)).map(([k, l]) => [k, k === "lien" ? "Lien de réservation" : l])} /></div>

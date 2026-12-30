@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { PublicPage } from "@/components/PublicPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { TRADES } from "@/lib/directory";
@@ -81,7 +82,8 @@ export default async function PublicBookingPage({ params, searchParams }: Props)
   return (
     <>
       {indexable(page) && <JsonLd data={businessJsonLd(page)} />}
-      <PublicPage page={page} />
+      {/* Sur un réseau lent, les données de la page arrivent après son dessin : sans cette frontière, React redessinait tout, et la page clignotait. */}
+      <Suspense><PublicPage page={page} /></Suspense>
     </>
   );
 }

@@ -15,7 +15,8 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
-from . import lots, promotions, staffing
+from ..scheduling.slots import MIDNIGHT
+from . import extras, lots, promotions, staffing
 from .booking_core import price_columns
 from .business import _sid
 
@@ -78,6 +79,8 @@ class TenantSettings(BaseModel):
     show_alternatives: bool = False
     # Rappel par SMS la veille du rendez-vous (décompte des crédits SMS ; désactivé par défaut).
     sms_reminders: bool = False
+    # Reçoit chez soi : l'adresse part avec la confirmation, la page ne montre que la ville. None = inchangé (anciens écrans).
+    hide_address: bool | None = None
 
 
 class ProfileIn(BaseModel):
@@ -116,7 +119,7 @@ async def put_profile(body: ProfileIn, auth: Auth = Depends(admin)) -> dict:
         current = await fetch_one(conn, "SELECT settings, branding, directory_listed, city, postal_code FROM tenant WHERE id = :t FOR UPDATE",
                                   t=auth.tenant_id)
         # Les réglages internes (assistant de démarrage…) ne sont pas dans le formulaire : on les conserve.
-        settings = {**(current["settings"] or {}), **body.settings.model_dump()}
+        settings = {**(current["settings"] or {}), **body.settings.model_dump(exclude_none=True)}
         branding = body.branding.model_dump()
         if page := (current["branding"] or {}).get("page"):   # personnalisation : enregistrée par le studio
             branding["page"] = page
@@ -198,9 +201,9 @@ async def list_services(auth: Auth = Depends(current_auth)) -> list[dict]:
             "SELECT s.*, coalesce(array_agg(sr.resource_id) FILTER (WHERE sr.resource_id IS NOT NULL), '{}') AS resource_ids"
             " FROM service s LEFT JOIN service_resource sr ON sr.service_id = s.id GROUP BY s.id ORDER BY s.created_at",
         )
-        promos = await promotions.active(conn)
+        promos, more, can = await promotions.active(conn), await extras.by_service(conn), await lots.ready55(conn)
     # price_cents reste le tarif habituel (celui qu'on modifie) ; « promo » donne le prix remisé du moment.
-    return [{**r, "promo": promotions.apply(r, promos)["promo"], "id": str(r["id"]), "tenant_id": None, "resource_ids": [str(x) for x in r["resource_ids"]]} for r in rows]
+    return [{**r, "promo": promotions.apply(r, promos)["promo"], "extras": more.get(str(r["id"]), []) if can else None, "id": str(r["id"]), "tenant_id": None, "resource_ids": [str(x) for x in r["resource_ids"]]} for r in rows]
 
 
 @router.post("/services", status_code=201)
@@ -225,6 +228,7 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         fields = await _fields(conn)
         sets = ", ".join(f"{f} = :{f}" for f in fields)
+        await promotions.keep_prices(conn, service_id, body.price_cents)
         row = await fetch_one(
             conn, f"UPDATE service SET {sets} WHERE id = :id RETURNING id",
             id=service_id, **body.model_dump(include=set(fields)),
@@ -236,7 +240,22 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
     return {"ok": True}
 
 
+class SpacingIn(BaseModel):
+    minutes: int = Field(ge=0, le=240)
+
+
+@router.put("/battement")
+async def spacing(body: SpacingIn, auth: Auth = Depends(admin)) -> dict:
+    """Le temps libre après chaque rendez-vous, pour toutes les prestations à la fois. Les rendez-vous déjà pris ne bougent pas."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await execute(conn, "UPDATE service SET buffer_after_min = :m WHERE is_active", m=body.minutes)
+    return {"minutes": body.minutes}
+
+
 # ----------------------------------------------------------------------------- collaborateurs et horaires
+
+WEEK = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
 
 class RuleIn(BaseModel):
     weekday: int = Field(ge=1, le=7)
@@ -245,13 +264,16 @@ class RuleIn(BaseModel):
 
     @model_validator(mode="after")
     def _order(self) -> "RuleIn":
+        if self.end_time == time(0):   # « jusqu'à minuit »
+            self.end_time = MIDNIGHT
         if self.end_time <= self.start_time:
-            raise ValueError("l'heure de fin doit suivre l'heure de début")
+            raise ValueError(f"{WEEK[self.weekday - 1]} : l'heure de fin ({self.end_time:%H:%M}) doit être après l'heure de début ({self.start_time:%H:%M})")
         return self
 
 
 class AvailabilityIn(BaseModel):
     rules: list[RuleIn] = Field(max_length=50)
+    was: list[RuleIn] | None = Field(default=None, max_length=50)   # les horaires affichés avant la saisie
 
     @model_validator(mode="after")
     def _no_overlap(self) -> "AvailabilityIn":
@@ -259,7 +281,7 @@ class AvailabilityIn(BaseModel):
             day = sorted((r.start_time, r.end_time) for r in self.rules if r.weekday == d)
             for (_, e1), (s2, _) in zip(day, day[1:]):
                 if s2 < e1:
-                    raise ValueError("plages horaires qui se chevauchent")
+                    raise ValueError(f"{WEEK[d - 1]} : deux plages se chevauchent, corrigez l'une des deux")
         return self
 
 
@@ -309,8 +331,13 @@ async def put_availability(resource_id: UUID, body: AvailabilityIn, auth: Auth =
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         if not await fetch_one(conn, "SELECT 1 FROM resource WHERE id = :r", r=resource_id):
             raise api_error(404, "not_found", "Collaborateur introuvable.")
+        rules = body.rules
+        if body.was is not None:   # deux écrans ouverts : seuls les jours changés ici sont écrits, les autres gardent leur dernière version
+            now = [RuleIn(**r) for r in await fetch_all(conn, "SELECT weekday, start_time, end_time FROM availability_rule WHERE resource_id = :r FOR UPDATE", r=resource_id)]
+            day = lambda rows, d: sorted((x.start_time, x.end_time) for x in rows if x.weekday == d)   # noqa: E731
+            rules = [x for d in range(1, 8) for x in (body.rules if day(body.rules, d) != day(body.was, d) else now) if x.weekday == d]
         await execute(conn, "DELETE FROM availability_rule WHERE resource_id = :r", r=resource_id)
-        for rule in body.rules:
+        for rule in rules:
             await execute(
                 conn, "INSERT INTO availability_rule (tenant_id, resource_id, weekday, start_time, end_time)"
                 " VALUES (:t, :r, :w, :s, :e)", t=auth.tenant_id, r=resource_id, w=rule.weekday,
@@ -340,9 +367,10 @@ class TimeOffIn(BaseModel):
 async def list_time_off(auth: Auth = Depends(current_auth)) -> list[dict]:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
-            conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
+            conn, "SELECT id, resource_id, (SELECT r.name FROM resource r WHERE r.id = time_off.resource_id) AS resource_name, "
+            + ("EXISTS (SELECT 1 FROM absence a WHERE a.time_off_id = time_off.id AND a.status = 'approved')" if await staffing.ready(conn) else "false") + " AS hr, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
             # Les créneaux repris d'un agenda extérieur se gèrent avec cet agenda, pas un par un.
-            " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + " ORDER BY lower(time_range)",
+            " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + (" AND booking_id IS NULL" if await lots.ready55(conn) else "") + " ORDER BY lower(time_range)",
         )
     return _sid(rows)
 

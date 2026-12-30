@@ -16,7 +16,7 @@ PUBLIC = {"/api/health", "/api/health/ready", "/api/plans", "/api/push/key", "/a
           "/api/mcp",   # Muse : la clé de l'entreprise remplace la session (test_muse.py)
           "/api/auth/templates", "/api/auth/login", "/api/auth/logout", "/api/auth/signup", "/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset"}
 # Ce que l'accueil peut modifier : le quotidien (agenda, clients, messages, fidélité), jamais les réglages, l'équipe, l'argent ni les campagnes.
-MEMBER_WRITES = ("/api/agenda/", "/api/bookings/", "/api/case-files/", "/api/clients", "/api/inbox/", "/api/requests/", "/api/waitlist/", "/api/loyalty/cards", "/api/assistant/", "/api/push/",
+MEMBER_WRITES = ("/api/notifications/", "/api/agenda/", "/api/bookings/", "/api/case-files/", "/api/clients", "/api/carnets/", "/api/inbox/", "/api/requests/", "/api/waitlist/", "/api/loyalty/cards", "/api/assistant/", "/api/push/",
                  "/api/support", "/api/auth/", "/api/hr/me/", "/api/missed-calls/exclusions", "/api/missed-calls/preview", "/api/missed-calls/recoveries/", "/api/missed-calls/simulate",
                  "/api/templates/replies", "/api/templates/{key}/preview", "/api/settings/time-off", "/api/stock/items/{item_id}/move", "/api/stock/orders/{order_id}/receive", "/api/onboarding", "/api/dashboard/home", "/api/connect/computers")   # relier son propre ordinateur est personnel
 

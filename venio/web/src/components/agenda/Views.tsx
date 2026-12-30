@@ -1,7 +1,7 @@
 "use client";
 import { Check } from "lucide-react";
 import { Badge, cx } from "@/components/ui";
-import { type Agenda, type Booking, clientName, clientTags, colorOf, dayOf, longDay, minutesOf, hm, stats } from "@/lib/agenda";
+import { type Agenda, type Booking, clientName, clientTags, colorOf, dayOf, longDay, minutesOf, hm, serviceTitle, stats } from "@/lib/agenda";
 import { BOOKING_STATUS, priceLabel } from "@/lib/format";
 
 /** Mois : combien de rendez-vous, et à quel point chaque journée est remplie. */
@@ -56,7 +56,7 @@ export function ListView({ data, days, today, tz, who, cancelled, onOpen }: { da
                         {b.status === "completed" && <Check aria-label="Terminé" className="h-4 w-4 text-success" />}
                         {["cancelled", "no_show"].includes(b.status) && <Badge tone="bad">{BOOKING_STATUS[b.status]}</Badge>}
                         {clientTags(b).filter((t) => t.key !== "known").map((t) => <Badge key={t.key} tone={t.tone}>{t.label}</Badge>)}</span>
-                      <span className="block truncate text-sm text-ink-muted">{b.service_name}{data.resources.length > 1 && `, avec ${b.resource_name}`}</span>
+                      <span className="block truncate text-sm text-ink-muted">{serviceTitle(b)}{data.resources.length > 1 && `, avec ${b.resource_name}`}</span>
                       {b.note && <span className="mt-0.5 block text-sm italic text-ink-muted">{b.note}</span>}
                     </span>
                     {b.price_cents != null && <span className="tabular shrink-0 text-sm">{priceLabel({ duration_min: 0, price_cents: b.price_cents, price_from: b.price_from })}</span>}

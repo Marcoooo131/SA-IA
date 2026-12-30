@@ -47,10 +47,10 @@ export const NOTIF_STATUS: Record<string, string> = {
   scheduled: "Programmé", sent: "Envoyé", logged: "Non envoyé (mode test)", failed: "Échec", cancelled: "Annulé", skipped: "Ignoré", sending: "En cours",
 };
 export const TEMPLATE_LABELS: Record<string, string> = {
-  client_review_request: "Demande d'avis (client)",
-  client_confirmation: "Confirmation au client", client_reminder: "Rappel J-1 au client", client_cancellation: "Annulation au client",
-  client_rescheduled: "Report au client", business_new_booking: "Alerte nouvelle demande", business_cancellation: "Alerte annulation", business_rescheduled: "Alerte report",
-  missed_call_sms: "SMS après appel manqué", client_reminder_sms: "Rappel par SMS au client", loyalty_winback: "Relance fidélité", loyalty_card: "Carte de fidélité", reply: "Votre réponse", campaign: "Campagne",
+  client_review_request: "Demande d'avis",
+  client_confirmation: "Confirmation", client_reminder: "Rappel la veille", client_cancellation: "Annulation",
+  client_rescheduled: "Nouvel horaire", business_new_booking: "Pour vous : nouvelle demande", business_cancellation: "Pour vous : annulation", business_rescheduled: "Pour vous : changement d'heure",
+  missed_call_sms: "SMS après appel manqué", client_reminder_sms: "Rappel par SMS", loyalty_winback: "Relance fidélité", loyalty_card: "Carte de fidélité", reply: "Votre réponse", campaign: "Campagne",
 };
 
 /** Prestations rangées par rubrique, dans l'ordre de la liste. Sans rubrique (ou une seule) : un seul groupe, sans titre. */
@@ -65,9 +65,10 @@ export type Priced = { duration_min: number; price_cents?: number | null; price_
 export function euros(cents: number): string {
   const whole = Math.floor(cents / 100), rest = cents % 100;
   const text = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
-  return rest ? `${text},${String(rest).padStart(2, "0")} €` : `${text} €`;
+  return rest ? `${text},${String(rest).padStart(2, "0")}\u00a0€` : `${text}\u00a0€`;   // jamais « 80 » d'un côté et « € » de l'autre
 }
 export function priceLabel(s: Priced): string | null {
+  if (s.price_cents === 0 && !s.price_from) return "Gratuit";
   if (s.price_cents !== null && s.price_cents !== undefined) return `${s.price_from ? "dès " : ""}${euros(s.price_cents)}`;
   return s.price_display || null;
 }
@@ -80,3 +81,6 @@ export function serviceLine(s: Priced, withPrice = true): string {
   const price = withPrice ? priceLabel(s) : null;
   return price ? `${durationLabel(s.duration_min)} · ${price}` : durationLabel(s.duration_min);
 }
+
+/** Sans accent ni majuscule : « ines » et « Inès » se retrouvent. */
+export const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

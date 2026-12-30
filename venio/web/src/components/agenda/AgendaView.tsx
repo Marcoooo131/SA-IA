@@ -34,6 +34,16 @@ function useSmall() {
   return small;
 }
 
+/** On descend dans la liste : le bouton « + » s'écarte des prix, et revient dès qu'on remonte. */
+function useAway() {
+  useEffect(() => {
+    let last = window.scrollY;
+    const root = document.documentElement, on = () => { const y = window.scrollY; if (Math.abs(y - last) < 12) return; root.toggleAttribute("data-descend", y > last && y > 40); last = y; };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); root.removeAttribute("data-descend"); };
+  }, []);
+}
+
 export function AgendaView() {
   const me = useMe();
   const tz = me.tenant.timezone;
@@ -43,8 +53,10 @@ export function AgendaView() {
   const [now, setNow] = useState(() => new Date());
   const today = dayOf(now, tz);
   const [view, setViewState] = useState<View | null>(null);
+  const [skipped, setSkipped] = useState<{ start: string; reason: string }[]>([]);   // répétition : les dates laissées de côté, et pourquoi
   const [day, setDay] = useState(today);
   const [who, setWho] = useState<string | null>(null);
+  useAway();
   const [cancelled, setCancelled] = useState(false);
   const [data, setData] = useState<{ key: string; a: Agenda } | null>(null);
   const [services, setServices] = useState<Service[]>([]);
@@ -100,7 +112,8 @@ export function AgendaView() {
   }, [reload]);
 
   const a = data?.key === range ? data.a : null;
-  const people = a?.resources.filter((r) => r.is_active) ?? [];
+  // Une personne partie garde sa colonne tant qu'il lui reste des rendez-vous sur la période affichée.
+  const people = a?.resources.filter((r) => r.is_active || a.bookings.some((b) => b.resource_id === r.id && b.status === "confirmed" && days.includes(dayOf(b.starts_at, tz)))) ?? [];
   const team = people.length > 1;
   const go = useCallback((n: number) => setDay((d) => (view === "jour" ? plusDays(d, n) : view === "mois" ? plusMonths(d, n) : plusDays(d, n * (view === "semaine" && small ? 3 : 7)))), [view, small]);
   const startNew = useCallback((d?: string, minutes?: number, resourceId?: string) => {
@@ -126,7 +139,7 @@ export function AgendaView() {
     if (view === "jour") {
       const shown = who ? people.filter((r) => r.id === who) : people;
       const ext = !who && a.bookings.some((b) => b.external && dayOf(b.starts_at, tz) === day);
-      const cols: Column[] = shown.length > 1 ? shown.map((r) => ({ id: r.id, day, resource: r, title: r.name }))
+      const cols: Column[] = shown.length > 1 ? shown.map((r) => ({ id: r.id, day, resource: r, title: small && people.filter((x) => x.name.split(" ")[0] === r.name.split(" ")[0]).length === 1 ? r.name.split(" ")[0] : r.name, sub: r.is_active ? undefined : "à confier" }))
         : [{ id: day, day, resource: shown[0] && !ext ? shown[0] : null, title: longDay(day) }];
       return ext && shown.length > 1 ? [...cols, { id: "ext", day, resource: null, external: true, title: me.tenant.complement?.provider ?? "Import" }] : cols;
     }
@@ -142,7 +155,7 @@ export function AgendaView() {
     }
     reload();
   };
-  const title = view === "mois" ? monthName(day) : rangeLabel(days[0], days[days.length - 1]);
+  const title = view === "mois" ? monthName(day) : small && view === "jour" ? fmtDay(day) : rangeLabel(days[0], days[days.length - 1]);
   const sum = a && view !== "mois" ? stats(a, days, tz, who) : a ? stats(a, days.filter((d) => d.slice(0, 7) === day.slice(0, 7)), tz, who) : null;
   const next = a?.bookings.filter((b) => b.status === "confirmed" && Date.parse(b.starts_at) > now.getTime() && dayOf(b.starts_at, tz) === today && (!who || b.resource_id === who))[0];
   const free = sum ? sum.open - sum.booked : 0;
@@ -150,13 +163,13 @@ export function AgendaView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-        <h1 className="order-1 mr-auto text-lg font-semibold tracking-tight first-letter:uppercase md:text-2xl">{title}</h1>
-        <div className="order-2 flex items-center">
+        <h1 className="order-1 mr-auto text-lg font-semibold tracking-tight first-letter:uppercase max-md:w-0 max-md:min-w-0 max-md:flex-1 max-md:leading-tight max-md:text-base md:text-2xl">{title}</h1>
+        <div className="order-2 flex shrink-0 items-center">
           <IconButton label="Précédent" onClick={() => go(-1)}><ChevronLeft className="h-5 w-5" /></IconButton>
           <Button size="sm" variant="secondary" disabled={days.includes(today) && view !== "mois"} onClick={() => setDay(today)}>Aujourd&apos;hui</Button>
           <IconButton label="Suivant" onClick={() => go(1)}><ChevronRight className="h-5 w-5" /></IconButton>
         </div>
-        <div className="order-3 flex w-full items-center gap-2 md:w-auto">
+        <div className="order-3 flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap">
           <div role="group" aria-label="Affichage" className="flex flex-1 rounded-control bg-sunken p-0.5 md:flex-none">
             {VIEWS.map((v) => <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => setView(v.value)}
               className={cx("press min-h-10 flex-1 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium md:min-h-9 md:flex-none", view === v.value ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>{v.value === "semaine" && small ? "3 jours" : v.label}</button>)}
@@ -193,6 +206,11 @@ export function AgendaView() {
       )}
 
       {error && <Alert>{error}</Alert>}
+      {skipped.length > 0 && <Alert kind="warning">
+        <p className="font-medium">{skipped.length > 1 ? `${skipped.length} dates n'ont pas été ajoutées` : "Une date n'a pas été ajoutée"}</p>
+        <ul className="mt-1">{skipped.map((x) => <li key={x.start}><span className="inline-block first-letter:uppercase">{longDay(dayOf(x.start, tz))}</span> : {x.reason}</li>)}</ul>
+        <button type="button" className="mt-1 min-h-11 font-semibold underline underline-offset-2" onClick={() => setSkipped([])}>J&apos;ai compris</button>
+      </Alert>}
       {!a || !view ? !error && <Skeleton className="h-96" /> : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:gap-x-6">
@@ -209,19 +227,20 @@ export function AgendaView() {
           {view === "mois" ? <MonthView data={a} days={days} month={day} today={today} tz={tz} who={who} onDay={(d) => { setDay(d); setView("jour"); }} />
             : view === "liste" ? <ListView data={a} days={days} today={today} tz={tz} who={who} cancelled={cancelled} onOpen={(b) => setPanel({ kind: "booking", b })} />
               : <TimeGrid data={a} columns={gridColumns} tz={tz} today={today} now={now} editable={!employee}
-                  onOpen={(b) => setPanel({ kind: "booking", b })} onAdd={startNew} onTimeOff={(o) => setPanel({ kind: "off", o })} onResize={resize}
+                  onOpen={(b) => setPanel({ kind: "booking", b })} onAdd={startNew} onTimeOff={async (o) => { if (!o.booking_id || employee) return setPanel({ kind: "off", o }); try { setPanel({ kind: "booking", b: await api<Booking>(`/agenda/bookings/${o.booking_id}`) }); } catch { setPanel({ kind: "off", o }); } }} onResize={resize}
                   onMove={(b, d, minutes, resourceId) => setPanel({ kind: "move", b, target: { day: d, minutes, resourceId } })} />}
           {!employee && !small && (view === "semaine" || view === "jour") && <p className="text-xs text-ink-muted">Cliquez sur un vide pour ajouter, glissez un rendez-vous pour le déplacer, tirez son bord bas pour l&apos;allonger.</p>}
         </>
       )}
       {!employee && small && <><div className="h-16" />{createPortal(<button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className="fab press pop grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float"><Plus className="h-6 w-6" /></button>, document.querySelector(".espace") ?? document.body)}</>}
 
-      {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} onClose={() => setPanel(null)} onChanged={reload}
+      {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} resources={a?.resources ?? []} onClose={() => setPanel(null)} onChanged={reload}
         onMove={(b) => setPanel({ kind: "move", b })}
         onRebook={(p) => { const d = p.day! > today ? p.day! : today; setPanel({ kind: "new", p: { ...p, day: plusDays(p.day!, Math.max(28, 7 * Math.ceil((Date.parse(d) - Date.parse(p.day!)) / 604800000 + 1))), minutes: p.minutes! } }); }} />}
       {panel?.kind === "new" && a && services.length > 0 && <NewSheet key={JSON.stringify(panel.p)} prefill={panel.p} services={services} resources={a?.resources ?? []} onClose={() => setPanel(null)}
         onCreated={async (r) => {
-          toast(r.created.length > 1 ? `${r.created.length} rendez-vous ajoutés${r.skipped.length ? `, ${r.skipped.length} date(s) déjà prise(s) ou fermée(s)` : ""}.` : r.emailed ? "Rendez-vous ajouté, client prévenu." : "Rendez-vous ajouté.");
+          setSkipped(r.skipped);
+          toast(r.created.length > 1 ? `${r.created.length} rendez-vous ajoutés.` : r.emailed ? "Rendez-vous ajouté, client prévenu." : "Rendez-vous ajouté.");
           reload();
           try { const b = await api<Booking>(`/agenda/bookings/${r.created[0].id}`); setDay(dayOf(b.starts_at, tz)); setPanel({ kind: "booking", b }); } catch { setPanel(null); }
         }} onBlocked={() => { toast("Période bloquée."); setPanel(null); reload(); }} />}
@@ -232,6 +251,9 @@ export function AgendaView() {
     </div>
   );
 }
+
+/** « Mer. 30 déc. » : une seule ligne sur téléphone, les flèches ne bougent pas d'un jour à l'autre. */
+function fmtDay(d: string) { return new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)); }
 
 /** Prochain quart d'heure, dans l'heure de l'entreprise. */
 function nextQuarter(tz: string) { return Math.min(1425, Math.ceil(minutesOf(new Date(), tz) / 15) * 15); }

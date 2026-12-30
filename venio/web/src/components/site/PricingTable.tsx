@@ -44,7 +44,7 @@ export function PricingTable({ data }: { data: PublicPlans }) {
         </div>
         <p className="mt-6"><span className="tabular text-6xl font-semibold tracking-tight text-ink">{euros(monthly)}</span><span className="text-ink-muted"> / mois</span></p>
         <p className="mt-1 text-sm text-ink-muted">
-          {interval === "year" ? `${euros(p.yearly_cents)} facturés une fois par an` : "Sans engagement, résiliable à tout moment"} · par entreprise
+          {interval === "year" ? `${euros(p.yearly_cents)} facturés une fois par an, engagement de 12 mois` : "Sans engagement, résiliable à tout moment"} · par entreprise
         </p>
         {VAT_REGISTERED && <p className="mt-1 text-sm text-ink-muted">soit {euros(htCents(monthly))} HT par mois</p>}
         {interval === "month" && (
@@ -73,8 +73,9 @@ export function PricingTable({ data }: { data: PublicPlans }) {
             {["Votre page à votre image : dix modèles, vos couleurs, vos photos, des avant/après et des animations",
               "Votre équipe : un accès pour chaque salarié, ses prestations, ses congés, ses absences et ses heures",
               "Carte de fidélité dans Google Wallet et relances SMS des clients qui ne reviennent pas",
-              "Rappel par SMS la veille, en option",
-              "Application Android avec notification à chaque rendez-vous",
+              "Rappel par SMS la veille, en option : il utilise les SMS inclus",
+              "Application Android avec notification à chaque rendez-vous. Elle répond aux appels manqués avec votre forfait, dès l'essai",
+              "Sur iPhone ou ligne fixe, un numéro Veanio répond aux appels manqués. Il s'active avec l'abonnement, pas pendant l'essai",
               "Déjà sur Planity ? Veanio s'y ajoute : fidélité, SMS et avis"].map((t) => (
               <li key={t} className="flex gap-2"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />{t}</li>
             ))}

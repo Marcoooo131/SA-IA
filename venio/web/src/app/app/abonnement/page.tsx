@@ -28,7 +28,7 @@ const ALL_ROWS: [string, string, (v: unknown) => string | boolean][] = [
   ["feature.missed_calls", "Récupération des appels manqués", (v) => v === true],
   ["limit.phone_lines", "Lignes téléphoniques suivies", (v) => String(v ?? "—")],
   ["limit.sms_credits_per_month", "Crédits SMS inclus / mois", (v) => String(v ?? 0)],
-  ["limit.members", "Utilisateurs", (v) => String(v ?? "—")],
+  ["limit.members", "Utilisateurs", () => "Toute l'équipe"],
   ["limit.bookings_per_month", "Rendez-vous / mois", (v) => (v === null ? "Illimités" : String(v))],
   ["limit.flows", "Parcours publiés", (v) => (v === null ? "Illimités" : String(v))],
 ];
@@ -88,7 +88,7 @@ export default function SubscriptionPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Abonnement</h1>
-        <p className="mt-1 text-sm text-ink-muted">Par entreprise, sans engagement. {PRICE.note}</p>
+        <p className="mt-1 text-sm text-ink-muted">Par entreprise, {interval === "year" ? "engagement de 12 mois" : "sans engagement"}. {PRICE.note}</p>
       </div>
 
       {b?.test_mode && b.configured && <Alert kind="info" title="Paiement en mode test">Aucun paiement réel : utilisez la carte de test Stripe 4242 4242 4242 4242, une date future et n&apos;importe quel code.</Alert>}
@@ -181,7 +181,7 @@ export default function SubscriptionPage() {
 
       {b && PAYS === "FR" && (
         <Card>
-          <CardHeader title="Crédits SMS" description="Utilisés par la récupération des appels manqués. Le forfait du mois est consommé en premier, puis les crédits achetés, qui n'expirent pas." />
+          <CardHeader title="Crédits SMS" description="Un SMS envoyé, un crédit : réponse à un appel manqué, rappel par SMS. Le forfait du mois est consommé en premier, puis les crédits achetés, qui n'expirent pas." />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-card border border-line p-4">
               <p className="text-sm text-ink-muted">Forfait du mois</p>

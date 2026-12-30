@@ -75,7 +75,7 @@ function Compose({ data, group, onClose, onSent }: { data: Data; group: Group; o
   };
   const out = p ? (Object.entries(p.excluded) as [keyof typeof WHY, number][]).filter(([, n]) => n) : [];
   return (
-    <Sheet title={group.label} subtitle={group.help} onClose={onClose} footer={
+    <Sheet guard title={group.label} subtitle={group.help} onClose={onClose} footer={
       <div className="flex items-center justify-between gap-3"><span className="text-sm"><span className="font-semibold">{p ? plural(p.recipients, "client") : "…"}</span>{!!p?.credits && <span className="text-ink-muted">, {plural(p.credits, "crédit")} SMS</span>}</span>
         <Button icon={<Send className="h-4 w-4" />} disabled={!data.open || !p?.recipients || !f.body.trim() || (f.channel === "email" && !f.subject.trim())} onClick={() => setAsking(true)}>{data.open ? later ? "Programmer" : "Envoyer" : "Bientôt disponible"}</Button></div>}>
       <div className="space-y-5">

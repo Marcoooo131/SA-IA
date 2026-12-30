@@ -155,7 +155,7 @@ export const phrases = (t: string) => aloud(t).split(/(?<=[.!?])\s+/).map((x) =>
 
 /** Un exemple utile à la page ouverte, montré dans le champ. */
 export const DESK: [string, string][] = [["/app/agenda", "Mets Nora jeudi à 14h"], ["/app/clients", "Note sur Nora : préfère le matin"], ["/app/promotions", "Lance une promo de 20 % sur tout"], ["/app/avis", "Réponds au dernier avis"], ["/app/fidelite", "Ajoute un tampon à Nora"],
-  ["/app/stock", "J'ai reçu 3 shampoings"], ["/app/employes", "Qui est absent ?"], ["/app/appels", "Qui dois-je rappeler ?"], ["/app/messages", "Écris à Nora : à demain"], ["/app/ma-page", "Change ma phrase d'accueil : …"], ["/app/instagram", "Prépare une publication : …"], ["/app/parametres", "Passe la coupe à 35 €"]];
+  ["/app/stock", "J'ai reçu 3 cartons"], ["/app/employes", "Qui est absent ?"], ["/app/appels", "Qui dois-je rappeler ?"], ["/app/messages", "Écris à Nora : à demain"], ["/app/ma-page", "Change ma phrase d'accueil : …"], ["/app/instagram", "Prépare une publication : …"], ["/app/parametres", "Ferme vendredi après-midi"]];
 
 /** La question posée avant d'agir, selon ce qui est préparé. */
 export const demand = (summary: string) => (/^(SMS|E-mail)/.test(summary) ? "J'envoie ?" : /^Annuler/.test(summary) ? "J'annule ?" : /^Déplacer/.test(summary) ? "Je déplace ?" : /^Rendez-vous/.test(summary) ? "Je réserve ?" : "Je m'en occupe ?");
@@ -181,4 +181,6 @@ const YES = /^(oui|ouais|ok|okay|d'accord|vas y|allez y|allez|c'est bon|c'est ok
 const NO = /^(non|nan|pas maintenant|laisse|laisse tomber|laissez tomber|annule|annulez|annule (?:le|la|ca|cela|tout)|abandonne|surtout pas|n'envoie (?:rien|pas))( (non|merci|pas maintenant|laisse|laisse tomber|annule|c'est bon|veanio))*$/;
 /** Oui, non, ou autre chose, quand une carte attend. Toute la phrase compte : « oui mais plutôt vendredi » ne confirme rien, « annule-le » abandonne la carte. */
 export const yesNo = (t: string): boolean | null => (YES.test(bare(t)) ? true : NO.test(bare(t)) ? false : null);
+/** « Oui, les deux » : seulement quand il y a exactement deux cartes à confirmer. */
+export const bothOf = (t: string) => /^(?:(?:oui|ok|d.accord|vas y|c.est bon|confirme|valide) )*(?:les deux|tous les deux|toutes les deux)$/.test(bare(t.replace(/\b2\b/g, "deux")));
 export const isBye = (t: string) => /^(merci|merci beaucoup|c'est tout|ce sera tout|stop|au revoir|a plus tard|merci (veanio|c'est tout|au revoir|a plus tard)|non merci|bonne journee|ferme|fermer)$/.test(bare(t));

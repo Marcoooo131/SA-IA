@@ -9,7 +9,7 @@ import re
 from datetime import timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 
 from ..config import get_settings
@@ -117,6 +117,43 @@ async def update_member(resource_id: UUID, body: MemberPatch, auth: Auth = Depen
                                     " SELECT tenant_id, id, :r FROM service WHERE id = :s ON CONFLICT DO NOTHING", r=resource_id, s=sid)
         members = await _member_view(conn)
     return next(m for m in members if m["id"] == str(resource_id))
+
+
+async def _coming(conn, resource_id: UUID) -> list[dict]:
+    return await fetch_all(conn, "SELECT b.id, b.starts_at, s.name AS service_name, trim(concat(c.first_name, ' ', c.last_name)) AS client FROM booking b JOIN service s ON s.id = b.service_id"
+                                 " LEFT JOIN case_file f ON f.id = b.case_file_id LEFT JOIN contact c ON c.id = f.contact_id WHERE b.resource_id = :r AND b.status = 'confirmed' AND b.starts_at > now()"
+                                 " ORDER BY b.starts_at LIMIT 300", r=resource_id)
+
+
+@router.get("/{resource_id}/coming")
+async def coming(resource_id: UUID, auth: Auth = Depends(admin)) -> dict:
+    """Les rendez-vous encore à son nom, à montrer avant et après un départ."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        return {"bookings": await _coming(conn, resource_id)}
+
+
+class HandoverIn(BaseModel):
+    to: UUID
+
+
+@router.post("/{resource_id}/handover")
+async def handover(resource_id: UUID, body: HandoverIn, auth: Auth = Depends(admin)) -> dict:
+    """Confier ses rendez-vous à venir à une collègue, un par un, avec les règles de l'agenda. Les heures ne changent pas, aucun message ne part."""
+    from . import agenda
+    if body.to == resource_id:
+        raise api_error(422, "same_person", "Choisissez une autre personne.")
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        rows = await _coming(conn, resource_id)
+    given, stay = 0, []
+    for b in rows:
+        try:
+            await agenda.move(b["id"], agenda.MoveIn(was=b["starts_at"], resource_id=body.to, notify=False), auth)
+            given += 1
+        except HTTPException as e:
+            if e.status_code != 409:
+                raise
+            stay.append(b)   # la place est déjà prise, ou la personne ne travaille pas à cette heure
+    return {"given": given, "stay": stay}
 
 
 class AccessIn(BaseModel):

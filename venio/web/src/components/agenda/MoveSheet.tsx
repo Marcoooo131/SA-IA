@@ -27,16 +27,16 @@ export function MoveSheet({ booking: b, target, resources, onClose, onMoved }: {
   const submit = async (force = false) => {
     setBusy(true); setError(null);
     try {
-      const r = await api<{ emailed: boolean }>(`/agenda/bookings/${b.id}`, { method: "PATCH", body: { start: start.toISOString(), resource_id: who || null, notify, force } });
-      toast(r.emailed ? "Rendez-vous déplacé, client prévenu." : "Rendez-vous modifié.");
+      const r = await api<{ emailed: boolean }>(`/agenda/bookings/${b.id}`, { method: "PATCH", body: { was: b.starts_at, start: start.toISOString(), resource_id: who || null, notify, force } });
+      toast(!moved ? "Rendez-vous confié. Le client garde son heure." : r.emailed ? "Rendez-vous déplacé, client prévenu." : "Rendez-vous modifié.");
       onMoved();
     } catch (e) { setError({ text: errorMessage(e), force: e instanceof ApiError && !!e.extra.forceable }); setBusy(false); }
   };
   return (
-    <Sheet title={`Déplacer ${clientName(b)}`} subtitle={b.service_name} onClose={onClose} footer={
+    <Sheet title={people.length > 1 ? `Déplacer ou confier ${clientName(b)}` : `Déplacer ${clientName(b)}`} subtitle={b.service_name} onClose={onClose} footer={
       <div className="space-y-2">
         {error && <Alert kind={error.force ? "warning" : "error"}>{error.text}{error.force && <button type="button" className="ml-1 font-semibold underline" onClick={() => submit(true)}>Placer quand même</button>}</Alert>}
-        <Button size="lg" className="w-full" loading={busy} onClick={() => submit()}>Déplacer au {longDay(day)} à {time}</Button>
+        <Button size="lg" className="w-full" loading={busy} disabled={!moved && who === (b.resource_id ?? "")} onClick={() => submit()}>{!moved ? (who === (b.resource_id ?? "") ? "Choisissez une autre heure" : `Confier à ${people.find((r) => r.id === who)?.name ?? "cette personne"}`) : `Déplacer au ${longDay(day)} à ${time}${who !== (b.resource_id ?? "") ? `, avec ${people.find((r) => r.id === who)?.name}` : ""}`}</Button>
       </div>}>
       <div className="space-y-5">
         <p className="text-sm text-ink-muted">Actuellement : {longDay(dayOf(b.starts_at, tz))} à {hm(minutesOf(b.starts_at, tz))}{people.length > 1 && `, avec ${b.resource_name}`}</p>

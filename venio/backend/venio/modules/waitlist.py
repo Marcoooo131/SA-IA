@@ -92,6 +92,15 @@ async def join(slug: str, body: JoinIn, background: BackgroundTasks) -> dict:
     return {"ok": True}
 
 
+async def add_known(auth: Auth, client: dict, note: str = "") -> None:
+    """Le professionnel inscrit un client qui le lui a demandé, au téléphone par exemple. Aucun message ne part tant qu'une place ne se libère pas."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        if await fetch_one(conn, "SELECT 1 FROM waitlist_entry WHERE lower(email::text) = lower(:e) AND status = 'active'", e=client["email"]):
+            raise api_error(409, "already", "Cette personne est déjà en liste d'attente.")
+        await execute(conn, "INSERT INTO waitlist_entry (tenant_id, first_name, email, phone, note, token_hash) VALUES (:t, :f, :e, :p, :n, :h)",
+                      t=auth.tenant_id, f=client["first_name"], e=client["email"], p=normalize(client["phone"]) if client.get("phone") else None, n=note[:500] or None, h=token_hash(new_token()))
+
+
 @public_router.post("/{slug}/waitlist/leave/{token}")
 async def leave(slug: str, token: str) -> dict:
     from .public import _tenant_or_404
