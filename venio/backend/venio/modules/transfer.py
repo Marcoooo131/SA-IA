@@ -100,12 +100,12 @@ async def export_classeur(photos: bool = False, auth: Auth = Depends(owner)) -> 
 # ----------------------------------------------------------------------------- import
 
 COLUMNS = {
-    "first_name": ("prenom", "first name", "firstname", "given name"),
-    "last_name": ("nom", "nom de famille", "last name", "lastname", "family name", "surname"),
-    "full_name": ("nom complet", "nom et prenom", "prenom et nom", "nom prenom", "prenom nom", "client", "cliente", "contact", "name", "full name"),
-    "phone": ("telephone", "tel", "mobile", "portable", "telephone mobile", "telephone portable", "numero", "numero de telephone", "phone", "phone number", "gsm", "phone 1 - value"),
+    "first_name": ("prenom", "nome proprio", "primeiro nome", "first name", "firstname", "given name"),
+    "last_name": ("nom", "apelido", "sobrenome", "nom de famille", "last name", "lastname", "family name", "surname"),
+    "full_name": ("nom complet", "nome", "nome completo", "nom et prenom", "prenom et nom", "nom prenom", "prenom nom", "client", "cliente", "contact", "name", "full name"),
+    "phone": ("telephone", "telefone", "telemovel", "tel", "mobile", "portable", "telephone mobile", "telephone portable", "numero", "numero de telephone", "phone", "phone number", "gsm", "phone 1 - value"),
     "email": ("e-mail", "email", "mail", "courriel", "adresse e-mail", "adresse email", "adresse mail", "e-mail 1 - value"),
-    "note": ("note", "notes", "commentaire", "commentaires", "remarque", "remarques", "observations"),
+    "note": ("note", "nota", "observacoes", "notes", "commentaire", "commentaires", "remarque", "remarques", "observations"),
     "tags": ("etiquettes", "etiquette", "tags"),
 }
 

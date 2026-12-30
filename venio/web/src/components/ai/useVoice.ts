@@ -57,6 +57,7 @@ export function useVoice(talk: Talk, { leave, full = false, onTake }: { leave: (
     talked.current = Date.now();
     const turns = live.current.turns, card = turns[turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card ? yesNo(said) : null;
     if (card && word !== null) { settle(card, word, aloud); return; }
+    if (await live.current.both(said)) { setHeard(""); if (step.current !== id) return; setMood("done"); if (aloud) await tell(id, "C'est fait."); after(id, aloud); return; }
     if (aloud && isBye(said)) { setHeard(said); await tell(id, "À tout à l'heure."); if (step.current !== id) return; setHeard(""); end.current(); if (!full && hands.current) hear(); else setMood("idle"); return; }
     taken.current?.();
     setMood("think");

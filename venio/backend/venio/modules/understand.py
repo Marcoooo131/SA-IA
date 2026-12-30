@@ -230,7 +230,11 @@ _YOU = {"ajoutez": "ajoute", "rajoutez": "rajoute", "mettez": "mets", "remettez"
         "activez": "active", "coupez": "coupe", "preparez": "prépare", "organisez": "organise", "trouvez": "trouve", "cherchez": "cherche", "repondez": "réponds", "acceptez": "accepte", "refusez": "refuse", "changez": "change", "modifiez": "modifie",
         "marquez": "marque", "oubliez": "oublie", "retenez": "retiens", "faites": "fais", "donnez": "donne", "enregistrez": "enregistre", "programmez": "programme", "inscrivez": "inscris", "masquez": "masque", "confirmez": "confirme"}
 POLITELY = re.compile(r"(?i)(^|[,;.] ?|\b(?:et|puis|ensuite|mais|alors|ne|n['’]|voil[àa]|s['’]il vous pla[iî]t|svp) ?)([a-zà-ÿ]+(?:ez|ites))\b")
-_SHORT = {"dem1": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "tt": "tout", "ttes": "toutes", "pr": "pour"}
+_SHORT = {"dem1": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "dmain": "demain", "2main": "demain", "ki": "qui", "koi": "quoi", "kan": "quand", "kel": "quel", "sui": "suis", "cb": "combien", "bjr": "bonjour", "tt": "tout", "ttes": "toutes", "pr": "pour"}
+# « Je voudrais changer le prix… » : le souhait se lit comme la demande.
+_DO = {"changer": "change", "annuler": "annule", "deplacer": "déplace", "decaler": "décale", "reporter": "reporte", "avancer": "avance", "ajouter": "ajoute", "supprimer": "supprime", "mettre": "mets", "modifier": "modifie", "fermer": "ferme", "bloquer": "bloque", "ouvrir": "ouvre",
+       "prendre": "prends", "noter": "note", "creer": "crée", "passer": "passe", "poser": "pose", "augmenter": "augmente", "baisser": "baisse", "donner": "donne", "confier": "confie", "reserver": "réserve", "placer": "place", "caler": "cale", "remettre": "remets", "couper": "coupe", "envoyer": "envoie", "ecrire": "écris"}
+WISH = re.compile(r"(?i)^\s*(?:(?:bonjour|bonsoir)[ ,!.]+)?(?:je (?:voudrais?|veux|souhaite(?:rais)?|dois|vais)|j['’]aimerais|il (?:faut|faudrait|me faut))(?: bien)? (changer|annuler|d[ée]placer|d[ée]caler|reporter|avancer|ajouter|supprimer|mettre|modifier|fermer|bloquer|ouvrir|prendre|noter|cr[ée]er|passer|poser|augmenter|baisser|donner|confier|r[ée]server|placer|caler|remettre|couper|envoyer|[ée]crire) ")
 SHORTER = re.compile(r"(?i)\b(" + "|".join(k for k, v in _SHORT.items() if k != v) + r")\b")
 DAY_SHORT = re.compile(r"(?i)\b(lun|mar|mer|jeu|ven|sam|dim)\.?(?= \d{1,2} ?h)")
 
@@ -239,9 +243,11 @@ def _simple(head: str) -> str:
     """« Ajoutez… » se lit comme « Ajoute… », « dem1 » comme « demain ». Le sens ne change pas."""
     before = head
     head = re.sub(r"(?i)^\s*(?:(?:bonjour|bonsoir)[ ,!.]+)?(?:(?:est-ce que )?(?:vous )?(?:pouvez|pourriez)(?:[- ]vous)?|veuillez|merci de)(?: bien)? (?=[a-zà-ÿ]+(?:er|re|ir)\b)(?!me )", "", head)
+    head = WISH.sub(lambda m: _DO[plain(m[1])] + " ", head) if head == before else re.sub(r"(?i)^(" + "|".join(_DO) + r")\b", lambda m: _DO[plain(m[1])], head)
     if head != before:   # « Pourriez-vous annuler Nora ? » est une demande, pas une question
         head = head.rstrip(" ?")
     head = POLITELY.sub(lambda m: m[1] + (_YOU[plain(m[2])].capitalize() if m[2][0].isupper() else _YOU[plain(m[2])]) if plain(m[2]) in _YOU else m[0], head)
+    head = re.sub(r"(?i)\b(?:c|ses|cest|c est) (?=(?:ki|koi|qui|quoi|kan|quand)\b)", "c'est ", head)
     head = re.sub(r"(?i)[ ,]*\b(?:s['’ ]il (?:vous|te) pla[iî]t|svp|stp)\b[ ,]*(?=[.!?]*$)", "", head)
     return DAY_SHORT.sub(lambda m: next(d for d in DAYS if d.startswith(m[1].lower())), SHORTER.sub(lambda m: _SHORT[m[1].lower()], head))
 

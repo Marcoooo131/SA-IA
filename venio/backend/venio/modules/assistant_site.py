@@ -22,7 +22,7 @@ from ..errors import api_error
 from ..telephony import phone
 from ..words import chez
 from . import billing, business, clients, employees, hours, instagram, lots, loyalty, missed_calls, promotions, referrals, reviews, settings_api, stock, support, waitlist
-from .understand import CALLED, COMMON, DAYS, MONTHS, NUMBERS, TOLD, day_name, digits, find_length, find_period, find_time, plain
+from .understand import CALLED, COMMON, DAYS, MONTHS, NUMBERS, TOLD, day_name, digits, find_length, find_period, find_time, plain, spoken
 
 NOON = time(employees.NOON // 60)
 WEEKDAY = "|".join(DAYS)
@@ -44,7 +44,6 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("ouvrir", rf"^(?:ouvre|ouvrir|j'ouvre|on ouvre|je travaille)\b(?=.*(?:\d ?h|\b(?:{WEEKDAY}|demain|{'|'.join(MONTHS)})\b))(.*)"),
     ("employe_nouveau", r"^(?:ajoute|ajouter|cree|creer|enregistre|inscris|invite)(?:[- ]moi)? (?:une? |la |le )?(?:nouve(?:l|lle|au) )?(?:employee?|salariee?|collegue|collaborat(?:eur|rice)|apprentie?|intervenante?|coiffeu(?:r|se))\b(.*)|^(?:(?:une? )?nouve(?:l|lle|au) )(?:employee?|salariee?|collaborat(?:eur|rice))\b(.*)"),
     ("equipe_planning", r"^(?:quel est |montre(?:[- ]moi)? |donne(?:[- ]moi)? )?(?:le |l')?(?:planning|agenda|programme|journee) (?:de |d')([a-z-]+)\b(?= |$)(.*)$"),
-    ("confier", r"^(?:donne|confie|transfere|passe|attribue) (?:le |les |ses |tous ses |ces )?(?:rendez[- ]?vous|rdvs?|clients?)\b.* a ([a-z-]+)$|^([a-z-]+) remplace ([a-z-]+)\b.*"),
     ("client_nouveau", r"^(?:ajoute|ajouter|enregistre) (.+) comme (?:nouve(?:au|lle) )?cliente?$|^(?:(?:ajoute|ajouter|cree|creer|enregistre)(?:[- ]moi)? (?:une? |le |la )?(?:nouve(?:au|lle) )?|(?:(?:j'ai|c'est|il y a|y a) )?(?:une? )?nouve(?:au|lle) )(?:client|cliente|fiche(?: client)?)\b(?!.*\d ?h(?:\d\d)?\b)(?: pour)? ?:? ?(.*)"),
     ("prestation_nouvelle", rf"^{CREATE} (?:une |la )?(?:nouvelle )?prestation ?:? ?(.+)"),
     ("prestation_cacher", r"^(?:masque|cache|desactive|retire|supprime|enleve) (?:la |ma )?prestation (.+)"),
@@ -325,7 +324,8 @@ class Say:
         if not top:
             return None, None
         if len(best) > 1:
-            exact = [s for s in best if plain(s["name"]) in plain(said)]
+            bare = lambda x: re.sub(r"[^a-z0-9]+", " ", plain(spoken(x)))   # « 2 heures » et « 2h » sont le même nom   # noqa: E731
+            exact = [s for s in best if bare(s["name"]).strip() in bare(said)]
             if len(exact) != 1:
                 return None, _reply("Laquelle ? Dites son nom en entier.", [_row(s["name"], _price(s)) for s in best[:6]])
             best = exact
@@ -463,7 +463,7 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
             more = twin["end_date"] < date.fromisoformat(leave["end_date"])
             return _reply(f"{person['name']} a déjà une absence notée {_dates(twin['start_date'], twin['end_date'])}." + (" Je peux noter la suite." if more else ""), [_row("Voir ses absences", "", "/app/employes")],
                           ask=[f"{person['name'].split()[0]} est {'malade' if leave['type'] == 'sick' else 'en congé'} {_dates(twin['end_date'] + timedelta(days=1), date.fromisoformat(leave['end_date']))}"] if more else None)
-        return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}{detail}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.{warn}")
+        return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}{detail}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.{warn.split(' :')[0] + '.' if warn else ''}")
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
                         f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
 
@@ -497,11 +497,9 @@ async def _their_day(q: Say) -> dict:
         return _reply(f"Je ne trouve pas « {q.part(1)} » dans votre équipe.", [_row("Votre équipe", "", "/app/employes")])
     from .assistant_local import _booking_row, _coming
     rows = [b for b in await _coming(q.auth, q.t, *days) if str(b["resource_id"]) == str(p["id"])]
-    return _reply(f"{len(rows) or 'Aucun'} rendez-vous pour {p['name']}, {_dates(*days)}.", [_booking_row(b, q.tz, days[0] != days[1]) for b in rows[:12]])
-
-
-async def _hand_over(q: Say) -> dict:
-    return _reply("Je ne sais pas encore confier un rendez-vous à quelqu'un d'autre en parlant. Rien n'est changé. Dans l'agenda : touchez le rendez-vous, « Déplacer », puis choisissez la personne.", [_row("Ouvrir l'agenda", "", "/app/agenda")])
+    noon = datetime.combine(days[0], time(12), q.tz)
+    away = days[0] == days[1] and any(str(o["resource_id"]) == str(p["id"]) and o["starts_at"] <= noon < o["ends_at"] for o in await settings_api.list_time_off(q.auth))
+    return _reply(f"{len(rows) or 'Aucun'} rendez-vous pour {p['name']}, {_dates(*days)}." + (" Attention : cette personne est absente ce jour-là." if away else ""), [_booking_row(b, q.tz, days[0] != days[1]) for b in rows[:12]])
 
 
 async def _away(q: Say) -> dict:
@@ -513,7 +511,12 @@ async def _away(q: Say) -> dict:
         return _reply(f"Je ne trouve pas « {q.part(1)} » dans votre équipe.", [_row("Votre équipe", "", "/app/employes")])
     if not _boss(q.auth) and p["user_id"] != q.auth.user_id:
         return _reply("L'absence d'un collègue se note par le responsable.")
-    return await _shut(q, p, q.m[2])
+    out, days = await _shut(q, p, q.m[2]), span(q.m[2] or "", q.today)
+    if not (out["actions"] and days and "h" not in re.sub(r"[a-z]{2,}", "", q.m[2] or "")):
+        return out
+    from . import assistant_suite
+    more, text, ask = await assistant_suite.after_absence(assistant_suite.Ask(q.auth, q.t, q.tools, q.ask, {}, q.today, None), p, max(days[0], q.today), days[1])
+    return {**out, "text": out["text"] + text, "actions": [*out["actions"], *more], "suggestions": [*ask, *(out.get("suggestions") or [])][:4]}
 
 
 async def _reopen(q: Say) -> dict:
@@ -678,7 +681,8 @@ async def _note(q: Say) -> dict:
     if problem:
         return problem
     text = q.part(2) + q.end
-    return await q.card("client_note", {"id": c["key"], "text": text[:1000]}, f"Ajouter à la fiche de {clients.fullname(c)} : « {text[:300]} »")
+    from .assistant_suite import warn_health
+    return await q.card("client_note", {"id": c["key"], "text": text[:1000]}, f"Ajouter à la fiche de {clients.fullname(c)} : « {text[:300]} »", "Voici ce que je propose. Rien ne change tant que vous ne confirmez pas." + warn_health(text))
 
 
 async def _came(q: Say) -> dict:
@@ -1045,14 +1049,14 @@ async def _write_us(q: Say) -> dict:
 HANDLERS = {
     "aide": _help, "argent": _money, "aller": _go, "semaine": _week, "absence": _away, "fermer": _shut, "rouvrir": _reopen, "ouvrir": _open_day, "horaires": _hours, "prestations": _services, "prix": _set_price, "duree": _set_length,
     "prestation_cacher": _hide, "prestation_montrer": _hide, "prestation_nouvelle": _new_service, "client_nouveau": _new_client, "coordonnees": _contact, "note": _note, "absent": _came, "venu": _came, "avis": _reviews, "avis_repondre": _answer_review,
-    "employe_nouveau": _new_employee, "equipe_planning": _their_day, "confier": _hand_over, "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
+    "employe_nouveau": _new_employee, "equipe_planning": _their_day, "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
     "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
 }
 
 
 # ----------------------------------------------------------------------------- faire, après l'accord
 
-ADMIN_ONLY = {"absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication"}
+ADMIN_ONLY = {"envois_auto", "absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication"}
 
 
 def complete(said: str, raw: str) -> str:
@@ -1069,6 +1073,23 @@ async def run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backgr
         return await _run(auth, action_id, p, background)
     except ValidationError as exc:
         raise api_error(422, "invalid", str(exc.errors()[0]["msg"]).replace("Value error, ", "").capitalize() + ".") from None
+
+
+async def _confide(auth: Auth, p: dict[str, Any]) -> str:
+    """Chaque rendez-vous change de main séparément : ce qui n'est plus possible est dit, le reste est fait."""
+    from . import agenda
+    done, missed = [], []
+    for i in p["ids"]:
+        try:
+            await agenda.move(UUID(i), agenda.MoveIn(resource_id=UUID(p["to"]), notify=False), auth)
+            done.append(i)
+        except HTTPException as exc:
+            async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+                b = await agenda._load(conn, auth, UUID(i))
+            missed.append(f"{b['first_name'] or 'un client'} ({exc.detail.get('message', 'impossible') if isinstance(exc.detail, dict) else 'impossible'})")
+    if missed:
+        raise api_error(409, "partly", (f"{len(done)} rendez-vous confié{_s(len(done))}. " if done else "") + f"Pas confié{_s(len(missed))} : {', '.join(missed)}")
+    return f"/app/agenda?rdv={done[0]}"
 
 
 async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: BackgroundTasks) -> str:
@@ -1130,6 +1151,15 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
             old = (await clients._load(conn, p["id"]))["note"] or ""
         await clients.update(UUID(p["id"]), clients.ClientPatch(note=f"{old}\n{p['text']}".strip()[:4000]), auth)
         return f"/app/clients?fiche={p['id']}"
+    if what in ("envois_auto", "envois_client", "envois_rdv"):
+        from . import assistant_suite
+        return await assistant_suite.run_messages(auth, p)
+    if what == "rallonger":
+        from . import agenda
+        await agenda.move(UUID(p["id"]), agenda.MoveIn(duration_min=p["minutes"], notify=False), auth)
+        return f"/app/agenda?rdv={p['id']}"
+    if what == "confier":
+        return await _confide(auth, p)
     if what == "statut":
         await business.patch_booking(UUID(p["id"]), business.BookingPatch(status=p["status"]), auth)
         return f"/app/agenda?rdv={p['id']}"

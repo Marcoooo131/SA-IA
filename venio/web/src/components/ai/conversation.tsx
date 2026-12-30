@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Alert, Button, Card, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { announce } from "@/lib/veanio";
-import { yesNo } from "@/lib/voice";
+import { bothOf, yesNo } from "@/lib/voice";
 
 export type AssistantStatus = { available: boolean; enabled: boolean; can_enable: boolean; used: number; limit: number; numbers: boolean };
 export type AssistantClient = { id: string; name: string };
@@ -82,8 +82,15 @@ export function useConversation(client?: AssistantClient | null, off = false) {
     try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) { announce(); if (!quiet) toast("C'est fait"); } return null; }
     catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
+  /** « Oui, les deux » : deux cartes à l'écran, deux accords. Rend faux si la phrase dit autre chose. */
+  const both = async (q: string): Promise<boolean> => {
+    const cards = turns[turns.length - 1]?.actions?.filter((a) => !a.state || a.state === "pending") ?? [];
+    if (cards.length !== 2 || !bothOf(q)) return false;
+    for (const a of cards) await decide(a, true, true);
+    toast("C'est fait"); return true;
+  };
   const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
-  return { status, error, turns, busy, load, quick, ask, decide, mark, reopen, clear: () => setTurns([]) };
+  return { status, error, turns, busy, load, quick, ask, decide, both, mark, reopen, clear: () => setTurns([]) };
 }
 export type Talk = ReturnType<typeof useConversation>;
 
@@ -112,6 +119,7 @@ export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, 
               {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span><RowIcon href={r.href} className="text-ink-subtle" /></>;
                 return <li key={k}><RowLink href={r.href} onNavigate={onNavigate} className="flex items-center gap-3 px-4 py-3" hover="hover:bg-sunken/70">{inner}</RowLink></li>; })}</ul>}
               {t.model && <p className="text-xs text-ink-muted">{t.model.name ? `${t.model.name}, ${t.model.place}. ${t.model.why[0].toUpperCase()}${t.model.why.slice(1)}.` : t.model.why}</p>}
+              {t.error && i === turns.length - 1 && turns[i - 1]?.role === "user" && <Button variant="secondary" loading={busy} onClick={() => ask(turns[i - 1].text)}>Réessayer</Button>}
               {t.actions?.map((a) => { const open = isOpen(a); return (
                 <Card key={a.id} className={cx("border", open ? "border-signal/40" : "border-line")}>
                   <p className="text-sm font-semibold">{STATE[a.state ?? "pending"]}</p>
@@ -142,7 +150,8 @@ export function QuickChips({ list, busy, onPick }: { list: Quick[]; busy: boolea
 
 export function Composer({ talk, client, className, onVoice }: { talk: Talk; client?: AssistantClient | null; className?: string; onVoice?: () => void }) {
   const [text, setText] = useState("");
-  const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText("");
+  const send = async (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText("");
+    if (await talk.both(q)) return;
     // Une carte attend : « oui » la confirme et « non » l'abandonne, comme à voix haute.
     const card = talk.turns[talk.turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card ? yesNo(q) : null;
     if (card && word !== null) talk.decide(card, word); else talk.ask(q); };

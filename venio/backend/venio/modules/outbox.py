@@ -59,24 +59,32 @@ async def read(notification_id: UUID, auth: Auth = Depends(member)) -> dict:
     return {"subject": subject if n["channel"] == "email" else None, "text": body, "to": n["to_address"], "status": n["status"], "kept": bool(n.get("body"))}
 
 
-@router.post("/notifications/{notification_id}/{what}")
-async def switch(notification_id: UUID, what: str, auth: Auth = Depends(member)) -> dict:
-    """« stop » arrête un message prévu ; « resume » le remet, à la même heure."""
-    if what not in ("stop", "resume"):
-        raise api_error(404, "not_found", "Action inconnue.")
+async def _stoppable(conn, notification_id: UUID) -> dict:
+    n = await fetch_one(conn, "SELECT id, template_key, status, scheduled_for FROM notification WHERE id = :n FOR UPDATE", n=notification_id)
+    if not n or n["template_key"] not in STOPPABLE:
+        raise api_error(404, "not_found", "Message introuvable.")
+    return n
+
+
+@router.post("/notifications/{notification_id}/stop")
+async def stop(notification_id: UUID, auth: Auth = Depends(member)) -> dict:
+    """Arrête un message prévu."""
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        n = await fetch_one(conn, "SELECT id, template_key, status, scheduled_for FROM notification WHERE id = :n FOR UPDATE", n=notification_id)
-        if not n or n["template_key"] not in STOPPABLE:
-            raise api_error(404, "not_found", "Ce message ne se coupe pas ici.")
-        if what == "stop":
-            if n["status"] != "scheduled":
-                raise api_error(409, "gone", "Ce message est déjà parti.")
-            await _cancel(conn, "id = :n", n=notification_id)
-        else:
-            if n["status"] != "cancelled" or n["scheduled_for"] <= datetime.now(timezone.utc):
-                raise api_error(409, "too_late", "L'heure de ce message est passée : écrivez-lui directement.")
-            await execute(conn, "UPDATE notification SET status = 'scheduled', last_error = NULL WHERE id = :n", n=notification_id)
-            await execute(conn, "INSERT INTO job (tenant_id, kind, ref_id, run_at) VALUES (:t, 'send_notification', :n, :w)", t=auth.tenant_id, n=notification_id, w=n["scheduled_for"])
+        if (await _stoppable(conn, notification_id))["status"] != "scheduled":
+            raise api_error(409, "gone", "Ce message est déjà parti.")
+        await _cancel(conn, "id = :n", n=notification_id)
+    return {"ok": True}
+
+
+@router.post("/notifications/{notification_id}/resume")
+async def resume(notification_id: UUID, auth: Auth = Depends(member)) -> dict:
+    """Remet un message arrêté, à la même heure."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        n = await _stoppable(conn, notification_id)
+        if n["status"] != "cancelled" or n["scheduled_for"] <= datetime.now(timezone.utc):
+            raise api_error(409, "too_late", "L'heure de ce message est passée : écrivez-lui directement.")
+        await execute(conn, "UPDATE notification SET status = 'scheduled', last_error = NULL WHERE id = :n", n=notification_id)
+        await execute(conn, "INSERT INTO job (tenant_id, kind, ref_id, run_at) VALUES (:t, 'send_notification', :n, :w)", t=auth.tenant_id, n=notification_id, w=n["scheduled_for"])
     return {"ok": True}
 
 
