@@ -23,7 +23,7 @@ export function useConversationDemo(monde: Monde, act: (d: Partial<Did>) => void
   };
   return {
     status: { available: false, enabled: false, can_enable: false, used: 0, limit: 0, numbers: false }, error: "", turns, busy, mark, ask,
-    load: async () => {}, quick: (_key: string, label: string) => ask(label), clear: () => setTurns([]),
+    both: async () => false, load: async () => {}, quick: (_key: string, label: string) => ask(label), clear: () => setTurns([]),
     reopen: (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]),
     decide: async (a: Action, ok: boolean) => {
       mark(a.id, { state: "busy" }); await pause(650);

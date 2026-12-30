@@ -167,6 +167,7 @@ async def public_page(slug: str) -> dict:
         else [_without_price(x) for x in services],
         "flow": {"version_id": str(flow[0]), "intro": flow[1].intro} if flow else None,
         "cancel_notice_min": cancel_notice, "sms_reminders": notifications.sms_reminders_on(tenant.get("settings")),
+        "auto": {"reminder": (tenant.get("settings") or {}).get("auto_reminder", True), "review": (tenant.get("settings") or {}).get("auto_review", True)},
         "rating": rating, "team": team,
     }
 

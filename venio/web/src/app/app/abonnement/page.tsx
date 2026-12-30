@@ -88,7 +88,7 @@ export default function SubscriptionPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Abonnement</h1>
-        <p className="mt-1 text-sm text-ink-muted">Par entreprise, sans engagement. {PRICE.note}</p>
+        <p className="mt-1 text-sm text-ink-muted">Par entreprise, {interval === "year" ? "engagement de 12 mois" : "sans engagement"}. {PRICE.note}</p>
       </div>
 
       {b?.test_mode && b.configured && <Alert kind="info" title="Paiement en mode test">Aucun paiement réel : utilisez la carte de test Stripe 4242 4242 4242 4242, une date future et n&apos;importe quel code.</Alert>}

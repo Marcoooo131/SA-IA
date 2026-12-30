@@ -21,7 +21,7 @@ import { Promesse } from "@/components/site/studio/Promesse";
 
 const STEPS = [
   ["Créez votre page", "Vos prestations, vos horaires, vos photos. Comptez dix minutes, avec un aperçu en direct.", "/inscription"],
-  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio.", "/application"],
+  ["Installez l'application", "Vous ne décrochez pas ? Elle envoie le SMS à votre place, depuis votre numéro (Android). Sur iPhone, vos appels sont renvoyés vers Veanio, avec l'abonnement.", "/application"],
   ["Recevez vos rendez-vous", "Dans l'appli et par notification, avec confirmation et rappel envoyés pour vous.", "/fonctionnalites#rappels"],
 ] as const;
 
