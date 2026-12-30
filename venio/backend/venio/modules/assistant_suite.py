@@ -24,6 +24,7 @@ WHEN = rf"(?:(?:le |ce |la |au )?(?:{WEEKDAY}|\d)|(?:a|vers|pour) (?:\d|midi)|mi
 POSE = r"(?:mets|cale|place|prends|note|reserve|ajoute|pose|programme)(?:[- ]moi)?"
 WHO = r"[^\W\d_]+(?:[- ](?:le |la |de |du )?[^\W\d_]+){0,2}?"
 MESSAGE = r"(?:message|mail|e-?mail|sms|texto|rappel|confirmation|demande d'avis)"
+LONG = r"(?:une demi[- ]heure|un quart d'heure|trois quarts d'heure|(?:une|deux|trois|\d{1,3}) ?(?:heures?|h|minutes?|min)(?: ?\d{2}| et demie)?)"
 HEALTH = re.compile(r"\b(?:enceinte|grossesse|cancer|diabet\w+|depress\w+|malad\w+|medicament\w*|traitement|opere\w*|operation|handicap\w*|seropositi\w+|vih|hepatite|epilep\w+|allergi\w+|asthm\w+|psy\w*|hospitalis\w*|fausse couche|sante)\b")
 
 
@@ -422,6 +423,8 @@ TRUST: tuple[tuple[str, str, tuple[tuple[str, str, str], ...]], ...] = (
     (r"\b(?:tu|vous|veanio) (?:envoies?|ecris|fais|faites|agis|decides?|annules?|envoyez) .*\b(?:sans (?:me |mon |ma )|tout seul|de toi[- ]meme|dans mon dos)|\bsans (?:me demander|mon accord|me prevenir)\b",
      "Non : je prépare une carte, et rien ne se fait tant que vous n'avez pas touché « Confirmer ». Ce qui part tout seul, ce sont la confirmation, le rappel la veille et la demande d'avis. Vous pouvez les relire et les couper.",
      (("Ce qui va partir", "", "/app/envois"), ("Ce que Veanio peut faire seul", "", "/app/assistant?reglages=1"))),
+    (r"\b(?:vole|perdu|casse)\b.*\b(?:telephone|portable|ordinateur|tablette)\b|\b(?:telephone|portable|ordinateur|tablette)\b.*\b(?:vole|perdu)\b|\bpirat\w+",
+     "Depuis un autre appareil, changez votre mot de passe dans « Mon profil » : tous les autres appareils sont déconnectés aussitôt. Vos clients et vos rendez-vous ne sont pas dans le téléphone, rien n'est perdu.", (("Changer mon mot de passe", "", "/app/profil"),)),
     (r"^(?:oublie|efface)(?:[- ]moi)? (?:tout|ta memoire|tout ce que tu sais)\b",
      "Je n'efface pas tout d'un bloc. Ce que je retiens se relit et s'efface ici, ligne par ligne. Les notes sur vos clients sont sur leurs fiches : rien n'y a changé.", (("Ma mémoire et mon journal", "", "/app/assistant?reglages=1"),)),
 )
@@ -553,6 +556,110 @@ async def _unpaid(q: Ask) -> dict | None:
     return {**_reply("Veanio ne suit pas les paiements de vos clients. Je peux l'écrire sur sa fiche, pour que vous le voyiez à sa prochaine visite."), "actions": [await q.card("client_note", {"id": c["key"], "text": f"{q.today:%d/%m/%Y} : reste à payer."}, f"Ajouter à la fiche de {clients.fullname(c)} : « {q.today:%d/%m/%Y} : reste à payer. »")], "context": {"client_id": c["key"]}}
 
 
+async def _pack(q: Ask) -> dict | None:
+    """« Rose a pris 10 séances à 450 € » : Veanio ne décompte pas les forfaits. Il le dit, et l'écrit sur la fiche."""
+    c, problem = await q.client(q.part("who"))
+    if not c:
+        return problem
+    text = f"{q.today:%d/%m/%Y} : {q.part('what')}"
+    return {**_reply("Je ne compte pas encore les séances d'un forfait. Je peux l'écrire sur sa fiche : vous le verrez à chacun de ses rendez-vous."),
+            "actions": [await q.card("client_note", {"id": c["key"], "text": text}, f"Ajouter à la fiche de {clients.fullname(c)} : « {text} »")], "context": {"client_id": c["key"]}}
+
+
+async def _instead_of(q: Ask) -> dict | None:
+    """« Mets Sophie Martin à la place de Rose demain » : la place de Rose se libère, puis Sophie la prend. Une mission en deux étapes, dans l'ordre."""
+    new, problem = await q.client(q.part("a"))
+    old, trouble = await q.client(q.part("b"))
+    if not new or not old:
+        return problem or trouble
+    day = find_period(plain(q.part("rest")), q.today)[0]
+    theirs = [b for b in await q.coming(day or q.today, day or q.today + timedelta(days=60)) if (b.get("client") or {}).get("key") == old["key"]]
+    if not theirs:
+        return _reply(f"{clients.fullname(old)} n'a pas de rendez-vous {day_name(day) if day else 'à venir'} : il n'y a pas de place à reprendre.")
+    b, minutes = theirs[0], int((theirs[0]["ends_at"] - theirs[0]["starts_at"]).total_seconds() // 60)
+    cards = [await q.tools.prepare_cancel(q.auth, q.t, str(b["id"])), await q.tools.prepare_booking(q.auth, q.t, str(b["service_id"]), str(b["resource_id"]), b["starts_at"].isoformat(), new["key"], minutes=minutes)]
+    if any("erreur" in c for c in cards):
+        return _reply(f"Ce rendez-vous de {clients.fullname(old)} ne peut plus être échangé.")
+    return await _mission(q, cards, [old["key"], new["key"]], f"La place de {clients.fullname(old)} se libère, puis {clients.fullname(new)} la prend, avec la même prestation. Rien ne change tant que vous ne confirmez pas.")
+
+
+async def _mission(q: Ask, cards: list[dict], people: list[str], text: str) -> dict:
+    """Plusieurs changements qui dépendent l'un de l'autre : une seule carte, faits dans l'ordre, arrêt à la première difficulté."""
+    from . import missions
+    done = [{"key": f"e{k}", "said": c["resume"][:200], "action": {"id": c["action_id"], "summary": c["resume"][:500]}} for k, c in enumerate(cards)]
+    async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+        await missions.lots.need53(conn)
+    m = await missions._create(q.auth, "enchainement", q.raw, "validation", [missions.step(p["key"], p["action"]["summary"]) for p in done], {"parts": done}, people)
+    return {**_reply(text), "actions": [missions.card(m)]}
+
+
+async def _shift_day(q: Ask) -> dict | None:
+    """« Décale tous mes rendez-vous de demain d'une heure » : du dernier au premier, pour que chacun trouve sa place libre."""
+    a, b, label = find_period(re.sub(LONG, " ", q.said), q.today)
+    a, minutes = a or q.today, _minutes(plain(q.part("long")))
+    if (b and b != a) or not minutes:
+        return _reply("De combien, et quel jour ? Dites par exemple « Décale ma journée de demain de 30 minutes ».")
+    back = bool(re.search(r"\bavance|\bplus tot\b", q.said))
+    rows = await q.coming(a, a)
+    if not rows:
+        return _reply(f"Aucun rendez-vous à décaler {label or 'aujourd’hui'}.")
+    if len(rows) > 12:
+        return _reply(f"{len(rows)} rendez-vous d'un coup, c'est trop pour une seule carte. Dites le nom d'une personne à la fois.", [_row("Voir la journée", "", f"/app/agenda?jour={a}")])
+    cards, stuck = [], []
+    for x in rows if back else rows[::-1]:
+        res = await q.tools.prepare_move(q.auth, q.t, str(x["id"]), (x["starts_at"] + timedelta(minutes=-minutes if back else minutes)).isoformat())
+        cards.append(res) if res.get("action_id") else stuck.append(f"{q.name(x)} ({_h(x['starts_at'].astimezone(q.tz))})")
+    if stuck:   # une journée décalée à moitié serait pire que rien
+        return _reply(f"Je ne peux pas tout décaler {label or 'aujourd’hui'} : hors de vos horaires pour {_list(stuck)}. Changez ce rendez-vous d'abord, ou prévenez d'un retard.", [_row("Voir la journée", "", f"/app/agenda?jour={a}")], ask=[f"Je suis en retard de {minutes} minutes, préviens tout le monde"] if a == q.today else [])
+    if len(cards) == 1:
+        return {**_reply("Voici ce que je propose. La place sera vérifiée quand vous confirmerez."), "actions": [{"id": cards[0]["action_id"], "summary": cards[0]["resume"]}]}
+    return await _mission(q, cards, [], f"{len(cards)} rendez-vous {label or 'aujourd’hui'}, décalés l'un après l'autre. Rien ne change tant que vous ne confirmez pas.")
+
+
+async def _gap(q: Ask) -> dict | None:
+    """« Garde 30 minutes de trajet avant Nora » : un temps bloqué, collé à son rendez-vous."""
+    from .assistant_local import _next_booking
+    c, problem = await q.client(q.part("who"))
+    if not c:
+        return problem
+    minutes, b = _minutes(plain(q.part("long"))), await _next_booking(q.auth, c["key"])
+    if not b or not minutes:
+        return _reply(f"{c['first_name']} n'a pas de rendez-vous à venir." if not b else "Combien de minutes ?")
+    row = await q.tools._booking(q.auth, b["id"])
+    before = q.m["side"].startswith("avant")
+    x, y = (row["starts_at"] - timedelta(minutes=minutes), row["starts_at"]) if before else (row["ends_at"], row["ends_at"] + timedelta(minutes=minutes))
+    busy = [o for o in await q.coming(x.astimezone(q.tz).date(), x.astimezone(q.tz).date()) if o["resource_id"] == row["resource_id"] and o["starts_at"] < y and o["ends_at"] > x and str(o["id"]) != str(b["id"])]
+    if busy:
+        return _reply(f"Pas possible : {q.name(busy[0])} est à {_h(busy[0]['starts_at'].astimezone(q.tz))}, trop près de {c['first_name']}.", [_row("Voir la journée", "", f"/app/agenda?jour={x.astimezone(q.tz).date()}")])
+    return {**_reply("Voici ce que je propose. Rien ne change tant que vous ne confirmez pas."), "context": {"client_id": c["key"]},
+            "actions": [await q.card("fermer", {"resource_id": str(row["resource_id"]), "a": x.isoformat(), "b": y.isoformat()}, f"Garder {day_name(x.astimezone(q.tz).date())} de {_h(x.astimezone(q.tz))} à {_h(y.astimezone(q.tz))}, juste {'avant' if before else 'après'} {clients.fullname(c)}. Aucun client ne pourra réserver sur ce temps.")]}
+
+
+async def _they_are_late(q: Ask) -> dict | None:
+    """« Nora aura 20 minutes de retard » : son heure, et de quoi la décaler."""
+    from .assistant_local import _next_booking
+    c, _ = await q.client(q.part("who"))
+    b = await _next_booking(q.auth, c["key"]) if c else None
+    if not c or not b:
+        return None
+    row, n = await q.tools._booking(q.auth, b["id"]), _minutes(q.said)
+    near = [x for x in await q.coming(row["starts_at"].astimezone(q.tz).date(), row["starts_at"].astimezone(q.tz).date()) if x["resource_id"] == row["resource_id"] and x["starts_at"] >= row["ends_at"]]
+    after = f" Ensuite, {q.name(near[0])} est à {_h(near[0]['starts_at'].astimezone(q.tz))}." if near else ""
+    return {**_reply(f"Le rendez-vous de {c['first_name']} est {q.at(row)}, jusqu'à {_h(row['ends_at'].astimezone(q.tz))}.{after} Voulez-vous le décaler ?", [_row(clients.fullname(c), "Sa fiche", f"/app/clients?fiche={c['key']}")],
+                     ask=[f"Décale {c['first_name']} de {n or 15} minutes"]), "context": {"client_id": c["key"], "booking_id": str(b["id"])}}
+
+
+async def _erase(q: Ask) -> dict | None:
+    """« Supprime Karim » : annuler son rendez-vous et effacer sa fiche sont deux choses. On demande, on n'efface jamais ici."""
+    from .assistant_local import _next_booking
+    c, _ = await q.client(q.part("who"))
+    if not c:
+        return None
+    b = await _next_booking(q.auth, c["key"])
+    row = [_row(f"Effacer la fiche de {clients.fullname(c)}", "Sur sa fiche, tout en bas : c'est définitif", f"/app/clients?fiche={c['key']}")]
+    return {**_reply("Annuler son rendez-vous, ou effacer sa fiche ? Une fiche s'efface à la main, jamais par moi." if b else "Une fiche s'efface à la main, jamais par moi : c'est définitif.", row, ask=[f"Annule {clients.fullname(c)}"] if b else []), "context": {"client_id": c["key"]}}
+
+
 async def _remember(q: Ask) -> dict | None:
     """« La formule de Rose, c'est 7.3 + 20 vol » : sur sa fiche."""
     c, problem = await q.client(q.part("who"))
@@ -578,7 +685,6 @@ async def _send_page(q: Ask) -> dict | None:
     return {**await write_to(q.auth, q.t, q.tools, c, f"Bonjour {c['first_name']}, voici ma page pour prendre rendez-vous {chez(q.t['name'])} : {get_settings().public_base_url}/r/{q.t['slug']}"), "context": {"client_id": c["key"]}}
 
 
-LONG = r"(?:une demi[- ]heure|un quart d'heure|trois quarts d'heure|(?:une|deux|trois|\d{1,3}) ?(?:heures?|h|minutes?|min)(?: ?\d{2}| et demie)?)"
 # Lues dans l'ordre, sur la demande sans accents. `None` en retour : la phrase continue son chemin vers les autres règles.
 RULES: tuple[tuple[str, Any], ...] = (
     (rf"^(?P<verb>{POSE} )?(?P<who>{WHO}) (?!vient|veut|peut|sera|est |a |arrive|elle|il ).*?(?P<in>dans (?P<n>\d{{1,2}}|une|deux|trois|quatre) ?(?P<unit>h|heures?|min|minutes?) ?(?P<min>[0-5]\d)?)$", _soon),
@@ -603,6 +709,12 @@ RULES: tuple[tuple[str, Any], ...] = (
     (r"\bcombien de temps (?:dure|dur|prend|faut[- ]il pour|il faut pour|pour)\b(?! .*\b(?:entre|reste)\b)|\bquelle (?:est la )?duree (?:de |d'|du |a |pour )", _how_long),
     (rf"^(?:r?allonge|prolonge|raccourcis|reduis) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?) (?:de |d')(?P<long>{LONG})$", _stretch),
     (r"^(?P<who>[a-z-]+(?: [a-z-]+)?) (?:n'a|a|m'a|ne m'a|me doit|doit)(?: toujours| encore)?(?: pas| jamais)? (?:paye|regle|de l'argent|sa seance|son rendez[- ]?vous)\b", _unpaid),
+    (r"^(?P<who>[a-z-]+(?: [a-z-]+)?) (?:a|vient de|m'a) (?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)) (?:un |une )?(?P<what>(?:forfait|carnet|pack|abonnement|carte)\b.*|\d{1,3} (?:seances?|cours|lecons?|soins?|passages?|heures?)\b.*)$", _pack),
+    (rf"^(?P<verb>{POSE}) (?P<a>{WHO}) (?:a|en) (?:la )?place de (?P<b>{WHO})(?: (?P<rest>(?={WHEN}).*))?$", _instead_of),
+    (rf"^(?:decale|repousse|recule|avance|deplace) (?:tous (?:mes|les) (?:rendez[- ]?vous|rdvs?)|toute? (?:ma |la )?journee|ma journee|mes rendez[- ]?vous|tout)\b.*?\b(?:de |d')(?P<long>{LONG})(?: plus (?:tard|tot))?$", _shift_day),
+    (rf"^(?:ajoute|garde|bloque|mets|prevois|laisse|reserve)(?:[- ]moi)? (?P<long>{LONG}) (?:de (?:trajet|route|pause|battement|preparation|menage|marge)|libres?)? ?(?P<side>avant|apres) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?)$", _gap),
+    (r"^(?P<who>(?!je\b|j')[a-z-]+(?: [a-z-]+)?) (?:arrive(?:ra)?|sera|aura|a|est|va (?:arriver|etre|avoir))\b.*\bretard\b(?!.*\b(?:pay\w*|pai\w*|regle\w*|facture))", _they_are_late),
+    (r"^(?:supprime|efface|vire|enleve)(?:[- ]moi)? (?:la fiche (?:de |d'))?(?P<who>(?!la\b|le\b|les\b|l'|mon\b|ma\b|mes\b|tout|ca\b)[a-z-]+(?: [a-z-]+)?)$", _erase),
     (r"^(?:la |le |sa |son )(?P<what>formule|couleur|teinte|taille|pointure|code|digicode|marque|modele|plaque|preference)(?: (?:de |d')(?P<who>[a-z-]+(?: [a-z-]+)?)),? (?:c'est|est|:) (?P<value>.+)$", _remember),
     (r"^(?:importe|importer|recupere|recuperer|charge|je veux importer|comment importer|(?:est[- ]ce que )?(?:je peux|tu peux|on peut) importer)\b.*\b(?:clients?|clientes?|contacts?|fichier|liste|repertoire|excel|csv)\b", _bring),
     (r"^(?:exporte|exporter|telecharge|telecharger|sors|sauvegarde|je veux (?:exporter|telecharger|recuperer)|donne(?:[- ]moi)?)\b.*\b(?:clients?|clientes?|donnees|rendez[- ]?vous|tout|classeur)\b.*\b(?:excel|fichier|tableau|csv|classeur|ordinateur)\b|^(?:exporte|exporter|telecharge|telecharger) (?:tout|mes |mon |toutes )", _take_away),
@@ -613,27 +725,31 @@ _NEW_SERVICE = re.compile(r"(?i)^(?:r?ajoute[rz]?|cr[ée]e[rz]?|mets)(?:[- ]moi)
 _NOT_HER = re.compile(r"(?i)^(.*?)\b([A-ZÀ-Ý][\w'-]+) ([A-ZÀ-Ý][\w'-]+)\b(.*?)[, ]+(?:non|nan|euh|pardon)[, ]+(?:pas )?\3[, ]+(?:mais |c'est |plut[ôo]t )?([A-ZÀ-Ý][\w'-]+(?: [A-ZÀ-Ý][\w'-]+)?)$")
 _ONLY = re.compile(r"(?i)^(.*?)\bje (?:ne )?(?:bosse|travaille|suis (?:l[àa]|dispo\w*)|serai (?:l[àa]|dispo\w*)) que (?:l['’ ]?(apr[èe]s[- ]midi|matin(?:[ée]e)?)|le (matin|soir)|la (matin[ée]e))\b(.*)$")
 _CANNOT_FIND = re.compile(r"(?i)^(.+? (?:peut|pourra|vient|viendra) (?:plus|pas)(?: (?:venir|l[àa]))?(?: .+?)?)[, ]+(?:et )?(?:trouve|cherche|propose)[- ](?:lui|la|le)(?: une?| un autre| une autre| autre).*$")
+_PERSON = re.compile(r"(?i)^(?:un[e]? )?nouve(?:l|au|lle) (?:acqu[ée]reur|acheteu[rs]e?|vendeu[rs]e?|locataire|propri[ée]taire|patiente?|[ée]l[èe]ve|adh[ée]rente?|prospect|famille|maman|papa|parent|h[ôo]te|invit[ée]e?)\b")
 _LATER = re.compile(rf"^(?:(?:non|plutot|finalement|ou|et si|mets|mets[- ](?:la|le)|disons)[ ,]+)*(?:(?P<n>une demi|un quart d'|{'|'.join(NUMBERS)}|\d{{1,2}})[- ]?(?P<unit>heures?|h|minutes?|min)?(?P<half> et demie)? )?plus (?P<way>tard|tot)$")
 
 
 def rewrite(raw: str, today: date, ctx: dict) -> str:
     """Les tournures qui veulent dire la même chose qu'une demande déjà comprise."""
     said = plain(raw.strip(" .!?"))
-    if (m := _LATER.match(said)) and ctx.get("intent") in ("rdv", "deplacer") and ctx.get("day") and len(ctx.get("times") or []) == 1:   # « une heure plus tard », juste après une carte
+    base = ctx.get("asked") or (ctx["times"][0] if len(ctx.get("times") or []) == 1 else None)
+    if (m := _LATER.match(said)) and ctx.get("intent") in ("rdv", "deplacer") and ctx.get("day") and base:   # « une heure plus tard », juste après une carte ou une heure refusée
         n, unit = m["n"], m["unit"] or ""
         minutes = 30 if n == "une demi" or not n else 15 if n and n.startswith("un quart") else (int(n) if n.isdigit() else NUMBERS[n]) * (1 if unit.startswith("min") else 60)
         minutes += 30 if m["half"] else 0
-        at = datetime.combine(today, time.fromisoformat(ctx["times"][0])) + timedelta(minutes=minutes if m["way"] == "tard" else -minutes)
+        at = datetime.combine(today, time.fromisoformat(base)) + timedelta(minutes=minutes if m["way"] == "tard" else -minutes)
         return f"plutôt à {at:%H}h{at:%M}" if at.date() == today else raw
+    raw = _PERSON.sub("Nouveau client", raw)
+    raw = re.sub(r"(?i)^(?:finalement|en fait|bon|ah|du coup)[ ,]+(?=je (?:ne )?(?:vais|passe|viens|irai)\b.*\b(?:pas|plus)\b)", "", raw)
     if m := re.match(r"^(.+?) c'est quoi (?:son|sa) (tel\w*|num\w*|mail|e-?mail|adresse)$", said):
         return f"numéro de {raw.strip(' .!?')[:len(m[1])]}" if m[2][0] in "tn" else f"fiche de {raw.strip(' .!?')[:len(m[1])]}"
     if m := _NEW_SERVICE.match(raw.strip(" .!?")):
         return f"Ajoute une prestation {m[1]}"
     if m := _NOT_HER.match(raw.strip(" .!?")):   # « mets Sophie Martin mercredi, non pas Martin, Le Goff »
         return f"{m[1]}{m[2]} {m[5]}{m[4]}"
-    if (m := _ONLY.match(raw.strip(" .!?"))) and find_period(plain(m[1]), today)[0]:   # « mardi je bosse que l'après-midi » : le matin est fermé
+    if (m := _ONLY.match(raw.strip(" .!?"))) and (day := next((x.strip(" ,") for x in (m[1], m[5]) if find_period(plain(x), today)[0]), None)):   # « mardi je bosse que l'après-midi » : le matin est fermé
         part = plain(m[2] or m[3] or m[4])
-        return f"Ferme {m[1].strip(' ,')} {'le matin' if part.startswith('apres') else 'l’après-midi'}".replace("’", "'")
+        return f"Ferme {day} {'le matin' if part.startswith('apres') else 'l’après-midi'}".replace("’", "'")
     if m := _CANNOT_FIND.match(raw.strip(" .!?")):
         w = understand(m[1], today)
         if w.names:

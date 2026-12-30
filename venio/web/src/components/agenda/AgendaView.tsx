@@ -162,7 +162,7 @@ export function AgendaView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-        <h1 className="order-1 mr-auto text-lg font-semibold tracking-tight first-letter:uppercase max-md:w-0 max-md:min-w-0 max-md:flex-1 max-md:truncate max-md:text-base md:text-2xl">{title}</h1>
+        <h1 className="order-1 mr-auto text-lg font-semibold tracking-tight first-letter:uppercase max-md:w-0 max-md:min-w-0 max-md:flex-1 max-md:leading-tight max-md:text-base md:text-2xl">{title}</h1>
         <div className="order-2 flex shrink-0 items-center">
           <IconButton label="Précédent" onClick={() => go(-1)}><ChevronLeft className="h-5 w-5" /></IconButton>
           <Button size="sm" variant="secondary" disabled={days.includes(today) && view !== "mois"} onClick={() => setDay(today)}>Aujourd&apos;hui</Button>

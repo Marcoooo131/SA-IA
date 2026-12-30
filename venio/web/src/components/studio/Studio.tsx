@@ -110,7 +110,7 @@ export function Studio() {
             <a href={withBase(publicPagePath(slug))} target="_blank" rel="noreferrer" aria-label="Voir ma page en ligne" title="Voir ma page en ligne" className="inline-grid h-9 w-9 place-items-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><ExternalLink className="h-5 w-5" /></a>
             <Button className="ml-auto" loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Enregistrer" : "Enregistré"}</Button>
           </header>
-          <div role="tablist" aria-label="Réglages de la page" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 [scrollbar-width:none]">
+          <div role="tablist" aria-label="Réglages de la page" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 [scrollbar-width:none] md:flex-wrap">
             {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} className={cx("whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium", tab === k ? "bg-ink text-white" : "text-ink-muted hover:bg-sunken")}>{l}</button>)}
           </div>
           <div key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
@@ -163,7 +163,7 @@ function Preview({ message, onReplay }: { message: PreviewMessage; onReplay: () 
   const scale = small ? size.w / 390 : device === "phone" ? Math.min(1, (size.h - 48) / 800) : Math.min(1, (size.w - 48) / 1280);
   const h = small ? size.h / scale : device === "phone" ? 800 : (size.h - 48) / scale;
   return (
-    <div className={cx("relative flex flex-col bg-sunken", full ? "fixed inset-0 z-10" : "max-md:h-[44dvh] max-md:shrink-0")}>
+    <div className={cx("flex flex-col bg-sunken", full ? "fixed inset-0 z-10" : "relative max-md:h-[44dvh] max-md:shrink-0")}>
       <div className="absolute right-2 top-2 z-10 flex gap-1 rounded-full border border-line bg-surface/95 p-1 shadow-float md:left-1/2 md:right-auto md:-translate-x-1/2">
         <IconButton label="Rejouer l'animation" className="!h-9 !w-9 !rounded-full" onClick={onReplay}><Play className="h-4 w-4" /></IconButton>
         <span className="hidden gap-1 md:flex"><IconButton label="Vue téléphone" aria-pressed={device === "phone"} className={cx("!rounded-full", device === "phone" && "!bg-ink !text-white")} onClick={() => setDevice("phone")}><Smartphone className="h-4 w-4" /></IconButton><IconButton label="Vue ordinateur" aria-pressed={device === "desktop"} className={cx("!rounded-full", device === "desktop" && "!bg-ink !text-white")} onClick={() => setDevice("desktop")}><Monitor className="h-4 w-4" /></IconButton></span>

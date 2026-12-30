@@ -689,7 +689,7 @@ async def test_next_week_with_days(client_factory):
     monday = date.today() + timedelta(days=7 - date.today().weekday())
     assert f"du jeudi {(monday + timedelta(days=3)).day} " in a["summary"] or monday.day == 1
     out = await _ask(pro, "bloque toute la semaine prochaine sauf vendredi")
-    assert out["actions"] == [] and "reste ouvert" in out["text"] and len(out["suggestions"]) == 2, out
+    assert len(out["actions"]) == 2 and "reste ouvert" in out["text"] and all("vendredi" not in c["summary"] for c in out["actions"]), out   # une carte de chaque côté du vendredi
 
 
 async def test_a_leave_goes_to_the_employee_file(client_factory, db):
@@ -871,3 +871,66 @@ async def test_the_team_speaks(client_factory, db):
     who = await db.fetchval("SELECT r.name FROM booking b JOIN resource r ON r.id = b.resource_id WHERE b.tenant_id = $1 AND b.status = 'confirmed' AND b.starts_at::date = $2 LIMIT 1", t, day)
     assert not who.startswith("Fatima")
     assert any("Absent" in r["sub"] for r in (await _ask(pro, f"Planning de toute l'équipe {said}"))["rows"])
+
+
+async def test_the_place_of_someone_else(client_factory, db):
+    """« Mets Rose à la place de Yanis » : une seule carte, la place se libère puis se prend."""
+    pro, t = await _salon(client_factory, db)
+    day = _day(3)
+    said = f"le {day.day}/{day.month:02d}"
+    await _book(pro, db, t, day, "11:00")
+    out = await _ask(pro, f"Mets Rose à la place de Yanis {said}")
+    card = out["actions"][0]
+    assert "Annuler le rendez-vous de Yanis" in card["summary"] and "pour Rose" in card["summary"], out
+    assert (await pro.post(f"/api/assistant/{card['path']}/confirm")).status_code == 200
+    who = await db.fetch("SELECT c.first_name FROM booking b JOIN case_file f ON f.id = b.case_file_id JOIN contact c ON c.id = f.contact_id WHERE b.tenant_id = $1 AND b.status = 'confirmed' AND b.starts_at > now()", t)
+    assert [r["first_name"] for r in who] == ["Rose"]
+
+
+async def test_the_whole_day_shifts_or_not_at_all(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    day = _day(3)
+    said = f"le {day.day}/{day.month:02d}"
+    await _book(pro, db, t, day, "11:00")
+    await _yes(pro, await _ask(pro, f"Mets Rose {said} à 12h pour une coupe homme"))
+    out = await _ask(pro, f"Décale tous mes rendez-vous d'une heure {said}".replace(f"d'une heure {said}", f"{said} d'une heure"))
+    assert (await pro.post(f"/api/assistant/{out['actions'][0]['path']}/confirm")).status_code == 200
+    hours = await db.fetch("SELECT to_char(starts_at AT TIME ZONE 'Europe/Paris', 'HH24:MI') AS h FROM booking WHERE tenant_id = $1 AND status = 'confirmed' AND starts_at > now() ORDER BY starts_at", t)
+    assert [r["h"] for r in hours] == ["12:00", "13:00"]
+    out = await _ask(pro, f"Décale tous mes rendez-vous {said} de 12 heures")   # hors horaires : jamais la moitié d'une journée
+    assert out["actions"] == [], out
+
+
+async def test_the_absence_of_one_is_not_the_absence_of_another(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    rules = [{"weekday": d, "start_time": "08:00", "end_time": "19:00"} for d in range(1, 6)]
+    for name in ("Fatima Zaoui", "Martine Duval"):
+        r = (await pro.post("/api/settings/resources", json={"name": name})).json()["id"]
+        await pro.put(f"/api/settings/resources/{r}/availability", json={"rules": rules})
+    monday = _day(8) + timedelta(days=(7 - _day(8).weekday()) % 7)
+    dm = lambda d: f"{d.day}/{d.month:02d}"   # noqa: E731
+    await _yes(pro, await _ask(pro, f"Fatima est malade le {dm(monday)}"))
+    out = await _ask(pro, "Annulez l'absence de Martine")
+    assert out["actions"] == [] and "Martine Duval n'a aucune absence" in out["text"], out
+    out = await _ask(pro, f"Fatima est malade du {dm(monday)} au {dm(monday + timedelta(days=2))}")   # la suite seulement, sans refus après l'accord
+    assert "J'ajoute la suite" in out["text"] and len(out["actions"]) >= 1, out
+    await _yes(pro, out)
+    out = await _ask(pro, f"Fatima est malade le {dm(monday - timedelta(days=1))}")                      # un dimanche : rien à noter, donc pas de carte
+    assert out["actions"] == [] and "ne travaille pas" in out["text"], out
+
+
+@pytest.mark.parametrize("said,word", [("on m'a volé mon téléphone", "mot de passe"), ("supprime Rose", "à la main"), ("Rose a pris 10 séances à 450 €", "Je ne compte pas encore"),
+                                       ("promo 20% sur les coupes homme", "propose"), ("Nouvel acquéreur : Paul Garnier 06 12 33 44 55", "propose")])
+async def test_words_of_other_trades(client_factory, db, said, word):
+    pro, _ = await _salon(client_factory, db)
+    out = await _ask(pro, said)
+    assert word in out["text"], out
+
+
+async def test_the_refused_hour_is_kept(client_factory, db):
+    """« Dimanche 14h » est fermé : « non, mardi » garde 14 h."""
+    pro, _ = await _salon(client_factory, db)
+    out = await _ask(pro, "Mets Rose dimanche à 14h")
+    assert out["actions"] == [] and out["context"]["asked"] == "14:00", out
+    out = await _ask(pro, "non mardi", out["context"])
+    assert "14:00" in out["actions"][0]["summary"], out

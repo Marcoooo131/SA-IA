@@ -158,7 +158,7 @@ export function Composer({ talk, client, className, onVoice }: { talk: Talk; cli
   return (
     <form onSubmit={send} className={cx("flex items-end gap-2 rounded-frame border border-line bg-surface p-2", className)}>
       <textarea rows={1} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Votre demande"
-        placeholder={client ? "Mets-le jeudi à 14h" : "Mets Nora jeudi à 14h"} className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 !outline-none placeholder:text-ink-subtle" />
+        placeholder={client ? "Mets-le jeudi à 14h" : "Mets Nora jeudi à 14h"} className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 !outline-none placeholder:whitespace-nowrap placeholder:text-ink-subtle" />
       {onVoice && !text.trim() && <button type="button" onClick={onVoice} aria-label="Parler à Veanio" title="Parler à Veanio" className="press grid h-11 w-11 place-items-center rounded-full bg-signal text-ink"><Mic aria-hidden className="h-5 w-5" /></button>}
       <button type="submit" disabled={!text.trim() || talk.busy} aria-label="Envoyer" className="press grid h-11 w-11 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><ArrowUp aria-hidden className="h-5 w-5" /></button>
     </form>

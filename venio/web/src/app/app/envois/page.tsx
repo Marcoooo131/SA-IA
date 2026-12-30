@@ -40,7 +40,7 @@ export default function SentPage() {
                 <Icon aria-hidden className="h-5 w-5 shrink-0 text-ink-muted" />
                 <span className="min-w-0 flex-1 text-sm"><span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{TEMPLATE_LABELS[r.template_key] ?? "Message"}</span>
                   {view === "partis" && <Badge tone={r.status === "sent" ? "good" : r.status === "failed" ? "bad" : "neutral"}>{r.status === "logged" && r.provider === "demonstration" ? "Simulé (démonstration)" : NOTIF_STATUS[r.status] ?? r.status}</Badge>}</span>
-                  <span className="block break-all text-ink-muted">{r.person ? `${r.person}, ` : ""}{r.to_address}</span>
+                  <span className="block text-ink-muted [overflow-wrap:anywhere]">{r.person || r.to_address}</span>
                   <span className="block text-ink-muted first-letter:uppercase">{fmtDateTime(r.sent_at ?? r.scheduled_for, me.tenant.timezone)}</span>
                   {r.last_error && r.status !== "cancelled" && <span className="block text-danger">{r.last_error}</span>}</span>
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-subtle" /></button>

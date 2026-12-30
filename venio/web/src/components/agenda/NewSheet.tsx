@@ -6,7 +6,7 @@ import { useMe } from "@/components/AppShell";
 import { Alert, Button, Checkbox, Field, Input, Select, Tabs, Textarea } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { type Resource, type Service, clientName, fromHm, hm, spanLabel, toInstant } from "@/lib/agenda";
-import { serviceLine } from "@/lib/format";
+import { plain, serviceLine } from "@/lib/format";
 import { promoText } from "@/lib/promotions";
 import type { Prefill } from "./BookingSheet";
 import { Sheet } from "./Sheet";
@@ -55,8 +55,8 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
     let live = true;
     const last = name.trim().split(/\s+/).at(-1)!;
     const t = setTimeout(() => api<{ clients: Found[] }>(`/clients?q=${encodeURIComponent(last)}`).then((r) => {
-      const words = name.toLowerCase().trim().split(/\s+/);
-      if (live) setFound(r.clients.filter((c) => words.every((w) => `${clientName(c)} ${c.phone ?? ""} ${c.email ?? ""}`.toLowerCase().includes(w))).slice(0, 5));
+      const words = plain(name).trim().split(/\s+/);   // « ines » trouve Inès : pas de fiche en double
+      if (live) setFound(r.clients.filter((c) => { const all = plain(`${clientName(c)} ${c.phone ?? ""} ${c.email ?? ""}`); return words.every((w) => all.includes(w)); }).slice(0, 5));
     }).catch(() => {}), 220);
     return () => { live = false; clearTimeout(t); };
   }, [name, client]);

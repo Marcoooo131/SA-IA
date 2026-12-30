@@ -254,6 +254,7 @@ def test_small_icon_helps_without_interrupting(open_page):
     sign_up(p)
     name = p.request.get(f"{SITE}/api/settings/services").json()[0]["name"]
     p.goto(f"{SITE}/app/parametres?onglet=prestations")
+    p.locator("main li button[aria-expanded]").first.click()   # une prestation est une ligne : on la touche pour l'ouvrir
     p.get_by_label("Description").first.fill("Texte pas encore enregistré")
     p.get_by_role("button", name="Parler à Veanio").click()
     box = p.get_by_role("region", name="Veanio")
@@ -270,11 +271,12 @@ def test_small_icon_helps_without_interrupting(open_page):
         box.get_by_role("button", name="Envoyer").click()
     write(f"Passe {name} à 35 €")
     expect(box.get_by_text("À confirmer")).to_be_visible()
-    price = p.get_by_label("Prix (€)").nth(1)   # le premier champ est celui d'une nouvelle prestation
+    price = p.get_by_label("Prix (€)").first
     expect(price).not_to_have_value("35")
     box.get_by_role("button", name="Confirmer", exact=True).click()
     expect(price).to_have_value("35")
     expect(p.get_by_label("Description").first).to_have_value("Texte pas encore enregistré")
+    p.get_by_role("button", name="Ajouter", exact=True).click()
     p.get_by_label("Nom", exact=True).fill("Essai")   # le panneau ouvert ne bloque pas la page
     # À la voix : rien entendu, il le dit ; puis une phrase, et un « oui ».
     box.get_by_role("button", name="Dicter").click()

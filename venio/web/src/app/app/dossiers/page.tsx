@@ -1,4 +1,5 @@
 "use client";
+import { ChevronRight, Inbox } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
@@ -23,6 +24,8 @@ export default function CasesPage() {
     const s = new URLSearchParams(window.location.search).get("status");
     if (s) setStatus(s);
   }, []);
+  const [waiting, setWaiting] = useState(0);   // une question posée sur la page arrive dans Messages, pas ici
+  useEffect(() => { api<{ counts: { a_traiter: number } }>("/inbox?vue=a_moi").then((r) => setWaiting(r.counts.a_traiter)).catch(() => {}); }, []);
   useEffect(() => {
     const t = setTimeout(() => {
       const params = new URLSearchParams();
@@ -40,6 +43,10 @@ export default function CasesPage() {
         <Pills label="Filtrer les demandes" value={status} items={FILTERS} onChange={setStatus} />
         <Input placeholder="Rechercher (nom, email, téléphone, projet)" value={q} onChange={(e) => setQ(e.target.value)} className="lg:max-w-xs" />
       </div>
+      {waiting > 0 && (
+        <Link href="/app/messages" className="press-soft flex min-h-12 items-center gap-3 rounded-card bg-surface px-4 py-3 text-sm shadow-card">
+          <Inbox aria-hidden className="h-5 w-5 shrink-0 text-ink-muted" /><span className="flex-1"><strong className="font-semibold">{waiting === 1 ? "Une question attend votre réponse" : `${waiting} questions attendent votre réponse`}</strong><span className="block text-ink-muted">Les questions et les appels sont dans Messages.</span></span><ChevronRight aria-hidden className="h-4 w-4 text-ink-muted" />
+        </Link>)}
       {error && <Alert>{error}</Alert>}
       {!rows ? <PageSkeleton rows={3} /> : rows.length === 0 ? <Card><p className="text-sm text-ink-muted">Aucune demande pour ce filtre.</p></Card> : (
         <Card padded={false} className="overflow-hidden">

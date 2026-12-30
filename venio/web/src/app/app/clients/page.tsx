@@ -45,7 +45,7 @@ function Clients() {
   const turn = useRef(0);   // seule la dernière recherche s'affiche
   const url = useSearchParams();   // lien direct vers une fiche ou une recherche, y compris depuis cette page
   useEffect(() => { if (!DEMO) api<NonNullable<typeof choices>>("/clients/filters").then(setChoices).catch(() => {}); }, []);
-  useEffect(() => { if (url.get("campagne")) setBy(`campagne:${url.get("campagne")}`); if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); }, [url]);
+  useEffect(() => { if (url.get("campagne")) setBy(`campagne:${url.get("campagne")}`); if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); if (url.get("importer") && me.role !== "member" && !DEMO) setPanel("import"); }, [url, me.role]);
   const load = useCallback(async (offset = 0, size = PAGE) => {
     const mine = ++turn.current, p = new URLSearchParams({ limit: String(size), offset: String(offset), ...(!offset && { totaux: "1" }), ...(az && { tri: "nom" }), notes: "1" });
     if (q.trim()) p.set("q", q.trim());
@@ -68,7 +68,7 @@ function Clients() {
     <div className="space-y-4">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-          <Input type="search" className="pl-[37px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, mot d'une note…" aria-label="Rechercher un client" /></div>
+          <Input type="search" className="pl-[2.35rem]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, mot d'une note…" aria-label="Rechercher un client" /></div>
         {counts && <Button aria-label="Ajouter un client" icon={<UserPlus className="h-4 w-4" />} onClick={() => setPanel("new")}><span className="max-sm:hidden">Ajouter un client</span></Button>}
         {counts && !DEMO && <Button variant="secondary" aria-label="Trier, importer, télécharger" icon={<Ellipsis className="h-4 w-4" />} onClick={() => setPanel("plus")} />}
       </div>
@@ -96,8 +96,8 @@ function Clients() {
                 <button type="button" onClick={() => setOpen(c.key)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken/70">
                   <Avatar name={fullName(c)} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5"><span className="truncate font-medium text-ink">{fullName(c)}</span>{c.favorite && <Heart aria-label="Favori" className="h-4 w-4 shrink-0 fill-signal text-ink" />}</span>
-                    <span className="block truncate text-sm text-ink-muted">{showPhone(c.phone) || c.email || "Sans coordonnée"}</span>
+                    <span className="flex items-center gap-1.5"><span className="min-w-0 break-words font-medium leading-snug text-ink">{fullName(c)}</span>{c.favorite && <Heart aria-label="Favori" className="h-4 w-4 shrink-0 fill-signal text-ink" />}</span>
+                    <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">{showPhone(c.phone) || c.email || "Sans coordonnée"}</span>
                     {c.found && <span className="block text-sm italic text-ink-muted">Note : {c.found}</span>}
                   </span>
                   <span className="shrink-0 text-right text-sm text-ink-muted">

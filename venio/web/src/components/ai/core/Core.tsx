@@ -51,10 +51,11 @@ function useMood(talk: Talk): State {
 /** Une demande que Veanio comprend vraiment, pour les modules où elle a un sens. */
 const TRY: Record<string, string> = { agenda: "Mes créneaux libres", clients: "Qui n'est pas revenu ?", messages: "Qui attend une réponse ?", automatisations: "Quand un client annule, préviens-moi", connexions: "Qu'est-ce qui est relié ?" };
 
-export function Core({ talk, modules, ideas, onTalk, className }: { talk: Talk; modules: Module[] | null; ideas: number; onTalk: () => void; className?: string }) {
+export function Core({ talk, modules, ideas, onTalk, alone = false, className }: { talk: Talk; modules: Module[] | null; ideas: number; onTalk: () => void; alone?: boolean; className?: string }) {   // `alone` : la sphère sans ses modules, quand la place manque
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null), slot = useRef<HTMLSpanElement>(null);
   const [flat, setFlat] = useState(false), [ready, setReady] = useState(false), [area, setArea] = useState({ w: 0, h: 0 }), [pick, setPick] = useState<string | null>(null);
-  const list = useMemo(() => modules ?? [], [modules]), state = useMood(talk);
+  const big = typeof window !== "undefined" && parseFloat(getComputedStyle(document.documentElement).fontSize) >= 20 && area.w < 600;   // grands caractères : les noms se toucheraient
+  const list = useMemo(() => (alone || big ? [] : modules ?? []), [modules, alone, big]), state = useMood(talk);
 
   // Les modules sur une ellipse, le premier en haut. Sur téléphone, elle est plus haute que large.
   const r = Math.max(40, Math.min(area.w * 0.19, area.h * 0.21, 150));
@@ -103,7 +104,7 @@ export function Core({ talk, modules, ideas, onTalk, className }: { talk: Talk; 
               {shown.on && TRY[shown.key] && <button type="button" disabled={talk.busy} onClick={() => { setPick(null); talk.ask(TRY[shown.key]); }} className="press mt-1 text-left text-sm font-medium text-signal underline decoration-signal/40 underline-offset-4">«&nbsp;{TRY[shown.key].replace(" ?", "\u00a0?")}&nbsp;»</button>}</p>
             <Link href={shown.href} onClick={() => setPick(null)} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-4 text-sm font-medium">Ouvrir<ArrowRight aria-hidden className="h-4 w-4" /></Link></>
         ) : (
-          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{state === "idle" && ideas ? `J'ai ${ideas > 1 ? `${ideas} propositions` : "une proposition"} pour vous` : SAY[state]}</span><span className="block text-sm leading-snug text-white/75">{list.length ? `${list.filter((m) => m.on).length} modules actifs sur ${list.length}` : "Je regarde ce qui est relié."}</span></p>
+          <><p role="status" className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{state === "idle" && ideas ? `J'ai ${ideas > 1 ? `${ideas} propositions` : "une proposition"} pour vous` : SAY[state]}</span><span className="block text-sm leading-snug text-white/75">Dites-moi ce qu&apos;il vous faut, avec vos mots.</span></p>
             <button type="button" onClick={onTalk} className="press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-signal px-5 text-sm font-semibold text-ink"><Mic aria-hidden className="h-4 w-4" />Parler</button></>
         )}
       </div>

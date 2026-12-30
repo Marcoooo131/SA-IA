@@ -159,3 +159,20 @@ async def test_sms_accentue_ne_coute_pas_plus(client_factory):
     assert (await pro.put("/api/settings/profile", json=p)).status_code == 200
     r = (await pro.post("/api/missed-calls/preview", json={"tone": "court"})).json()
     assert r["segments"] == 1 and "Benoit" in r["text"]
+
+
+async def test_une_personne_part_ses_rendez_vous_se_confient(client_factory):
+    """Les heures ne changent pas, personne n'est prévenu, et ce qui ne tient pas chez la collègue reste visible."""
+    pro = await _pro(client_factory)
+    first = (await pro.get("/api/settings/resources")).json()[0]
+    other = (await pro.post("/api/team", json={"name": "Martine", "job_title": ""})).json()["id"]
+    await pro.put(f"/api/settings/resources/{other}/availability", json={"rules": [{k: r[k] for k in ("weekday", "start_time", "end_time")} for r in first["rules"]]})
+    bid = (await _booked(pro))[0]
+    assert [b["client"].split()[0] for b in (await pro.get(f"/api/team/{first['id']}/coming")).json()["bookings"]] == ["Rose"]
+    before = len(await _messages(pro, bid))
+    r = await pro.post(f"/api/team/{first['id']}/handover", json={"to": other})
+    assert r.status_code == 200 and (r.json()["given"], r.json()["stay"]) == (1, []), r.text
+    assert (await pro.get(f"/api/team/{first['id']}/coming")).json()["bookings"] == [] and len(await _messages(pro, bid)) == before
+    await pro.put(f"/api/settings/resources/{first['id']}/availability", json={"rules": []})
+    r = (await pro.post(f"/api/team/{other}/handover", json={"to": first["id"]})).json()
+    assert r["given"] == 0 and len(r["stay"]) == 1                                   # il ne travaille plus : rien n'est forcé

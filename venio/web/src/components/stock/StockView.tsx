@@ -7,7 +7,7 @@ import { PageSkeleton } from "@/components/motion";
 import { Alert, Badge, Button, Card, EmptyState, Input, Tabs, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
-import { euros } from "@/lib/format";
+import { euros, plain as simple } from "@/lib/format";
 import { type Item, type Stock, best, drop, inPacks, inUnits, packPrice, plain, serviceCost } from "@/lib/stock";
 import { ItemForm } from "./ItemForm";
 import { ItemSheet } from "./ItemSheet";
@@ -64,7 +64,7 @@ export function StockView() {
   const done = async (text: string) => { toast(text); await load(); };
 
   const items = d?.items ?? [], wanted = items.filter((i) => i.to_order > 0), pending = d?.orders.filter((o) => o.status === "commandee") ?? [];
-  const find = q.trim().toLowerCase(), shown = items.filter((i) => !find || i.name.toLowerCase().includes(find));
+  const find = simple(q).trim(), shown = items.filter((i) => !find || simple(i.name).includes(find));
   const opened = panel?.kind === "item" ? items.find((i) => i.id === panel.id) : undefined, service = panel?.kind === "service" ? d?.services.find((s) => s.id === panel.id) : undefined;
   const add = <Button icon={<Plus className="h-4 w-4" />} onClick={() => setPanel({ kind: "form" })}>Ajouter un produit</Button>;
 

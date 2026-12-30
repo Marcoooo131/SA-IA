@@ -55,7 +55,7 @@ export function AutoMessages({ only }: { only?: "review" }) {
   if (!a) return null;
   const set = async (k: "reminder" | "review", v: boolean) => {
     setBusy(true);
-    try { const r = await api<{ stopped: number }>("/outbox/settings", { method: "PUT", body: { [k]: v } }); setA({ ...a, [k]: v }); toast(v ? "Remis pour vos prochains rendez-vous" : r.stopped ? `Coupé. ${r.stopped} message${r.stopped > 1 ? "s prévus ne partiront" : " prévu ne partira"} pas.` : "Coupé"); }
+    try { const r = await api<{ stopped: number }>("/outbox/settings", { method: "PUT", body: { [k]: v } }); setA({ ...a, [k]: v }); toast(v ? "Remis pour vos prochains rendez-vous" : r.stopped ? (r.stopped > 1 ? `Coupé. ${r.stopped} messages prévus ne partiront pas.` : "Coupé. Un message prévu ne partira pas.") : "Coupé"); }
     catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
@@ -65,7 +65,7 @@ export function AutoMessages({ only }: { only?: "review" }) {
       {!only && <Switch checked={a.reminder} disabled={busy || !a.can_set} onChange={(v) => set("reminder", v)} label="Rappel la veille" description={a.sms ? "Par e-mail et par SMS." : "Par e-mail."} />}
       <Switch checked={a.review} disabled={busy || !a.can_set} onChange={(v) => set("review", v)} label="Demande d'avis" description="Par e-mail, 2 heures après le rendez-vous." />
       {!a.can_set && <p className="text-sm text-ink-muted">Seul un responsable peut changer ces envois.</p>}
-      {!only && <Badge>Pour une seule personne : ouvrez sa fiche ou son rendez-vous</Badge>}
+      {!only && <p className="text-sm text-ink-muted">Pour une seule personne : ouvrez sa fiche ou son rendez-vous.</p>}
     </Card>
   );
 }

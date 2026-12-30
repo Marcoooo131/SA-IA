@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, Plus, X } from "lucide-react";
+import { ChevronDown, ExternalLink, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { ComplementSettings } from "@/components/ComplementSettings";
@@ -10,7 +10,7 @@ import { DepositSettings } from "@/components/DepositSettings";
 import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
-import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, cx, useToast } from "@/components/ui";
 import { LANGUE, PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
@@ -199,7 +199,7 @@ function ServicesTab() {
   useEffect(() => { load(); }, [load]);
   useVeanio(load);
   usePending(!!services && differs(services, saved.current));
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useState(""), [open, setOpen] = useState<string | null>(null), [fresh, setFresh] = useState(false);
   if (!services) return <PageSkeleton />;
   const set = (id: string, patch: Partial<Service>) => setServices(services.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
@@ -214,30 +214,39 @@ function ServicesTab() {
       duration_min: adding.duration, slot_interval_min: 15, min_notice_min: 60, price_cents: price, price_from: false,
       resource_ids: resources.map((r) => r.id),
     } });
-    setAdding({ name: "", duration: 30, price: "" });
+    setAdding({ name: "", duration: 30, price: "" }); setFresh(false);
     await load();
   }, "Prestation ajoutée : elle est proposée tout de suite aux clients.");
 
   return (
     <div className="space-y-5">
-      <Alert kind="info">Si votre parcours commence par « Quelle prestation souhaitez-vous ? », vos clients choisissent eux-mêmes dans cette liste, avec la durée et le prix. Sinon, le parcours choisit la prestation selon leurs réponses. Une prestation désactivée n&apos;est plus réservable.</Alert>
-      <Card className="space-y-3">
-        <h2 className="font-semibold">Ajouter une prestation</h2>
-        <form className="grid items-end gap-3 sm:grid-cols-[1fr_120px_120px_auto]" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-ink-muted">Touchez une prestation pour changer son prix, sa durée ou son nom.</p>
+        <Button className="shrink-0" variant={fresh ? "secondary" : "primary"} aria-expanded={fresh} onClick={() => setFresh(!fresh)}>{fresh ? "Fermer" : <><Plus aria-hidden className="h-4 w-4" />Ajouter</>}</Button>
+      </div>
+      {fresh && <Card>
+        <form aria-label="Ajouter une prestation" className="grid items-end gap-3 sm:grid-cols-[1fr_120px_120px_auto]" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <Field label="Nom"><Input required minLength={2} maxLength={120} value={adding.name} placeholder="Ex. Première visite" onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></Field>
           <Field label="Durée (min)"><Input required type="number" min={5} max={600} step={5} value={adding.duration} onChange={(e) => setAdding({ ...adding, duration: Number(e.target.value) })} /></Field>
           <Field label="Prix (€)"><Input inputMode="decimal" value={adding.price} placeholder="35" onChange={(e) => setAdding({ ...adding, price: e.target.value })} /></Field>
-          <Button type="submit" loading={busy}><Plus aria-hidden className="h-4 w-4" />Ajouter</Button>
+          <Button type="submit" loading={busy}>Ajouter la prestation</Button>
         </form>
-      </Card>
+      </Card>}
       <datalist id="rubriques">{[...new Set(services.map((s) => s.category).filter(Boolean))].map((c) => <option key={c} value={c!} />)}</datalist>
-      {services.map((s) => (
-        <Card key={s.id} className="space-y-4">
+      <ul className="space-y-3">{services.map((s) => {
+        const on = open === s.id, before = saved.current?.find((x) => x.id === s.id), dirty = !!before && differs(s, before);
+        return (
+        <li key={s.id} className="rounded-card bg-surface shadow-card">
+          <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : s.id)} className="press-soft flex min-h-16 w-full items-center gap-3 rounded-card px-5 py-3 text-left">
+            <span className="min-w-0 flex-1"><span className={cx("block font-semibold leading-snug", !s.is_active && "text-ink-muted")}>{s.name}</span><span className="block text-sm text-ink-muted">{durationLabel(s.duration_min)}{priceLabel(s) ? `, ${priceLabel(s)}` : ", prix non affiché"}</span></span>
+            {dirty && !on ? <Badge tone="warning">À enregistrer</Badge> : !s.is_active && <Badge>Masquée</Badge>}
+            <ChevronDown aria-hidden className={cx("h-5 w-5 shrink-0 text-ink-muted transition-transform", on && "rotate-180")} />
+          </button>
+          {on && <div className="space-y-4 border-t border-line p-5">
           <div className="flex items-center justify-between gap-3">
             <Input className="max-w-md font-semibold" value={s.name} onChange={(e) => set(s.id, { name: e.target.value })} aria-label="Nom de la prestation" />
-            <Checkbox checked={s.is_active} onChange={(e) => set(s.id, { is_active: e.target.checked })} label="Active" />
+            <Checkbox checked={s.is_active} onChange={(e) => set(s.id, { is_active: e.target.checked })} label="En ligne" />
           </div>
-          <p className="text-sm text-ink-muted">Vu par le client : {durationLabel(s.duration_min)}{priceLabel(s) ? ` · ${priceLabel(s)}` : " · prix non affiché"}</p>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Field label="Durée (min)"><Input type="number" min={5} max={600} step={5} value={s.duration_min} onChange={num(s.id, "duration_min")} /></Field>
             <Field label="Prix (€)"><PriceInput cents={s.price_cents} onChange={(c) => set(s.id, { price_cents: c })} /></Field>
@@ -264,8 +273,9 @@ function ServicesTab() {
           </details>
           {failed === s.id && feedback}
           <Button loading={busy} onClick={() => { setFailed(s.id); run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }).then(() => { saved.current = saved.current?.map((x) => (x.id === s.id ? s : x)) ?? null; }), "Prestation enregistrée."); }}>Enregistrer</Button>
-        </Card>
-      ))}
+          </div>}
+        </li>); })}</ul>
+      <p className="text-sm text-ink-muted">Si votre parcours commence par « Quelle prestation souhaitez-vous ? », vos clients choisissent dans cette liste. Sinon, la prestation dépend de leurs réponses. Une prestation masquée ne se réserve plus.</p>
       {!failed && <div className="sticky bottom-4">{feedback}</div>}
     </div>
   );

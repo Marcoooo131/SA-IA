@@ -79,7 +79,7 @@ export default function DashboardPage() {
           {soon ? (
             <div className="flex min-w-0 flex-1 items-center gap-4">
               <p className="shrink-0 leading-tight">{!next && <span className="block text-sm text-white/65 first-letter:uppercase">{fmtDate(soon.starts_at, tz)}</span>}<span className="tabular text-2xl font-semibold">{fmtTime(soon.starts_at, tz)}</span></p>
-              <p className="min-w-0 flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block truncate py-1 font-medium hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
+              <p className="min-w-0 flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium [overflow-wrap:anywhere] hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
               {soon.phone && <a href={`tel:${soon.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(soon)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>
           ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}

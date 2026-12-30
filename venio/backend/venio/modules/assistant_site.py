@@ -48,7 +48,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("prestation_nouvelle", rf"^{CREATE} (?:une |la )?(?:nouvelle )?prestation ?:? ?(.+)"),
     ("prestation_cacher", r"^(?:masque|cache|desactive|retire|supprime|enleve) (?:la |ma )?prestation (.+)"),
     ("prestation_montrer", r"^(?:reactive|remets|affiche|active) (?:la |ma )?prestation (.+)"),
-    ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)"),
+    ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^(?:la|le|les|l') ?(?P<free>.+?) (?:c'est|est|sont|devient) (?:maintenant |desormais )?gratuit(?:e|s|es)?$"),
     ("duree", rf"^({CHANGE})\b (.+?) (a|de|par) (\d{{1,3}}) ?(?:min|mins|minutes?)\b"),
     ("abonnement", r"\bcombien (?:coute|vaut) (?:l'|mon |votre |ton )?(?:abonnement|veanio|application|appli)\b|^(?:et )?(?:si )?j'arrete\b|\bresili(?:er|ation)\b|\b(?:un|sans) engagement\b|\bcombien de (?:sms|credits)\b(?=.*\breste)"),
     ("prestations", r"\b(?:mes|les|quelles?(?: sont)?(?: mes)?|liste (?:des|de mes)) (?:prestations?|tarifs?|prix)\b|\bcombien (?:coute|vaut|je facture|je prends)\b|\bquel est le (?:prix|tarif)\b"),
@@ -317,8 +317,9 @@ class Say:
 
     async def service(self, said: str) -> tuple[dict | None, dict | None]:
         """La prestation nommée, ou la question à poser. Une prestation masquée se retrouve aussi."""
-        rows, want = await settings_api.list_services(self.auth), set(re.findall(r"[a-z0-9]+", plain(said)))
-        scored = [(len([w for w in re.findall(r"[a-z0-9]+", plain(s["name"])) if len(w) > 2 and w in want]), s) for s in rows]
+        rows, want = await settings_api.list_services(self.auth), {x for w in re.findall(r"[a-z0-9]+", plain(said)) for x in (w, w.rstrip("s"))}   # « les brushings » : le brushing
+        hits = lambda x: len({w for w in re.findall(r"[a-z0-9]+", plain(x)) if len(w) > 2 and w in want})   # noqa: E731
+        scored = [(hits(s["name"]) + hits(s["name"].partition("(")[0]) / 10, s) for s in rows]   # le nom compte plus que sa parenthèse
         top = max((n for n, _ in scored), default=0)
         best = [s for n, s in scored if n == top]
         if not top:
@@ -409,8 +410,8 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
         if not skip:
             return _missing("Quels jours, exactement ?", "Ferme")
         parts = [(a, b) for a, b in ((max(whole[0], q.today), skip - timedelta(days=1)), (skip + timedelta(days=1), whole[1])) if a <= b]
-        asks = [f"Ferme {_dates(a, b)}" for a, b in parts]
-        return _reply(f"{day_name(skip).capitalize()} reste ouvert. " + ("Une carte par période, pour ne rien oublier. Je commence par laquelle ?" if len(asks) > 1 else "C'est bien cela ?"), ask=asks)
+        cards = [c for a, b in parts for c in (await _shut(q, person, plain(f"ferme {_dates(a, b)}")))["actions"]]
+        return {**_reply(f"{day_name(skip).capitalize()} reste ouvert. " + ("Une carte par période. " if len(cards) > 1 else "") + "Rien ne change tant que vous ne confirmez pas."), "actions": cards}
     days = span(text, q.today)
     if not days:
         return _missing("Quel jour, ou de quelle date à quelle date ?", said, ["Demain"])
@@ -459,10 +460,17 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     if leave:
         async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
             twin = await fetch_one(conn, "SELECT start_date, end_date FROM absence WHERE resource_id = :r AND status IN ('pending', 'approved') AND start_date <= :b AND end_date >= :a ORDER BY start_date LIMIT 1", r=person["id"], a=date.fromisoformat(leave["start_date"]), b=date.fromisoformat(leave["end_date"]))
+            team = await employees._context(conn, q.auth)
+            worked = employees.measure({**leave, "start_date": date.fromisoformat(leave["start_date"]), "end_date": date.fromisoformat(leave["end_date"])}, team.rules.get(person["id"], []), team.country)[0]
+        if not worked:   # une carte qui serait refusée ne se propose pas
+            return _reply(f"{person['name']} ne travaille pas {_dates(first, last)}, d'après ses horaires : il n'y a rien à noter.", [_row("Voir ses horaires", "", "/app/employes")])
         if twin:   # dit avant l'accord, avec la suite
-            more = twin["end_date"] < date.fromisoformat(leave["end_date"])
-            return _reply(f"{person['name']} a déjà une absence notée {_dates(twin['start_date'], twin['end_date'])}." + (" Je peux noter la suite." if more else ""), [_row("Voir ses absences", "", "/app/employes")],
-                          ask=[f"{person['name'].split()[0]} est {'malade' if leave['type'] == 'sick' else 'en congé'} {_dates(twin['end_date'] + timedelta(days=1), date.fromisoformat(leave['end_date']))}"] if more else None)
+            told = f"{person['name']} a déjà une absence notée {_dates(twin['start_date'], twin['end_date'])}."
+            if twin["end_date"] >= date.fromisoformat(leave["end_date"]):
+                return _reply(told, [_row("Voir ses absences", "", "/app/employes")])
+            first = twin["end_date"] + timedelta(days=1)
+            leave |= {"start_date": first.isoformat(), "start_noon": False}
+            return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.", f"{told} J'ajoute la suite. Rien ne change tant que vous ne confirmez pas.")
         return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}{detail}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.{warn.split(' :')[0] + '.' if warn else ''}")
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
                         f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
@@ -523,18 +531,28 @@ async def _reopen(q: Say) -> dict:
     off = [o for o in await settings_api.list_time_off(q.auth)]
     if not off:
         return _reply("Aucune fermeture n'est prévue : tout est ouvert selon vos horaires.")
-    names = {str(p["id"]): p["name"] for p in await q.people()}
+    people = await q.people()
+    names = {str(p["id"]): p["name"] for p in people}
     days = span(q.m[1] or "", q.today)
+    said = set(re.findall(r"[a-z-]+", q.text))
+    who = [p for p in people if plain(p["name"]).split()[0] in said] if len(people) > 1 else []
+    if len(who) == 1:   # « l'absence de Martine » : jamais celle d'une autre
+        off = [o for o in off if str(o["resource_id"]) == str(who[0]["id"])]
+        if not off:
+            return _reply(f"{who[0]['name']} n'a aucune absence prévue.", [_row("Voir l'équipe", "", "/app/employes")])
     hit = [o for o in off if not days or (o["starts_at"].astimezone(q.tz).date() <= days[1] and o["ends_at"].astimezone(q.tz) > datetime.combine(days[0], time(0), q.tz))]
+
+    def cap(x: str) -> str:
+        return x[:1].upper() + x[1:]
 
     def label(o: dict) -> str:
         a, b = o["starts_at"].astimezone(q.tz), o["ends_at"].astimezone(q.tz)
         whole = a.time() == b.time() == time(0)
         return (_dates(a.date(), (b - timedelta(minutes=1)).date()) if whole else f"{day_name(a.date())} de {_h(a.time())} à {_h(b.time())}") + (f" ({names.get(str(o['resource_id']), 'une personne')})" if o["resource_id"] else "")
     if not hit:
-        return _reply("Rien n'est fermé à cette date.", [_row(label(o).capitalize(), o["reason"] or "") for o in off[:6]])
+        return _reply("Rien n'est fermé à cette date.", [_row(cap(label(o)), o["reason"] or "") for o in off[:6]])
     if len(hit) > 1:
-        return _reply("Laquelle ? Dites sa date.", [_row(label(o).capitalize(), o["reason"] or "", "/app/parametres?onglet=absences") for o in hit[:6]])
+        return _reply("Laquelle ? Dites sa date.", [_row(cap(label(o)), o["reason"] or "", "/app/parametres?onglet=absences") for o in hit[:6]])
     return await q.card("rouvrir", {"id": str(hit[0]["id"])}, f"Rouvrir {label(hit[0])}. Les clients pourront de nouveau réserver.")
 
 
@@ -587,11 +605,14 @@ def _moved(q: Say, now: int, value: int) -> int:
 
 
 async def _set_price(q: Say) -> dict:
-    s, problem = await q.service(re.sub(r"\b(?:prix|tarif)\b", " ", plain(q.part(2, 5, 6))))
+    free = q.m["free"]
+    s, problem = await q.service(free or re.sub(r"\b(?:prix|tarif)\b", " ", plain(q.part(2, 5, 6))))
     if problem:
         return problem
     if not s:
         return _reply("Je ne reconnais pas cette prestation.", [_row(x["name"], _price(x)) for x in (await settings_api.list_services(q.auth))[:8]])
+    if free:
+        return await q.card("prestation", {"id": s["id"], "set": {"price_cents": 0, "price_display": "Gratuit"}}, f"« {s['name']} » passe de {_price(s)} à gratuit. Votre page l'affiche comme cela.")
     if not (q.m[4] or q.m[7]):
         return _missing(f"À quel prix ? Aujourd'hui : {_price(s)}.", f"Passe {s['name']} à")
     if s["price_cents"] is None and _moved(q, 100_000, 1) != 1:   # « augmente de 5 € » sans prix de départ : surtout pas « 5 € »

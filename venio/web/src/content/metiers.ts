@@ -104,7 +104,7 @@ export const METIERS: Metier[] = typo([
     description: "Femmes de ménage et aides ménagères : vos clients choisissent la prestation, la fréquence et la surface, puis réservent en ligne. Essai gratuit 14 jours.",
     h1: "Vos ménages réservés en ligne, sans passer vos soirées au téléphone.",
     intro: "Ménage, repassage, fin de bail : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-menage.jpg", alt: "Réservation d'un ménage à domicile sur téléphone : choix de la durée (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Ménage 2 h, 3 h, grand ménage, repassage, fin de bail : chaque prestation affiche sa durée et votre prix." },
       { title: "Le trajet est compté", text: "Un battement est prévu après chaque intervention : vous n'êtes jamais réservée chez deux clients à la fois." },
@@ -263,7 +263,7 @@ export const METIERS: Metier[] = typo([
     description: "Visites, inscriptions, adaptation : les parents réservent en ligne, vous connaissez l'âge de l'enfant et la date d'entrée. Essai gratuit 14 jours.",
     h1: "Les visites et inscriptions de votre crèche, réservées en ligne.",
     intro: "Micro-crèche ou crèche : les parents choisissent une visite ou un rendez-vous d'inscription, disent l'âge de l'enfant et la date d'entrée souhaitée, puis réservent un créneau libre.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question à la fois (données de démonstration)" },
+    capture: { src: "mobile-creche.jpg", alt: "Réservation d'une crèche sur téléphone : visite, inscription ou adaptation (données de démonstration)" },
     benefits: [
       { title: "Visites sans appels", text: "Les parents réservent la visite de la crèche sur votre agenda, au lieu d'appeler pendant les temps de change ou de repas." },
       { title: "La demande déjà qualifiée", text: "Âge de l'enfant, date d'entrée, jours et type d'accueil souhaités : vous savez avant la visite si une place peut convenir." },
@@ -309,7 +309,7 @@ export const METIERS: Metier[] = typo([
     description: "Entretien, diagnostic, pneus : vos clients décrivent le besoin de leur véhicule et réservent en ligne, 24 h/24. Essai gratuit 14 jours, sans engagement.",
     h1: "Les rendez-vous de votre atelier, pris en ligne.",
     intro: "Entretien, panne, pneus, freins : le client décrit le besoin de son véhicule, indique la marque et le modèle, puis choisit un créneau atelier. Vous restez sous le capot.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-garage.jpg", alt: "Réservation d'un garage sur téléphone : ce dont le véhicule a besoin (données de démonstration)" },
     benefits: [
       { title: "Le besoin avant l'arrivée", text: "Entretien, panne ou bruit anormal, pneus, freins, climatisation, carrosserie, préparation au contrôle technique : vous savez quoi préparer." },
       { title: "Le véhicule identifié", text: "Marque, modèle, année et kilométrage sont demandés au client : vous commandez la bonne pièce avant le rendez-vous." },
@@ -332,7 +332,7 @@ export const METIERS: Metier[] = typo([
     description: "Vos prospects décrivent leur déménagement et réservent une visite d'estimation ou une visio. Essai gratuit 14 jours, sans carte bancaire.",
     h1: "Les visites d'estimation de vos déménagements, réservées en ligne.",
     intro: "Type de logement, surface, étage, ascenseur, distance : le prospect décrit son déménagement, puis réserve une visite sur place ou une estimation en visio.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-demenagement.jpg", alt: "Réservation d'un déménageur sur téléphone : logement ou locaux professionnels (données de démonstration)" },
     benefits: [
       { title: "Le volume avant la visite", text: "Studio, T2, T3, maison, surface approximative : vous préparez votre estimation avant de vous déplacer." },
       { title: "Les accès connus", text: "Étage et ascenseur au départ, distance du déménagement : les contraintes sont posées dès la demande." },
@@ -355,7 +355,7 @@ export const METIERS: Metier[] = typo([
     description: "Estimations, rendez-vous en agence, appels conseil : vos prospects décrivent leur projet et réservent en ligne. Essai gratuit 14 jours.",
     h1: "Les rendez-vous de votre agence immobilière, pris en ligne.",
     intro: "Vendre, mettre en location, acheter ou louer : le prospect décrit son projet et son bien, puis réserve une estimation, un rendez-vous en agence ou un appel.",
-    capture: { src: "mobile-parcours.jpg", alt: "Parcours de réservation sur téléphone : une question par écran (données de démonstration)" },
+    capture: { src: "mobile-immobilier.jpg", alt: "Réservation d'une agence immobilière sur téléphone : vendre, louer ou acheter (données de démonstration)" },
     benefits: [
       { title: "Le projet qualifié", text: "Vente, mise en location, achat ou location : chaque demande arrive avec son contexte." },
       { title: "Le bien décrit", text: "Type de bien, surface, nombre de pièces et délai du projet : vous préparez l'estimation avant la visite." },

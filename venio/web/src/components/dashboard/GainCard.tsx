@@ -18,7 +18,7 @@ export function GainCard({ g, tz, onShare }: { g: Gain; tz: string; onShare: () 
         <p className="text-sm text-ink-muted">Veanio vous coûte<span className="tabular block text-lg font-semibold text-ink">{euros(g.cost_cents)} par mois</span></p>
       </div>
       {g.count > 0 ? <>
-        <p className="mt-3 text-sm text-ink-muted">{g.page} par votre page en ligne, {g.calls} après un appel manqué. {g.priced < g.count ? `${g.count - g.priced} sans prix, non ${g.count - g.priced > 1 ? "comptés" : "compté"} dans le total. ` : ""}Ceux que vous avez posés vous-même ne sont pas comptés.</p>
+        <p className="mt-3 text-sm text-ink-muted">{g.page} par votre page en ligne, {g.calls} après un appel manqué. {g.priced < g.count ? `Sans prix, donc hors du total : ${g.count - g.priced}. ` : ""}Ceux que vous avez posés vous-même ne sont pas comptés.</p>
         <details className="group mt-1">
           <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden">{many ? "Voir lesquels" : "Voir lequel"}<ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
           <ul className="divide-y divide-line">{g.bookings.map((b) => (

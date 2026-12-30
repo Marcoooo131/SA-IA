@@ -451,6 +451,7 @@ class Context(BaseModel):
     day: date | None = None
     times: list[str] = Field(default_factory=list, max_length=6)
     card: bool | None = None   # une carte est affichée pour cette heure : « une heure plus tard » part de là
+    asked: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")   # l'heure voulue, quand elle n'était pas possible : « non, jeudi » la garde
     minutes: int | None = Field(default=None, ge=5, le=720)   # la durée demandée, tant que l'heure se cherche
     choices: list[str] = Field(default_factory=list, max_length=6)   # les noms proposés : « la première »
 

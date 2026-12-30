@@ -1,5 +1,5 @@
 "use client";
-import { Pause, Play, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pause, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -9,12 +9,23 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { WEEKDAYS, type McConfig, type McExclusion, type McLine, type McPhone, type McSettings, type SmsPreview } from "@/lib/missedCalls";
 import { PAYS } from "@/langues/langue";
+import { differs, usePending } from "@/lib/retour";
 import { DEMO } from "@/lib/routes";
 import { PageSkeleton } from "@/components/motion";
 
 // Au Portugal, seul le téléphone Android du professionnel envoie les SMS : ni numéro Veanio, ni expéditeur, ni crédits.
 const FR = PAYS === "FR";
 const hhmm = (t: string) => t.slice(0, 5);
+
+/** Un bloc de réglages rares : fermé, il dit déjà ce qui est choisi. */
+function Fold({ title, now, children }: { title: string; now: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-card bg-surface shadow-card">
+      <summary className="press-soft flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-card px-5 py-3 [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-sm text-ink-muted">{now}</span></span><ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" /></summary>
+      <div className="border-t border-line p-5">{children}</div>
+    </details>
+  );
+}
 
 export function MissedCallSettings() {
   const toast = useToast();
@@ -26,11 +37,13 @@ export function MissedCallSettings() {
   const [excl, setExcl] = useState<McExclusion[]>([]);
   const [phone, setPhone] = useState<McPhone | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), kept = useRef<McConfig | null>(null);
+  usePending(!!cfg && !!kept.current && differs(cfg, kept.current));
 
   const load = useCallback(async () => {
     const [st, l, e] = await Promise.all([api<McSettings>("/missed-calls/settings"), api<McLine[]>("/missed-calls/lines"), api<McExclusion[]>("/missed-calls/exclusions")]);
-    setS(st); setEnabled(st.enabled); setCfg({ ...st.config, send_start: hhmm(st.config.send_start), send_end: hhmm(st.config.send_end) });
+    kept.current = { ...st.config, send_start: hhmm(st.config.send_start), send_end: hhmm(st.config.send_end) };
+    setS(st); setEnabled(st.enabled); setCfg(kept.current);
     setPreview(st.preview); setLines(l); setExcl(e);
     api<McPhone>("/missed-calls/phone").then(setPhone).catch(() => {});
   }, []);
@@ -99,25 +112,19 @@ export function MissedCallSettings() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] lg:items-start">
         <Card>
           <CardHeader title="Message envoyé" description="Court et clair : il répond à la personne qui vient d'appeler." />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div>
             <Field label="Ton du message">
               <Select value={cfg.tone} onChange={(e) => set({ tone: e.target.value, custom_text: e.target.value === "personnalise" ? (cfg.custom_text ?? s.templates[0].text) : cfg.custom_text })}>
                 {s.templates.map((t) => <option key={t.tone} value={t.tone}>{t.label}</option>)}
                 <option value="personnalise">Personnalisé</option>
               </Select>
             </Field>
-            {FR && <Field label="Nom affiché à la place du numéro" optional hint="11 lettres ou chiffres au plus, sans espace (ex. RENOEXEMPLE). À enregistrer auprès du service d'envoi, Brevo, avant les vrais SMS.">
-              <Input maxLength={11} value={cfg.sender ?? ""} onChange={(e) => set({ sender: e.target.value.replace(/[^A-Za-z0-9]/g, "") || null })} />
-            </Field>}
           </div>
           {cfg.tone === "personnalise" && (
             <Field className="mt-4" label="Texte personnalisé" hint="Ces mots se remplissent tout seuls : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Si Veanio ne connaît pas l'information, le mot disparaît. Le lien est ajouté tout seul si vos appels passent par un numéro Veanio.">
               <Textarea maxLength={480} value={cfg.custom_text ?? ""} onChange={(e) => set({ custom_text: e.target.value })} />
             </Field>
           )}
-          {FR && <Field className="mt-4" label="Phrase pour ne plus recevoir de SMS" optional hint="Ex. « STOP au 36xxx ». À définir avec Brevo, le service d'envoi, et votre avocat avant les vrais SMS.">
-            <Input maxLength={40} value={cfg.stop_mention ?? ""} onChange={(e) => set({ stop_mention: e.target.value || null })} />
-          </Field>}
           {preview && (
             <p className={cx("mt-4 text-sm", tooLong ? "text-danger" : "text-ink-muted")}>
               Ce message fait {preview.length} caractères et compte pour <strong className="tabular">{preview.segments} SMS</strong>.
@@ -134,8 +141,7 @@ export function MissedCallSettings() {
         </PhoneFrame>
       </div>
 
-      <Card>
-        <CardHeader title="Quand envoyer" description="Entre 8 h et 21 h 30 au plus, jamais la nuit." />
+      <Fold title="Quand envoyer" now={`De ${cfg.send_start} à ${cfg.send_end}, ${cfg.send_days.length === 7 ? "tous les jours" : `${cfg.send_days.length} jours sur 7`}. Jamais la nuit.`}>
         <div className="space-y-4">
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Jours d&apos;envoi</legend>
@@ -159,10 +165,9 @@ export function MissedCallSettings() {
           </div>
           <Checkbox label="Pas d'envoi les jours fériés" checked={cfg.skip_holidays} onChange={(e) => set({ skip_holidays: e.target.checked })} />
         </div>
-      </Card>
+      </Fold>
 
-      <Card>
-        <CardHeader title="Ne pas déranger" description="Pour ne jamais insister, ni envoyer de SMS inutile." />
+      <Fold title="Ne pas déranger" now="Déjà réglé pour ne jamais insister. À ouvrir seulement si besoin.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Attendre avant d'envoyer (secondes)" hint="Au cas où l'appel sonne encore ou est transféré."><Input type="number" min={30} max={600} value={cfg.validation_delay_s} onChange={(e) => set({ validation_delay_s: Number(e.target.value) })} /></Field>
           <Field label="Un seul SMS par numéro pendant (heures)" hint="Même si la personne rappelle plusieurs fois."><Input type="number" min={1} max={168} value={cfg.burst_window_hours} onChange={(e) => set({ burst_window_hours: Number(e.target.value) })} /></Field>
@@ -183,7 +188,18 @@ export function MissedCallSettings() {
           <Field label="SMS au plus par jour"><Input type="number" min={1} max={200} value={cfg.max_per_day ?? 200} onChange={(e) => set({ max_per_day: Number(e.target.value) })} /></Field>
         </div>}
         <p className="mt-4 text-sm text-ink-muted">Jamais de SMS pour : les numéros masqués, fixes ou étrangers, {FR && "les numéros de démarchage, "}les numéros de votre entreprise, les personnes qui ont demandé STOP, les clients qui ont un rendez-vous à venir, et les appels rappelés et décrochés entre-temps.</p>
-      </Card>
+      </Fold>
+
+      {FR && <Fold title="Expéditeur du SMS" now="Seulement pour les SMS envoyés par Veanio, pas pour ceux de votre téléphone.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nom affiché à la place du numéro" optional hint="11 lettres ou chiffres au plus, sans espace (ex. RENOEXEMPLE). À faire enregistrer avant les vrais SMS.">
+            <Input maxLength={11} value={cfg.sender ?? ""} onChange={(e) => set({ sender: e.target.value.replace(/[^A-Za-z0-9]/g, "") || null })} />
+          </Field>
+          <Field label="Phrase pour ne plus recevoir de SMS" optional hint="Ex. « STOP au 36xxx ». À faire valider avant les vrais SMS.">
+            <Input maxLength={40} value={cfg.stop_mention ?? ""} onChange={(e) => set({ stop_mention: e.target.value || null })} />
+          </Field>
+        </div>
+      </Fold>}
 
       <Exclusions items={excl} reload={load} />
 

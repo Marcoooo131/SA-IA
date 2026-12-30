@@ -80,3 +80,6 @@ export function serviceLine(s: Priced, withPrice = true): string {
   const price = withPrice ? priceLabel(s) : null;
   return price ? `${durationLabel(s.duration_min)} · ${price}` : durationLabel(s.duration_min);
 }
+
+/** Sans accent ni majuscule : « ines » et « Inès » se retrouvent. */
+export const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

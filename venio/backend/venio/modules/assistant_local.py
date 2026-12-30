@@ -609,6 +609,8 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         w.kind, w.day = ctx["intent"], w.day if w.day and w.day == w.until else date.fromisoformat(ctx["day"]) if ctx.get("day") else None
         if not w.at and not w.part and ctx.get("card") and len(times) == 1 and w.day != (date.fromisoformat(ctx["day"]) if ctx.get("day") else None):   # « non, vendredi » : à la même heure
             w.at = times[0]
+        if not w.at and not w.part and ctx.get("asked") and w.day != (date.fromisoformat(ctx["day"]) if ctx.get("day") else None):   # l'heure refusée un jour reste l'heure voulue l'autre jour
+            w.at = time.fromisoformat(ctx["asked"])
         w.until, w.lasting = w.day, w.lasting or ctx.get("minutes")
         client_id = client_id or ctx.get("client_id")
     elif not w.names and w.kind in ("rdv", "deplacer", "annuler", "ecrire", "client") and not w.said_at:
@@ -898,10 +900,10 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             near = [f"{h:%H:%M}" for h in sorted(fit, key=lambda h: abs((h.hour - w.at.hour) * 60 + h.minute - w.at.minute))[:3]]
             long = f"{w.lasting // 60} h{f' {w.lasting % 60:02d}' if w.lasting % 60 else ''}" if w.lasting >= 60 else f"{w.lasting} minutes"
             return {**_reply(f"{day_name(w.day).capitalize()} à {_h(f'{w.at:%H:%M}')}, {long} de suite ne tiennent pas : pause, fermeture ou autre rendez-vous." + (f" Ça tient à {', '.join(_h(h) for h in near)}." if near else (await _why(auth, t, known, w.day, [])).replace("Aucune heure libre", "Aucune place assez longue")), ask=[_h(h) for h in near]),
-                    "context": {**here, "day": w.day.isoformat(), "times": near}}
+                    "context": {**here, "day": w.day.isoformat(), "times": near, "asked": f"{w.at:%H:%M}"}}
         if not start:
             return {**_reply(f"{day_name(w.day).capitalize()} à {w.at:%H:%M}, « {s['nom']} » n'est pas possible." + await _why(auth, t, known, w.day, near), ask=[_h(h) for h in near[:3]]),
-                    "context": {**here, "day": w.day.isoformat(), "times": near[:3]}}
+                    "context": {**here, "day": w.day.isoformat(), "times": near[:3], "asked": f"{w.at:%H:%M}"}}
         gone = await tools.supersede(auth, "booking", "client_key", c["key"]) if ctx.get("intent") == "rdv" else []   # « non, plutôt 15h »
         twice = [b for b in await _coming(auth, t, w.day, w.day) if (b.get("client") or {}).get("key") == c["key"]]
         warn = f" Attention : {c['first_name']} a déjà un rendez-vous ce jour-là, à {_h(f'{twice[0]['starts_at'].astimezone(ZoneInfo(t['timezone'])):%H:%M}')}." if twice else ""

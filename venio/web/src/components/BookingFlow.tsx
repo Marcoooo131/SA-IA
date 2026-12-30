@@ -276,7 +276,8 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   if (booting) return <div className="min-h-[36rem] space-y-4 pt-2" aria-busy="true"><span className="shimmer block h-3 rounded-full bg-sunken" /><span className="shimmer mt-8 block h-8 w-3/4 rounded-control bg-sunken" /><span className="grid grid-cols-2 gap-3 pt-3">{[0, 1, 2, 3].map((i) => <span key={i} className="shimmer block h-24 rounded-card bg-sunken" />)}</span></div>;
   if (!definition || !state) return <Alert>{error || "Le parcours de réservation est indisponible."}</Alert>;
 
-  // Le compte annoncé comprend le créneau, les coordonnées et la vérification : pas d'étape surprise à la fin.
+  // Trois temps annoncés, toujours vrais quel que soit le nombre de questions ; la barre, elle, avance à chaque écran.
+  const part = phase === "questions" ? "1 sur 3 : votre demande" : phase === "slots" ? "2 sur 3 : le créneau" : "3 sur 3 : vos coordonnées";
   const total = state.estimated_total + 3;
   const at = phase === "questions" ? Math.min((viewStep ? state.visited.indexOf(viewStep) : state.answered) + 1, state.estimated_total) : phase === "slots" ? total - 2 : phase === "details" ? total - 1 : total;
   const progress = phase === "done" ? 100 : (100 * at) / (total + 0.5);
@@ -286,10 +287,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
       {phase !== "done" && (
         <div className="mb-6 flex items-center gap-3">
           <button onClick={back} disabled={first}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-muted transition-colors hover:border-[var(--brand)] hover:text-ink disabled:invisible" aria-label="Retour"><ArrowLeft aria-hidden className="h-4 w-4" /></button>
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-muted transition-colors hover:border-[var(--brand)] hover:text-ink disabled:hidden" aria-label="Retour"><ArrowLeft aria-hidden className="h-4 w-4" /></button>
           <div className="flex-1"><ThreadProgress value={progress} label="Progression de votre demande" /></div>
           <span className="whitespace-nowrap text-right text-xs text-ink-muted">
-            Étape {at} sur {total}
+            {part}
           </span>
         </div>
       )}
