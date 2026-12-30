@@ -1,15 +1,16 @@
-// Les dix en-têtes. Chacun a sa propre construction : ce ne sont pas des variantes de couleur d'un même bandeau.
-import { ArrowDown, Check, MapPin, Phone } from "lucide-react";
+// Les en-têtes. Chacun a sa propre construction : ce ne sont pas des variantes de couleur d'un même bandeau.
+import { ArrowDown, Check, Clock, MapPin, Phone } from "lucide-react";
 import { Fragment } from "react";
 import { RatingBadge } from "@/components/Stars";
 import { TRADES } from "@/lib/directory";
-import { FONTS, type PageDesign, type Photo, type Theme, breadth, fitWord, random } from "@/lib/page-design";
+import { FONTS, type PageDesign, type Photo, type Theme, breadth, fitWord, random, toneVars } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
+import { withBase } from "@/lib/routes";
 import { Artwork } from "./Artwork";
 import { Slideshow } from "./Interactive";
 import { Pic } from "./Pic";
 
-export type HeroProps = { page: PublicPageData; d: PageDesign & { legacy?: boolean }; th: Theme; covers: Photo[]; cta: string; still?: boolean };
+export type HeroProps = { page: PublicPageData; d: PageDesign; th: Theme; covers: Photo[]; cta: string; still?: boolean };
 
 export const tradeLabel = (page: PublicPageData) => TRADES.find((t) => t.key === page.vertical)?.label ?? "";
 const where = (page: PublicPageData) => page.directory?.city ?? "";
@@ -66,7 +67,7 @@ function Classique(p: HeroProps) {
           {page.branding.logo_url ? <LogoImg p={p} className="h-16 w-16 shadow-float md:h-20 md:w-20" />
             : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-card bg-[var(--brand-fg)]/15 text-2xl font-semibold">{page.name.slice(0, 1)}</span>}
           <div>
-            <Name p={p} className={p.d.legacy ? "text-2xl md:text-4xl" : "text-[calc(1.7rem*var(--pp-size))] md:text-[calc(2.8rem*var(--pp-size))]"} />
+            <Name p={p} className="text-[calc(1.7rem*var(--pp-size))] md:text-[calc(2.8rem*var(--pp-size))]" />
             <Rate p={p} className="mt-1" />
           </div>
         </div>
@@ -302,4 +303,84 @@ function Galet(p: HeroProps) {
   );
 }
 
-export const HEROES: Record<PageDesign["template"], (p: HeroProps) => React.ReactNode> = { classique: Classique, cinema: Cinema, magazine: Magazine, duo: Duo, mosaique: Mosaique, carte: Carte, affiche: Affiche, atelier: Atelier, devanture: Devanture, galet: Galet };
+/** La ville derrière la vitre : de nuit, ou au lever du jour quand la page est claire. */
+function City({ dark, eager }: { dark: boolean; eager?: boolean }) {
+  const f = (n: string) => withBase(`/decor/page-${n}${dark ? "nuit" : "aube"}`);
+  return (
+    <picture className="pp-city" aria-hidden>
+      <source media="(max-aspect-ratio: 1/1)" type="image/avif" srcSet={`${f("p-")}.avif`} /><source media="(max-aspect-ratio: 1/1)" type="image/webp" srcSet={`${f("p-")}.webp`} /><source type="image/avif" srcSet={`${f("")}.avif`} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`${f("")}.webp`} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />
+    </picture>
+  );
+}
+const maps = (page: PublicPageData) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([page.name, page.profile.address, where(page)].filter(Boolean).join(" "))}`;
+/** Plaques de verre : seulement ce que l'entreprise a renseigné. */
+function Plaques({ p, className = "" }: { p: HeroProps; className?: string }) {
+  const { profile: f } = p.page, hours = f.opening_hours?.split("\n").filter(Boolean) ?? [];
+  const list = [
+    f.address && { k: "Adresse", v: [f.address, where(p.page) && !f.address.includes(where(p.page)) ? where(p.page) : ""].filter(Boolean).join(", "), Icon: MapPin, href: maps(p.page) },
+    !f.address && f.service_area && { k: "Zone", v: f.service_area, Icon: MapPin },
+    hours[0] && { k: "Horaires", v: hours.slice(0, 2).join(", "), Icon: Clock },
+    f.phone && { k: "Téléphone", v: f.phone, Icon: Phone, href: `tel:${f.phone}` },
+  ].filter(Boolean) as { k: string; v: string; Icon: typeof Phone; href?: string }[];
+  if (!list.length) return null;
+  return (
+    <ul className={`pp-plaques ${className}`}>{list.map(({ k, v, Icon, href }, i) => {
+      const inner = <><span aria-hidden className="pp-plaque-icon"><Icon className="h-5 w-5" strokeWidth={1.75} /></span><span className="min-w-0"><span className="block text-sm opacity-80">{k}</span><span className="block font-medium">{v}</span></span></>;
+      return <li key={k} className="pp-verre" style={{ ["--i" as string]: i }}>{href ? <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{inner}</a> : <div>{inner}</div>}</li>; })}</ul>
+  );
+}
+
+/** Page de base : le bureau de nuit du site Veanio, à la lumière de l'entreprise. */
+function Nuit(p: HeroProps) {
+  const { page, covers, th } = p, over = [tradeLabel(page), where(page)].filter(Boolean).join(", ");
+  return (
+    <header className="pp-hero pp-nuit" data-photo={covers.length > 0 || undefined}>
+      <div className="pp-nuit-fond">{covers.length ? <Slideshow slug={page.slug} photos={covers} still={p.still} /> : <div className="pp-deep pp-slide absolute inset-0" data-on><City dark={th.dark} eager={!p.still} /></div>}</div>
+      <span aria-hidden className="pp-lueur" />
+      <div className="pp-nuit-cadre">
+        <div className="min-w-0">
+          <LogoImg p={p} className="mb-6 h-16 w-16 md:h-20 md:w-20" />
+          {over && <p className="pp-nuit-over">{over}</p>}
+          <Name p={p} className="pp-enseigne" style={{ fontSize: `min(${fitWord(page.name, p.d.font, 88, 6.4)}, max(3.4rem, ${fitWord(page.name, p.d.font, 52, 6.4)}))` }} />
+          {page.profile.tagline && <p className="pp-nuit-texte">{page.profile.tagline}</p>}
+          <Rate p={p} className="mt-4" />
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2"><Cta p={p} className="max-md:w-full" /><Tel p={p} className="md:hidden" /></div>
+          <Plus p={p} className="mt-6" />
+        </div>
+        <Plaques p={p} />
+      </div>
+    </header>
+  );
+}
+
+/** Modèle libre : tout vient de `hero`. L'IA, le hasard ou le professionnel en disposent. */
+function Libre(p: HeroProps) {
+  const { page, d, th } = p, h = d.hero, photos = p.covers.length > 0, city = h.media === "ville", back = h.media === "fond" || city, side = h.media === "cote";
+  const onPhoto = h.media === "fond" && photos, vars = onPhoto ? undefined : toneVars(d, th, h.tone);
+  const max = h.title === "geant" ? 13 : h.title === "grand" ? 7 : 4, share = side ? (h.title === "sobre" ? 34 : 42) : h.title === "geant" ? 90 : h.title === "grand" ? 62 : 40;
+  const size = `min(${fitWord(page.name, d.font, 88, max)}, max(${h.title === "sobre" ? 2.5 : 3}rem, ${fitWord(page.name, d.font, share, max)}))`;
+  const over = h.over || [tradeLabel(page), where(page)].filter(Boolean).join(", ");
+  return (
+    <header className="pp-hero pp-libre" data-tone={vars ? h.tone : undefined} data-place={h.place} data-height={h.height} data-media={h.media} data-photo={onPhoto || undefined} data-ville={(city && th.dark) || undefined} style={vars as React.CSSProperties}>
+      {back && <div className="pp-libre-fond">{onPhoto ? <Slideshow slug={page.slug} photos={p.covers} still={p.still} /> : city ? <div className="pp-deep pp-slide absolute inset-0" data-on><City dark={th.dark} eager={!p.still} /></div> : <Artwork seed={d.seed} vertical={page.vertical} tone="paper" className="h-full w-full" />}</div>}
+      <div className="pp-libre-cadre">
+        <div className="pp-libre-texte">
+          <LogoImg p={p} className="mb-6 h-16 w-16 md:h-20 md:w-20" />
+          {over && <p className="mb-3 font-medium text-[var(--pp-over)]">{over}</p>}
+          <Name p={p} style={{ fontSize: size }} />
+          {page.profile.tagline && <p className="mt-5 max-w-xl text-lg md:text-xl">{page.profile.tagline}</p>}
+          <Rate p={p} className="mt-4" />
+          <div className="pp-libre-actions"><Cta p={p} on={onPhoto ? "photo" : undefined} className="max-md:w-full" /><Tel p={p} /></div>
+          <Plus p={p} className="mt-5" />
+        </div>
+        {(side || h.media === "cadre") && <div className="pp-mask pp-libre-image" data-mask={d.mask}><div className="pp-deep pp-slide h-full w-full" data-on><Visual p={p} eager sizes="(min-width: 768px) 50vw, 92vw" /></div></div>}
+      </div>
+      {h.plaques && <Plaques p={p} className="pp-plaques-ligne" />}
+      {d.motion === "bandeau" && <Marquee p={p} className="border-t border-line py-3 text-[calc(1.3rem*var(--pp-size))] md:text-[calc(1.8rem*var(--pp-size))]" />}
+    </header>
+  );
+}
+
+export const HEROES: Record<PageDesign["template"], (p: HeroProps) => React.ReactNode> = { nuit: Nuit, libre: Libre, classique: Classique, cinema: Cinema, magazine: Magazine, duo: Duo, mosaique: Mosaique, carte: Carte, affiche: Affiche, atelier: Atelier, devanture: Devanture, galet: Galet };

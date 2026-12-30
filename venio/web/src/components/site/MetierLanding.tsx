@@ -65,7 +65,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           </div>
           <p className="mt-3 text-sm text-ink-subtle"><Link href="/tarifs" className="underline underline-offset-2 hover:text-ink">{PRICE.month}</Link> ensuite, sans engagement. 14 jours d&apos;essai, sans carte bancaire.</p>
         </div>
-        <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
+        <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[2.2rem] border-[10px] border-[#1c1c1f] shadow-float ring-1 ring-white/15">
           <Capture src={m.capture.src} alt={m.capture.alt} width={390} height={844} priority />
         </div>
       </div>

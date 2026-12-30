@@ -26,15 +26,15 @@ function Ecrans({ etape }: { etape: number }) {
         </div>
         <div className="tel-boutons"><i className="bg-[#d8463c]"><PhoneOff className="h-6 w-6" /></i><i className="bg-[#2b9a62]"><Phone className="h-6 w-6" /></i></div>
       </div>
-      <div className="tel-page tel-clair" data-on={etape === 1 || undefined}>
+      <div className="tel-page tel-nuit" data-on={etape === 1 || undefined}>
         <Barre h="17:44" /><Qui>Le téléphone de Rita</Qui>
         <div className="tel-contact"><span>S</span>Salon Camille</div>
         <div className="flex flex-1 flex-col justify-end gap-3 px-4 pb-10">
-          <p className="mx-auto flex items-center gap-1.5 rounded-full bg-black/[0.06] px-3 py-1 text-[12px] font-medium"><PhoneMissed className="h-3.5 w-3.5" />Appel sans réponse, 17:42</p>
+          <p className="mx-auto flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium"><PhoneMissed className="h-3.5 w-3.5" />Appel sans réponse, 17:42</p>
           <p className="tel-bulle">Salon Camille : nous n&apos;avons pas pu prendre votre appel. Pour réserver un créneau ou demander un rappel : <b>veanio.fr/c/Ab3dEf9h</b></p>
         </div>
       </div>
-      <div className="tel-page tel-clair" data-on={etape === 2 || undefined}>
+      <div className="tel-page tel-nuit" data-on={etape === 2 || undefined}>
         <Barre h="17:46" /><Qui>Le téléphone de Rita</Qui>
         <div className="px-4 pt-3">
           <span className="tel-progres"><i /></span>
@@ -45,22 +45,22 @@ function Ecrans({ etape }: { etape: number }) {
         </div>
         <p className="tel-suite">Continuer</p>
       </div>
-      <div className="tel-page tel-clair" data-on={etape === 3 || undefined}>
+      <div className="tel-page tel-nuit" data-on={etape === 3 || undefined}>
         <Barre h="17:49" /><Qui>Le téléphone de Rita</Qui>
         <div className="px-4 pt-3">
           <span className="tel-progres" style={{ "--v": 0.82 } as React.CSSProperties}><i /></span>
           <p className="mt-6 text-[21px] font-semibold leading-tight tracking-[-0.02em]">Quand vous arrange&#8209;t&#8209;il ?</p>
           <div className="mt-4 grid grid-cols-4 gap-1.5">{[["mer.", "6"], ["jeu.", "7"], ["ven.", "8"], ["sam.", "9"]].map(([a, b], i) => <span key={b} className={cx("tel-jour", i === 1 && "est-choisi")}><span>{a}</span><b>{b}</b></span>)}</div>
           <div className="mt-5 grid grid-cols-3 gap-2">{["09:15", "10:45", "11:30", "14:00", "15:15", "16:45"].map((h, i) => <span key={h} className={cx("tel-heure", i === 3 && "est-choisi")}>{h}</span>)}</div>
-          <p className="mt-5 text-[13px] leading-snug text-[#5a6172]">Couleur racines, 1 h 15. Les heures déjà prises n&apos;apparaissent pas.</p>
+          <p className="mt-5 text-[13px] leading-snug text-[#b9b4ab]">Couleur racines, 1 h 15. Les heures déjà prises n&apos;apparaissent pas.</p>
         </div>
         <p className="tel-suite">Confirmer jeudi, 14:00</p>
       </div>
-      <div className="tel-page tel-clair" data-on={etape === 4 || undefined}>
+      <div className="tel-page tel-nuit" data-on={etape === 4 || undefined}>
         <Barre h="17:50" /><Qui>Votre téléphone</Qui>
         <div className="px-4 pt-3">
           <div className="tel-dossier">
-            <p className="text-[13px] font-semibold text-[#a6470a]">Nouveau rendez-vous</p>
+            <p className="text-[13px] font-semibold text-[#ffb05c]">Nouveau rendez-vous</p>
             <p className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.03em]">Rita Costa</p>
             <p className="mt-0.5 text-[16px]">jeudi 7, 14:00 à 15:15</p>
             <dl>{[["Demande", "Couleur racines"], ["Cheveux", "Mi-longs"], ["Photo", "1 jointe"], ["Origine", "Appel manqué, 17:42"]].map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>

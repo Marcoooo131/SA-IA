@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublicPage } from "@/components/PublicPage";
 import type { PublicPageData } from "@/lib/public";
-import { compose, defaultSections, fromBrand, hash } from "@/lib/page-design";
+import { basePage, hash } from "@/lib/page-design";
 import { getPublicPage } from "@/lib/server";
 
 // Démo personnalisée : la page de réservation du salon de démo, affichée au nom, aux couleurs
@@ -35,10 +35,7 @@ function personalise(base: PublicPageData, demo: DemoPerso): PublicPageData {
     return { ...slot, name: s.name, description: null, duration_min: s.duration_min ?? slot.duration_min,
       price_cents: s.price_cents, price_from: s.price_from, price_display: null, deposit_cents: null };
   });
-  // Une page composée pour ce professionnel : son nom choisit le modèle, sa couleur choisit la palette.
-  const seed = hash(demo.business_name), look = compose(seed, base.vertical);
-  const accent = base.branding.accent_color ?? "#f28c28";
-  const page = { ...look, sections: defaultSections(look.template), ...(demo.color ? { colors: fromBrand(demo.color, accent, seed % 3 ? "clair" : "teinte") } : {}) };
+  const page = basePage(hash(demo.business_name), demo.color);   // la page de base, éclairée par sa couleur
   return {
     ...base, team: [],
     name: demo.business_name,

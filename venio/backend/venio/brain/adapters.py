@@ -129,10 +129,10 @@ def _claude_messages(turns: list[dict]) -> list[dict]:
     return out
 
 
-async def claude(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
+async def claude(m: Model, system: str, turns: list[dict], tools: list[dict], size: int = MAX_TOKENS) -> Out:
     space = get_settings().ai_workspace_id   # demandé par une clé qui n'est liée à aucun espace de travail
     d = await _post(ANTHROPIC, {"Authorization": f"Bearer {m.secret}", "anthropic-version": VERSION, **({"anthropic-workspace-id": space} if space else {})},
-                    {"model": m.name, "max_tokens": MAX_TOKENS, "system": system, "messages": _claude_messages(turns),
+                    {"model": m.name, "max_tokens": size, "system": system, "messages": _claude_messages(turns),
                      "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["schema"]} for t in tools]})
     blocks = d.get("content") or []
     return Out("\n".join(b["text"] for b in blocks if b.get("type") == "text").strip(), [Call(b["id"], b["name"], b.get("input") or {}) for b in blocks if b.get("type") == "tool_use"],
@@ -141,7 +141,7 @@ async def claude(m: Model, system: str, turns: list[dict], tools: list[dict]) ->
 
 # ----------------------------------------------------------------------------- format « Chat Completions »
 
-def chat_body(m: Model, system: str, turns: list[dict], tools: list[dict]) -> dict:
+def chat_body(m: Model, system: str, turns: list[dict], tools: list[dict], size: int = MAX_TOKENS) -> dict:
     messages: list[dict] = [{"role": "system", "content": system}]
     for t in turns:
         if t["role"] == "tools":
@@ -151,7 +151,7 @@ def chat_body(m: Model, system: str, turns: list[dict], tools: list[dict]) -> di
         else:
             messages.append({"role": t["role"], "content": t["text"]})
     body: dict[str, Any] = {"model": m.name, "messages": messages, "stream": False}
-    body["max_completion_tokens" if m.provider == "openai" else "max_tokens"] = MAX_TOKENS   # OpenAI a renommé ce réglage, les autres non
+    body["max_completion_tokens" if m.provider == "openai" else "max_tokens"] = size   # OpenAI a renommé ce réglage, les autres non
     if tools:
         body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["schema"]}} for t in tools]
     return body
@@ -177,17 +177,17 @@ def chat_out(d: dict) -> Out:
     return Out((msg.get("content") or "").strip(), calls, int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0), raw)
 
 
-async def openai(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
-    return chat_out(await _post(f"{m.url.rstrip('/')}/chat/completions", {"Authorization": f"Bearer {m.secret}"}, chat_body(m, system, turns, tools)))
+async def openai(m: Model, system: str, turns: list[dict], tools: list[dict], size: int = MAX_TOKENS) -> Out:
+    return chat_out(await _post(f"{m.url.rstrip('/')}/chat/completions", {"Authorization": f"Bearer {m.secret}"}, chat_body(m, system, turns, tools, size)))
 
 
-async def computer(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
+async def computer(m: Model, system: str, turns: list[dict], tools: list[dict], size: int = MAX_TOKENS) -> Out:
     from ..modules import computers
-    return chat_out(await computers.think(m.computer, chat_body(m, system, turns, tools)))
+    return chat_out(await computers.think(m.computer, chat_body(m, system, turns, tools, size)))
 
 
 ADAPTERS = {"claude": claude, "openai": openai, "autre": openai, "local": computer}
 
 
-async def complete(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
-    return await ADAPTERS[m.provider](m, system, turns, tools)
+async def complete(m: Model, system: str, turns: list[dict], tools: list[dict], size: int = MAX_TOKENS) -> Out:
+    return await ADAPTERS[m.provider](m, system, turns, tools, size)
