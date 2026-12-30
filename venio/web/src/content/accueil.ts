@@ -34,5 +34,5 @@ export const TACHES: Tache[] = [
   { quand: "Quelques semaines plus tard", titre: "Client relancé", texte: "Un SMS à ceux qui ont votre carte de fidélité et ne reviennent plus.", icone: "retour", href: "/carte-de-fidelite-digitale" },
 ];
 
-export const PREUVES = typo(["14 jours sans carte bancaire", "39 € par mois, tout compris", "Sans engagement"]);
+export const PREUVES = typo(["14 jours sans carte bancaire", "39 € par mois, 100 SMS inclus", "Sans engagement"]);
 export const TEXTES = typo({ APPEL, PLANNING, CLIENTS, TACHES });
