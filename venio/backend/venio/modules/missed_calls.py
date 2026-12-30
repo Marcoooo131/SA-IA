@@ -412,8 +412,9 @@ async def list_calls(auth: Auth = Depends(current_auth), limit_: int = 100) -> l
 @router.post("/recoveries/{recovery_id}/handled")
 async def mark_handled(recovery_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        stage = ", stage = CASE WHEN coalesce(stage, 'nouveau') IN ('nouveau', 'a_rappeler') THEN 'contacte' ELSE stage END" if await lots.ready(conn) else ""   # traité ici, traité aussi dans les messages
         row = await fetch_one(
-            conn, "UPDATE missed_call_recovery SET handled_at = COALESCE(handled_at, now()), handled_by = :u"
+            conn, f"UPDATE missed_call_recovery SET handled_at = COALESCE(handled_at, now()), handled_by = :u{stage}"
             " WHERE id = :r RETURNING handled_at", u=auth.user_id, r=recovery_id)
     if not row:
         raise api_error(404, "not_found", "Appel introuvable.")
