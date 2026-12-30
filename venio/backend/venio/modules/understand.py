@@ -368,6 +368,7 @@ FIRST = re.compile(rf"^[a-z-]+ (?:(?:pour|le|ce|elle|il|ne|n'|vient|peut|a|veut)
 def names_in(raw: str, services: list[str] = ()) -> list[str]:
     """Mots candidats : ceux avec une majuscule, sinon ceux qui suivent « pour », « avec », « de »… Les mots des prestations sont écartés."""
     known = {w for s in services for w in re.findall(r"[a-z]+", plain(s)) if len(w) > 2}
+    raw = re.sub(r"(?i)\b(?:rue|avenue|boulevard|place|quai|impasse|all[ée]e|chemin|quartier|r[ée]sidence)\s+(?:(?:de la|de l['’]|des|du|de|d['’])\s*)?[^\W\d_][\w-]*", " ", raw)   # « rue Haute » n'est pas quelqu'un
     words = re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", raw)
 
     def usable(w: str) -> bool:

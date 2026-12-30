@@ -617,10 +617,10 @@ async def _by_rules(auth: Auth, t: dict, question: str, client_id: str | None, c
             said += f" le {at.day}/{at.month:02d}"
         again = await assistant_local.answer(auth, t, sys.modules[__name__], said, client_id, {"client_id": str(about)}) if said else None
         if again and not again["text"].startswith(assistant_jour.LOST):
-            out = again
+            out, question = again, said
     if assistant_jour.SHEET.match(out["text"]) and not out.get("actions") and assistant_jour.unheard(question, out["text"]):   # montrer une fiche n'est pas répondre à une demande
         key = (out.get("context") or {}).get("client_id")
-        keep = assistant_jour.worth_keeping(question, out["text"].split(" : ")[0]) if key else ""
+        keep = assistant_jour.worth_keeping(question, assistant_jour.WHOSE.split(out["text"])[0]) if key else ""
         if keep:   # « Nora a changé les clés, c'est sous le pot » : au moins, c'est écrit là où ça servira
             c = await _client(auth, str(key))
             card = await _prepare(auth, "site", {"do": "client_note", "id": str(key), "text": keep}, f"Ajouter à la fiche de {clients.fullname(c)} : « {keep} »")

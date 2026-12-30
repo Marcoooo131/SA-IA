@@ -257,7 +257,7 @@ async def _price(q: Ask) -> dict | None:
     if "remise" in q.said or "reduction" in q.said or "rabais" in q.said or pct:
         if was is None:
             return _reply(f"Ce rendez-vous n'a pas de prix. Dites « {c['first_name']}, c'est 60 € ».", context={"client_id": c["key"]})
-        cents = round(was * (100 - int(pct[1])) / 100) if pct else max(0, was - _cents(m["eur"]))
+        cents = round(was * (int(pct[1]) if "payer" in q.said else 100 - int(pct[1])) / 100) if pct else max(0, was - _cents(m["eur"]))
     elif re.search(r"\b(?:offre|offert|gratuit|cadeau)", q.said) or not m:
         cents = 0
     else:
@@ -321,14 +321,14 @@ SAY = r"(?:note (?:bien )?que |retiens que |sache que |attention )?"
 RULES = (
     (rf"^{SAY}(?P<who>{NAME}) (?:a|vient de|m'a|a re|vient d'|prend|achete) ?(?:re)?(?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)|commande)? ?(?:un |une )?(?P<what>{BOOK} (?:de |d')?{N}\b.*|{BOOK}$|{N} {SEATS}\b(?! (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$", _new),
     (rf"^(?:ajoute|cree|ouvre|mets|fais|vends|enregistre|note|nouveau|nouvelle) ?(?:un |une )?(?P<what>(?:nouveau |nouvelle )?{BOOK} (?:de |d')?{N}\b(?: {SEATS})?.*?) (?:a|pour|chez|au nom de) (?P<who>{NAME})(?:[ ,]+(?:elle|il) .*)?$", _new),
-    (rf"^(?:il |elle )?(?:lui |me |en )?(?:reste|restait) (?:combien|quoi) (?:de |comme )?(?:{SEATS}|{BOOK}s?)?(?: (?:a|pour|chez|sur (?:le |la )?(?:carnet|forfait|carte) de) (?P<who>{NAME}))?$", _left),
+    (rf"^(?:il |elle )?(?:lui en |lui |me |en )?(?:reste|restait) (?:combien|quoi)(?: (?:de |comme )?(?:{SEATS}|{BOOK}s?))?(?: (?:a|pour|chez|sur (?:le |la )?(?:carnet|forfait|carte) de) (?P<who>{NAME}))?$", _left),
     (rf"^combien (?:de |d')?(?:{SEATS} )?(?:il |elle )?(?:lui |en )?(?:reste(?:nt)?|a)(?:[- ]t[- ](?:il|elle))?(?: encore)?(?: de)?(?: {SEATS})?(?: (?:a|pour|chez) (?P<who>{NAME}))?$(?<!combien il a)", _left),
     (rf"^combien (?:de )?{SEATS} (?:reste|restantes?|a|pour|il reste)[a-z' -]*? (?:a|pour|chez) (?P<who>{NAME})$", _left),
     (rf"^(?:ou en est|c'est ou|montre(?:[- ]moi)?|ouvre|voir) (?:le |la )?{BOOK} (?:de |d')(?P<who>{NAME})$", _left),
     (rf"^(?:est[- ]ce que )?(?P<who>{NAME}) (?:a|a[- ]t[- ]elle|a[- ]t[- ]il) (?:encore |toujours )?(?:des |un |une |combien de )(?:{SEATS}|{BOOK})(?: (?:restantes?|en cours))?$", _left),
     (rf"^(?:qui (?:a|arrive|termine|finit|va finir|doit reprendre|n'a (?:bientot )?plus)|quels? (?:clients?|{BOOK}s)|quelles? (?:clientes?|{BOOK}s)|(?:montre(?:[- ]moi)? |voir )?(?:tous )?(?:mes|les)|liste(?:r)? (?:des|les|mes))\b(?=.*\b(?:{BOOK}s?|seances?)\b)(?!.*\b(?:demain|aujourd'hui|du jour|cadeau|fidelite|visite|abonnement|vitale|{SAME})\b).*$", _low),
     (rf"^(?P<how>enleve|retire|decompte|deduis|compte|coche|rends|remets|recredite|redonne) (?P<n>{N}) seances? (?:a|de|du carnet de|pour|sur le carnet de) (?P<who>{NAME})$", _adjust),
-    (rf"^{SAY}(?P<who>{NAME}) (?:en est a|a (?:deja )?(?:fait|utilise|consomme)|a deja eu) (?:sa |ses )?(?P<n>{N})(?:e|eme|ieme)? seances?(?: (?:sur|de) .*)?$", _adjust),
+    (rf"^{SAY}(?P<who>{NAME}) (?:en est a|a (?:deja )?(?:fait|utilise|consomme)|a deja eu) (?:sa |ses )?(?P<n>{N})(?:e|eme|ieme)? seances?(?: deja| (?:sur|de) .*)?$", _adjust),
     (rf"^{SAY}(?P<who>{NAME}) (?:elle |il )?(?:me |m'|nous )?(?:doit(?: encore| toujours| me payer| payer)?|n'a (?:pas|toujours pas|pas encore|jamais) (?:encore )?(?:paye|regle)|pas (?:encore )?paye|a oublie de (?:me )?(?:payer|regler)|(?:me |nous )?(?:paiera|paye|reglera|regle)(?:ra)? (?:plus tard|la prochaine fois|apres|en fin de mois|a la fin(?: du mois)?)|part sans payer)(?: (?P<what>(?:sa |son |ses |la |le |les |l')(?!prochaine)[a-z' -]+?))?(?:[ ,:]*(?:de |d'|pour )?{EUR})?(?: (?P<w3>pour .+|de .+|sur .+|la prochaine fois|demain|plus tard))?$", _owes),
     (rf"^{SAY}(?P<who>{NAME}) (?:elle |il )?(?:m'a |nous a |a |vient de |a enfin |a tout |m'a tout )(?:enfin |bien |tout )*(?:paye|payer|regle|regler|rembourse|rembourser|donne|verse)\b(?! (?:un |une )?{BOOK}| {N} {SEATS})(?: .*)?$", _settled),
     (rf"^(?:c'est |tout est )?(?:regle|paye|bon) (?:pour|avec|par) (?P<who>{NAME})$|^(?P<w2>c'est (?:bon[ ,]+)?(?:regle|paye))$", None),
@@ -338,7 +338,7 @@ RULES = (
     (rf"^(?:fais|fait|accorde|mets|applique) (?:une? (?:remise|reduction|rabais) (?:de )?)?(?:moins |-)?(?:{EUR}|\d{{1,3}} ?(?:%|pour ?cents?))(?: (?:de )?(?:remise|reduction|rabais|moins))?(?: (?:a|pour|sur le rendez[- ]?vous de) )(?P<who>{NAME}?)(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?(?: (?:pour|car|parce) .+)?$", _price),
     (rf"^(?:echange|inverse|intervertis|permute|swap)r? (?:les (?:rendez[- ]?vous|rdv|heures|places) (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<a>{NAME}) (?:et|avec|contre) (?:celui (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d')|de |d')?(?P<b>{NAME}?)(?: (?:demain|aujourd'hui|{SAME}).*)?$", _swap),
     (rf"^(?P<ask>.+?),? (?:a la |a )meme (?:heure|temps) que (?:pour |celui de )?(?P<who>{NAME})$", _same_time),
-    (rf"^(?:fais payer|compte|facture) {EUR} (?:a|pour) (?P<who>{NAME})(?: .*)?$", _price),
+    (rf"^(?:fais payer|compte|facture) (?:{EUR}|\d{{1,3}} ?(?:%|pour ?cents?)) (?:a|pour) (?P<who>{NAME}?)(?: .*)?$", _price),
     (rf"^(?:j'offre|offre|offert) (?:la |le |son |sa |ses )?(?:seance|rendez[- ]?vous|prestation|coupe|soin|visite) (?:a|de|pour) (?P<who>{NAME})(?: .*)?$", _price),
 )
 

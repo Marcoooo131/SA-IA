@@ -48,7 +48,8 @@ async def _spoken_of(q: Ask) -> dict | None:
 
 async def _at_address(q: Ask) -> dict | None:
     """« Mets Karim lundi à onze heures, adresse 3 rue du port » : l'adresse ne se perd pas."""
-    return await _again(q, q.part("ask"), address=_cap(q.part("where"))[:300])
+    out = await _again(q, q.part("ask"), address=_cap(q.part("where"))[:300])
+    return None if out["text"].startswith("Je n'ai pas") else out
 
 
 async def _tell(q: Ask) -> dict | None:
@@ -390,7 +391,7 @@ RULES = (
     (rf"^(?P<ask>{POSE} .+?)[ ,;:]+(?:(?:a |c'est )?(?:l'|son )?adresse(?: c'est)? ?:? ?|c'est (?:au )?|au )?(?P<where>{STREET}.*)$", _at_address),
     (rf"^{OWN}(?P<who>{NAME}) (?:habite|a demenage|demenage|loge|est domiciliee?)(?: maintenant| desormais)? (?:au |a |c'est )?(?P<where>.{{4,}})$", _lives),
     (rf"^(?:change |modifie |note |ajoute |mets )?(?:l'|la nouvelle |son |sa )?adresse (?:de |d'|chez )(?P<who>{NAME}?) ?(?:,|:|c'est|est|par|en) ?(?:au )?(?P<where>(?!mail\b|e-?mail\b).{{4,}})$", _lives),
-    (rf"^(?:son|l')? ?adresse(?: c'est| est)? ?:? ?(?P<where>{STREET}.*)(?P<who>)$", _lives),
+    (rf"^(?:mets |note |ajoute |c'est )?(?:son |l')?adresse(?: c'est| est)? ?:? ?(?:au )?(?P<where>{STREET}.*)(?P<who>)$", _lives),
     (rf"^(?:c'est ou|ou (?:est[- ]ce|habite|c'est)|c'est (?:a )?quelle adresse)(?: chez| pour)? (?P<who>{NAME})$", _tell),
     (rf"^(?:c'est quoi |quelle? (?:est |etait )?|rappelle[- ]moi |donne[- ]moi |dis[- ]moi |il a quoi comme |elle a quoi comme )?(?:la |le |l'|les |son |sa |ses )?(?P<what>voiture|vehicule|auto|plaque|kilometrage|panne|projet|surface|budget|demande|reponses?|adresse|digicode|code|formule|teinte|couleur|taille|pointure)s? (?:de |d'|du |a |chez )(?P<who>{NAME})$", _tell),
     (rf"^(?P<who>{NAME}) (?:elle |il )?(?:m'|nous |vient de |m'a |a |n'a |me |nous a |ne m'a |ne nous a |n'a toujours )*(?:deja |bien |toujours |encore |tout |pas |jamais )*(?:paye|regle|doit|doit encore)\b(?! par)(?: .*)?$", _paid),

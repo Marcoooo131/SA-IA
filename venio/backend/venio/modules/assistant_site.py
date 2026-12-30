@@ -671,6 +671,13 @@ PHONE, MAIL = re.compile(r"(?:\+33|0)[\s.\-]?[1-9](?:[\s.\-]?\d{2}){4}"), re.com
 async def _new_client(q: Say) -> dict:
     said = q.part(1, 2)
     tel, mail = PHONE.search(said), MAIL.search(said)
+    more = ""
+    if tel and re.search(r"[A-Za-zÀ-ÿ]{2}", said[:tel.start()]):   # « Marc Lebrun 06…, budget 250 000, cherche un T3 » : la suite va sur sa fiche
+        more = " ".join(MAIL.sub(" ", said[tel.end():]).split()).strip(" ,;:.-")
+        if len(more) >= 4 and not re.fullmatch(r"(?i)(?:stp|svp|merci|s'il te pla[iî]t)", more):
+            said = said[:tel.end()] + (f" {mail[0]}" if mail else "")
+        else:
+            more = ""
     name = " ".join(re.sub(r"[,;:]|\b(?:au|avec|(?i:numéro|téléphone|tel|mail|e-mail|email)|son|le(?=\s*(?:$|\d))|c'est|qui s'appelle|s'appelle)(?!\w)", " ", MAIL.sub(" ", PHONE.sub(" ", said))).split())   # « le » en minuscule : « Le Bihan » garde le sien
     if len(name) > 60 or len(name.split()) > 5:
         return _missing("Je n'ai pas bien séparé le nom du reste. Dites seulement son prénom, son nom et son numéro.", "Ajoute le client")
@@ -681,7 +688,8 @@ async def _new_client(q: Say) -> dict:
     first, last = first[0].upper() + first[1:], (last[0].upper() + last[1:]) if last else None
     body = clients.ClientIn(first_name=first, last_name=last, phone=tel[0] if tel else None, email=mail[0] if mail else None)
     detail = ", ".join(x for x in (phone.display(body.phone) if body.phone else "", body.email or "") if x)
-    return await q.card("client", body.model_dump(), f"Nouveau client : {name.title() if name.islower() else name}{f', {detail}' if detail else ', sans numéro ni e-mail pour l’instant'}.")
+    more = more[:1].upper() + more[1:900]
+    return await q.card("client", {**body.model_dump(), **({"note": more} if more else {})}, f"Nouveau client : {name.title() if name.islower() else name}{f', {detail}' if detail else ', sans numéro ni e-mail pour l’instant'}.{f' Note : {more}.' if more else ''}")
 
 
 async def _contact(q: Say) -> dict:
@@ -1096,7 +1104,7 @@ HANDLERS = {
 
 # ----------------------------------------------------------------------------- faire, après l'accord
 
-ADMIN_ONLY = {"envois_auto", "absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication", "supplement"}
+ADMIN_ONLY = {"envois_auto", "absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication", "supplement", "battement"}
 
 
 def complete(said: str, raw: str) -> str:
@@ -1181,7 +1189,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         await settings_api.create_service(settings_api.ServiceCreate(**given, key=key, name=p["name"], duration_min=p["minutes"], price_cents=p["cents"]), auth)
         return "/app/parametres?onglet=prestations"
     if what == "client":
-        out = await clients.create(clients.ClientIn(**{k: v for k, v in p.items() if k != "do"}), auth)
+        out = await clients.create(clients.ClientIn(**{k: v for k, v in p.items() if k not in ("do", "note")}), auth)
+        if p.get("note"):
+            await clients.update(UUID(out["key"]), clients.ClientPatch(note=p["note"]), auth)
         return f"/app/clients?fiche={out['key']}"
     if what == "client_modifier":
         await clients.update(UUID(p["id"]), clients.ClientPatch(**p["set"]), auth)
