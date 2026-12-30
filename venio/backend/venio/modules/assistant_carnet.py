@@ -17,7 +17,7 @@ N = r"(?:\d{1,3}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quin
 BOOK = r"(?:forfait|carnet|pack|abonnement|carte|cure|formule)"
 SEATS = r"(?:seances?|cours|lecons?|soins?|passages?|massages?|soirees?|gardes?|remplissages?|poses?|coupes?|brushings?|menages?)"
 SAME = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
-EUR = r"(?P<eur>\d{1,6}(?:[.,]\d{1,2})?) ?(?:€|euros?|e\b)"
+EUR = r"(?P<eur>\d{1,6}(?:[.,]\d{1,2})?) ?(?:€|euros?|balles|e\b)"
 LATE = "Cette fonction arrive avec la prochaine mise à jour de Veanio."
 CARD = "Voici ce que je propose. Rien ne change tant que vous ne confirmez pas."
 
@@ -243,6 +243,11 @@ async def _new_extra(q: Ask) -> dict | None:
     named = _named_services(tail, [], known)[0] if sep else []
     if sep and not named:
         head, sep = text, ""
+    if len(named) != 1 and not sep:   # « le supplément nail art, c'est 30 € » : celui qui existe déjà
+        async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+            have = [k for k, xs in (await extras.by_service(conn)).items() if any(plain(text).startswith(plain(x["name"])) for x in xs)]
+        named = [s for s in known["prestations"] if s["id"] in have]
+        named = named if len(named) == 1 else []
     if len(named) != 1 and len(known["prestations"]) != 1:
         rows = (named or known["prestations"])[:5]
         return _reply("Pour quelle prestation ?", ask=[f"Ajoute un supplément {(head or text).strip(' ,')} pour {s['nom']}" for s in rows])
@@ -265,7 +270,9 @@ async def about(q: Ask, c: dict) -> dict | None:
     rows = [b for b in (await clients.client_detail(c["key"], q.auth))["bookings"] if b["status"] in ("confirmed", "completed") and not b.get("external")]
     at = lambda b: datetime.fromisoformat(b["starts_at"]).astimezone(q.tz)   # noqa: E731
     if day:
-        return next((b for b in rows if at(b).date() == day), None)
+        there, clock = [b for b in rows if at(b).date() == day], re.search(r"\b(\d{1,2}) ?h ?([0-5]\d)?\b", q.said)
+        same = [b for b in there if clock and (at(b).hour, at(b).minute) == (int(clock[1]), int(clock[2] or 0))]   # deux rendez-vous ce jour-là : l'heure dite, puis la prestation dite
+        return next(iter([*[b for b in same or there if plain(b["service"] or "").split()[:1] and plain(b["service"]).split()[0] in q.said], *(same or there)]), None)
     coming, past = sorted((b for b in rows if at(b) > now), key=at), sorted((b for b in rows if now - timedelta(days=7) < at(b) <= now), key=at, reverse=True)
     today = [b for b in past if at(b).date() == q.today]
     return next(iter([*today, *coming, *past]), None)
@@ -367,7 +374,7 @@ SAY = r"(?:note (?:bien )?que |retiens que |sache que |attention )?"
 RULES = (
     (rf"^(?P<ask>{POSE} (?!le prix|la prestation|le tarif).+\b\d{{1,2}} ?h\b.*?|{POSE} (?!le prix|la prestation|le tarif).+\b\d{{1,2}} ?h ?[0-5]\d\b.*?),? (?:a|pour|au prix de|c'est) {EUR}$", _booked_at),
     (rf"^(?P<who>{NAME}?) (?:a (?:rate|manque|loupe|zappe)|etait absente? a|n'est pas venue? a|pas venue? a) (?:sa |son |la |le )?(?:seance|cours|rdv|rendez[- ]?vous|visite)\b.*(?:compte|decompte|garde)[- ]?(?:la|le)?(?: quand meme)?$", _missed_counts),
-    (rf"^{SAY}(?P<who>{NAME}) (?:a|vient de|m'a|a re|vient d'|prend|achete) ?(?:re)?(?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)|commande)? ?(?:un |une )?(?P<what>{BOOK} (?:de |d')?{N}\b.*|{BOOK}$|{N} {SEATS}\b(?! (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$", _new),
+    (rf"^{SAY}(?P<who>{NAME}) (?:a|vient de|m'a|a re|vient d'|(?:me |m'|nous )?(?:re)?(?:prend|achete|commande)) ?(?:re)?(?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)|commande)? ?(?:un |une )?(?P<what>{BOOK} (?:de |d')?{N}\b.*|{BOOK}$|{N} {SEATS}\b(?! (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$", _new),
     (rf"^{SAY}(?P<who>{NAME}?) (?:a|m'a|vient de|nous a) (?:paye|regle|payer|regler) (?P<what>{N} (?:[a-z]+ ){{1,3}}(?:d'avance|en avance).*)$", _new),
     (rf"^(?P<what>{BOOK} (?:de |d')?{N}\b(?: [a-z]+)?.*?) (?:a|pour|chez) (?P<who>{NAME})$", _new),
     (rf"^(?:ajoute|cree|ouvre|mets|fais|vends|enregistre|note|nouveau|nouvelle) ?(?:un |une )?(?P<what>(?:nouveau |nouvelle )?{BOOK} (?:de |d')?{N}\b(?: {SEATS})?.*?) (?:a|pour|chez|au nom de) (?P<who>{NAME})(?:[ ,]+(?:elle|il) .*)?$", _new),

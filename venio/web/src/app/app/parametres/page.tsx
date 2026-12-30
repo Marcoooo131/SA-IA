@@ -14,7 +14,7 @@ import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, cx, useToast } from "@/components/ui";
 import { LANGUE, PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
-import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
+import { MEETING_LABELS, durationLabel, offLabel, priceLabel } from "@/lib/format";
 import { differs, mayLeave, usePending } from "@/lib/retour";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
 import { merge, useTexts, useVeanio } from "@/lib/veanio";
@@ -343,7 +343,7 @@ function TimeOffTab() {
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                <span><span className="block font-medium">{r.resource_id ? r.resource_name ?? "Une personne" : "Toute l'entreprise"}</span><span className="first-letter:uppercase">{fmtDateTime(r.starts_at, me.tenant.timezone)}</span> → {fmtDateTime(r.ends_at, me.tenant.timezone)}{r.reason && <span className="text-ink-muted"> · {r.reason}</span>}</span>
+                <span><span className="block font-medium">{r.resource_id ? r.resource_name ?? "Une personne" : "Toute l'entreprise"}</span><span className="block first-letter:uppercase">{offLabel(r.starts_at, r.ends_at, me.tenant.timezone)}</span>{r.reason && <span className="text-ink-muted">{r.reason}</span>}</span>
                 {r.hr ? <a className="press inline-flex min-h-11 shrink-0 items-center px-2 underline underline-offset-2" href={withBase("/app/employes?onglet=planning")}>Gérer</a> : <Button variant="ghost" onClick={() => run(async () => { await api(`/settings/time-off/${r.id}`, { method: "DELETE" }); await load(); }, "Période supprimée.")}>Supprimer</Button>}
               </li>
             ))}

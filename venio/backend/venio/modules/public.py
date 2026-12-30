@@ -646,6 +646,8 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
     if promo and (tenant["branding"] or {}).get("show_prices", True) is False:
         promo = {**promo, "price_cents": None, "old_price_cents": None}
     view["booking"]["promo"] = promo
+    if (tenant["branding"] or {}).get("show_prices", True) is not False and not view["booking"]["staff_name"] == "":
+        view["booking"].update(await fetch_one(conn, f"SELECT {await promotions.revenue_sql(conn)} AS price_cents, s.price_from AND b.promo_price_cents IS NULL AS price_from FROM booking b JOIN service s ON s.id = b.service_id WHERE b.id = :b", b=b["id"]) if await promotions.ready(conn) else {})
     view["booking"]["extras"] = [x["name"] for x in (await extras.of_bookings(conn, [b["id"]])).get(str(b["id"]), [])]
     if include_link:
         view["manage_url"] = notifications.manage_url(tenant["slug"], b["id"], lang_of(tenant))

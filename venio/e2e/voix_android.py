@@ -115,20 +115,26 @@ def main(apk: str) -> int:
     @scenario("Fermer l'écran pendant l'écoute : le micro se referme")
     def _():
         will_say("attente")
+        shell("logcat -c")
         open_voice()
         time.sleep(2)
         if not find("J'ai fini de parler"):
             tap("Parler", 20, exact=True)
         wait("J'ai fini de parler", 20)      # il écoute
-        shell("logcat -c")
         shell("input keyevent KEYCODE_HOME")
         time.sleep(4)
         # Le service de Google, quand Android l'a remis à la place de celui d'essai, l'écrit à sa façon.
         # Le module de Veanio dit aussi quand il ferme l'écoute : c'est lui qui compte, quel que soit le service du téléphone.
         ear = shell("logcat -d -s VeanioEssai:I NetworkSpeechRecognizer:I VeanioVoix:I")
-        assert "micro refermé" in ear or "User cancelled" in ear or "micro fermé" in ear, f"le micro est resté ouvert : {ear[-400:]}"
-        assert "écoute " not in ear.rsplit("ferm", 1)[-1], f"une écoute a repris après la fermeture : {ear[-400:]}"
+        closed = ("micro refermé", "User cancelled", "micro fermé")
         assert "application quittée" in ear, f"l'application n'a pas su qu'elle quittait l'écran : {ear[-400:]}"
+        before, after = ear.rsplit("application quittée", 1)
+        if after.startswith(", aucune écoute"):   # le téléphone, lassé du silence, avait fini d'écouter juste avant : la fermeture est écrite plus haut, et rien n'a rouvert depuis
+            last = max(before.rfind(w) for w in closed)
+            assert last >= 0, f"une écoute s'est ouverte sans jamais se refermer : {ear[-400:]}"
+            after = before[last:] + after.removeprefix(", aucune écoute")
+        assert any(w in after for w in closed), f"le micro est resté ouvert : {ear[-400:]}"
+        assert "écoute " not in after.removeprefix(", l'écoute s'arrête"), f"une écoute a repris après la fermeture : {ear[-400:]}"
         return "service de Google" if "User cancelled" in ear else "service d'essai" if "micro refermé" in ear else "fermé par Veanio"
 
     @scenario("La petite icône est là sur une page du site ouverte dans l'application")

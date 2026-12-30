@@ -178,6 +178,7 @@ function ServicesStep({ onDone }: Props) {
           </div>}
           {!s.is_active && <p className="ml-8 text-sm text-ink-muted">Masquée ({durationLabel(s.duration_min)})</p>}
         </li>))}</ul>
+      {rows.some((s) => s.is_active && s.price_cents == null) && <p className="mt-4 text-sm text-ink-muted">Avec un prix, vos clients savent à quoi s'attendre, et Veanio peut faire vos totaux. Vous pouvez aussi l'ajouter plus tard.</p>}
       <Foot>{error && <Alert className="mb-2 text-left">{error}</Alert>}<Button size="lg" className="w-full" loading={busy} onClick={save}>Ce sont mes prestations</Button><Link href="/app/parametres?onglet=prestations" className={quiet}>En ajouter une autre</Link></Foot>
     </>
   );

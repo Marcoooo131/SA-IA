@@ -11,6 +11,8 @@ export type Booking = {
   client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean; can_act?: boolean; staff_requested?: boolean; extras?: Extra[]; covered?: boolean; people?: { id: string; name: string }[];
 };
 export type Resource = { id: string; name: string; color: string | null; is_active: boolean; rules: { weekday: number; start: string; end: string }[]; special?: { day: string; start: string; end: string }[] };
+/** Cette personne est sur ce rendez-vous, qu'elle le tienne ou qu'elle vienne en renfort. Sans personne : tout le monde. */
+export const isOn = (b: Booking, who?: string | null) => !who || b.resource_id === who || !!b.people?.some((p) => p.id === who);
 export type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null; booking_id?: string | null };
 export type Agenda = { bookings: Booking[]; resources: Resource[]; time_off: TimeOff[]; holidays: string[] };
 export type Detail = Booking & {

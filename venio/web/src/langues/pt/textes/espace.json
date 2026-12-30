@@ -2682,5 +2682,18 @@
  "Ce client peut de nouveau réserver en ligne": "Este cliente pode voltar a marcar online",
  ". La première ligne donne le nom des colonnes : Prénom, Nom, Téléphone, E-mail, Adresse, Note. L'ordre ne compte pas.": ". A primeira linha dá o nome das colunas: Nome próprio, Apelido, Telefone, E-mail, Morada, Nota. A ordem não importa.",
  "L'adresse exacte vous est donnée avec la confirmation.": "A morada exata é dada com a confirmação.",
- "Logiciel de rendez-vous massage et bien-être": "Software de marcações para massagem e bem-estar"
+ "Logiciel de rendez-vous massage et bien-être": "Software de marcações para massagem e bem-estar",
+ "Avec un prix, vos clients savent à quoi s'attendre, et Veanio peut faire vos totaux. Vous pouvez aussi l'ajouter plus tard.": "Com um preço, os seus clientes sabem com o que contar, e o Veanio pode fazer os seus totais. Também pode acrescentá-lo mais tarde.",
+ "Changer de prestation": "Mudar de serviço",
+ "Mets Rose jeudi à 14 h": "Marca a Rosa na quinta às 14 h",
+ "Décale Karim à mardi, même heure": "Passa o Carlos para terça, à mesma hora",
+ "Qui vient demain ?": "Quem vem amanhã?",
+ "Votre assistant": "O seu assistente",
+ "Vous le dites, Veanio le prépare.": "Basta dizer, o Veanio prepara.",
+ "À la voix ou au clavier. Une carte s'affiche, vous confirmez d'un appui. Rien ne change et rien ne part sans vous.": "Por voz ou por escrito. Aparece um cartão, confirma com um toque. Nada muda e nada é enviado sem si.",
+ "Voir ce qu'il sait faire": "Ver o que ele sabe fazer",
+ "{0}, toute la journée": "{0}, todo o dia",
+ "{0}, de {1} à {2}": "{0}, das {1} às {2}",
+ "du {0} au {1}": "de {0} a {1}",
+ "du {0} à {1} au {2} à {3}": "de {0} às {1} a {2} às {3}"
 }

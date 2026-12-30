@@ -35,6 +35,8 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   const [group, setGroup] = useState<Group>("tout");
   const [erasing, setErasing] = useState(false), [read, setRead] = useState<ClientEvent | null>(null);
   const [busy, setBusy] = useState("");
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (error) alert.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);   // l'erreur s'écrit en haut : on y ramène l'écran
   const load = useCallback(() => api<ClientDetail>(`/clients/detail?key=${encodeURIComponent(id)}`).then((d) => { setC(d); setError(""); }).catch((e) => setError(errorMessage(e))), [id]);
   useEffect(() => { setC(null); setNote(null); setEditing(false); setGroup("tout"); load(); }, [load]);
   useVeanio(load);
@@ -74,7 +76,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
     <Sheet title={c ? fullName(c) : "Fiche client"} onClose={close}
       subtitle={c && <span>{[c.visits ? `${c.visits} visite${c.visits > 1 ? "s" : ""}` : "Pas encore venu", c.last_visit && `dernière le ${showDay(c.last_visit)}`].filter(Boolean).join(", ")}</span>}>
       <div className="space-y-6">
-        {error && <Alert>{error}</Alert>}
+        {error && <div ref={alert}><Alert>{error}</Alert></div>}
         {!c ? !error && <Spinner label="Ouverture de la fiche…" /> : (
           <>
             <div className="grid grid-cols-4 gap-2">

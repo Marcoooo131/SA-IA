@@ -18,7 +18,7 @@ from ..db import fetch_all, tx
 from ..deps import Auth
 from ..telephony import phone
 from ..words import chez
-from . import agenda, assistant_carnet, assistant_pilot, assistant_reprise, assistant_site, assistant_suite, automations, clients, connect, extras, gains, inbox, missed_calls, missions, promotions
+from . import agenda, assistant_carnet, assistant_pilot, assistant_precis, assistant_reprise, assistant_site, assistant_suite, automations, clients, connect, extras, gains, inbox, missed_calls, missions, promotions
 from .understand import CALLED, COMMON, DAYS, Wish, clash, corrected, day_name, digits, find_part, find_period, plain, spoken, understand
 
 TALK = ("refus", "laisser", "politesse", "plainte", "retard", "annuler_tout", "bornes")
@@ -179,6 +179,24 @@ async def _offer_times(auth: Auth, t: dict, service: dict, day: date, near: time
     pick.sort()
     said = " ou ".join([", ".join(pick[:-1]), pick[-1]]) if len(pick) > 1 else pick[0]
     return {**_reply(f"{lead}{day_name(day).capitalize()}, je vous propose {said} pour {what}.", ask=[_h(h) for h in pick]), "context": {**ctx, "day": day.isoformat(), "times": pick}}
+
+
+def _together(raw: str, names: list[str], known: dict) -> tuple[list[dict], tuple[str, list[dict]] | None]:
+    """Les prestations demandées ensemble, dans l'ordre où elles sont dites ; ou le mot qui en désigne plusieurs."""
+    out: list[dict] = []
+    raw = re.sub(r"\([^)]*\)", " ", raw)
+    for part in re.split(r"(?i)\s*(?:\+|,|\bet\b|\bpuis\b|\bavec\b|\bplus\b|\bsuivie? d(?:e|u|'une?)\b)\s*", raw):
+        rows, words, _ = _named_services(part, names, known)
+        if not rows or not words:
+            continue
+        if len(rows) > 1:
+            if any(x["id"] in {y["id"] for y in rows} for x in out):   # « shampoing et brushing » : le nom d'une seule prestation
+                continue
+            word = next((w for w in re.findall(r"[^\W\d_]+", part) if plain(w).rstrip("sx") in words), "")
+            return out, (word, rows) if word else None
+        if rows[0]["id"] not in {x["id"] for x in out}:
+            out.append(rows[0])
+    return out[:4], None
 
 
 NOISE = {"moins", "plus", "ans", "les", "des", "une", "avec", "pour", "sans", "par", "premier", "premiere", "prochain", "prochaine", "rendez", "vous"}   # « 11h moins le quart » n'est pas la coupe « moins de 12 ans »
@@ -633,6 +651,8 @@ async def _by_first_name(auth: Auth, raw: str, team: list[dict]) -> str:
             if not any(plain(clients.fullname(c)) == full for c in (await clients.list_clients(p["nom"], "tous", 5, 0, False, auth))["clients"]):
                 raw = f"{raw[:m.start()]}{first}{raw[m.end():]}"
                 said = plain(raw)
+        if (m := re.search(rf"\b(avec )({re.escape(first)})\b", raw)) and not re.search(r"(?<!^)\b[A-ZÀ-Ý]", raw[:m.start()] + raw[m.end():]) and re.match(r"[a-zà-ÿ]", raw[re.match(r"\S*\s*", raw).end():] or "A"):   # « mets sophie martin lundi avec Christine » : la seule majuscule est celle de la collègue
+            raw, said = f"{raw[:m.start(2)]}{first.lower()}{raw[m.end():]}", said
     return raw
 
 
@@ -676,10 +696,13 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
             raw = said.replace("…", near[0] if len(near) == 1 else ctx_names[w.rank if w.rank < len(ctx_names) else -1])
         elif "…" in said and w.kind in ("client", "inconnu") and _brief_answer(raw):
             raw = said.replace("…", re.sub(r"(?i)^(?:c'est|non|plut[ôo]t|avec|pour|la|le)\s+(?=\w)", "", raw.strip(" .!?")))
+    if out := await assistant_precis.first(auth, t, tools, raw, ctx, today, client_id):   # « dis à Nora que son rendez-vous est décalé à 14h »
+        return out
     told = bool(assistant_site.TOLD.match(raw)) or bool((m := re.match(r"(?s)(.{4,160}?) ?: .{2,}$", raw)) and re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond)", plain(m[1])))
     if told and (out := await assistant_suite.answer(auth, t, tools, raw, ctx, today, client_id, told=True)):
         return out
     if not told:   # un message dicté n'est pas une consigne
+        raw = assistant_precis.same(raw, today)
         new = assistant_suite.rewrite(raw, today, ctx)
         if new == raw and (out := await assistant_suite.answer(auth, t, tools, raw, ctx, today, client_id)):
             return out
@@ -1007,6 +1030,13 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         if w.delay:   # « avance Rose de 30 minutes »
             to = (b["starts_at"].astimezone(tz).replace(tzinfo=None) + timedelta(minutes=w.delay)).replace(tzinfo=tz)
             w.day, w.until, w.at = to.date(), to.date(), to.time()
+        if w.day and w.day == w.until and (m := re.search(rf"\b({DAYS[w.day.weekday()]})(?! prochain)(?! \d{{1,2}}(?! ?h))(?:.*? ({'|'.join(DAYS)})\b)?", plain(raw)[(w.source and plain(raw).rfind(DAYS[w.day.weekday()])) or 0:])) and not m[2] and not re.search(r"\bprochain", plain(raw)):
+            src = b["starts_at"].astimezone(tz).date()   # « reporter mardi 5 à jeudi » : le jeudi qui suit ce mardi-là, pas celui de cette semaine
+            near = src + timedelta(days=(w.day.weekday() - src.weekday()) % 7 or 7)
+            if re.search(r"\bavance|\bplus tot\b", plain(raw)):
+                near -= timedelta(days=7)
+            if near >= today and w.day < near:
+                w.day = w.until = near
         if w.day and not w.at and re.search(r"\bmeme heure\b", plain(raw)):
             w.at = b["starts_at"].astimezone(tz).time()
         if (w.at or w.part) and not w.day:   # « décale Nora à 15h » : le même jour
@@ -1034,11 +1064,19 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
     if w.kind == "rdv":
         s, problem = next((x for x in known["prestations"] if x["id"] == ctx.get("service_id")), None), None
         named, _, several = _named_services(raw, [*w.names, c["first_name"] or "", c["last_name"] or ""], known)
-        if not s and several and len(named) == 2 and re.search(r"\bpuis\b|\bet\b|\+|\bsuivie? d", plain(raw)):   # « couleur puis brushing » : un seul rendez-vous, la durée des deux
-            said = [w_.rstrip("sx") for w_ in re.findall(r"[a-z]+", plain(raw))]
-            named.sort(key=lambda x: min((said.index(k) for k in _words(x["nom"].partition("(")[0]) if k in said), default=99))
-            s, w.lasting = named[0], w.lasting or named[0]["duree_min"] + named[1]["duree_min"]
-            plus = {**plus, "note": f"{named[0]['nom']}, puis {named[1]['nom']}"}
+        if not s and several:   # « couleur puis brushing », « coupe avec la couleur en plus » : un seul rendez-vous, la durée et le prix des deux
+            both, doubt = _together(raw, [*w.names, c["first_name"] or "", c["last_name"] or ""], known)
+            if doubt:
+                word, rows = doubt
+                return {**_reply(f"Quelle prestation pour « {word} » ?", [{"title": x["nom"], "sub": f"{x['duree_min']} minutes", "href": None} for x in rows[:8]], ask=[x["nom"] for x in rows[:4]]),
+                        "context": {"intent": "qui", "said": re.sub(rf"(?i)\b{re.escape(word)}\b", "…", raw, count=1)[:200], "first": raw[:200], "choices": [x["nom"][:80] for x in rows[:6]], "client_id": c["key"]}}
+            if len(both) > 1:
+                s, w.lasting = both[0], w.lasting or sum(x["duree_min"] for x in both)
+                plus = {**plus, "note": ", puis ".join(x["nom"] for x in both)}
+                async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+                    cost = await fetch_all(conn, "SELECT price_cents FROM service WHERE id = ANY(CAST(:i AS uuid[]))", i=[x["id"] for x in both])
+                if "price" not in plus and all(x["price_cents"] is not None for x in cost):
+                    plus["price"] = sum(x["price_cents"] for x in cost)
         if not s:
             s, problem = await _which_service(auth, raw, [*w.names, c["first_name"] or "", c["last_name"] or ""], None if FAMILY.search(plain(raw)) else c["key"], known)
         if problem:

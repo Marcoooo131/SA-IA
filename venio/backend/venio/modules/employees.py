@@ -28,7 +28,7 @@ from ..traduire import pour
 from ..langues import Lang, country_of, lang_of
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
-from . import account_mail, staffing
+from . import account_mail, lots, staffing
 from .privacy import audit
 from .team import _member_view
 
@@ -363,10 +363,11 @@ def _bounds(ctx: Context, a: dict) -> tuple[datetime, datetime]:
 async def _affected(conn, ctx: Context, a: dict) -> list[dict]:
     """Rendez-vous confirmés à venir qui tombent pendant l'absence."""
     start, end = _bounds(ctx, a)
+    helps = " OR EXISTS (SELECT 1 FROM time_off o WHERE o.booking_id = b.id AND o.resource_id = :r)" if await lots.ready55(conn) else ""   # venir en renfort compte aussi
     return await fetch_all(
         conn, "SELECT b.id, b.starts_at, s.name AS service_name, c.first_name, c.last_name FROM booking b JOIN service s ON s.id = b.service_id"
               " LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
-              " WHERE b.resource_id = :r AND b.status = 'confirmed' AND b.starts_at < :b AND b.ends_at > :a AND b.ends_at > now() ORDER BY b.starts_at",
+              f" WHERE (b.resource_id = :r{helps}) AND b.status = 'confirmed' AND b.starts_at < :b AND b.ends_at > :a AND b.ends_at > now() ORDER BY b.starts_at",
         r=a["resource_id"], a=start, b=end)
 
 

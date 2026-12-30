@@ -33,7 +33,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_jour, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
+from . import agenda, assistant_jour, assistant_local, assistant_pilot, assistant_precis, assistant_site, assistant_suite, business, clients, inbox, lots
 from .notifications import fr_datetime
 from .understand import understand
 
@@ -160,9 +160,10 @@ async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne
     if more:   # suppléments nommés : `minutes` les comprend
         minutes = minutes or s["duree_min"] + sum(x["minutes"] for x in more)
     long = {**({"extras": [x["id"] for x in more]} if more else {}), **({"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}), **({"note": note} if note else {}), **({"address": address} if address else {}), **({"repeat_weeks": weekly[0], "repeat_count": weekly[1]} if weekly else {}), **({"force": True} if force else {}), **({"price_cents": price} if price is not None else {}), **({"people": people} if people else {})}
+    shut = await _skipped(auth, t, p["id"], start, minutes or s["duree_min"], weekly) if weekly else []
     along = [x["nom"] for x in known["equipe"] if people and x["id"] in people]   # viennent aussi
     chosen = " avec " + " et ".join(x["name"] for x in more) if more else ""
-    extra = "".join([f" Puis {'chaque semaine' if weekly[0] == 1 else f'toutes les {weekly[0]} semaines'} à la même heure, {weekly[1]} rendez-vous en tout, jusqu'au {start.astimezone(ZoneInfo(t['timezone'])).date() + timedelta(weeks=weekly[0] * (weekly[1] - 1)):%d/%m/%Y}." if weekly else "",
+    extra = "".join([f" Puis {'chaque semaine' if weekly[0] == 1 else f'toutes les {weekly[0]} semaines'} à la même heure, {weekly[1]} rendez-vous en tout, jusqu'au {start.astimezone(ZoneInfo(t['timezone'])).date() + timedelta(weeks=weekly[0] * (weekly[1] - 1)):%d/%m/%Y}.{f' Sauf {_and(shut)} : déjà pris ou fermé, à placer à part.' if shut else ''}" if weekly else "",
                      f" Adresse : {address}." if address else "", f" Note : {note}." if note else "", f" Prix convenu : {f'{price / 100:.2f}'.replace('.', ',').removesuffix(',00')} €, votre tarif ne change pas." if price is not None else "", " En dehors de vos horaires." if force else ""])
     end_ = (start + timedelta(minutes=minutes or s["duree_min"])).astimezone(ZoneInfo(t["timezone"]))
     until = f"{fr_datetime(start, t['timezone'])}, jusqu'à {f'{end_:%H:%M}' if end_.date() == start.astimezone(ZoneInfo(t['timezone'])).date() else 'minuit' if end_.time() == datetime.min.time() else f'{end_:%H:%M} dans la nuit'}"   # la fin est dite avant l'accord
@@ -173,6 +174,21 @@ async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne
                               + f" {_told(c['email'], 'Une confirmation lui sera envoyée')}")
     return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, "client_key": client_id, **({} if notify else {"notify": False})},
                           f"Rendez-vous « {s['nom']} »{chosen} pour {clients.fullname(c)}, {until}, avec {' et '.join([p['nom'], *along])}.{extra} {_told(c['email'], 'Une confirmation lui sera envoyée', await _then(auth, client_id, start)) if notify else SILENT}")
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " et " + xs[-1]
+
+
+async def _skipped(auth: Auth, t: dict, person: str, start: datetime, minutes: int, weekly: tuple[int, int]) -> list[str]:
+    """Les dates d'une série qui ne tiennent pas : dites avant l'accord, pas découvertes après."""
+    tz, out = ZoneInfo(t["timezone"]), []
+    at = start.astimezone(tz)
+    for k in range(1, weekly[1]):
+        a = datetime.combine(at.date() + timedelta(weeks=k * weekly[0]), at.time(), tz)
+        if not await assistant_local._fits(auth, t, person, a, a + timedelta(minutes=minutes)):
+            out.append(f"le {a:%d/%m}")
+    return out
 
 
 async def _mail_of(auth: Auth, b: dict) -> str | None:
@@ -217,6 +233,8 @@ async def prepare_move(auth: Auth, t: dict, rendez_vous_id: str = "", debut: str
     b, start = await _booking(auth, rendez_vous_id), datetime.fromisoformat(debut)
     if b["status"] != "confirmed" or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Seul un rendez-vous confirmé se déplace, vers une date à venir."}
+    if start == b["starts_at"]:   # déjà à cette heure-là : aucune carte, et surtout aucun message
+        return {"erreur": f"C'est déjà le cas : {_short(b['first_name'], b['last_name'])}, {fr_datetime(start, t['timezone'])}. Rien à changer."}
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:   # férié, fermé, hors horaires : dit avant l'accord, pas après
         why = await agenda._outside(conn, await agenda._tenant(conn, auth), b["resource_id"], start, start + (b["ends_at"] - b["starts_at"]))
     if why:
@@ -612,13 +630,18 @@ async def _by_rules(auth: Auth, t: dict, question: str, client_id: str | None, c
     if about and assistant_jour.SPOKEN.match(question.strip(" .!?")):   # « appelle-la », « note qu'elle aime le thé »
         question = assistant_jour.named(question.strip(" .!?"), clients.fullname(await _client(auth, str(about)))) or question
     out = await assistant_local.answer(auth, t, sys.modules[__name__], question, client_id, dict(ctx) if ctx else ctx)
+    ask = assistant_suite.Ask(auth, t, sys.modules[__name__], question, dict(ctx or {}), datetime.now(ZoneInfo(t["timezone"])).date(), client_id)
+    if out["text"].startswith(assistant_jour.LOST) and not out.get("actions") and len(question.split()) <= 5 and (hit := await assistant_precis.search(ask, question.strip(" .!?"), quiet=True)):   # « clio 4 », « digicode » : écrit quelque part sur une fiche
+        return hit
     if about and not out.get("actions") and (out["text"].startswith(assistant_jour.LOST) or assistant_jour.SHEET.match(out["text"])) and not (ctx or {}).get("intent") == "qui":
         c = await _client(auth, str(about))
-        said = assistant_jour.named(question, clients.fullname(c)) if c else None
-        if said and " de " + clients.fullname(c) in said and not assistant_jour.find_period(assistant_jour.plain(said), date.today())[0] and (b := await assistant_local._next_booking(auth, str(about))):   # « et sa fille à 11h30 » : le même jour
+        other = await assistant_precis.someone_else(ask, c) if c else None   # « Rose passe à 16h, dis-lui », quand on parlait de Nora : « lui », c'est Rose
+        said = assistant_jour.named(question, other or clients.fullname(c)) if c else None
+        about = None if other else about
+        if about and said and " de " + clients.fullname(c) in said and not assistant_jour.find_period(assistant_jour.plain(said), date.today())[0] and (b := await assistant_local._next_booking(auth, str(about))):   # « et sa fille à 11h30 » : le même jour
             at = datetime.fromisoformat(b["starts_at"]).astimezone(ZoneInfo(t["timezone"]))
             said += f" le {at.day}/{at.month:02d}"
-        again = await assistant_local.answer(auth, t, sys.modules[__name__], said, client_id, {"client_id": str(about)}) if said else None
+        again = await assistant_local.answer(auth, t, sys.modules[__name__], said, client_id if about else None, {"client_id": str(about)} if about else {}) if said else None
         if again and not again["text"].startswith(assistant_jour.LOST):
             out, question = again, said
     if assistant_jour.SHEET.match(out["text"]) and not out.get("actions") and assistant_jour.unheard(question, out["text"]):   # montrer une fiche n'est pas répondre à une demande
@@ -630,6 +653,9 @@ async def _by_rules(auth: Auth, t: dict, question: str, client_id: str | None, c
             out = {**out, "text": "Je peux l'écrire sur sa fiche : je vous le rappelle à chaque réservation. Si vous vouliez autre chose, dites-le autrement." + assistant_jour.warn_health(keep), "actions": [{"id": card["action_id"], "summary": card["resume"][:500]}]}
         else:
             out = {**out, "text": "Je n'ai pas compris toute la demande. Dites-la autrement, avec le jour ou le montant s'il y en a. En attendant, voici sa fiche. " + out["text"]}
+    lost = out["text"].startswith("Je n'ai pas compris cette demande") or (out["text"].startswith("Je n'ai pas trouvé de client « ") and (m := re.search(r"« (.+?) »", out["text"])) and m[1] == m[1].lower() and len(question.split()) > 4)
+    if lost and not out.get("actions") and (better := await assistant_precis.guess(ask)):   # un mot courant pris pour un nom, une tournure inconnue : ce qui est sûr, et la suite à toucher
+        out = better
     if about and not (out.get("context") or {}).get("client_id") and not out.get("actions"):   # « merci », « c'est noté ? » : on parle toujours de la même personne
         out = {**out, "context": {**(out.get("context") or {}), "client_id": str(about)}}
     return out

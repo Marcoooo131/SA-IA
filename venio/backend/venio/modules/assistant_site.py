@@ -439,8 +439,8 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
         days_ = [first + timedelta(days=k) for k in range(min(62, (last - first).days + 1))]
         spans = [[datetime.combine(d, x, q.tz).isoformat(), datetime.combine(d, y, q.tz).isoformat()] for d in days_ for x, y in hours_]
         people = await q.people()
-        if person is None and len(people) > 1 and re.match(r"je |j'|mets[- ]moi|pose|bloque", q.text):
-            person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
+        if person is None and len(people) > 1:
+            person = _whose(q, people) or (next((p for p in people if p["user_id"] == q.auth.user_id), None) if q.text.startswith("bloque") else None)
         n = sum([await _busy(q, datetime.fromisoformat(x), datetime.fromisoformat(y), person["id"] if person else None) for x, y in spans])
         show = " et ".join(f"de {_h(x)} à {_h(y)}" for x, y in hours_)
         return await q.card("fermer_serie", {"resource_id": str(person["id"]) if person else None, "spans": spans, "reason": "Fermé"},
@@ -471,8 +471,8 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     if b <= datetime.now(timezone.utc):
         return _missing("C'est déjà passé. Quel jour ?", "Ferme")
     people = await q.people()
-    if person is None and len(people) > 1 and re.match(r"je |j'|mets[- ]moi|pose", q.text):
-        person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
+    if person is None and len(people) > 1:
+        person = _whose(q, people)
     n = await _busy(q, a, b, person["id"] if person else None)
     who = f"l'agenda de {person['name']}" if person else "tout l'agenda" if len(people) > 1 else "votre agenda"
     leave = await _leave_kind(q, person, a, b, detail) if person else None
@@ -494,6 +494,15 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
         return await q.card("absence", leave, f"{ABSENCES[leave['type']]} de {person['name']}, {_dates(first, last)}{detail}. Ce sera noté dans sa fiche employé, et aucun client ne pourra réserver avec cette personne.{warn.split(' :')[0] + '.' if warn else ''}")
     return await q.card("fermer", {"resource_id": str(person["id"]) if person else None, "a": a.isoformat(), "b": b.isoformat()},
                         f"Fermer {who} {_dates(first, last)}{detail}. Aucun client ne pourra réserver sur ce temps.{warn}")
+
+
+def _whose(q: Say, people: list[dict]) -> dict | None:
+    """À plusieurs, « bloque-moi samedi midi » et « bloque Léa samedi matin » ne ferment qu'un agenda. « Ferme samedi » ferme tout."""
+    said = set(re.findall(r"[a-z-]+", re.sub(r"\b(?:avec|pour voir|chez) [a-z-]+", " ", q.text)))
+    named = [p for p in people if plain(p["name"]).split()[0] in said]
+    if len(named) == 1:
+        return named[0]
+    return next((p for p in people if p["user_id"] == q.auth.user_id), None) if re.match(r"je |j'|pose|[a-z]+[- ]moi\b", q.text) else None
 
 
 ABSENCES = {"cp": "Congé payé", "unpaid": "Congé sans solde", "rtt": "RTT", "recup": "Récupération", "sick": "Arrêt maladie", "other": "Absence"}
@@ -524,7 +533,8 @@ async def _their_day(q: Say) -> dict:
     if not p:
         return _reply(f"Je ne trouve pas « {q.part(1)} » dans votre équipe.", [_row("Votre équipe", "", "/app/employes")])
     from .assistant_local import _booking_row, _coming
-    rows = [b for b in await _coming(q.auth, q.t, *days) if str(b["resource_id"]) == str(p["id"])]
+    from .assistant_precis import goes
+    rows = [b for b in await _coming(q.auth, q.t, *days) if goes(b, p["id"])]
     noon = datetime.combine(days[0], time(12), q.tz)
     away = days[0] == days[1] and any(str(o["resource_id"]) == str(p["id"]) and o["starts_at"] <= noon < o["ends_at"] for o in await settings_api.list_time_off(q.auth))
     return _reply(f"{len(rows) or 'Aucun'} rendez-vous pour {p['name']}, {_dates(*days)}." + (" Attention : cette personne est absente ce jour-là." if away else ""), [_booking_row(b, q.tz, days[0] != days[1]) for b in rows[:12]])
@@ -1235,7 +1245,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         from . import agenda
         await agenda.swap(agenda.SwapIn(a=UUID(p["a"]), b=UUID(p["b"]), notify=p.get("notify", True)), auth)
         return f"/app/agenda?rdv={p['a']}"
-    from . import assistant_carnet, assistant_jour
+    from . import assistant_carnet, assistant_jour, assistant_precis
+    if what in assistant_precis.KINDS:
+        return await assistant_precis.run(auth, p)
     if what in assistant_jour.KINDS:
         return await assistant_jour.run(auth, p)
     if what in assistant_carnet.KINDS:

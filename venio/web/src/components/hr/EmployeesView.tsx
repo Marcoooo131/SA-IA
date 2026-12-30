@@ -162,7 +162,7 @@ function Planning({ d, people, month, today, onMonth, onAdd, onOpen }: { d: Over
                   const off = d.days_off[m.id]?.includes(x);
                   if (a && !off) {
                     const from = x === a.start_date && a.start_noon ? 50 : 0, to = x === a.end_date && a.end_noon ? 50 : 100;
-                    return <td key={x} className={cell}><button type="button" onClick={() => onOpen(a)} aria-label={`${m.name}, ${a.label}, ${periodLabel(a)}${a.status === "pending" ? ", en attente" : ""}`} className="relative block h-full w-full text-[11px] font-semibold">
+                    return <td key={x} className={cell}><button type="button" onClick={() => onOpen(a)} aria-label={`${m.name}, ${a.label}, ${periodLabel(a)}${a.status === "pending" ? ", en attente" : ""}`} className="relative block h-full w-full text-xs font-semibold text-ink">
                       <span aria-hidden className={cx("absolute inset-y-1.5", a.status === "pending" && "hr-pending")} style={{ left: `${from}%`, right: `${100 - to}%`, ["--c" as string]: m.color, background: a.status === "pending" ? undefined : `color-mix(in srgb, ${m.color} 26%, white)` }} /><span className="relative">{TYPES[a.type].short}</span></button></td>;
                   }
                   return <td key={x} className={cx(cell, off && "bg-sunken")}><button type="button" onClick={() => onAdd(m.id, x)} aria-label={`Ajouter une absence à ${m.name} le ${Number(x.slice(8))}`} className="block h-full w-full hover:bg-ink/5" /></td>;

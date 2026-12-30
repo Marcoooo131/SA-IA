@@ -518,7 +518,7 @@ MOVE = r"\b(?:deplace|decale|reporte|avance|bouge|repousse|retarde|recule|pousse
 WHAT_IF = re.compile(r"(?:et |mais |dis )*si (?:j'|je |on |tu )(?:l'|la |le )?(?:annule|deplace|decale|reporte|supprime|bouge)|(?:est[- ]ce qu')?(?:elle|il)s? (?:est|sera|sont|seront) (?:bien )?prevenue?s?\b")
 INSTEAD = re.compile(r"(.*?\b(?:peut|pourra|vient|viendra) (?:pas|plus)\b.*?)[,.]? (?:et |mais |alors |donc |du coup )*(?:(?:elle|il|on|ca) )?(?:(?:l')?(?:arrangerait|voudrait|veut|prefere|prefererait|aimerait|demande|souhaite|propose)\b|plutot\b)(.*)$")
 LATER = re.compile(r"(.*?\b(?:(?:peut|pourra|vient|viendra) (?:pas|plus)|c'est (?:pas|plus|im) ?possible|annule[rz]?)\b[^,.]*?)[,.]? (?:et |mais |alors |donc |du coup |puis )*(?:re)?(?:mets|met|decale|deplace|reporte|cale|passe)[- ](?:la|le)\b(.*)$")
-FROM_DAY = re.compile(rf"\b(?:de |du )((?:{'|'.join(DAYS)})(?: \d{{1,2}}(?:er)?(?! ?(?:h|:)))?(?: (?:{'|'.join(MONTHS)}))?|demain|aujourd'hui|\d{{1,2}}(?! ?(?:min|mn|h|heures?|jours?|semaines?))(?: (?:{'|'.join(MONTHS)}))?)(?: (?:a )?\d{{1,2}} ?h(?:[0-5]\d)?)?(?= .*\b(?:a|au|vers|pour|en)\b| d(?:e \d|'une? ))")
+FROM_DAY = re.compile(rf"\b(?:de |du )((?:{'|'.join(DAYS)})(?: \d{{1,2}}(?:er)?(?! ?(?:h|:)))?(?: (?:{'|'.join(MONTHS)}))?|demain|aujourd'hui|\d{{1,2}}/\d{{1,2}}|\d{{1,2}}(?! ?(?:min|mn|h|heures?|jours?|semaines?))(?: (?:{'|'.join(MONTHS)}))?)(?: (?:a )?\d{{1,2}} ?h(?:[0-5]\d)?)?(?= .*\b(?:a|au|vers|pour|en)\b| d(?:e \d|'une? ))")
 
 
 _A_DAY = rf"(?:(?:le )?(?:{'|'.join(DAYS)})(?: \d{{1,2}}(?:er)?(?! ?(?:h|:)))?(?: (?:{'|'.join(MONTHS)}))?|demain|apres[- ]demain|aujourd'hui)"
@@ -537,7 +537,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     elif m := TOLD.match(ask):
         first, _, rest = m[2].strip().partition(" ")
         rest = re.sub(r"(?i)\bet ki (?=[a-zà-ÿ])", "et qu'il ", rest)
-        body = re.sub(r"(?i)\bje (?:l['’]|la |le |lui )", "je vous ", f"{YOURS.get(first.lower(), first)} {rest}".strip())   # « que je l'attends » s'écrit « Je vous attends »
+        body = re.sub(r"(?i)\bje (?:l['’]|la |les? |lui |leur )", "je vous ", f"{YOURS.get(first.lower(), first)} {rest}".strip())   # « que je l'attends » s'écrit « Je vous attends »
         body = re.sub(r"(?i)\bet qu(?:e |['’])(?=\w)", "et ", body)   # « que le vendeur accepte et qu'on peut signer » : « … et on peut signer »
         ask, body = m[1], body[0].upper() + body[1:] + ("" if body[-1] in ".!?" else ".")
     if not body and (m := BARE.match(ask)) and plain(m[2].split()[0]) not in COMMON:

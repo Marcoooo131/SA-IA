@@ -75,6 +75,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
     const more = asked(definition, answers, offered).map((x) => x.id).filter((i) => !told.includes(i));
     if (more.length) { setTold((l) => [...l, ...more]); setPlus((l) => [...new Set([...l, ...more])]); }
   }, [phase, hold, definition, answers, state?.service_key]);
+  const serviceStep = state?.visited.find((id) => definition?.steps.find((s) => s.id === id)?.type === "service") ?? null;
   const wishedName = services.find((s) => s.key === answers._prestation)?.name ?? null;
 
   const applyServer = useCallback((d: { answers: Answers; state: FlowState; hold?: Hold; definition?: FlowDefinition }) => {
@@ -351,10 +352,11 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
             {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
             {picked.length > 0 && <p className="text-sm text-ink-muted">Avec {names(picked)}</p>}
             <PromoLine promo={service?.promo} />
+            {serviceStep && services.length > 1 && <button className="press -mb-2 inline-flex min-h-11 items-center text-sm underline underline-offset-2" onClick={() => { setViewStep(serviceStep); setPhase("questions"); }}>Changer de prestation</button>}
           </RecapBlock>
-          <RecapBlock title="Votre demande">
+          {state.visited.some((id) => id !== serviceStep) && <RecapBlock title="Votre demande">
             <dl className="divide-y divide-line">
-              {state.visited.map((id) => {
+              {state.visited.filter((id) => id !== serviceStep).map((id) => {   /* la prestation est déjà dite au-dessus */
                 const st = definition.steps.find((s) => s.id === id)!;
                 return (
                   <div key={id} className="flex items-start justify-between gap-3 py-2">
@@ -364,7 +366,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
                 );
               })}
             </dl>
-          </RecapBlock>
+          </RecapBlock>}
           <RecapBlock title="Vos coordonnées" onEdit={() => setPhase("details")}>
             <p className="text-sm">{contact.first_name} {contact.last_name}</p>
             <p className="text-sm text-ink-muted">{contact.email}{contact.phone && ` · ${contact.phone}`}</p>

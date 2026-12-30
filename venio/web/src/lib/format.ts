@@ -5,6 +5,14 @@ export const abrege = (s: string) => s.replace(/^(\p{L}{3})\p{L}+/u, "$1");
 export function fmtDateTime(iso: string, tz = TZ_DEFAULT): string {
   return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
 }
+/** Une absence comme on la dit : « mardi 5 janvier, toute la journée », « du 5 au 8 janvier », « mardi 5 janvier, de 14:00 à 16:00 ». */
+export function offLabel(start: string, end: string, tz = TZ_DEFAULT): string {
+  const day = (d: Date) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(d);
+  const last = new Date(new Date(end).getTime() - 60_000), a = day(new Date(start)), b = day(last);
+  const from = fmtTime(start, tz), to = fmtTime(end, tz), whole = from === "00:00" && (to === "00:00" || to === "23:59");
+  if (a === b) return whole ? `${a}, toute la journée` : `${a}, de ${from} à ${to}`;
+  return whole ? `du ${a} au ${b}` : `du ${a} à ${from} au ${day(new Date(end))} à ${to}`;
+}
 export function fmtDate(iso: string, tz = TZ_DEFAULT): string {
   return abrege(new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: tz }).format(new Date(iso)));
 }

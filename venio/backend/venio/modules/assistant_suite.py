@@ -335,29 +335,44 @@ async def _hand_over(q: Ask) -> dict | None:
     return {**_reply("Voici ce que je propose. Rien ne change tant que vous ne confirmez pas." + (f" {first} n'est pas libre pour {_list(stay[:4])} : {'ils restent où ils sont' if len(stay) > 1 else 'ce rendez-vous reste où il est'}." if stay else "")), "actions": cards}
 
 
+async def _spare(q: Ask, b: dict, but: Any) -> list[dict]:
+    """Qui pourrait venir en renfort à la place, à cette heure-là."""
+    from . import renforts
+    there, out = {str(b["resource_id"]), str(but), *(str(p["id"]) for p in b.get("people") or [])}, []
+    async with tx(tenant_id=q.auth.tenant_id, user_id=q.auth.user_id) as conn:
+        for p in await fetch_all(conn, "SELECT id, name FROM resource WHERE is_active ORDER BY created_at"):
+            if str(p["id"]) not in there and len(out) < 2 and not await renforts.conflict(conn, [p["id"]], b["starts_at"], b["ends_at"], b["id"]):
+                out.append(p)
+    return out
+
+
 async def after_absence(q: Ask, person: dict, a: date, b: date) -> tuple[list[dict], str, list[str]]:
     """Une absence en une phrase : ses rendez-vous, qui est libre pour les prendre, et la carte pour les confier."""
-    rows = [x for x in await q.coming(a, min(b, a + timedelta(days=44))) if str(x["resource_id"]) == str(person["id"])]
+    coming, who = await q.coming(a, min(b, a + timedelta(days=44))), person["name"].split()[0]
+    rows, beside = [x for x in coming if str(x["resource_id"]) == str(person["id"])], [x for x in coming if any(str(p["id"]) == str(person["id"]) for p in x.get("people") or [])]
+    also = f" {who} venait aussi en renfort : {_list([f'{q.name(x)}, {q.at(x)}, avec {x["resource_name"].split()[0]}' for x in beside[:4]])}. Prévoyez quelqu'un d'autre, ou prévenez {beside[0]['resource_name'].split()[0]}." if beside else ""
+    extra = [f"Ajoute {p['name'].split()[0]} au rendez-vous de {q.name(beside[0])} {day_name(beside[0]['starts_at'].astimezone(q.tz).date())}" for p in await _spare(q, beside[0], person["id"])] if beside else []
     if not rows:
-        return [], " Aucun rendez-vous à déplacer.", []
-    who, best = person["name"].split()[0], await _free_for(q, rows, person["id"])
+        return [], also or " Aucun rendez-vous à déplacer.", extra
+    best = await _free_for(q, rows, person["id"])
     names = _list([f"{q.name(x)}, {q.at(x)}" for x in rows[:6]])
     if not best:
-        return [], f" {who} avait {len(rows)} rendez-vous : {names}. Personne d'autre n'est libre à ces heures : déplacez-les ou prévenez-les.", [f"Déplace {q.name(x)}" for x in rows[:3]]
+        return [], f" {who} avait {len(rows)} rendez-vous : {names}. Personne d'autre n'est libre à ces heures : déplacez-les ou prévenez-les.{also}", [*extra, *[f"Déplace {q.name(x)}" for x in rows[:3]]]
     cards, stay = await _give(q, rows, best[0][1], "")
     other = [f"{p['name'].split()[0]} remplace {who} {day_name(a)}" for _, p in best[1:3]]
-    return cards, f" {who} avait {len(rows)} rendez-vous. {best[0][1]['name'].split()[0]} est libre : une deuxième carte {'les' if len(rows) > 1 else 'le'} lui confie." + (f" Il reste {_list(stay[:4])}, à déplacer." if stay else ""), other
+    return cards, f" {who} avait {len(rows)} rendez-vous. {best[0][1]['name'].split()[0]} est libre : une deuxième carte {'les' if len(rows) > 1 else 'le'} lui confie." + (f" Il reste {_list(stay[:4])}, à déplacer." if stay else "") + also, [*extra, *other]
 
 
 async def _everyone(q: Ask) -> dict:
     """Le planning de toute l'équipe : une ligne par personne."""
+    from .assistant_precis import goes
     a, b, label = find_period(q.said, q.today)
     a, b = a or q.today, b or a or q.today
     data, rows = await agenda.agenda(a, min(b, a + timedelta(days=13)), q.auth), []
     for p in (r for r in data["resources"] if r["is_active"]):
-        mine = sorted((x for x in data["bookings"] if x["status"] == "confirmed" and str(x["resource_id"]) == str(p["id"])), key=lambda x: x["starts_at"])
+        mine = sorted((x for x in data["bookings"] if x["status"] == "confirmed" and goes(x, p["id"])), key=lambda x: x["starts_at"])
         noon = datetime.combine(a, time(12), q.tz)
-        off = a == b and any(str(o["resource_id"]) == str(p["id"]) and o["starts_at"] <= noon < o["ends_at"] for o in data["time_off"])
+        off = a == b and any(str(o["resource_id"]) == str(p["id"]) and not o.get("booking_id") and o["starts_at"] <= noon < o["ends_at"] for o in data["time_off"])
         sub = "Absent(e)" if off else "Aucun rendez-vous" if not mine else f"{len(mine)} rendez-vous" + (f", de {_h(mine[0]['starts_at'].astimezone(q.tz))} à {_h(max(x['ends_at'] for x in mine).astimezone(q.tz))} : {_list([(x['first_name'] or 'un client') for x in mine[:5]])}" if a == b else "")
         rows.append(_row(p["name"], sub, f"/app/agenda?jour={a}"))
     n = sum(x["status"] == "confirmed" for x in data["bookings"])
@@ -374,7 +389,7 @@ async def _whole_day(q: Ask) -> dict | None:
         return None
     rows, late = await q.coming(a, a), re.search(r"\ben retard\b", q.said)
     me = await q.rows("SELECT id, name FROM resource WHERE user_id = :u AND is_active", u=q.auth.user_id)
-    theirs = [x for x in rows if me and x["resource_id"] != me[0]["id"]] if len([p for p in await q.team() if p["is_active"]]) > 1 and re.search(r"\bje\b|\bj'", q.said) else []
+    theirs = [x for x in rows if me and str(x["resource_id"]) != str(me[0]["id"])] if len([p for p in await q.team() if p["is_active"]]) > 1 and re.search(r"\b(?:je|chuis|jsuis|chui)\b|\bj'", q.said) else []
     rows = [x for x in rows if x not in theirs]   # malade moi-même : les clients des collègues gardent leur rendez-vous
     if theirs and not rows:
         return _reply(f"Aucun rendez-vous n'est à votre nom {label or 'aujourd’hui'}. Les {len(theirs)} de votre équipe restent en place.", [_row("Voir la journée", "", f"/app/agenda?jour={a}")], ask=[])
@@ -397,9 +412,10 @@ async def _whole_day(q: Ask) -> dict | None:
             cards += [{"id": res["action_id"], "summary": res["resume"]}] if res.get("action_id") else []
     text = f"{len(rows)} rendez-vous {label or 'aujourd’hui'}. " + (f"{'Une carte par personne : confirmez-les une par une.' if len(cards) > 1 else 'Voici la carte.'} " if cards else "")
     text += "" if late else "Chaque annulation écrit à la personne. "
-    text += f"Les {len(theirs)} rendez-vous de votre équipe ne bougent pas. " if theirs else ""
+    text += (f"Les {len(theirs)} rendez-vous de votre équipe ne bougent pas. " if len(theirs) > 1 else "Celui de votre équipe ne bouge pas. ") if theirs else ""
     text += f"À prévenir vous-même, sans adresse e-mail : {_list(alone)}." if alone else ""
-    return {**_reply(text.strip(), ask=[] if late else [f"Ferme {label or 'aujourd’hui'}"]), "actions": cards}
+    swap = [f"{p['name'].split()[0]} remplace {me[0]['name'].split()[0]} {day_name(a)}" for p in await q.team() if p["is_active"] and str(p["id"]) != str(me[0]["id"])][:2] if me and not late else []   # plutôt que d'annuler
+    return {**_reply(text.strip(), ask=[] if late else [*swap, f"{'Bloque-moi' if swap else 'Ferme'} {day_name(a)}"]), "actions": cards}
 
 
 async def _late_for(q: Ask) -> dict | None:
@@ -728,7 +744,7 @@ async def _remember(q: Ask) -> dict | None:
     c, problem = await q.client(q.part("who"))
     if not c:
         return problem
-    text = f"{q.part('what')[0].upper()}{q.part('what')[1:]} : {q.part('value')}"
+    text = f"{q.part('what')[0].upper()}{q.part('what')[1:]}{f' du {q.today:%d/%m/%Y}' if plain(q.part('what')) in ('formule', 'couleur', 'teinte') else ''} : {q.part('value')}"   # une formule change : la date dit laquelle est la dernière
     return {**_reply("Voici ce que je propose. Vous le retrouverez sur sa fiche et sur ses rendez-vous."), "actions": [await q.card("client_note", {"id": c["key"], "text": text}, f"Ajouter à la fiche de {clients.fullname(c)} : « {text} »")], "context": {"client_id": c["key"]}}
 
 
@@ -865,8 +881,8 @@ def _all_rules() -> list[tuple[Any, Any]]:
     """Revenir en arrière d'abord, puis les carnets et ce qui reste à régler, les fiches et les chiffres, puis le reste."""
     global _EVERY
     if not _EVERY:
-        from . import assistant_carnet, assistant_fiche, assistant_jour, assistant_reprise
-        _EVERY = [*((re.compile(r) if r else None, f) for r, f in (*assistant_reprise.RULES, *assistant_carnet.RULES, *assistant_jour.RULES, *assistant_fiche.RULES)), *_COMPILED, *((re.compile(r), f) for r, f in assistant_jour.LAST)]
+        from . import assistant_carnet, assistant_fiche, assistant_jour, assistant_precis, assistant_reprise
+        _EVERY = [*((re.compile(r) if r else None, f) for r, f in (*assistant_reprise.RULES, *assistant_precis.RULES, *assistant_carnet.RULES, *assistant_jour.RULES, *assistant_fiche.RULES)), *_COMPILED, *((re.compile(r), f) for r, f in assistant_jour.LAST)]
     return _EVERY
 
 

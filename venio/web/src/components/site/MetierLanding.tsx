@@ -37,6 +37,7 @@ const LABELS: Record<string, string> = {
   "carte-de-fidelite-digitale": "Carte de fidélité digitale",
 };
 
+const ORDERS = ["Mets Rose jeudi à 14 h", "Décale Karim à mardi, même heure", "Qui vient demain ?"];
 const adresse = (m: Metier) => m.path ?? `/${m.slug}`;
 
 export function metierMetadata(m: Metier): Metadata {
@@ -81,6 +82,12 @@ export function MetierLanding({ m }: { m: Metier }) {
             </li>
           ))}
         </ul>
+      </Section>
+      <Section eyebrow="Votre assistant" title="Vous le dites, Veanio le prépare.">
+        <ul className="grid gap-4 md:grid-cols-3">
+          {ORDERS.map((x) => <li key={x} className="rounded-frame border border-line bg-surface p-5 text-lg text-ink">« {x} »</li>)}
+        </ul>
+        <p className="mt-6 max-w-2xl text-lg text-ink-muted">À la voix ou au clavier. Une carte s&apos;affiche, vous confirmez d&apos;un appui. Rien ne change et rien ne part sans vous. <Link href="/assistant" className="underline underline-offset-2 hover:text-ink">Voir ce qu&apos;il sait faire</Link></p>
       </Section>
       <Section eyebrow="Démarrer" title="Prêt en trois étapes.">
         <ol className="grid gap-6 md:grid-cols-3">

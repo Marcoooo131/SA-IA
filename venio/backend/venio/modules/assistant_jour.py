@@ -263,6 +263,8 @@ async def _note_that(q: Ask) -> dict | None:
     if not c:
         return problem
     what = q.part("what")
+    if ASKED.search(plain(what)):
+        return None
     what = what[:1].upper() + what[1:]
     return {**_reply("Je peux le noter sur sa fiche : je vous le rappelle à chaque réservation." + warn_health(what), context={"client_id": c["key"]}), "actions": [await q.card("client_note", {"id": c["key"], "text": what}, f"Ajouter à la fiche de {clients.fullname(c)} : « {what} »")]}
 
@@ -432,8 +434,8 @@ async def _birthdays(q: Ask) -> dict:
 
 async def _team(q: Ask) -> dict | None:
     """« Ajoute Julie dans l'équipe », « Julie quitte l'équipe » : l'écran qui le fait."""
-    who = q.part("who") or q.part("w2") or q.part("w3")
-    if q.m["w2"] or q.m["w3"]:
+    who = q.part("who") or q.part("w2") or q.part("w3") or q.part("w4")
+    if q.m["w2"] or q.m["w3"] or q.m["w4"]:
         p = await q.someone(who)
         if not p:
             return None
@@ -444,6 +446,7 @@ async def _team(q: Ask) -> dict | None:
 async def _is_there(q: Ask) -> dict | None:
     """« Léa est là demain ? », « c'est quoi les horaires de Léa ? »"""
     from . import settings_api
+    from .assistant_precis import goes
     p = await q.someone(q.part("who") or q.part("w2"))
     if not p:
         return None
@@ -461,7 +464,7 @@ async def _is_there(q: Ask) -> dict | None:
     away = next((x for x in off if x["a"] <= datetime.combine(day, time.fromisoformat(str(mine[0]["start_time"])[:5]), q.tz) and x["b"] >= datetime.combine(day, time.fromisoformat(str(mine[-1]["end_time"])[:5]), q.tz)), None)
     if away:
         return _reply(f"Non, {p['name']} est absent{'e' if p['name'].split()[0].lower()[-1:] in 'ae' else ''} {day_name(day)}{f' ({away['reason'].lower()})' if away['reason'] else ''}.")
-    mine_ = [x for x in (await agenda.agenda(day, day, q.auth))["bookings"] if x["status"] in ("confirmed", "completed") and not x.get("external") and str(x["resource_id"]) == str(p["id"])]
+    mine_ = [x for x in (await agenda.agenda(day, day, q.auth))["bookings"] if x["status"] in ("confirmed", "completed") and not x.get("external") and goes(x, p["id"])]
     n = len(mine_)
     if re.search(r"\b(?:dispo|disponible|libre)\b", q.said):   # « Hugo est dispo le 14 ? » : ses horaires, moins ce qui est déjà pris
         busy = sorted([(x["starts_at"], x["ends_at"]) for x in mine_] + [(x["a"], x["b"]) for x in off])
@@ -605,7 +608,8 @@ async def _day_of(q: Ask) -> dict | None:
     if not p:
         return None
     day = find_period(q.said, q.today)[0] or q.today
-    rows = [b for b in await q.coming(day, day) if str(b["resource_id"]) == str(p["id"])]
+    from .assistant_precis import goes
+    rows = [b for b in await q.coming(day, day) if goes(b, p["id"])]
     return _reply(f"{p['name']}, {day_name(day)} : {len(rows)} rendez-vous." if rows else f"{p['name']} n'a rien {day_name(day)}.", [_row(f"{_h(b['starts_at'].astimezone(q.tz))} {q.name(b)}", b["service_name"], f"/app/agenda?rdv={b['id']}") for b in rows[:10]])
 
 
@@ -948,10 +952,15 @@ def unheard(question: str, shown: str) -> bool:
     return len([w for w in re.findall(r"[a-z]+", said) if len(w) > 2 and w not in who and w not in ({"fiche", "client", "cliente", "monsieur", "madame"})]) >= 2
 
 
+ASKED = re.compile(r"\b(?:quoi|combien|qui|quand|comment|pourquoi|ou|laquelle|lequel|quelles?|quels?)$|^(?:est[- ]ce|combien|quand|comment|pourquoi|quelles?|quels?)\b")   # une question ne s'écrit pas sur une fiche
+
+
 def worth_keeping(question: str, name: str) -> str:
     """Une phrase qui raconte quelque chose sur la personne, sans donner d'ordre : ce qu'il faut en garder."""
     raw = re.sub(r"(?i)^(?:au fait|note que|dis|bon|alors|sache que)[ ,]+", "", question.strip(" .!"))
     first = plain(raw).split()
+    if "?" in question or ASKED.search(plain(raw)):
+        return ""
     if not first or first[0] not in plain(name).split() or len(raw) > 300:   # commence par un verbe : c'était un ordre
         return ""
     k = 1 + (len(first) > 1 and first[1] in plain(name).split()) + (len(first) > 2 and first[2] in plain(name).split()[2:])
@@ -1002,7 +1011,7 @@ RULES = (
     (r"^(?!.*\b(?:lien|adresse de ma page)\b)(?:.*\b)?(?:ecris|ecrire|l'ecrire|mets|mettre|marque|marquer|ajoute|affiche|precise|preciser|indique)\b.* sur (?:ma|la) page(?: (?:que|qu'|:).*)?$", _page_text),
     (r"^(?:est[- ]ce que )?(?:je (?:peux|pourrai|pourrais) (?:avoir|recuperer|garder|reprendre|exporter|telecharger)|comment (?:je )?(?:recupere|exporte|recuperer|exporter)|.*recuperer) (?:toutes? )?(?:mes|les) (?:donnees|clients?|fiches|fichiers?).*$|^(?:mes donnees|que deviennent mes donnees).*(?:si j|quand j|apres).*$", _my_data),
     (r"^.*\b(?:quelqu'un|qui|vous|veanio|on)\b.*\b(?:lire|voir|acceder a|regarder|lisez|voyez|voit|lit) (?:mes|les) (?:notes?|donnees|fiches?|clients?|messages?)\b.*$", _who_reads),
-    (rf"^(?:rappelle|dis|demande|previens|ecris|envoie|signale)(?:r)? (?:un (?:message|mail|sms) )?(?:a )?(?:tou(?:te)?s )?(?:mes |les |aux )?(?:client\w*|personnes|rdv|rendez[- ]?vous|patient\w*|eleves|parents) (?:de |du |d'|qui viennent |prevue?s )(?P<when>{DAY}) (?P<how>de |d'|que |: ?)(?P<what>.{{4,}})$", _tell_day),
+    (rf"^(?:rappelle|dis|demande|previens|ecris|envoie|signale)(?:r)? (?:un (?:message|mail|sms) )?(?:a )?(?:tou(?:te)?s )?(?:mes |les |aux )?(?:client\w*|personnes|rdv|rendez[- ]?vous|patient\w*|eleves|parents) (?:de |du |d'|qui viennent |prevue?s )(?P<when>{DAY}) (?P<how>de |d'|que |qu'|: ?)(?P<what>.{{4,}})$", _tell_day),
     (rf"^(?:{POSE} )?(?:une? |la |le )?(?P<what>.*?\b(?:duo|couple|binome|a deux|ensemble)\b.*?) (?:avec|pour|chez|de) (?P<who>{NAME}) et (?P<b>{NAME}?) (?P<when>{DAY}.*)$", _pair),
     (r"^(?P<one>.+? (?:gratuite?|offerte?|\d+(?:[.,]\d{1,2})? ?(?:€|euros?)))(?:,| et| puis)+ (?P<two>.+? (?:gratuite?|offerte?|\d+(?:[.,]\d{1,2})? ?(?:€|euros?)))$", _two_prices),
     (rf"^(?:finalement |en fait |bon |non |ah )*(?P<who>(?!qui\b){NAME}?) (?:elle |il )?(?:re)?(?:vient|sera la|garde son (?:rdv|rendez[- ]?vous))(?: finalement| quand meme| bien| en fait)+$", _after_all),
@@ -1040,7 +1049,7 @@ RULES = (
     (None, _same_as),
     (rf"^(?:au fait |note (?:que )?|retiens (?:que )?)?(?:c'est )?(?:l'|son )?anniversaire (?:de |d')(?P<who>{NAME}?) (?:c'est |est |:)?(?:le )?(?P<d>\d{{1,2}})(?:er)? (?P<mo>{'|'.join(MONTHS)})$", _birthday),
     (r"^(?:qui|quels?|quelles?|c'est|les|y a[- ]t[- ]il).*\banniversaires?\b.*$", _birthdays),
-    (r"^(?:ajoute|cree|inscris|embauche|j'ai embauche|j'embauche) (?P<who>[a-z-]+)(?: [a-z-]+)? (?:dans |a |a mon |dans mon |comme )(?:l'|mon )?(?:equipe|salariee?|employee?|planning).*$|^(?P<w2>[a-z-]+) (?:quitte|a quitte|part de|ne fait plus partie de|ne travaille plus) .*$|^(?:retire|enleve|supprime) (?P<w3>[a-z-]+) de (?:l'|mon )equipe$", _team),
+    (r"^(?:ajoute|cree|inscris|embauche|j'ai embauche|j'embauche) (?P<who>[a-z-]+)(?: [a-z-]+)? (?:dans |a |a mon |dans mon |comme )(?:l'|mon )?(?:equipe|salariee?|employee?|planning).*$|^(?P<w2>[a-z-]+) (?:quitte|a quitte|part de|ne fait plus partie de|ne travaille plus(?= (?:ici|chez|avec|pour|dans|au))) .*$|^(?P<w4>[a-z-]+) ne travaille plus$|^(?:retire|enleve|supprime) (?P<w3>[a-z-]+) de (?:l'|mon )equipe$", _team),
     (rf"^(?:est[- ]ce que )?(?P<who>[a-z-]+) (?:est|sera|travaille|bosse|est[- ]elle|est[- ]il)(?: bien)? ?(?:la|presente?|dispo(?:nible)?|au salon|a l'atelier)? ?{DAY}$|^(?:c'est quoi |quels? sont |donne[- ]moi |montre[- ]moi )?(?:les |le )?(?:horaires?|planning) (?:de |d')(?P<w2>[a-z-]+)$", _is_there),
     (rf"^(?:note|retiens|sache|rappelle[- ]toi) (?:bien )?que (?P<who>{NAME}?) (?P<what>(?:veut|prend|boit|mange|a|est|vient|fait|porte|parle|travaille|deteste|adore|aime)\b.+)$", _note_that),
     (r"^qui (?:est[- ]ce qui )?(?:fait|sait faire|peut faire|s'occupe) (?:de |des |du |les |la |le |l'|une? )?(?P<what>[a-z' -]+)$", _who_does),
