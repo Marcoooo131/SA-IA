@@ -273,12 +273,14 @@ def _simple(head: str) -> str:
 
 def spoken(raw: str) -> str:
     """Ce que la dictée écrit en lettres, remis en chiffres : heures, dates, minutes, euros, numéro de téléphone. Un message dicté pour quelqu'un reste mot pour mot."""
+    raw = re.sub(r"(?i)(\d ?h(?:eures?)?) (0[1-9](?:[ .]?\d\d){4})\b", r"\1, \2", raw)   # « 9h 06 12 34 56 78 » : l'heure, puis un numéro
     cut = len(raw)
     if (m := TOLD.match(raw)) and not DICTATED_HOUR.match(m[2]):
         cut = m.start(2)
     elif (m := re.match(r"(?s)(.{4,160}?) ?: (.{2,})$", raw)) and re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond|note|retiens)", plain(m[1])):
         cut = m.start(2)
     head, body = _simple(OPENING.sub("", raw[:cut])), raw[cut:]
+    head = re.sub(r"(?i)^(?:mai|mé|mait|mets-moi mets) (?=[a-zà-ÿ-]+ .*\d)", "Mets ", re.sub(r"(?i)\b(à|a|vers) (\d|1\d|2[0-2]) ?(?:eur|heur|eure|euh)s?\b(?! ?(?:de |d'))", r"\1 \2h", head))   # la dictée a mal entendu « mets », « heures »
     head = HUNDREDS.sub(_hundreds, DICTATED_HOUR.sub(_hour, DICTATED_PHONE.sub(_phone, head)))
     for rule, groups in DICTATED_DATES:
         head = rule.sub(lambda m, g=groups: _numbers(m, g), head)
@@ -352,7 +354,8 @@ toutes tu un une va vers veux vient venir viens voudrais vous vos votre y annule
 soir cale caler mets mettre met place libre libres dispo disponible disponibles planning agenda appel appels manque manques manquee repondre reponse attente attend etablissement salon entreprise activite numero telephone adresse historique visite visites venu venue
 lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre h ete sans rien nouveau nouveaux nouvelle nouvelles veut faut besoin dossier infos info
 information informations rajoute pose place chez voir malade possible semaine impossible client resume resumer savoir connaitre parle depuis trois deux quatre cinq six longtemps trouve trouver remplis organise occupe appelle appeler appelez telephone coche oublie retiens urgent urgente important importante idee idees tache taches dis previens prevenir reponds demie quart neuf recule reculer pousse pousser maman papa soeur frere copine copain pourquoi evite arrete temps dure avance avancer repousse repousser retarde retarder bouge bouger programme programmer planifie planifier contacte contacter inscris onze treize quatorze seize vingt trente quarante cinquante brief briefing point retard minute minutes min ok super cool bref euh enfin plutot non fin debut annule appele quoi faudrait fille fils mari mere pere enfant fini finis finir commence commencer salut coucou pardon desole soit soient numeros tel celui celle ceux met mettez decales deplaces reportes
-chiffre chiffres resultat resultats bilan statistiques""".split())
+chiffre chiffres resultat resultats bilan statistiques finalement suite voiture voitures vehicule remise reduction noter fois premier premiere equipe quelqu quelque imprime
+remercie change changer merci facture devis repare reparee finir fini finie total tarif prix""".split())
 
 
 CUES = {"ajoute", "rajoute", "pose", "place", "programme", "prends", "inscris", "chez", "rappelle", "pour", "avec", "de", "a", "relance", "relancer", "est", "client", "cliente", "fiche", "appelle", "appeler", "previens", "prevenir", "sur", "et", "mets", "met", "mettre", "mettez", "decale", "decaler", "deplace", "deplacer", "reporte", "reporter",

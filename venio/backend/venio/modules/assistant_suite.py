@@ -97,7 +97,7 @@ class Ask:
 
     async def someone(self, said: str) -> dict | None:
         """La personne de l'équipe nommée : son prénom, ou son nom entier."""
-        want = plain(said).split()
+        want = [w for w in plain(said).split() if w not in (*DAYS, "demain", "aujourd'hui", "matin", "soir")]   # « à Fatima demain »
         hits = [p for p in await self.team() if want and set(want) <= set(plain(p["name"]).split())]
         return hits[0] if len(hits) == 1 else next((p for p in hits if plain(p["name"]).split()[0] == want[0]), None)
 
@@ -819,6 +819,8 @@ def rewrite(raw: str, today: date, ctx: dict) -> str:
         return "Mes créneaux libres" + (f" {day_name(d)}" if (d := find_period(said, today)[0]) else "")
     if re.match(r"(?:ferme|bloque)\b", said) and (m := re.search(r"\b(?:cet apres[- ]midi|ce matin|ce soir)\b", said)) and len(said) == len(raw.strip(" .!?")):
         raw = f"{raw[:m.start()]}aujourd'hui {m[0].split(' ', 1)[1].replace('apres', 'après')}{raw[m.end():]}"
+    if re.match(r"(?:j'ai |on a |c'est |il y a )?combien (?:de |j'ai de |on a de )?(?:client\w*|personnes?|monde|passages?)\b", said) and find_period(said, today)[0]:
+        raw = re.sub(r"(?i)\b(?:de |d')?(?:client\w*|personnes?|monde|passages?)\b", "de rendez-vous", raw, count=1)
     raw = re.sub(r"(?i)^(?:finalement|en fait|bon|ah|du coup)[ ,]+(?=je (?:ne )?(?:vais|passe|viens|irai)\b.*\b(?:pas|plus)\b)", "", raw)
     if m := re.match(r"^(.+?) c'est quoi (?:son|sa) (tel\w*|num\w*|mail|e-?mail|adresse)$", said):
         return f"numéro de {raw.strip(' .!?')[:len(m[1])]}" if m[2][0] in "tn" else f"fiche de {raw.strip(' .!?')[:len(m[1])]}"
@@ -840,8 +842,8 @@ def _all_rules() -> list[tuple[Any, Any]]:
     """Revenir en arrière d'abord, puis les carnets et ce qui reste à régler, les fiches et les chiffres, puis le reste."""
     global _EVERY
     if not _EVERY:
-        from . import assistant_carnet, assistant_fiche, assistant_reprise
-        _EVERY = [*((re.compile(r), f) for r, f in (*assistant_reprise.RULES, *assistant_carnet.RULES, *assistant_fiche.RULES)), *_COMPILED]
+        from . import assistant_carnet, assistant_fiche, assistant_jour, assistant_reprise
+        _EVERY = [*((re.compile(r) if r else None, f) for r, f in (*assistant_reprise.RULES, *assistant_carnet.RULES, *assistant_jour.RULES, *assistant_fiche.RULES)), *_COMPILED, *((re.compile(r), f) for r, f in assistant_jour.LAST)]
     return _EVERY
 
 

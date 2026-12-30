@@ -1206,7 +1206,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         from . import agenda
         await agenda.swap(agenda.SwapIn(a=UUID(p["a"]), b=UUID(p["b"]), notify=p.get("notify", True)), auth)
         return f"/app/agenda?rdv={p['a']}"
-    from . import assistant_carnet
+    from . import assistant_carnet, assistant_jour
+    if what in assistant_jour.KINDS:
+        return await assistant_jour.run(auth, p)
     if what in assistant_carnet.KINDS:
         return await assistant_carnet.run(auth, p)
     if what == "statut":

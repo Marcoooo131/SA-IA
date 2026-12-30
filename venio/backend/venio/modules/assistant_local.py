@@ -192,6 +192,7 @@ def _words(text: str) -> set[str]:
 def _named_services(raw: str, names: list[str], known: dict) -> tuple[list[dict], set[str], bool]:
     """Les prestations que la phrase désigne aussi bien l'une que l'autre, les mots qui les désignent, et si elle en demande plusieurs à la fois. Le nom compte avant ce qui est entre parenthèses."""
     said, rows, wanted = _words(raw) - _words(" ".join(names)), [], set()
+    said |= {w for s in known["prestations"] for w in _words(s["nom"]) for x in said if len(x) >= 5 and w.startswith(x)}   # « brush » pour brushing
     for s in known["prestations"]:
         main, _, more = s["nom"].partition("(")
         a, b = _words(main) or _words(s["nom"]), _words(more)
@@ -204,6 +205,42 @@ def _named_services(raw: str, names: list[str], known: dict) -> tuple[list[dict]
         return [r[0] for r in rows if r[1]] if wanted else [], wanted, bool(wanted)   # « couleur et coupe »
     top = max((len(r[1]), -r[3]) for r in full)
     return [r[0] for r in full if (len(r[1]), -r[3]) == top], wanted, False
+
+
+SMALL = {"de", "du", "la", "le", "les", "des", "et", "a", "au", "aux", "avec", "pour", "sa", "son", "ses", "d", "l", "un", "une", "en", "sur", "sans", "pas", "tres", "plus"}
+IDLE = COMMON | NOISE | SMALL | set("""faudrait voudrait aimerait prefere remets prevu normalement environ toujours meme memes comme habitude celui celle aussi alors bien juste plait exceptionnellement tranquille debut matinee soiree
+journee minutes minute demie quart suivant suivante autre autres plutot marque programme bloque note noter enregistre garde pendant durant apres avant entre tard vite maximum minimum seance passage seul seule personne inscris inscrire
+telephone portable mail adresse chaque quinzaine sauf partir jusqu ouverture fermeture midi soir vers place dessus dedans elle vois voila donc genre truc chose choses rendez rendezvous pris prise prends reserve reserver bonne bonjour
+euros euro prix fixe moi nous leur leurs quel aujourd aprem maintenant tout toute tous toutes fait faire refaire vienne viendra passera arrive arrivera reprendre reprise lendemain semaines mois annee annees dixieme deuxieme troisieme demi puis importe attends attend annule oublie laisse septieme sept huit neuf quinze seize vingt trente quarante cinquante semaine demain lundis mardis mercredis jeudis vendredis samedis dimanches
+plait silteplait merci salut coucou priori sinon laquelle lequel n'importe tranquillement rapidement rapide direct directement""".split())
+
+
+def leftover(raw: str, names: list[str], known: dict) -> str:
+    """Ce qui a été dit en plus et que rien d'autre ne garde : « plaquettes et vidange », « cheveux très longs ». Écrit en note, pour ne rien perdre."""
+    said = re.sub(r"\S+@\S+|(?:\+33|0)\d(?:[ .-]?\d\d){4}|\([^)]*\)", lambda m: " " * len(m[0]), raw)
+    said = re.sub(r"(?i)\b\d{1,4} ?(?:bis |ter )?,? ?(?:rue|avenue|av|boulevard|bd|all[ée]es?|impasse|chemin|route|place|quai|cours|square)\b.*$", lambda m: " " * len(m[0]), said)
+    flat = plain(said)
+    if len(flat) != len(said):
+        return ""
+    gone = {w for x in [*names, *(p["nom"] for p in known["equipe"])] for w in plain(x).split()} | {w for s in known["prestations"] for w in _words(s["nom"])}
+    marks = [(m.start(), m.end(), m[0]) for m in re.finditer(r"[a-z]+|\d+", flat)]
+    keep = [len(w) >= 4 and not w.isdigit() and w not in IDLE and w not in gone and w.rstrip("sx") not in gone and not any(len(w) >= 5 and g.startswith(w) for g in gone) and w not in DAYS for _, _, w in marks]
+    runs, k = [], 0
+    while k < len(marks):
+        if keep[k]:
+            j = k
+            while True:   # deux mots gardés, reliés par « et », « de la »… : un seul morceau
+                n = next((x for x in range(j + 1, min(j + 5, len(marks))) if keep[x]), None)
+                if n is None or any(marks[x][2] not in SMALL for x in range(j + 1, n)) or re.search(r"[,;.]", flat[marks[j][1]:marks[n][0]]):
+                    break
+                j = n
+            a = k
+            while a and marks[a - 1][2] in {"pas", "sans", "tres", "plus"} and flat[marks[a - 1][1]:marks[a][0]] == " ":
+                a -= 1
+            runs.append(said[marks[a][0]:marks[j][1]])
+            k = j
+        k += 1
+    return ", ".join(runs)[:200]
 
 
 async def _habit(auth: Auth, key: str | None, among: list[dict]) -> dict | None:
@@ -414,7 +451,7 @@ async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "
     link = f"&client={c['key']}" if c else ""
     tip = f" Pour réserver, écrivez « Mets {c['first_name']} {DAYS[date.fromisoformat(days[0]['date']).weekday()]} {days[0]['slots'][0]['time'].replace(':', 'h')} »." if c else ""
     return _reply(f"Créneaux libres{' de ' + person['nom'].split()[0] if person else ''} pour « {s['nom']} » {day_name(first) if start else 'sur 7 jours'}.{tip}",
-                  [{"title": day_name(date.fromisoformat(x["date"])).capitalize(), "sub": f"{len(x['slots'])} créneaux, dont {', '.join(h['time'] for h in x['slots'][:5])}",
+                  [{"title": day_name(date.fromisoformat(x["date"])).capitalize(), "sub": f"{len(x['slots'])} {'créneaux, dont' if len(x['slots']) > 1 else 'créneau :'} {', '.join(h['time'] for h in x['slots'][:5])}",
                     "href": f"/app/agenda?nouveau=1{link}" if c else f"/app/agenda?jour={x['date']}"} for x in days])
 
 
@@ -745,7 +782,8 @@ async def _talk(auth: Auth, t: dict, tools, w: Wish, today: date, said: str = ""
     at, end = b["starts_at"].astimezone(tz), b["ends_at"].astimezone(tz)
     when = "aujourd'hui" if at.date() == today else "demain" if at.date() == today + timedelta(days=1) else day_name(at.date())
     head = {0: "Premier", 1: "Prochain", -1: "Dernier"}[w.rank or 0]
-    return _reply(f"{head} rendez-vous {when} à {_h(f'{at:%H:%M}')}, avec {b['first_name'] or 'un client'}" + (f". Vous finissez à {_h(f'{end:%H:%M}')}." if w.rank == -1 else "."), [_booking_row(b, tz)])
+    out = _reply(f"{head} rendez-vous {when} à {_h(f'{at:%H:%M}')}, avec {b['first_name'] or 'un client'}" + (f". Vous finissez à {_h(f'{end:%H:%M}')}." if w.rank == -1 else "."), [_booking_row(b, tz)])
+    return {**out, "context": {"client_id": b["client"]["key"]}} if (b.get("client") or {}).get("key") else out
 
 
 async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w: Wish, known: dict, staff: list[dict], today: date, ctx: dict, plus: dict) -> dict:
@@ -957,6 +995,8 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         gone = await tools.supersede(auth, "booking", "client_key", c["key"]) if ctx.get("intent") == "rdv" else []   # « non, plutôt 15h »
         twice = [b for b in await _coming(auth, t, w.day, w.day) if (b.get("client") or {}).get("key") == c["key"]]
         warn = f" Attention : {c['first_name']} a déjà un rendez-vous ce jour-là, à {_h(f'{twice[0]['starts_at'].astimezone(ZoneInfo(t['timezone'])):%H:%M}')}." if twice else ""
+        if "note" not in plus and (more_said := leftover(raw, [*w.names, c["first_name"] or "", c["last_name"] or "", *(x["name"] for x in more)], known)):   # « vidange et plaquettes » : rien ne se perd
+            plus = {**plus, "note": more_said[0].upper() + more_said[1:]}
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
             known_note = " ".join(((await clients._load(conn, c["key"]))["note"] or "").split())
         if known_note:   # une allergie, une formule, une préférence : dite au moment où elle sert

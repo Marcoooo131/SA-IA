@@ -1,7 +1,9 @@
 """Suppléments, prix d'un rendez-vous, carnets de séances et sommes à régler."""
 import io
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
 
 from conftest import qualified_session, signup
 from test_exigeant import PARIS, _ask, _day, _salon, _t, _visit, db  # noqa: F401
@@ -276,3 +278,51 @@ async def test_two_bookings_trade_places(client_factory, db):  # noqa: F811
     assert r.status_code == 409 and (await at(b)).json()["starts_at"] == ra["starts_at"], r.text
     out = await _ask(pro, f"Mets Nora le {day.day}/{day.month:02d} à la même heure que Rose")
     assert "à 10:00" in out["text"] and "Coupe homme" in out["text"], out
+
+
+# ------------------------------------------------------------------ les phrases d'une journée
+
+@pytest.mark.parametrize("said,word", [
+    ("Je prends ma pause à 12h30 demain", "Pause : "), ("Mets une heure de ménage tous les lundis à 18h", "tous les lundis de 18h à 19h"), ("Rose vient mardi à 10h", "pour Rose"),
+    ("C'est l'anniversaire de Rose le 12 mars", "Anniversaire : 12 mars"), ("Mets Rose en favori", "passe en favori"), ("Rose a changé le code, c'est 4512", "A changé le code, c'est 4512"),
+    ("Remercie Rose pour sa visite", "merci pour votre visite"), ("Mets Rose sur liste d'attente pour samedi", "en liste d'attente"), ("Tous les mardis je travaille de 10h à 19h", "Tous les mardis")])
+async def test_a_day_in_plain_words(client_factory, db, said, word):  # noqa: F811
+    pro, _ = await _salon(client_factory, db)
+    out = await _say(pro, said)
+    assert out["actions"] and word in out["actions"][0]["summary"], out
+
+
+@pytest.mark.parametrize("said,word", [
+    ("Quand est venue Rose la dernière fois ?", "il y a 40 jours"), ("Combien je vais faire demain ?", "Rien de prévu"), ("Tu as noté quoi pour Rose ?", "Rien n'est noté"), ("Quel temps il fait demain ?", "pas la météo"),
+    ("Combien il me reste de SMS", "SMS"), ("J'ai plus de shampoing", "Racheter du shampoing"), ("Mets un rappel contrôle pour Rose dans 1 an", "Je vous le rappelle le"), ("Qui fait les mèches ?", "Mèches"),
+    ("Annule tous les mardis de Rose", "Rien à annuler"), ("Rose me doit combien ?", "ne vous doit rien"), ("t nul", "Pardon"), ("Fais un bon cadeau de 50 €", "Je ne fais pas de bon cadeau")])
+async def test_questions_of_the_day(client_factory, db, said, word):  # noqa: F811
+    pro, _ = await _salon(client_factory, db)
+    out = await _ask(pro, said)
+    assert word in out["text"] and out["actions"] == [], out
+
+
+async def test_the_series_and_only_the_series(client_factory, db):  # noqa: F811
+    """« Annule tous les mardis » ne touche pas au jeudi."""
+    pro, _ = await _salon(client_factory, db)
+    s, rose = await _service(pro, "Coupe homme"), await _rose(pro)
+    day = next(d for d in (date.today() + timedelta(days=k) for k in range(7, 21)) if d.isoweekday() == 2)
+    a, b, keep = [await _book(pro, rose, s, d, 10, force=True) for d in (day, day + timedelta(days=7), day + timedelta(days=2))]
+    out = await _say(pro, "Annule tous les mardis de Rose")
+    assert "2 rendez-vous" in out["actions"][0]["summary"] and "Aucun message ne part" in out["actions"][0]["summary"], out
+    state = [(await pro.get(f"/api/agenda/bookings/{x}")).json()["status"] for x in (a, b, keep)]
+    assert state == ["cancelled", "cancelled", "confirmed"]
+
+
+async def test_what_was_said_is_not_lost_and_she_is_still_she(client_factory, db):  # noqa: F811
+    pro, _ = await _salon(client_factory, db)
+    day = _day(3)
+    out = await _say(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h coupe homme cheveux très longs")
+    assert "Note : Cheveux très longs" in out["actions"][0]["summary"], out
+    out = await _say(pro, "merci", out["context"])
+    out = await _say(pro, "Fais-lui 10 € de remise", out["context"])
+    assert "n'a pas de prix" in out["text"] and "Rose" in out["text"], out
+    out = await _say(pro, "Elle vient avec sa fille", out["context"])
+    assert "« Avec sa fille »" in out["actions"][0]["summary"], out
+    out = await _say(pro, "Note qu'elle aime le thé", out["context"])
+    assert "Ajouter à la fiche de Rose" in out["actions"][0]["summary"], out

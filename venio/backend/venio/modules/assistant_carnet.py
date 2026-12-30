@@ -15,7 +15,7 @@ from .understand import day_name, find_period, plain
 NAME = r"[a-z-]+(?: (?:le |la |de |du )?[a-z-]+)?"
 N = r"(?:\d{1,3}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente)"
 BOOK = r"(?:forfait|carnet|pack|abonnement|carte|cure|formule)"
-SEATS = r"(?:seances?|cours|lecons?|soins?|passages?|massages?|visites?|rendez[- ]?vous)"
+SEATS = r"(?:seances?|cours|lecons?|soins?|passages?|massages?)"
 SAME = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
 EUR = r"(?P<eur>\d{1,6}(?:[.,]\d{1,2})?) ?(?:€|euros?|e\b)"
 LATE = "Cette fonction arrive avec la prochaine mise à jour de Veanio."
@@ -258,7 +258,7 @@ async def _price(q: Ask) -> dict | None:
         if was is None:
             return _reply(f"Ce rendez-vous n'a pas de prix. Dites « {c['first_name']}, c'est 60 € ».", context={"client_id": c["key"]})
         cents = round(was * (100 - int(pct[1])) / 100) if pct else max(0, was - _cents(m["eur"]))
-    elif re.search(r"\b(?:offert|gratuit|cadeau)", q.said):
+    elif re.search(r"\b(?:offre|offert|gratuit|cadeau)", q.said) or not m:
         cents = 0
     else:
         cents = _cents(m["eur"])
@@ -335,7 +335,7 @@ RULES = (
     (r"^(?:c'est )?(?:qui|combien) (?:est[- ]ce qu'?on |on |est[- ]ce que les clients |les clients |mes clients )?(?:me |nous )?(?:doi(?:t|vent)|n'a (?:pas|toujours pas|pas encore) (?:paye|regle)|reste a (?:payer|regler)).*$|^(?:montre(?:[- ]moi)? )?(?:mes |les |liste des )?(?:impayes|sommes? dues?|ardoises?|dettes|restes? a payer)(?: (?:de )?(?:mes |des )?clients?)?$|^qui (?:doit|a) (?:encore )?(?:me |nous )?(?:payer|des impayes).*$", _all_owed),
     (r"^(?:ajoute|cree|mets|propose|nouveau|nouvelle) ?(?:un |une |en )?(?:nouveau |nouvelle )?(?:supplement|option|extra)s? ?:? ?(?P<what>.+)$", _new_extra),
     (rf"^(?:le (?:prix|tarif) (?:du rendez[- ]?vous )?(?:de |d'|pour )|(?:mets|note|compte) (?:le rendez[- ]?vous de )?)?(?P<who>{NAME})(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?[ ,]+(?:c'est|ce sera|ca fait|ca fera|sera a|est a|a|paiera|paie|paye|au prix de|pour) (?:au prix de |a )?{EUR}(?: (?:cette fois|demain|aujourd'hui|exceptionnellement|seulement))?$", _price),
-    (rf"^(?:fais|fait|accorde|mets|applique) (?:une? (?:remise|reduction|rabais) (?:de )?)?(?:moins |-)?(?:{EUR}|\d{{1,3}} ?(?:%|pour ?cents?))(?: (?:de )?(?:remise|reduction|rabais|moins))?(?: (?:a|pour|sur le rendez[- ]?vous de) )(?P<who>{NAME})(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?$", _price),
+    (rf"^(?:fais|fait|accorde|mets|applique) (?:une? (?:remise|reduction|rabais) (?:de )?)?(?:moins |-)?(?:{EUR}|\d{{1,3}} ?(?:%|pour ?cents?))(?: (?:de )?(?:remise|reduction|rabais|moins))?(?: (?:a|pour|sur le rendez[- ]?vous de) )(?P<who>{NAME}?)(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?(?: (?:pour|car|parce) .+)?$", _price),
     (rf"^(?:echange|inverse|intervertis|permute|swap)r? (?:les (?:rendez[- ]?vous|rdv|heures|places) (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<a>{NAME}) (?:et|avec|contre) (?:celui (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d')|de |d')?(?P<b>{NAME}?)(?: (?:demain|aujourd'hui|{SAME}).*)?$", _swap),
     (rf"^(?P<ask>.+?),? (?:a la |a )meme (?:heure|temps) que (?:pour |celui de )?(?P<who>{NAME})$", _same_time),
     (rf"^(?:fais payer|compte|facture) {EUR} (?:a|pour) (?P<who>{NAME})(?: .*)?$", _price),

@@ -33,7 +33,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
+from . import agenda, assistant_jour, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
 from .notifications import fr_datetime
 from .understand import understand
 
@@ -342,7 +342,7 @@ async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | No
             return {"text": "Ajoutez une prestation pour voir vos créneaux libres.", "rows": []}
         d = (await free_slots(auth, t, known[0]["id"], today.isoformat(), 7))["creneaux"]
         return {"text": f"Créneaux libres pour « {known[0]['nom']} » sur 7 jours." if d else "Aucun créneau libre sur les 7 prochains jours.",
-                "rows": [{"title": _day(date.fromisoformat(x["jour"])), "sub": f"{x['nombre']} créneaux, dont {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
+                "rows": [{"title": _day(date.fromisoformat(x["jour"])), "sub": f"{x['nombre']} {'créneaux, dont' if x['nombre'] > 1 else 'créneau :'} {', '.join(x['heures'][:4])}", "href": f"/app/agenda?jour={x['jour']}"} for x in d]}
     d = await numbers(auth, t, 30)
     if "refus" in d:
         return {"text": d["refus"], "rows": []}
@@ -572,7 +572,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in (*assistant_pilot.KINDS, *assistant_local.TALK) or (ctx or {}).get("intent") in ("idees", "site", "qui") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question)
     choice = None if own else await _choose(auth, t, question)
     if not choice or not choice.models:
-        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+        out = await _by_rules(auth, t, question, body.client_id, ctx)
         await _remember(auth, question, out, ai=False)
         return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
@@ -598,9 +598,38 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
         await _remember(auth, question, answer, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), model=m, took=time.monotonic() - t0, route=choice.why)
         return {**answer, "tools": sorted(set(talk.used)), "model": {"name": m.label, "place": m.place, "why": choice.why}}
     # Aucun modèle ne répond : les règles prennent le relais, et c'est dit.
-    out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+    out = await _by_rules(auth, t, question, body.client_id, ctx)
     await _remember(auth, question, out, ai=False)
     return {**out, "model": {"name": None, "place": None, "why": "L'IA ne répond pas pour le moment : réponse sans IA."}}
+
+
+async def _by_rules(auth: Auth, t: dict, question: str, client_id: str | None, ctx: dict | None) -> dict:
+    """La réponse des règles. « Lui », « elle » : si la phrase seule n'est pas comprise, elle est relue avec le nom de la personne dont on vient de parler."""
+    about = client_id or (ctx or {}).get("client_id")
+    if about and assistant_jour.SPOKEN.match(question.strip(" .!?")):   # « appelle-la », « note qu'elle aime le thé »
+        question = assistant_jour.named(question.strip(" .!?"), clients.fullname(await _client(auth, str(about)))) or question
+    out = await assistant_local.answer(auth, t, sys.modules[__name__], question, client_id, dict(ctx) if ctx else ctx)
+    if about and not out.get("actions") and (out["text"].startswith(assistant_jour.LOST) or assistant_jour.SHEET.match(out["text"])) and not (ctx or {}).get("intent") == "qui":
+        c = await _client(auth, str(about))
+        said = assistant_jour.named(question, clients.fullname(c)) if c else None
+        if said and " de " + clients.fullname(c) in said and not assistant_jour.find_period(assistant_jour.plain(said), date.today())[0] and (b := await assistant_local._next_booking(auth, str(about))):   # « et sa fille à 11h30 » : le même jour
+            at = datetime.fromisoformat(b["starts_at"]).astimezone(ZoneInfo(t["timezone"]))
+            said += f" le {at.day}/{at.month:02d}"
+        again = await assistant_local.answer(auth, t, sys.modules[__name__], said, client_id, {"client_id": str(about)}) if said else None
+        if again and not again["text"].startswith(assistant_jour.LOST):
+            out = again
+    if assistant_jour.SHEET.match(out["text"]) and not out.get("actions") and assistant_jour.unheard(question, out["text"]):   # montrer une fiche n'est pas répondre à une demande
+        key = (out.get("context") or {}).get("client_id")
+        keep = assistant_jour.worth_keeping(question, out["text"].split(" : ")[0]) if key else ""
+        if keep:   # « Nora a changé les clés, c'est sous le pot » : au moins, c'est écrit là où ça servira
+            c = await _client(auth, str(key))
+            card = await _prepare(auth, "site", {"do": "client_note", "id": str(key), "text": keep}, f"Ajouter à la fiche de {clients.fullname(c)} : « {keep} »")
+            out = {**out, "text": "Je peux l'écrire sur sa fiche : je vous le rappelle à chaque réservation. Si vous vouliez autre chose, dites-le autrement." + assistant_jour.warn_health(keep), "actions": [{"id": card["action_id"], "summary": card["resume"][:500]}]}
+        else:
+            out = {**out, "text": "Je n'ai pas compris toute la demande. Dites-la autrement, avec le jour ou le montant s'il y en a. En attendant, voici sa fiche. " + out["text"]}
+    if about and not (out.get("context") or {}).get("client_id") and not out.get("actions"):   # « merci », « c'est noté ? » : on parle toujours de la même personne
+        out = {**out, "context": {**(out.get("context") or {}), "client_id": str(about)}}
+    return out
 
 
 @dataclass
