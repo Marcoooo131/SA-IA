@@ -74,21 +74,21 @@ export function MissedCallSettings() {
         </Alert>
       ) : (
         <Alert kind="info" title="Aucun SMS ne part pour l'instant">
-          Les lignes de test sont simulées et les envois payants sont {s.paid_sending_enabled ? "autorisés sur le serveur" : "désactivés"}.
+          Les essais sont simulés, et l&apos;envoi de vrais SMS par Veanio est {s.paid_sending_enabled ? "autorisé" : "désactivé pour l'instant"}.
           Pour envoyer de vrais SMS avec votre forfait, ouvrez l&apos;<Link href="/application" className="underline">application Android Veanio</Link> : Menu, puis Réponse automatique aux appels manqués.
         </Alert>
       )}
 
       <Card>
-        <Switch checked={enabled} onChange={setEnabled} label="Récupération des appels manqués"
-          description="Quand un appel n'est pas pris, un SMS invite l'appelant à décrire son besoin et à réserver." />
+        <Switch checked={enabled} onChange={setEnabled} label="Répondre aux appels manqués par SMS"
+          description="Quand vous ne décrochez pas, la personne reçoit un SMS pour dire ce qu'elle cherche et réserver." />
       </Card>
 
       <Lines lines={lines} reload={load} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] lg:items-start">
         <Card>
-          <CardHeader title="Message envoyé" description="Court, identifié, utile : il répond à l'appel du prospect." />
+          <CardHeader title="Message envoyé" description="Court et clair : il répond à la personne qui vient d'appeler." />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Ton du message">
               <Select value={cfg.tone} onChange={(e) => set({ tone: e.target.value, custom_text: e.target.value === "personnalise" ? (cfg.custom_text ?? s.templates[0].text) : cfg.custom_text })}>
@@ -96,23 +96,23 @@ export function MissedCallSettings() {
                 <option value="personnalise">Personnalisé</option>
               </Select>
             </Field>
-            <Field label="Nom d'expéditeur" optional hint="11 caractères, lettres et chiffres (ex. RENOEXEMPLE). À enregistrer chez Brevo.">
+            <Field label="Nom affiché à la place du numéro" optional hint="11 lettres ou chiffres au plus, sans espace (ex. RENOEXEMPLE). À enregistrer auprès du service d'envoi, Brevo, avant les vrais SMS.">
               <Input maxLength={11} value={cfg.sender ?? ""} onChange={(e) => set({ sender: e.target.value.replace(/[^A-Za-z0-9]/g, "") || null })} />
             </Field>
           </div>
           {cfg.tone === "personnalise" && (
-            <Field className="mt-4" label="Texte personnalisé" hint="Variables : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Une information inconnue disparaît proprement. Le lien est ajouté tout seul si vos appels passent par un numéro Veanio.">
+            <Field className="mt-4" label="Texte personnalisé" hint="Ces mots se remplissent tout seuls : {prenom}, {nom}, {nom_entreprise}, {date}, {heure}, {lien}, {stop}. Si Veanio ne connaît pas l'information, le mot disparaît. Le lien est ajouté tout seul si vos appels passent par un numéro Veanio.">
               <Textarea maxLength={480} value={cfg.custom_text ?? ""} onChange={(e) => set({ custom_text: e.target.value })} />
             </Field>
           )}
-          <Field className="mt-4" label="Mention d'opposition" optional hint="Ex. « STOP au 36xxx » : à définir avec Brevo et votre avocat avant les envois réels.">
+          <Field className="mt-4" label="Phrase pour ne plus recevoir de SMS" optional hint="Ex. « STOP au 36xxx ». À définir avec Brevo, le service d'envoi, et votre avocat avant les vrais SMS.">
             <Input maxLength={40} value={cfg.stop_mention ?? ""} onChange={(e) => set({ stop_mention: e.target.value || null })} />
           </Field>
           {preview && (
             <p className={cx("mt-4 text-sm", tooLong ? "text-danger" : "text-ink-muted")}>
-              <strong className="tabular">{preview.segments} SMS facturé{preview.segments > 1 ? "s" : ""}</strong> par envoi · {preview.length} caractères · {preview.encoding === "GSM-7" ? "alphabet standard" : "alphabet étendu (70 caractères par SMS)"}
-              {preview.costly_chars.length > 0 && <> · caractères coûteux : <span className="font-mono">{preview.costly_chars.join(" ")}</span></>}
-              {tooLong && ` — maximum ${s.max_segments}.`}
+              Ce message fait {preview.length} caractères et compte pour <strong className="tabular">{preview.segments} SMS</strong>.
+              {preview.encoding !== "GSM-7" && <> Certains caractères prennent plus de place{preview.costly_chars.length > 0 && <> ({preview.costly_chars.join(" ")})</>} : un SMS n&apos;en contient alors que 70, au lieu de 160.</>}
+              {tooLong && ` C'est trop long : ${s.max_segments} SMS au plus.`}
             </p>
           )}
         </Card>
@@ -139,26 +139,26 @@ export function MissedCallSettings() {
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label="De"><Input type="time" min="08:00" max="21:30" value={cfg.send_start} onChange={(e) => set({ send_start: e.target.value })} /></Field>
             <Field label="À"><Input type="time" min="08:00" max="21:30" value={cfg.send_end} onChange={(e) => set({ send_end: e.target.value })} /></Field>
-            <Field label="Hors horaires">
+            <Field label="En dehors de ces heures">
               <Select value={cfg.out_of_hours} onChange={(e) => set({ out_of_hours: e.target.value as McConfig["out_of_hours"] })}>
                 <option value="defer">Envoyer à la réouverture</option>
                 <option value="skip">Ne pas envoyer</option>
               </Select>
             </Field>
-            <Field label="Si l'appel a moins de (h)"><Input type="number" min={1} max={48} value={cfg.max_defer_hours} disabled={cfg.out_of_hours === "skip"} onChange={(e) => set({ max_defer_hours: Number(e.target.value) })} /></Field>
+            <Field label="Si l'appel a moins de (heures)"><Input type="number" min={1} max={48} value={cfg.max_defer_hours} disabled={cfg.out_of_hours === "skip"} onChange={(e) => set({ max_defer_hours: Number(e.target.value) })} /></Field>
           </div>
           <Checkbox label="Pas d'envoi les jours fériés" checked={cfg.skip_holidays} onChange={(e) => set({ skip_holidays: e.target.checked })} />
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Règles anti-sollicitation" description="Pour ne jamais harceler un appelant ni envoyer de SMS inutile." />
+        <CardHeader title="Ne pas déranger" description="Pour ne jamais insister, ni envoyer de SMS inutile." />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Délai de validation (s)" hint="Évite un SMS pendant un transfert ou une longue sonnerie."><Input type="number" min={30} max={600} value={cfg.validation_delay_s} onChange={(e) => set({ validation_delay_s: Number(e.target.value) })} /></Field>
-          <Field label="Un seul SMS par numéro sur (h)" hint="Appels rapprochés regroupés."><Input type="number" min={1} max={168} value={cfg.burst_window_hours} onChange={(e) => set({ burst_window_hours: Number(e.target.value) })} /></Field>
-          <Field label="SMS maximum par numéro (30 j)"><Input type="number" min={1} max={10} value={cfg.max_per_number_30d} onChange={(e) => set({ max_per_number_30d: Number(e.target.value) })} /></Field>
-          <Field label="Pas de SMS si demande récente (jours)"><Input type="number" min={0} max={30} value={cfg.recent_request_days} onChange={(e) => set({ recent_request_days: Number(e.target.value) })} /></Field>
-          <Field label="Sonnerie minimale (s)" hint="En dessous, l'appel est ignoré (robots, erreurs). Sans effet avec un renvoi sur non-réponse."><Input type="number" min={0} max={20} value={cfg.min_ring_seconds ?? 4} onChange={(e) => set({ min_ring_seconds: Number(e.target.value) })} /></Field>
+          <Field label="Attendre avant d'envoyer (secondes)" hint="Au cas où l'appel sonne encore ou est transféré."><Input type="number" min={30} max={600} value={cfg.validation_delay_s} onChange={(e) => set({ validation_delay_s: Number(e.target.value) })} /></Field>
+          <Field label="Un seul SMS par numéro pendant (heures)" hint="Même si la personne rappelle plusieurs fois."><Input type="number" min={1} max={168} value={cfg.burst_window_hours} onChange={(e) => set({ burst_window_hours: Number(e.target.value) })} /></Field>
+          <Field label="SMS au plus par numéro, en 30 jours"><Input type="number" min={1} max={10} value={cfg.max_per_number_30d} onChange={(e) => set({ max_per_number_30d: Number(e.target.value) })} /></Field>
+          <Field label="Pas de SMS après une demande, pendant (jours)"><Input type="number" min={0} max={30} value={cfg.recent_request_days} onChange={(e) => set({ recent_request_days: Number(e.target.value) })} /></Field>
+          <Field label="Ignorer si ça sonne moins de (secondes)" hint="C'est souvent un robot ou une erreur. Sans effet si vos appels sont renvoyés vers votre numéro Veanio."><Input type="number" min={0} max={20} value={cfg.min_ring_seconds ?? 4} onChange={(e) => set({ min_ring_seconds: Number(e.target.value) })} /></Field>
           <Field label="Clients déjà connus" hint="Numéro déjà enregistré dans vos demandes.">
             <Select value={cfg.known_contacts ?? "skip"} onChange={(e) => set({ known_contacts: e.target.value as "skip" | "send" })}>
               <option value="skip">Pas de SMS : je les rappelle moi-même</option>
@@ -167,20 +167,20 @@ export function MissedCallSettings() {
           </Field>
         </div>
         {phone?.device && <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Numéros inconnus" hint="Ni client, ni contact du téléphone."><Select value={cfg.unknown_numbers ?? "send"} onChange={(e) => set({ unknown_numbers: e.target.value as "skip" | "send" })}><option value="send">Envoyer le SMS</option><option value="skip">Pas de SMS</option></Select></Field>
-          <Field label="Contacts du téléphone" hint="Répertoire personnel, sans fiche client."><Select value={cfg.phone_contacts ?? "skip"} onChange={(e) => set({ phone_contacts: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
+          <Field label="Numéros inconnus" hint="Ni un client, ni un contact de votre téléphone."><Select value={cfg.unknown_numbers ?? "send"} onChange={(e) => set({ unknown_numbers: e.target.value as "skip" | "send" })}><option value="send">Envoyer le SMS</option><option value="skip">Pas de SMS</option></Select></Field>
+          <Field label="Contacts du téléphone" hint="Dans votre répertoire, mais sans fiche client."><Select value={cfg.phone_contacts ?? "skip"} onChange={(e) => set({ phone_contacts: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
           <Field label="Appels que vous refusez" hint="Bouton « Refuser » de votre téléphone."><Select value={cfg.rejected_calls ?? "skip"} onChange={(e) => set({ rejected_calls: e.target.value as "skip" | "send" })}><option value="skip">Pas de SMS</option><option value="send">Envoyer le SMS</option></Select></Field>
-          <Field label="SMS maximum par jour"><Input type="number" min={1} max={200} value={cfg.max_per_day ?? 200} onChange={(e) => set({ max_per_day: Number(e.target.value) })} /></Field>
+          <Field label="SMS au plus par jour"><Input type="number" min={1} max={200} value={cfg.max_per_day ?? 200} onChange={(e) => set({ max_per_day: Number(e.target.value) })} /></Field>
         </div>}
-        <p className="mt-4 text-sm text-ink-muted">Toujours exclus : numéros masqués, fixes et étrangers, numéros de démarchage (préfixes réservés par l&apos;ARCEP), numéros de l&apos;entreprise, oppositions (STOP), clients ayant un rendez-vous à venir, appels rappelés et décrochés entre-temps.</p>
+        <p className="mt-4 text-sm text-ink-muted">Jamais de SMS pour : les numéros masqués, fixes ou étrangers, les numéros de démarchage, les numéros de votre entreprise, les personnes qui ont demandé STOP, les clients qui ont un rendez-vous à venir, et les appels rappelés et décrochés entre-temps.</p>
       </Card>
 
       <Exclusions items={excl} reload={load} />
 
       <Card>
-        <CardHeader title="Consommation du mois" />
+        <CardHeader title="SMS utilisés ce mois-ci" />
         <p className="tabular text-sm"><strong className="text-lg">{s.credits.used}</strong> / {s.credits.limit ?? "∞"} crédits SMS utilisés</p>
-        <p className="mt-1 text-xs text-ink-muted">1 crédit = 1 SMS facturé (segment). Les SMS simulés ou non partis ne consomment rien. À 100 %, les appels restent enregistrés mais plus aucun SMS ne part.</p>
+        <p className="mt-1 text-xs text-ink-muted">1 crédit = 1 SMS. Un message long en utilise plusieurs. Les essais et les SMS non partis ne comptent pas. À 100 %, vos appels restent notés, mais plus aucun SMS ne part.</p>
       </Card>
 
       <div className="flex items-center gap-3">
@@ -294,7 +294,7 @@ function Lines({ lines, reload }: { lines: McLine[]; reload: () => Promise<void>
       )}
       {(!hasApp || !hasTest) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-          <Field label="Votre numéro de mobile" optional hint="Exclu des envois (évite les boucles)."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
+          <Field label="Votre numéro de mobile" optional hint="Il ne recevra jamais ces SMS."><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
           {!hasApp && <ButtonLink href="/application" variant="secondary">Répondre avec mon téléphone Android</ButtonLink>}
           {!hasTest && <Button variant="secondary" onClick={() => add("test")} loading={busy === "test"}>Ajouter une ligne de test</Button>}
         </div>
@@ -318,13 +318,13 @@ function Exclusions({ items, reload }: { items: McExclusion[]; reload: () => Pro
   };
   return (
     <Card>
-      <CardHeader title="Numéros exclus et oppositions" description="Collaborateurs, fournisseurs, numéros personnels, ou personnes ayant demandé à ne plus recevoir de SMS." />
+      <CardHeader title="Numéros qui ne reçoivent pas de SMS" description="Collègues, fournisseurs, numéros personnels, ou personnes qui ne veulent plus de SMS." />
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_200px_auto] sm:items-end">
         <Field label="Numéro"><Input type="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" /></Field>
         <Field label="Note" optional><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. fournisseur" /></Field>
         <Field label="Type">
           <Select value={kind} onChange={(e) => setKind(e.target.value as "excluded" | "opt_out")}>
-            <option value="excluded">Exclu</option><option value="opt_out">Opposition (STOP)</option>
+            <option value="excluded">Pas de SMS</option><option value="opt_out">A demandé STOP</option>
           </Select>
         </Field>
         <Button variant="secondary" onClick={add} disabled={!num.trim()}>Ajouter</Button>
@@ -333,7 +333,7 @@ function Exclusions({ items, reload }: { items: McExclusion[]; reload: () => Pro
         <ul className="mt-4 divide-y divide-line rounded-card border border-line">
           {items.map((x) => (
             <li key={x.number} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-              <span><span className="tabular font-medium">{x.display}</span> <Badge tone={x.kind === "opt_out" ? "warning" : "neutral"}>{x.kind === "opt_out" ? "Opposition" : "Exclu"}</Badge> {x.label && <span className="text-ink-muted">· {x.label}</span>}</span>
+              <span><span className="tabular font-medium">{x.display}</span> <Badge tone={x.kind === "opt_out" ? "warning" : "neutral"}>{x.kind === "opt_out" ? "A demandé STOP" : "Pas de SMS"}</Badge> {x.label && <span className="text-ink-muted">· {x.label}</span>}</span>
               <IconButton label={`Retirer ${x.display}`} onClick={() => del(x.number)}><Trash2 className="h-4 w-4" /></IconButton>
             </li>
           ))}

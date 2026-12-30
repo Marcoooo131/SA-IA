@@ -69,11 +69,15 @@ Partie vue : les appels manqués. Assistant 4/10, puis 7/10 après corrections ;
 - « Combien de temps entre Nora et Rose » : plus tard. Yann l'accepte.
 - Cacher la carte « Appel découverte » choisie par habitude : l'heure de fin la montre, et une carte se refuse.
 
+**Décidé par Marco le 30 décembre**
+
+- Les réglages des appels manqués sont réécrits en mots simples : plus de « Variables », « segment », « alphabet étendu », « ARCEP ».
+- L'accueil dit « 39 € par mois, 100 SMS inclus » au lieu de « tout compris ».
+
 **À décider par Marco**
 
-- Les réglages des appels manqués parlent de « Variables », « segment », « alphabet étendu », « ARCEP », et le message envoyé ne se lit qu'en choisissant « Personnalisé ».
 - Les ronds de l'écran de l'assistant se chevauchent sur téléphone dès qu'on parle, et cachent « Messages ».
-- Les points de la manche 1 ci-dessous attendent toujours.
+- Les autres points de la manche 1 ci-dessous attendent toujours.
 
 **Reste à faire**
 
@@ -111,6 +115,5 @@ Assistant 3/10, puis 6/10 après une première série de corrections ; app 7/10,
 **À décider par Marco**
 
 - Les mots de l'écran de l'assistant : « modules », « Modèles d'IA », « Automatisations » à côté de « Automatismes ».
-- Le site dit « 39 € par mois, tout compris », les tarifs comptent les SMS au-delà de 100.
 - La page tarifs parle d'« une entreprise à devis » et ne liste pas ce que comprend l'abonnement.
 - La page de réservation : quatre questions avant la première heure, et un décor qui remplit le premier écran.
