@@ -156,14 +156,15 @@ async def _two(q: Ask) -> dict | None:
 async def _put_back(q: Ask) -> dict | None:
     """« Ah non, remets Rose » : le rendez-vous qui vient d'être annulé, avec sa prestation et sa durée. Une autre heure peut être dite."""
     from .assistant_local import _fits, _offer_times
-    c, problem = await q.client(q.part("who"))
+    from .understand import AHEAD
+    c, problem = await q.client(AHEAD.sub(" ", q.part("who")))   # « remets Nora dans 3 semaines » : « semaines » n'est pas son nom
     if not c:
         return problem
     last = await q.rows("SELECT b.id, b.service_id, b.resource_id, b.starts_at, b.ends_at, s.name FROM booking b JOIN service s ON s.id = b.service_id JOIN case_file cf ON cf.id = b.case_file_id JOIN contact c ON c.id = cf.contact_id"
                         " WHERE c.client_id = CAST(:c AS uuid) AND b.status = 'cancelled' AND s.is_active AND b.starts_at > now() - interval '7 days'"
                         " ORDER BY coalesce((SELECT max(e.created_at) FROM booking_event e WHERE e.booking_id = b.id), b.created_at) DESC LIMIT 1", c=c["key"])
-    if not last:
-        return None
+    if not last or AHEAD.search(q.said):   # rien d'annulé, ou une date plus loin : un nouveau rendez-vous
+        return await _again(q, re.sub(r"(?i)^.*?\bremets?\b(?:[- ]moi)?", "Mets", q.raw)) if AHEAD.search(q.said) else None
     b, w = last[0], understand(q.raw, q.today)
     old, minutes = b["starts_at"].astimezone(q.tz), int((b["ends_at"] - b["starts_at"]).total_seconds() // 60)
     day, at = (w.day if w.day and w.day == w.until else old.date()), w.at or old.time()
@@ -565,7 +566,8 @@ async def _planned(q: Ask) -> dict:
     if not rows:
         return _reply(f"Rien de prévu {label or 'aujourd’hui'}.", ask=["Mes créneaux libres"])
     rows = [promotions.fold(dict(x)) if "promo_price_cents" in x else x for x in rows]
-    cents, bare = sum(x.get("price_cents") or 0 for x in rows), sum(x.get("price_cents") is None for x in rows)
+    free = [x for x in rows if not x.get("covered")]   # une séance de carnet est déjà vendue
+    cents, bare = sum(x.get("price_cents") or 0 for x in free), sum(x.get("price_cents") is None for x in free)
     show = q.auth.role != "member" and cents
     return _reply(f"{len(rows)} rendez-vous {label or 'aujourd’hui'}" + (f", environ {_euros(cents)} à vos prix affichés" if show else "") + "." + (f" {bare} sans prix, non compté{_s(bare)}." if show and bare else ""), [_row("Voir l'agenda", "", f"/app/agenda?jour={a}")])
 

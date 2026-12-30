@@ -11,6 +11,7 @@ import { BOOKING_STATUS, euros, fmtDateTime, fmtTime, priceLabel } from "@/lib/f
 import { caseFilePath } from "@/lib/routes";
 import { useVeanio } from "@/lib/veanio";
 import { PlannedMessages } from "@/components/messages/Planned";
+import { CareNote } from "@/components/CareNote";
 import { names } from "@/lib/extras";
 import { BookingMoney } from "./Money";
 import { Sheet } from "./Sheet";
@@ -82,6 +83,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
           {clientTags(b).map((t) => <Badge key={t.key} tone={t.tone}>{t.label}</Badge>)}
         </div>
         {error && <Alert>{error}</Alert>}
+        {d && <CareNote texts={[d.client_note, b.note, ...d.notes.map((n) => n.body), ...d.answers.filter((x) => x.display && !/^(?:non|aucune?|rien|—|-)\b/i.test(x.display)).map((x) => (/allerg|santé|médical/i.test(x.question) ? `${x.question.replace(/\s*\?$/, "")} : ${x.display}` : x.display))]} />}
 
         <div className="text-sm">
           <p className="text-base font-medium">{b.service_name}{!!b.extras?.length && ` avec ${names(b.extras)}`}</p>

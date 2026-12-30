@@ -11,7 +11,7 @@ export function OldPrice({ s }: { s: P }) {
 export function Price({ s, empty }: { s: P; empty?: string }) {
   const now = priceLabel(s);
   if (!now) return empty ? <>{empty}</> : null;
-  return old(s) ? <span className="inline-flex flex-row-reverse flex-wrap items-baseline justify-start gap-x-1.5">{<span>{now}</span>}<OldPrice s={s} /></span> : <>{now}</>;
+  return old(s) ? <span className="inline-flex flex-row-reverse flex-wrap items-baseline justify-start gap-x-1.5">{<span className="whitespace-nowrap">{now}</span>}<OldPrice s={s} /></span> : <span className="whitespace-nowrap">{now}</span>;
 }
 /** « −20 % », aux couleurs de la page. */
 export function PromoTag({ promo }: { promo?: Promo | null }) {

@@ -9,7 +9,7 @@ import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { OldPrice, PromoTag } from "@/components/Price";
 import { ExtraPicker } from "@/components/ExtraPicker";
-import { type Extra, names, withExtras } from "@/lib/extras";
+import { asked, type Extra, names, withExtras } from "@/lib/extras";
 import { type Promo, promoText } from "@/lib/promotions";
 import { MEETING_LABELS, byCategory, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { useBack } from "@/lib/retour";
@@ -57,6 +57,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const [staff, setStaff] = useState<string | null>(null);
   const [choice, setChoice] = useState<SlotsResponse["staff"]>(undefined);
   const [plus, setPlus] = useState<string[]>([]);   // suppléments cochés
+  const [told, setTold] = useState<string[]>([]);  // cochés d'après les réponses, une seule fois : la personne peut les retirer
   const [fresh, setFresh] = useState(0);   // un créneau vient d'être pris par quelqu'un d'autre : la liste se relit
   const [thumbs, setThumbs] = useState<Record<string, string>>({});   // les photos choisies, visibles sans attendre
   const topRef = useRef<HTMLDivElement>(null);
@@ -69,6 +70,11 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   const plain = services.find((s) => s.key === state?.service_key) ?? null, offered = plain?.extras ?? [];
   const picked = offered.filter((x) => plus.includes(x.id)), service = plain && withExtras(plain, picked);
   useEffect(() => { if (hold?.extras) setPlus(hold.extras.map((x) => x.id)); }, [hold]);   // le créneau gardé fait foi, même après un rechargement
+  useEffect(() => {
+    if (phase !== "slots" || hold) return;
+    const more = asked(definition, answers, offered).map((x) => x.id).filter((i) => !told.includes(i));
+    if (more.length) { setTold((l) => [...l, ...more]); setPlus((l) => [...new Set([...l, ...more])]); }
+  }, [phase, hold, definition, answers, state?.service_key]);
   const wishedName = services.find((s) => s.key === answers._prestation)?.name ?? null;
 
   const applyServer = useCallback((d: { answers: Answers; state: FlowState; hold?: Hold; definition?: FlowDefinition }) => {
@@ -222,7 +228,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
 
   const serviceKey = state?.service_key ?? null;
   const last = useRef<string | null>(null);
-  useEffect(() => { setStaff(null); setChoice(undefined); if (last.current && last.current !== serviceKey) setPlus([]); last.current = serviceKey; }, [serviceKey]);
+  useEffect(() => { setStaff(null); setChoice(undefined); if (last.current && last.current !== serviceKey) { setPlus([]); setTold([]); } last.current = serviceKey; }, [serviceKey]);
   const loadSlots = useCallback(async (from: string, days: number) => {
     try {
       const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}${plus.map((i) => `&plus=${i}`).join("")}`, { headers });
@@ -322,7 +328,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <PromoLine promo={service?.promo} />
-          <ExtraPicker title="Envie d'ajouter quelque chose ?" offered={offered} value={plus} onChange={(v) => { setPlus(v); setHold(null); }} />
+          <ExtraPicker title="Envie d'ajouter quelque chose ?" hint={told.some((i) => plus.includes(i)) ? "Coché d'après vos réponses. Vous pouvez l'enlever." : undefined} offered={offered} value={plus} onChange={(v) => { setPlus(v); setHold(null); }} />
           {choice && choice.mode !== "off" && <StaffPicker slug={slug} choice={choice} value={staff} onChange={setStaff} />}
           <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
             <SlotPicker key={`${staff ?? ""}${plus.join()}`} fresh={fresh} load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />

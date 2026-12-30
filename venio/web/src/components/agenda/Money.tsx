@@ -26,14 +26,20 @@ export function BookingMoney({ d, tz, onChanged }: { d: Detail; tz: string; onCh
   const noted = !!d.dues?.some((x) => x.booking_id === d.id);
   return (
     <section className="space-y-3" aria-label="Prix et règlement">
-      {d.pack && (
+      {d.pack && !d.missed && (
         <p className="flex items-start gap-2.5 rounded-control bg-signal-soft p-3 text-sm"><Ticket aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-signal-strong" />
           <span><strong className="font-semibold">Séance {d.pack.number} sur {d.pack.total}</strong> de son carnet.{d.pack.after === 0 ? " C'est la dernière : proposez-lui d'en reprendre un." : d.pack.after <= 2 ? ` Il en restera ${d.pack.after}.` : ""}</span></p>
+      )}
+      {d.missed && (
+        <div className="flex items-center justify-between gap-3 rounded-control bg-paper p-3 text-sm">
+          <p className="min-w-0"><strong className="font-semibold">{d.missed.counted ? "Séance manquée, décomptée" : "Séance manquée, non décomptée"}</strong><span className="block text-ink-muted">Carnet « {d.missed.name} »</span></p>
+          <Button size="sm" variant="secondary" className="min-h-11 shrink-0" loading={busy === "missed"} onClick={() => run("missed", () => api(`/carnets/manquee/${d.id}`, { method: "PUT", body: { count: !d.missed!.counted } }), d.missed!.counted ? "Séance rendue." : "Séance comptée sur son carnet.")}>{d.missed.counted ? "La rendre" : "La compter"}</Button>
+        </div>
       )}
       {d.dues?.map((x) => (
         <div key={x.id} className="flex items-center justify-between gap-3 rounded-control bg-warning-soft p-3 text-sm">
           <p className="min-w-0"><strong className="font-semibold">Doit encore {x.cents ? euros(x.cents) : "une somme"}</strong>{x.what && <span className="block text-ink-muted">{x.what}</span>}</p>
-          <Button size="sm" variant="secondary" className="shrink-0" loading={busy === x.id} onClick={() => run(x.id, () => api(`/carnets/doit/${x.id}`, { method: "DELETE" }), "Réglé : c'est effacé.")}>C&apos;est réglé</Button>
+          <Button size="sm" variant="secondary" className="min-h-11 shrink-0" loading={busy === x.id} onClick={() => run(x.id, () => api(`/carnets/doit/${x.id}`, { method: "DELETE" }), "Réglé : c'est effacé.")}>C&apos;est réglé</Button>
         </div>
       ))}
       {error && <Alert kind={error.retry ? "warning" : "error"}>{error.text}{error.retry && <button type="button" className="ml-1 font-semibold underline" onClick={error.retry}>Faire quand même</button>}</Alert>}

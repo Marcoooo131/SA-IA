@@ -14,7 +14,8 @@ from playwright.sync_api import sync_playwright
 
 API, SITE = os.environ.get("VENIO_API", "http://localhost:8000"), os.environ.get("VENIO_SITE", "http://localhost:3000")
 OUT = Path(__file__).resolve().parents[1] / "web/public/captures"
-SHOPS = {"menage": "Maison Claire", "creche": "Les Petits Pas", "garage": "Garage des Tilleuls", "demenagement": "Morin Déménagements", "immobilier": "Agence du Parc"}
+SHOPS = {"menage": "Maison Claire", "creche": "Les Petits Pas", "garage": "Garage des Tilleuls", "demenagement": "Morin Déménagements", "immobilier": "Agence du Parc",
+         "garde_enfants": "Les gardes de Lila", "pet_sitting": "Pattes et Moustaches", "sport": "Léo Coaching"}
 
 
 def shop(trade: str, name: str) -> str:

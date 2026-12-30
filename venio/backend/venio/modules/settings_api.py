@@ -15,6 +15,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..flows.schema import FlowDefinition
 from ..images import ImageError, normalize_data_url
+from ..scheduling.slots import MIDNIGHT
 from . import extras, lots, promotions, staffing
 from .booking_core import price_columns
 from .business import _sid
@@ -237,6 +238,18 @@ async def update_service(service_id: UUID, body: ServiceIn, auth: Auth = Depends
     return {"ok": True}
 
 
+class SpacingIn(BaseModel):
+    minutes: int = Field(ge=0, le=240)
+
+
+@router.put("/battement")
+async def spacing(body: SpacingIn, auth: Auth = Depends(admin)) -> dict:
+    """Le temps libre après chaque rendez-vous, pour toutes les prestations à la fois. Les rendez-vous déjà pris ne bougent pas."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await execute(conn, "UPDATE service SET buffer_after_min = :m WHERE is_active", m=body.minutes)
+    return {"minutes": body.minutes}
+
+
 # ----------------------------------------------------------------------------- collaborateurs et horaires
 
 WEEK = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -249,6 +262,8 @@ class RuleIn(BaseModel):
 
     @model_validator(mode="after")
     def _order(self) -> "RuleIn":
+        if self.end_time == time(0):   # « jusqu'à minuit »
+            self.end_time = MIDNIGHT
         if self.end_time <= self.start_time:
             raise ValueError(f"{WEEK[self.weekday - 1]} : l'heure de fin ({self.end_time:%H:%M}) doit être après l'heure de début ({self.start_time:%H:%M})")
         return self

@@ -16,6 +16,15 @@ from zoneinfo import ZoneInfo
 from .holidays import is_holiday
 
 Interval = tuple[datetime, datetime]
+MIDNIGHT = time(23, 59)   # une plage qui finit à 23:59 va jusqu'à minuit
+
+
+def closing(day: date, end: time, tz: ZoneInfo, next_day: list[tuple[time, time]] = ()) -> datetime:
+    """La fin d'une plage. Jusqu'à minuit, elle continue dans la nuit si le lendemain ouvre à 0 h : une garde de 19 h à 1 h."""
+    if end < MIDNIGHT:
+        return datetime.combine(day, end, tz)
+    after = next((b for a, b in next_day if a == time(0)), None)
+    return datetime.combine(day + timedelta(days=1), after if after and after < MIDNIGHT else time(0), tz)
 
 
 @dataclass(frozen=True)
@@ -77,7 +86,8 @@ def compute_slots(
                 for start_t, end_t in windows:
                     # fold=0 : en cas d'heure ambiguë (changement d'heure), on prend la première occurrence.
                     win_start = datetime.combine(day, start_t, tz).astimezone(timezone.utc)
-                    win_end = datetime.combine(day, end_t, tz).astimezone(timezone.utc)
+                    night = day + timedelta(days=1)
+                    win_end = closing(day, end_t, tz, res.special.get(night) or [(a, b) for wd, a, b in res.rules if wd == night.isoweekday()]).astimezone(timezone.utc)
                     t = win_start
                     while t + duration <= win_end:
                         if earliest <= t <= latest:

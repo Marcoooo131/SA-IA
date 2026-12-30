@@ -248,20 +248,20 @@ function Devanture(p: HeroProps) {
   return (
     <header className="pp-hero overflow-hidden" style={{ background: "color-mix(in srgb, var(--brand) 14%, var(--color-paper))" }}>
       <div className="mx-auto max-w-6xl md:px-8 md:pt-10">
-        <div className="relative z-10 flex min-h-36 flex-col items-center justify-center gap-1 bg-[var(--brand)] px-5 py-7 text-center text-[var(--brand-fg)] md:min-h-44 md:rounded-t-card">
+        <div className="relative z-10 flex min-h-28 flex-col items-center justify-center gap-1 bg-[var(--brand)] px-5 py-5 md:py-7 text-center text-[var(--brand-fg)] md:min-h-44 md:rounded-t-card">
           <LogoImg p={p} className="mb-2 h-14 w-14" />
           <Name p={p} style={{ fontSize: fitWord(page.name, p.d.font, 84, 6) }} />
           <p className="mt-3 text-sm md:text-base">{[tradeLabel(page), where(page)].filter(Boolean).join(", ")}</p>
         </div>
         <div aria-hidden className="pp-awning relative z-10 -mx-2 md:-mx-6" style={{ backgroundImage: stripe }} />
         <div className="relative -mt-8 bg-[var(--brand)] p-4 pt-12 md:-mt-10 md:grid md:grid-cols-[minmax(0,21fr)_minmax(0,13fr)] md:gap-6 md:p-8 md:pb-0 md:pt-16">
-          <div className="pp-mask relative aspect-[4/3] md:mb-8 md:aspect-auto md:min-h-[26rem]" data-mask={p.d.mask === "arche" ? "arche" : "droit"} style={p.d.mask === "arche" ? { borderRadius: "min(18cqw, 12rem) min(18cqw, 12rem) 0 0" } : undefined}>
+          <div className="pp-mask relative aspect-[16/9] md:mb-8 md:aspect-auto md:min-h-[26rem]" data-mask={p.d.mask === "arche" ? "arche" : "droit"} style={p.d.mask === "arche" ? { borderRadius: "min(18cqw, 12rem) min(18cqw, 12rem) 0 0" } : undefined}>
             <Visual p={p} eager tone="paper" sizes="(min-width: 768px) 60vw, 92vw" />
             <span aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(115deg, rgb(255 255 255 / .28) 0 12%, transparent 12% 20%, rgb(255 255 255 / .16) 20% 24%, transparent 24%)" }} />
           </div>
           {/* La porte, avec sa pancarte */}
-          <div className="relative mt-4 flex flex-col items-center bg-paper px-5 pb-7 pt-12 text-center md:mt-0 md:rounded-t-card md:pt-16">
-            <span aria-hidden className="absolute top-0 h-12 w-px bg-ink/50 md:h-16" />
+          <div className="relative mt-4 flex flex-col items-center bg-paper px-5 pb-7 pt-9 text-center md:mt-0 md:rounded-t-card md:pt-16">
+            <span aria-hidden className="absolute top-0 h-9 w-px bg-ink/50 md:h-16" />
             <div className="pp-hang w-full max-w-xs rounded-card border-2 border-[var(--brand-text)] bg-surface p-5 shadow-float">
               <p className="pp-display text-[calc(1.6rem*var(--pp-size))]">Réservez à toute heure</p>
               {page.profile.tagline && <p className="mt-2 text-ink-muted">{page.profile.tagline}</p>}

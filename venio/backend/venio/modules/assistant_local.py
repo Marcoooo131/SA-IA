@@ -19,7 +19,7 @@ from ..deps import Auth
 from ..telephony import phone
 from ..words import chez
 from . import agenda, assistant_carnet, assistant_pilot, assistant_reprise, assistant_site, assistant_suite, automations, clients, connect, extras, gains, inbox, missed_calls, missions, promotions
-from .understand import CALLED, COMMON, DAYS, Wish, clash, corrected, day_name, find_part, find_period, plain, spoken, understand
+from .understand import CALLED, COMMON, DAYS, Wish, clash, corrected, day_name, digits, find_part, find_period, plain, spoken, understand
 
 TALK = ("refus", "laisser", "politesse", "plainte", "retard", "annuler_tout", "bornes")
 EXAMPLES = [("Fais-moi mon brief", "brief"), ("Mes rendez-vous de demain", "demain"), ("Qui attend une réponse ?", "a_traiter"), ("Qui n'est pas revenu ?", "relances"), ("Mes créneaux libres", "creneaux")]
@@ -348,6 +348,28 @@ async def _fits(auth: Auth, t: dict, person: str, start: datetime, end: datetime
     return not any(str(b["resource_id"]) == str(person) and b["starts_at"] < end and b["ends_at"] > start and b["status"] in ("confirmed", "held", "pending") for b in (await agenda.agenda(start.date(), start.date(), auth))["bookings"])
 
 
+FROM_TO = re.compile(r"\b(?:de )?(\d{1,2}) ?h ?([0-5]\d)? ?(?:a|jusqu'a|-) ?(?:(\d{1,2}) ?h ?([0-5]\d)?|(minuit))(?: du matin)?\b")
+EACH_WEEK = re.compile(r"\b(?:toutes les (?P<two>deux |2 )?semaines|chaque semaine)(?:.*?\b(?:pendant|pour|sur) (?P<n>\d{1,2}) (?P<unit>semaines?|mois|fois))?")
+
+
+async def _after_hours(auth: Auth, t: dict, w: Wish, service: dict, people: list[dict]) -> tuple[str, str] | None:
+    """L'heure dite déborde des horaires, un jour ouvert, et personne d'autre n'est prévu : (début, personne)."""
+    start = datetime.combine(w.day, w.at, ZoneInfo(t["timezone"]))
+    end = start + timedelta(minutes=w.lasting or service["duree_min"])
+    if start <= datetime.now(timezone.utc):
+        return None
+    for p in people:
+        async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+            opens = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = CAST(:r AS uuid) AND weekday = :d", r=p["id"], d=w.day.isoweekday())
+            why = await agenda._outside(conn, await agenda._tenant(conn, auth), UUID(p["id"]), start, end)
+        early, late = opens and w.at < min(x["start_time"] for x in opens), opens and (end.date() > start.date() or end.time() > max(x["end_time"] for x in opens))
+        if not opens or not why or why.code != "outside_hours" or not (early or late) or w.at.hour < 6:   # une pause au milieu, un jour fermé, « à 4 h » : on le dit, on ne force pas
+            continue
+        if not any(str(b["resource_id"]) == p["id"] and b["starts_at"] < end and b["ends_at"] > start and b["status"] in ("confirmed", "held") for b in (await agenda.agenda(start.date(), end.date(), auth))["bookings"]):
+            return start.isoformat(), p["id"]
+    return None
+
+
 async def _find_start(auth: Auth, t: dict, service: dict, day: date, at: time, people: list[dict], minutes: int | None = None) -> tuple[str | None, str | None, list[str]]:
     """Début exact et personne disponible ; sinon les heures libres ce jour-là. `minutes` : la durée dite, si ce n'est pas celle de la prestation."""
     hours: set[str] = set()
@@ -436,21 +458,28 @@ async def write_to(auth: Auth, t: dict, tools, c: dict, body: str = "", channel:
                  f"{c['first_name']} : votre texte ».")
 
 
-async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "", start: date | None = None, person: dict | None = None) -> dict:
+async def propose_slots(auth: Auth, t: dict, tools, c: dict | None, raw: str = "", start: date | None = None, person: dict | None = None, until: date | None = None, part: tuple | None = None) -> dict:
     known = await tools.services(auth, t)
     s = await _pick_service(auth, t, raw, c["key"] if c else None, known)
     if not s:
         return _reply("Ajoutez une prestation pour voir vos créneaux libres.")
     first = start or datetime.now(ZoneInfo(t["timezone"])).date()
-    days = await _slots(auth, s["id"], first, 1 if start else 7, person["id"] if person else None)
+    several = bool(start and until and until > start)   # « la semaine prochaine » : ces jours-là, pas les sept qui viennent
+    days = await _slots(auth, s["id"], first, min(14, (until - start).days + 1) if several else 1 if start else 7, person["id"] if person else None)
+    if part:   # « samedi matin », « en fin de journée »
+        kept = [{**x, "slots": [h for h in x["slots"] if part[0] <= time.fromisoformat(h["time"]) < part[1]]} for x in days]
+        kept = [x for x in kept if x["slots"]]
+        if days and not kept:
+            return {**_reply(f"Rien de libre {part[2]}. Autres heures : {', '.join(_h(h['time']) for h in days[0]['slots'][:4])}, {day_name(date.fromisoformat(days[0]['date']))}."), "context": {"day": days[0]["date"]}}
+        days = kept
     if not days and person:
         shut = await _shut_day(auth, t, person["id"], first) if start else ""
         return _reply(f"Non, {person['nom'].split()[0]} n'a aucune heure libre pour « {s['nom']} » {day_name(first) if start else 'sur les 7 prochains jours'}." + (" Cette personne est absente ou ne travaille pas ce jour-là." if shut else ""))
     if not days:
-        return _reply(f"Aucun créneau libre pour « {s['nom']} » {'ce jour-là' if start else 'sur les 7 prochains jours'}.")
+        return _reply(f"Aucun créneau libre pour « {s['nom']} » {'ces jours-là' if several else 'ce jour-là' if start else 'sur les 7 prochains jours'}.")
     link = f"&client={c['key']}" if c else ""
     tip = f" Pour réserver, écrivez « Mets {c['first_name']} {DAYS[date.fromisoformat(days[0]['date']).weekday()]} {days[0]['slots'][0]['time'].replace(':', 'h')} »." if c else ""
-    return _reply(f"Créneaux libres{' de ' + person['nom'].split()[0] if person else ''} pour « {s['nom']} » {day_name(first) if start else 'sur 7 jours'}.{tip}",
+    return _reply(f"Créneaux libres{' de ' + person['nom'].split()[0] if person else ''} pour « {s['nom']} » {f'du {start:%d/%m} au {until:%d/%m}' if several else day_name(first) if start else 'sur 7 jours'}{f', {part[2]}' if part else ''}.{tip}",
                   [{"title": day_name(date.fromisoformat(x["date"])).capitalize(), "sub": f"{len(x['slots'])} {'créneaux, dont' if len(x['slots']) > 1 else 'créneau :'} {', '.join(h['time'] for h in x['slots'][:5])}",
                     "href": f"/app/agenda?nouveau=1{link}" if c else f"/app/agenda?jour={x['date']}"} for x in days])
 
@@ -684,9 +713,9 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         client_id = client_id or ctx.get("client_id")
     elif not w.names and w.kind in ("rdv", "deplacer", "annuler", "ecrire", "client") and not w.said_at:
         client_id = client_id or ctx.get("client_id")   # « annule-le », « écris-lui » : la personne dont on vient de parler
-        ctx = {k: v for k, v in ctx.items() if k == "booking_id" and w.kind in ("deplacer", "annuler")}
+        ctx = {k: v for k, v in ctx.items() if k == "booking_id" and w.kind in ("deplacer", "annuler") or k == "day" and not ctx.get("intent")}
     else:
-        ctx = {}
+        ctx = {k: v for k, v in ctx.items() if k == "day" and not ctx.get("intent")}
     beside = re.search(r"\bavec ([a-z-]+)(?: [a-z-]+)?$|\bavec ([a-z-]+)\b", plain(raw))
     staff = [p for p in known["equipe"] if plain(p["nom"].split()[0]) == next(g for g in beside.groups() if g)] if beside and w.kind in ("rdv", "libres", "deplacer") else []
     staff = staff or [p for p in known["equipe"] if plain(p["nom"].split()[0]) in {plain(n) for n in w.names}] if w.kind in ("rdv", "libres", "deplacer") else []
@@ -787,6 +816,12 @@ async def _talk(auth: Auth, t: dict, tools, w: Wish, today: date, said: str = ""
 
 
 async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w: Wish, known: dict, staff: list[dict], today: date, ctx: dict, plus: dict) -> dict:
+    if ctx.get("day") and not ctx.get("intent") and not w.day:   # « une place mardi matin ? », puis « plutôt en fin d'après-midi », puis « mets Inès à 16h30 »
+        there = date.fromisoformat(str(ctx["day"]))
+        if there >= today and w.kind == "rdv" and w.at:
+            w.day = w.until = there
+        elif there >= today and w.part and not w.names and w.kind in ("inconnu", "libres"):
+            w.kind, w.day, w.until = "libres", there, there
     if w.kind == "brief":
         return {**_reply("", ask=["Qui attend une réponse ?", "Mes rendez-vous de demain"]), **await tools.quick_answer(auth, t, "brief")}
     if w.kind == "jour":
@@ -880,6 +915,10 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
     if w.kind == "rdv" and w.instead and c and not plus.get("fresh") and (b := await _next_booking(auth, c["key"])):   # « Yvonne lundi, plutôt à 11h » : son rendez-vous change, il ne se dédouble pas
         if not re.search(r"\bpasse (?:a|au|de)\b", plain(raw)) or not w.day or datetime.fromisoformat(b["starts_at"]).astimezone(ZoneInfo(t["timezone"])).date() == w.day:   # « Karim passe à 11h samedi » : le même jour seulement
             w.kind = "deplacer"
+    if w.kind == "rdv" and c and w.from_at and not plus.get("fresh"):   # « mets Nora à 18h demain plutôt que 7h » : celui de 7 h change d'heure
+        tz_ = ZoneInfo(t["timezone"])
+        if any((b.get("client") or {}).get("key") == c["key"] and b["starts_at"].astimezone(tz_).time() == w.from_at for b in await _coming(auth, t, w.day or today, w.until or today + timedelta(days=44))):
+            w.kind = "deplacer"
     if w.kind == "client":
         if w.asks == "numero":
             tel = phone.normalize(c["phone"]) if c.get("phone") else None
@@ -901,8 +940,10 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             return _reply(f"Aucun rendez-vous {when}, mais les clients ne peuvent pas réserver : {why.message[0].lower()}{why.message[1:]}", ask=["Mes horaires"])
         return _reply(f"Oui, aucun rendez-vous {when}." + (f" Le suivant est à {_h(f'{after['starts_at'].astimezone(tz):%H:%M}')}." if after else ""), [_booking_row(after, tz)] if after else None)
     if w.kind == "libres":
-        out = await propose_slots(auth, t, tools, c, raw, w.day if w.day and w.day == w.until and w.day >= today else None, staff[0] if len(staff) == 1 else None)
-        return {**out, "context": {"intent": "rdv", "client_id": c["key"], "day": w.day.isoformat() if w.day and w.day == w.until else None}} if c else out
+        first_, last_ = (max(w.day, today), w.until) if w.day and w.until and w.until >= today else (None, None)
+        out = await propose_slots(auth, t, tools, c, raw, first_, staff[0] if len(staff) == 1 else None, last_, w.part)
+        here_ = {"day": w.day.isoformat()} if w.day and w.day == w.until else {}
+        return {**out, "context": {"intent": "rdv", "client_id": c["key"], **here_}} if c else {**out, "context": {**(out.get("context") or {}), **here_}}
     if w.kind in ("annuler", "deplacer"):
         b, problem = await _that_one(auth, t, tools, w, c, ctx, today)
         if problem:
@@ -981,7 +1022,20 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         if not w.day or w.day != w.until or not w.at:
             out = await propose_slots(auth, t, tools, c, raw)
             return {**out, "text": f"Il me manque {'l’heure' if w.day and w.day == w.until else 'le jour et l’heure'}. {out['text']}", "context": here}
+        if not w.lasting and (m := FROM_TO.search(digits(plain(raw)))):   # « de 19h à 1h du matin » : jusqu'au lendemain, et c'est dit
+            a_, b_ = int(m[1]) * 60 + int(m[2] or 0), 1440 if m[5] else int(m[3]) * 60 + int(m[4] or 0)
+            if a_ == w.at.hour * 60 + w.at.minute and 15 <= (b_ - a_) % 1440 <= 720:
+                w.lasting = here["minutes"] = (b_ - a_) % 1440
+        again = EACH_WEEK.search(plain(raw)) if "weekly" not in plus else None
+        if again:   # « toutes les semaines pendant 6 semaines »
+            every = 2 if again["two"] else 1
+            n = int(again["n"]) if again["n"] else 0
+            plus = {**plus, "weekly": (every, max(2, min(26, n if (again["unit"] or "").startswith("fois") else round(n * (52 / 12 if again["unit"] == "mois" else 1) / every))) if n else 6)}
         start, person, near = await _find_start(auth, t, s, w.day, w.at, staff or known["equipe"], w.lasting)
+        late = ""
+        if not start and (free := await _after_hours(auth, t, w, s, staff or known["equipe"])):   # la porte est ouverte ce jour-là, l'heure dépasse : c'est au professionnel de décider
+            start, person, late = *free, " C'est en dehors de vos horaires : vos clients ne pourraient pas réserver cette heure, vous si."
+            plus = {**plus, "force": True}
         if not start and w.lasting and w.lasting != s["duree_min"]:   # la durée demandée ne tient pas : on le dit, et on cherche où elle tient
             tz, who_ = ZoneInfo(t["timezone"]), (staff or known["equipe"])[0]["id"]
             fit = [h for h in (time(x // 60, x % 60) for x in range(7 * 60, 21 * 60, 30)) if await _fits(auth, t, who_, datetime.combine(w.day, h, tz), datetime.combine(w.day, h, tz) + timedelta(minutes=w.lasting))]
@@ -994,7 +1048,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
                     "context": {**here, "day": w.day.isoformat(), "times": near[:3], "asked": f"{w.at:%H:%M}"}}
         gone = await tools.supersede(auth, "booking", "client_key", c["key"]) if ctx.get("intent") == "rdv" else []   # « non, plutôt 15h »
         twice = [b for b in await _coming(auth, t, w.day, w.day) if (b.get("client") or {}).get("key") == c["key"]]
-        warn = f" Attention : {c['first_name']} a déjà un rendez-vous ce jour-là, à {_h(f'{twice[0]['starts_at'].astimezone(ZoneInfo(t['timezone'])):%H:%M}')}." if twice else ""
+        warn = late + (f" Attention : {c['first_name']} a déjà un rendez-vous ce jour-là, à {_h(f'{twice[0]['starts_at'].astimezone(ZoneInfo(t['timezone'])):%H:%M}')}." if twice else "")
         if "note" not in plus and (more_said := leftover(raw, [*w.names, c["first_name"] or "", c["last_name"] or "", *(x["name"] for x in more)], known)):   # « vidange et plaquettes » : rien ne se perd
             plus = {**plus, "note": more_said[0].upper() + more_said[1:]}
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:

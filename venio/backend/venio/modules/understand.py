@@ -245,7 +245,7 @@ _YOU = {"ajoutez": "ajoute", "rajoutez": "rajoute", "mettez": "mets", "remettez"
         "activez": "active", "coupez": "coupe", "preparez": "prépare", "organisez": "organise", "trouvez": "trouve", "cherchez": "cherche", "repondez": "réponds", "acceptez": "accepte", "refusez": "refuse", "changez": "change", "modifiez": "modifie",
         "marquez": "marque", "oubliez": "oublie", "retenez": "retiens", "faites": "fais", "donnez": "donne", "enregistrez": "enregistre", "programmez": "programme", "inscrivez": "inscris", "masquez": "masque", "confirmez": "confirme", "confiez": "confie", "attribuez": "attribue", "rallongez": "rallonge", "prolongez": "prolonge", "echangez": "échange", "gardez": "garde", "prevoyez": "prévois", "transferez": "transfère"}
 POLITELY = re.compile(r"(?i)(^|[,;.] ?|\b(?:et|puis|ensuite|mais|alors|ne|n['’]|voil[àa]|s['’]il vous pla[iî]t|svp) ?)([a-zà-ÿ]+(?:ez|ites))\b")
-_SHORT = {"dem1": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "dmain": "demain", "2main": "demain", "ki": "qui", "koi": "quoi", "kan": "quand", "kel": "quel", "sui": "suis", "cb": "combien", "bjr": "bonjour", "tt": "tout", "ttes": "toutes", "pr": "pour", "g": "j'ai", "jai": "j'ai", "jsuis": "je suis", "chuis": "je suis", "stp": "stp"}
+_SHORT = {"dem1": "demain", "dmn": "demain", "dmin": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "dmain": "demain", "2main": "demain", "ki": "qui", "koi": "quoi", "kan": "quand", "kel": "quel", "sui": "suis", "cb": "combien", "bjr": "bonjour", "tt": "tout", "ttes": "toutes", "pr": "pour", "g": "j'ai", "jai": "j'ai", "jsuis": "je suis", "chuis": "je suis", "jsui": "je suis", "chui": "je suis", "ke": "que", "kelle": "qu'elle", "kil": "qu'il", "qql": "quelle", "ds": "dans", "bcp": "beaucoup", "qqn": "quelqu'un", "ct": "c'était", "jss": "je suis", "dsl": "désolé", "tjs": "toujours", "tjr": "toujours", "stp": "stp"}
 # « Je voudrais changer le prix… » : le souhait se lit comme la demande.
 _DO = {"changer": "change", "annuler": "annule", "deplacer": "déplace", "decaler": "décale", "reporter": "reporte", "avancer": "avance", "ajouter": "ajoute", "supprimer": "supprime", "mettre": "mets", "modifier": "modifie", "fermer": "ferme", "bloquer": "bloque", "ouvrir": "ouvre",
        "prendre": "prends", "noter": "note", "creer": "crée", "passer": "passe", "poser": "pose", "augmenter": "augmente", "baisser": "baisse", "donner": "donne", "confier": "confie", "reserver": "réserve", "placer": "place", "caler": "cale", "remettre": "remets", "couper": "coupe", "envoyer": "envoie", "ecrire": "écris"}
@@ -273,6 +273,14 @@ def _simple(head: str) -> str:
 
 def spoken(raw: str) -> str:
     """Ce que la dictée écrit en lettres, remis en chiffres : heures, dates, minutes, euros, numéro de téléphone. Un message dicté pour quelqu'un reste mot pour mot."""
+    raw = re.sub(r"(?i)\bke (?=[a-zà-ÿ])", "que ", raw)
+    raw = re.sub(r"(?i)\bma (?=(?:pay|donn|r[ée]gl|dit|appel|rembours|envoy|demand|pr[ée]ven|[ée]crit)[a-zà-ÿ]*)", "m'a ", raw)
+    raw = re.sub(r"(?i)\bc (?=(?:bon|r[ée]gl|fait|not|pay|ok|combien|la\b|le\b)[a-zà-ÿ]*)", "c'est ", raw)
+    raw = re.sub(r"(?i)\b(semaine|mois) pro\b", r"\1 prochaine", raw).replace("mois prochaine", "mois prochain")
+    raw = re.sub(r"(?i)\btoute les\b", "toutes les", raw)
+    raw = re.sub(r"(?i)\b(?:j['’ ]?ai|g|j'ai chopp?[ée]) (?:chopp?[ée] )?(?:la cr[eèê]ve|la grippe|la gastro|le covid|de la fi[eèê]vre|un rhume|la migraine)\b", "je suis malade", raw)
+    raw = re.sub(r"(?i)(?<=je suis malade) (?:et )?(?:je suis|je serai|chui|chuis|jsui)? ?pas (?:l[aà]|au travail|dispo)\b", "", raw)
+    raw = re.sub(r"(?i)[ ,]+(?:aussi )?en plus d(?:e|u) (?:celui de |son rendez[- ]?vous de |rdv de )?(?=lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\w+", "", raw)   # « le 6 à 15h, en plus de samedi » : le jour est le 6
     raw = re.sub(r"(?i)(\d ?h(?:eures?)?) (0[1-9](?:[ .]?\d\d){4})\b", r"\1, \2", raw)   # « 9h 06 12 34 56 78 » : l'heure, puis un numéro
     cut = len(raw)
     if (m := TOLD.match(raw)) and not DICTATED_HOUR.match(m[2]):
@@ -523,6 +531,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
             ask, body = m[1], m[2].strip()
     elif m := TOLD.match(ask):
         first, _, rest = m[2].strip().partition(" ")
+        rest = re.sub(r"(?i)\bet ki (?=[a-zà-ÿ])", "et qu'il ", rest)
         body = re.sub(r"(?i)\bje (?:l['’]|la |le |lui )", "je vous ", f"{YOURS.get(first.lower(), first)} {rest}".strip())   # « que je l'attends » s'écrit « Je vous attends »
         ask, body = m[1], body[0].upper() + body[1:] + ("" if body[-1] in ".!?" else ".")
     if not body and (m := BARE.match(ask)) and plain(m[2].split()[0]) not in COMMON:
@@ -565,6 +574,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
         w.day, w.until, w.label = find_period(rest, today)
     w.rank = next((n for word, n in RANKS.items() if re.search(rf"\b(?:le |la )?{word}\b(?! (?:{'|'.join(DAYS)}))", t)), None)
     w.source, w.part, w.instead = source, find_part(t), bool(aside)
+    w.from_at = leaving
     w.asks = "quand" if re.search(r"\bquand\b|\bquel(?:le)?s? (?:heure|jour)\b", t) else "numero" if re.search(r"\b(?:numero|telephone|portable|tel)\b", t) and not re.search(r"\d{2}", t) else "argent" if re.search(r"\bcombien\b.*\b(?:gagne|encaisse|rentre|fait)\b|\bchiffre d'affaires\b|\brecettes?\b", t) else ""
     group = re.search(r"\b(aux|les|des|mes|tous|toutes)( mes| les)? client(?:e?s|e)?\b|\bceux qui\b|\bcelles qui\b", t)
     lost = re.search(r"\b(pas|plus|jamais) (re)?ven|\bperdus? de vue\b|\binactifs?\b|\babsents? depuis\b", t)

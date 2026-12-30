@@ -128,7 +128,7 @@ export const METIERS: Metier[] = typo([
     description: "Les parents réservent votre baby-sitting en ligne : type de garde, âge des enfants, consignes et créneau, soirées comprises. Essai gratuit 14 jours.",
     h1: "Les parents réservent vos gardes en ligne, soirées comprises.",
     intro: "Garde de quelques heures, sortie d'école, soirée, journée complète : les familles choisissent, voient votre tarif et réservent le créneau libre.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-garde_enfants.jpg", alt: "Réservation d'une garde d'enfants sur téléphone : choix du type de garde et de sa durée (données de démonstration)" },
     benefits: [
       { title: "Types de garde et tarifs", text: "Garde 3 h, sortie d'école, soirée, journée : chaque type de garde affiche sa durée et votre prix." },
       { title: "Tous les jours, jusqu'à 23 h", text: "Les horaires par défaut couvrent les soirées et les week-ends. Vous les ajustez à vos disponibilités." },
@@ -287,7 +287,7 @@ export const METIERS: Metier[] = typo([
     description: "Visites, promenades et gardes réservées en ligne, avec le type d'animal, la période et la remise des clés. Essai gratuit 14 jours, sans carte.",
     h1: "Vos visites et promenades réservées en ligne, même pendant les vacances.",
     intro: "Visite de 30 minutes, promenade, garde en soirée : vos clients choisissent, voient votre tarif, décrivent leurs animaux et réservent.",
-    capture: { src: "mobile-creneaux.jpg", alt: "Choix d'un créneau de rendez-vous sur téléphone (données de démonstration)" },
+    capture: { src: "mobile-pet_sitting.jpg", alt: "Réservation d'une visite d'animaux sur téléphone : choix de la prestation et de sa durée (données de démonstration)" },
     benefits: [
       { title: "Prestations et tarifs", text: "Visite 30 min ou 1 h, promenade, garde en soirée, rencontre : chaque prestation affiche sa durée et votre prix." },
       { title: "Tout savoir sur les animaux", text: "Chien, chat, lapin, oiseau, nombre d'animaux et consignes : repas, caractère, traitement à donner." },
@@ -300,6 +300,30 @@ export const METIERS: Metier[] = typo([
     faq: [
       { q: "Le client peut-il réserver plusieurs visites pendant ses vacances ?", a: "Il réserve une première visite en indiquant qu'il s'agit de plusieurs jours ; vous convenez ensuite du planning ensemble. Une prestation « Rencontre » permet de faire connaissance avant." },
       { q: "Quels animaux sont proposés ?", a: "Chien, chat, lapin ou rongeur, oiseau et « autre animal ». Vous pouvez modifier ces choix dans votre parcours." },
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: "logiciel-rendez-vous-coach-sportif",
+    sector: "sport",
+    title: "Logiciel de rendez-vous pour coach sportif",
+    description: "Séances en salle ou à domicile réservées en ligne, carnets de 10 séances décomptés tout seuls, rappel la veille. Essai gratuit 14 jours, sans carte.",
+    h1: "Vos séances réservées en ligne, vos carnets décomptés tout seuls.",
+    intro: "Séance d'essai, individuelle, en duo ou à domicile : vos clients choisissent, voient votre tarif et prennent une heure libre. Vous coachez, Veanio tient l'agenda.",
+    capture: { src: "mobile-sport.jpg", alt: "Réservation d'une séance de sport sur téléphone : choix de la séance et de sa durée (données de démonstration)" },
+    benefits: [
+      { title: "Carnets de séances", text: "« Rose a pris 10 séances » : chaque séance faite se décompte, et Veanio vous prévient quand il en reste deux." },
+      { title: "Le même créneau chaque semaine", text: "« Karim tous les mardis à 18 h pendant 6 semaines » : tous ses rendez-vous sont posés d'un coup, et Veanio dit quelles dates étaient déjà prises." },
+      { title: "La séance manquée", text: "Client absent : vous décidez si la séance compte sur son carnet. Un appui, et vous pouvez revenir en arrière." },
+      { title: "Vous connaissez l'objectif", text: "Objectif, rythme actuel, matériel, date d'une course : la réservation pose vos questions avant la séance d'essai." },
+      { title: "À domicile, trajet compté", text: "Un temps libre est gardé après chaque séance, et l'adresse est dans le rendez-vous." },
+      { title: "Votre assistant, à la voix", text: "« Décale Inès à jeudi 18 h » entre deux séances : Veanio prépare, vous confirmez d'un appui. Rien ne part sans vous." },
+    ],
+    steps: ["Choisissez « Coach sportif » à l'inscription : les séances courantes sont prêtes.", "Ajoutez vos tarifs et vos horaires, tôt le matin comme en soirée.", "Partagez votre lien : Instagram, WhatsApp, SMS."],
+    faq: [
+      { q: "Puis-je gérer des cours collectifs ?", a: "Pas pour l'instant : un créneau est réservé par une personne, ou par deux en duo. Les cours avec un nombre de places ne sont pas gérés." },
+      { q: "Comment fonctionne le carnet de séances ?", a: "Vous notez combien de séances la personne a prises. Chaque rendez-vous honoré en compte une. Un rendez-vous annulé ne compte pas ; pour une absence, vous décidez. Veanio ne vend pas le carnet et n'encaisse rien à votre place." },
+      { q: "Est-ce que le formulaire parle de santé ?", a: "Non. Ces informations se partagent de vive voix. Ce que vous notez vous-même sur la fiche d'un client reste visible par votre équipe seulement." },
       ...COMMON_FAQ,
     ],
   },

@@ -600,6 +600,7 @@ TEXTES: dict[str, str] = {
     "Plus de séances faites que de séances dans le carnet.": "Há mais sessões feitas do que sessões no pacote.",
     "Supprimez d'abord un ancien carnet terminé.": "Elimine primeiro um pacote antigo já terminado.",
     "Ce carnet n'existe plus.": "Este pacote já não existe.",
+    "Aucune séance à compter : ce client n'est pas noté absent, ou son carnet est terminé.": "Nenhuma sessão a contar: este cliente não está marcado como ausente, ou o seu pacote terminou.",
     "Beaucoup de sommes sont déjà notées pour ce client. Effacez celles qui sont réglées.": "Já há muitos valores anotados para este cliente. Apague os que já foram pagos.",
     "C'est déjà effacé.": "Já foi apagado.",
     "Ces deux rendez-vous ne peuvent plus être échangés.": "Estas duas marcações já não podem ser trocadas.",

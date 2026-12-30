@@ -53,6 +53,7 @@ export function AgendaView() {
   const [now, setNow] = useState(() => new Date());
   const today = dayOf(now, tz);
   const [view, setViewState] = useState<View | null>(null);
+  const [skipped, setSkipped] = useState<{ start: string; reason: string }[]>([]);   // répétition : les dates laissées de côté, et pourquoi
   const [day, setDay] = useState(today);
   const [who, setWho] = useState<string | null>(null);
   useAway();
@@ -205,6 +206,11 @@ export function AgendaView() {
       )}
 
       {error && <Alert>{error}</Alert>}
+      {skipped.length > 0 && <Alert kind="warning">
+        <p className="font-medium">{skipped.length > 1 ? `${skipped.length} dates n'ont pas été ajoutées` : "Une date n'a pas été ajoutée"}</p>
+        <ul className="mt-1">{skipped.map((x) => <li key={x.start}><span className="inline-block first-letter:uppercase">{longDay(dayOf(x.start, tz))}</span> : {x.reason}</li>)}</ul>
+        <button type="button" className="mt-1 min-h-11 font-semibold underline underline-offset-2" onClick={() => setSkipped([])}>J&apos;ai compris</button>
+      </Alert>}
       {!a || !view ? !error && <Skeleton className="h-96" /> : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:gap-x-6">
@@ -233,7 +239,8 @@ export function AgendaView() {
         onRebook={(p) => { const d = p.day! > today ? p.day! : today; setPanel({ kind: "new", p: { ...p, day: plusDays(p.day!, Math.max(28, 7 * Math.ceil((Date.parse(d) - Date.parse(p.day!)) / 604800000 + 1))), minutes: p.minutes! } }); }} />}
       {panel?.kind === "new" && a && services.length > 0 && <NewSheet key={JSON.stringify(panel.p)} prefill={panel.p} services={services} resources={a?.resources ?? []} onClose={() => setPanel(null)}
         onCreated={async (r) => {
-          toast(r.created.length > 1 ? `${r.created.length} rendez-vous ajoutés${r.skipped.length ? `, ${r.skipped.length} date(s) déjà prise(s) ou fermée(s)` : ""}.` : r.emailed ? "Rendez-vous ajouté, client prévenu." : "Rendez-vous ajouté.");
+          setSkipped(r.skipped);
+          toast(r.created.length > 1 ? `${r.created.length} rendez-vous ajoutés.` : r.emailed ? "Rendez-vous ajouté, client prévenu." : "Rendez-vous ajouté.");
           reload();
           try { const b = await api<Booking>(`/agenda/bookings/${r.created[0].id}`); setDay(dayOf(b.starts_at, tz)); setPanel({ kind: "booking", b }); } catch { setPanel(null); }
         }} onBlocked={() => { toast("Période bloquée."); setPanel(null); reload(); }} />}

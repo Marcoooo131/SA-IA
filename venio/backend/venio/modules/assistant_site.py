@@ -48,7 +48,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("prestation_nouvelle", rf"^{CREATE} (?:une |la )?(?:nouvelle )?prestation ?:? ?(.+)"),
     ("prestation_cacher", r"^(?:masque|cache|desactive|retire|supprime|enleve) (?:la |ma )?prestation (.+)"),
     ("prestation_montrer", r"^(?:reactive|remets|affiche|active) (?:la |ma )?prestation (.+)"),
-    ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^(?:la|le|les|l') ?(?P<free>.+?) (?:c'est|est|sont|devient) (?:maintenant |desormais )?gratuit(?:e|s|es)?$"),
+    ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^(?:(?:mets|passe|rends|laisse) )?(?:la|le|les|l') ?(?P<free>.+?) (?:c'est |est |sont |devient |a |en )?(?:maintenant |desormais )?(?:gratuit(?:e|s|es)?|offert(?:e|s|es)?)$"),
     ("duree", rf"^({CHANGE})\b (.+?) (a|de|par) (\d{{1,3}}) ?(?:min|mins|minutes?)\b"),
     ("abonnement_detail", r"\b(?:paye|paie|payer|abonnement|prix|combien|coute)\b.*\b(?:a l'annee|par an|annuel\w*)\b|\b(?:sms|credits?) (?:en plus|de plus|supplementaires?|au[- ]dela)\b|\bcombien (?:coutent?|c'est|valent?) (?:les |un |le |des )?sms\b|\bsms\b.*\b(?:mange\w*|compt\w+|pris|decompt\w+|utilis\w+|consomm\w+)\b.*\b(?:mes|les|dans)\b.*\b(?:100|cent|sms|credits?|forfait)\b"),
     ("abonnement", r"\bcombien (?:coute|vaut) (?:l'|mon |votre |ton )?(?:abonnement|veanio|application|appli)\b|^(?:et )?(?:si )?j'arrete\b|\bresili(?:er|ation)\b|\b(?:un|sans) engagement\b|\bcombien de (?:sms|credits)\b(?=.*\breste)"),
@@ -241,6 +241,10 @@ def span(t: str, today: date) -> tuple[date, date] | None:
             return (a, b) if a <= b else None
     t = re.sub(rf"\bde ({WEEKDAY})( \d{{1,2}})? (?:a|jusqu'a|jusqu'au) ({WEEKDAY})\b", lambda m: f"du {m[1]}{m[2] or ''} au {m[3]}", t)
     end = rf"((?:le )?(?:{WEEKDAY})?(?: ?\d{{1,2}}(?:er)?)?(?: (?:{'|'.join(MONTHS)})|/\d{{1,2}})?|demain|la semaine prochaine|la fin d\w+ mois)"
+    if (m := re.search(rf"\b(?:en|tout|au mois d(?:e |')|pendant|pour (?:le mois de )?)(?: mois de)? ?({'|'.join(MONTHS)})\b", t)) and not re.search(rf"\d (?:{'|'.join(MONTHS)})\b", t):   # « en janvier » : tout le mois, à partir d'aujourd'hui s'il a commencé
+        month = MONTHS.index(m[1]) + 1
+        first = date(today.year + (month < today.month), month, 1)
+        return max(first, today), (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     if m := re.search(rf"\bdu (.+?) (?:au|jusqu'au) {end}(?=$|[ ,.])", t):
         b = _one_day(m[2], today)
         if b:
@@ -426,8 +430,18 @@ async def _shut(q: Say, person: dict | None = None, rest: str | None = None) -> 
     if last < q.today:
         return _missing("Cette date est passée. Quel jour ?", "Ferme")
     first = max(first, q.today)
-    hours_ = ranges(re.sub(r"\bdu .+? au [^ ]+(?: [a-z]+)?", " ", text) if first != last else text)
+    hours_ = ranges(re.sub(r"\bdu .+? au [^ ]+(?: \d{1,2}(?! ?h))?(?: (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))?", " ", text) if first != last else text)
     a, b, detail = datetime.combine(first, time(0), q.tz), datetime.combine(last + timedelta(days=1), time(0), q.tz), ""
+    if first != last and hours_:   # « bloque de 12h à 13h30 du lundi 11 au vendredi 15 » : ces heures-là, chaque jour, jamais la semaine entière
+        days_ = [first + timedelta(days=k) for k in range(min(62, (last - first).days + 1))]
+        spans = [[datetime.combine(d, x, q.tz).isoformat(), datetime.combine(d, y, q.tz).isoformat()] for d in days_ for x, y in hours_]
+        people = await q.people()
+        if person is None and len(people) > 1 and re.match(r"je |j'|mets[- ]moi|pose|bloque", q.text):
+            person = next((p for p in people if p["user_id"] == q.auth.user_id), None)
+        n = sum([await _busy(q, datetime.fromisoformat(x), datetime.fromisoformat(y), person["id"] if person else None) for x, y in spans])
+        show = " et ".join(f"de {_h(x)} à {_h(y)}" for x, y in hours_)
+        return await q.card("fermer_serie", {"resource_id": str(person["id"]) if person else None, "spans": spans, "reason": "Fermé"},
+                            f"Fermer {show}, chaque jour {_dates(first, last)}{f', agenda de {person["name"]}' if person else ''}. Le reste de la journée reste ouvert." + (f" {n} rendez-vous déjà pris rest{'ent' if n > 1 else 'e'} en place." if n else ""))
     lasting, _ = find_length(digits(text))
     if not lasting and (m := re.search(r"\b(?:de|d'une?) (\d{1,3}) ?(?:min|minutes?|mn)\b|\bd'une (demi[- ]heure|heure)\b", digits(text))):   # « une pause à 13h de 30 min »
         lasting = int(m[1]) if m[1] else 30 if m[2].startswith("demi") else 60
@@ -859,8 +873,10 @@ async def _new_promo(q: Say) -> dict:
     a, b = days if days else (q.today, None)
     kind, value = ("percent", int(pct[1])) if pct else ("amount", _cents(amount[1]))
     label = promotions.label(kind, value)
+    bare = s if s and s["price_cents"] is None else None
     body = promotions.PromotionIn(name=f"{label} {'sur tout' if everything else 'sur ' + s['name']}"[:60], kind=kind, value=value, all_services=bool(everything), service_ids=[] if everything else [s["id"]], starts_on=a, ends_on=b)
-    return await q.card("promo", body.model_dump(mode="json"), f"Promotion {label} sur {'toutes vos prestations' if everything else '« ' + s['name'] + ' »'}, {_dates(a, b) if b else 'dès aujourd’hui, sans date de fin'}. Elle s'affichera sur votre page.")
+    return await q.card("promo", body.model_dump(mode="json"), f"Promotion {label} sur {'toutes vos prestations' if everything else '« ' + s['name'] + ' »'}, {_dates(a, b) if b else 'dès aujourd’hui, sans date de fin'}. Elle s'affichera sur votre page.",
+                        **({"text": f"Voici ce que je propose. Attention : « {bare['name']} » n'a pas de prix affiché, la remise ne se verra donc pas. Donnez d'abord son prix, puis confirmez.", "ask": [f"Change le prix de {bare['name']}"]} if bare else {}))
 
 
 async def _stop_promo(q: Say) -> dict:

@@ -35,7 +35,7 @@ const SECTORS = [
   { Icon: School, label: "Crèches", href: "/logiciel-reservation-creche" },
   { Icon: Dog, label: "Pet sitters", href: "/logiciel-reservation-pet-sitting" },
   { Icon: Leaf, label: "Bien-être", href: "/secteurs#bien-etre" },
-  { Icon: Dumbbell, label: "Coachs sportifs", href: "/secteurs#sport" },
+  { Icon: Dumbbell, label: "Coachs sportifs", href: "/logiciel-rendez-vous-coach-sportif" },
   { Icon: Compass, label: "Coachs", href: "/secteurs#coaching" },
   { Icon: KeyRound, label: "Immobilier", href: "/logiciel-rendez-vous-agence-immobiliere" },
   { Icon: Truck, label: "Déménagement", href: "/logiciel-rendez-vous-demenageur" },

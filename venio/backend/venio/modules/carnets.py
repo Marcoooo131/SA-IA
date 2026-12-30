@@ -27,6 +27,10 @@ LOW = 2        # « il en reste peu »
 MAX_PACKS, MAX_DUES = 20, 30   # par client
 
 
+# Une séance manquée ne se décompte que si le professionnel l'a demandé : le dernier choix écrit sur ce rendez-vous.
+COUNTED = "coalesce((SELECT e.action FROM booking_event e WHERE e.booking_id = b.id AND e.action IN ('missed_counted', 'missed_spared') ORDER BY e.created_at DESC LIMIT 1), '') = 'missed_counted'"
+
+
 async def packs_of(conn, clients: list[UUID] | None = None) -> dict[str, list[dict[str, Any]]]:
     """Carnets par client, comptés d'après les rendez-vous. `taken` : numéro de séance de chaque rendez-vous."""
     if (clients is not None and not clients) or not await lots.ready55(conn):
@@ -35,8 +39,8 @@ async def packs_of(conn, clients: list[UUID] | None = None) -> dict[str, list[di
                                  " WHERE CAST(:c AS uuid[]) IS NULL OR p.client_id = ANY(:c) ORDER BY p.since, p.created_at", c=clients)
     if not rows:
         return {}
-    visits = await fetch_all(conn, "SELECT b.id, b.service_id, b.starts_at, b.ends_at <= now() AS over, c.client_id FROM booking b JOIN case_file f ON f.id = b.case_file_id JOIN contact c ON c.id = f.contact_id"
-                                   " WHERE c.client_id = ANY(:c) AND b.status IN ('confirmed', 'completed') AND b.starts_at >= :a ORDER BY b.starts_at", c=list({r["client_id"] for r in rows}), a=min(r["since"] for r in rows))
+    visits = await fetch_all(conn, f"SELECT b.id, b.service_id, b.starts_at, b.ends_at <= now() OR b.status = 'no_show' AS over, c.client_id FROM booking b JOIN case_file f ON f.id = b.case_file_id JOIN contact c ON c.id = f.contact_id"
+                                   f" WHERE c.client_id = ANY(:c) AND (b.status IN ('confirmed', 'completed') OR b.status = 'no_show' AND {COUNTED}) AND b.starts_at >= :a ORDER BY b.starts_at", c=list({r["client_id"] for r in rows}), a=min(r["since"] for r in rows))
     out: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         out.setdefault(str(r["client_id"]), []).append({**r, "used": r["used_before"], "planned": 0, "taken": {}})
@@ -61,6 +65,21 @@ def seat(packs: list[dict[str, Any]], booking_id: Any) -> dict[str, Any] | None:
         if (n := p["taken"].get(str(booking_id))):
             return {"id": str(p["id"]), "name": p["name"], "number": n, "total": p["total"], "after": p["total"] - n}
     return None
+
+
+async def covered(conn) -> set[str]:
+    """Les rendez-vous pris sur un carnet déjà vendu : à ne pas compter une seconde fois dans l'argent attendu."""
+    return {i for rows in (await packs_of(conn)).values() for p in rows for i in p["taken"]}
+
+
+def missed(packs: list[dict[str, Any]], booking: dict[str, Any]) -> dict[str, Any] | None:
+    """Rendez-vous manqué d'un client qui a un carnet : la séance est-elle décomptée, et peut-elle l'être ?"""
+    if booking["status"] != "no_show":
+        return None
+    if s := seat(packs, booking["id"]):
+        return {"name": s["name"], "counted": True}
+    p = next((p for p in packs if booking["starts_at"] >= p["since"] and p["service_id"] in (None, booking["service_id"]) and p["used"] + p["planned"] < p["total"]), None)
+    return {"name": p["name"], "counted": False} if p else None
 
 
 async def dues_of(conn, clients: list[UUID] | None = None) -> dict[str, list[dict[str, Any]]]:
@@ -169,6 +188,27 @@ async def remove(pack_id: UUID, auth: Auth = Depends(member)) -> dict:
         await _pack(conn, pack_id)
         await execute(conn, "DELETE FROM client_pack WHERE id = :i", i=pack_id)
     return {"ok": True}
+
+
+class MissedIn(BaseModel):
+    count: bool
+
+
+@router.put("/manquee/{booking_id}")
+async def count_missed(booking_id: UUID, body: MissedIn, auth: Auth = Depends(member)) -> dict:
+    """Compter, ou rendre, la séance d'un rendez-vous manqué."""
+    from .booking_core import log_booking_event
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        await lots.need55(conn)
+        b = await fetch_one(conn, "SELECT b.id, b.status, b.starts_at, b.service_id, c.client_id FROM booking b JOIN case_file f ON f.id = b.case_file_id JOIN contact c ON c.id = f.contact_id WHERE b.id = :b FOR UPDATE OF b", b=booking_id)
+        if not b or not b["client_id"]:
+            raise api_error(404, "not_found", "Rendez-vous introuvable.")
+        now = missed((await packs_of(conn, [b["client_id"]])).get(str(b["client_id"]), []), b)
+        if not now:
+            raise api_error(409, "no_pack", "Aucune séance à compter : ce client n'est pas noté absent, ou son carnet est terminé.")
+        if now["counted"] != body.count:
+            await log_booking_event(conn, auth.tenant_id, booking_id, f"user:{auth.user_id}", "missed_counted" if body.count else "missed_spared")
+    return {"counted": body.count}
 
 
 # ----------------------------------------------------------------------------- à régler

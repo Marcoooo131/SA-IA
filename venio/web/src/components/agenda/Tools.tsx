@@ -58,7 +58,7 @@ export function FillSheet({ from, services, onClose }: { from: string; services:
                 <p className="mb-1.5 text-sm font-medium first-letter:uppercase">{longDay(d.date)}</p>
                 <div className="flex flex-wrap gap-1.5">{d.slots.map((s) => { const on = picked.has(s.start); return (
                   <button key={s.start} type="button" aria-pressed={on} onClick={() => setPicked((p) => { const n = new Set(p); if (on) n.delete(s.start); else n.add(s.start); return n; })}
-                    className={cx("tabular rounded-full border px-3 py-1.5 text-sm", on ? "border-ink bg-ink text-white" : "border-line hover:border-ink/40")}>{s.time}</button>); })}</div>
+                    className={cx("tabular min-h-11 min-w-16 rounded-full border px-3 text-sm", on ? "border-ink bg-ink text-white" : "border-line hover:border-ink/40")}>{s.time}</button>); })}</div>
               </div>
             ))}
             {lines.length > 0 && <div><p className="mb-1.5 text-sm font-medium">Votre message</p><p className="whitespace-pre-line rounded-control bg-paper p-3 text-sm">{text}</p></div>}

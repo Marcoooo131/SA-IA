@@ -4,7 +4,7 @@
 import { Check, CircleAlert, Euro, Heart, Sparkles, Star, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
-import { type Agenda, type Booking, type Resource, type Span, type TimeOff, clientName, clientTags, clip, colorOf, dayOf, hm, lanes, minutesOf, openSpans, shortDay, subtract } from "@/lib/agenda";
+import { type Agenda, type Booking, type Resource, type Span, type TimeOff, clientName, clientTags, clip, colorOf, dayOf, hm, lanes, minutesOf, openSpans, serviceTitle, shortDay, subtract } from "@/lib/agenda";
 
 export type Column = { id: string; day: string; resource: Resource | null; external?: boolean; title: string; sub?: string };
 type Drag = { b: Booking; mode: "move" | "resize"; col: number; start: number; end: number; grab: number; x: number; y: number; on: boolean };
@@ -169,10 +169,10 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
     <div className="agenda-event absolute overflow-hidden rounded-control" data-status={b.status} data-dragging={dragging || undefined}
       style={{ ["--c" as string]: color, top: top + 1, height, left: `calc(${left}% + 2px)`, width: `calc(${width}% - 4px)` }}>
       <button type="button" onClick={onOpen} onPointerDown={onGrab} className={cx("flex h-full w-full flex-col items-stretch justify-start overflow-hidden px-1.5 text-left [&>span]:shrink-0", height < 58 ? "py-[3px] [&_span]:!leading-[1.15]" : "py-1 leading-tight", movable && "md:cursor-grab")}
-        aria-label={`${time}, ${clientName(b)}, ${b.service_name}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
+        aria-label={`${time}, ${clientName(b)}, ${serviceTitle(b)}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
         <span className="flex items-center gap-1 text-xs font-semibold">
           <span className="tabular shrink-0">{time}</span>
-          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}<span className="text-ink-muted">, {b.service_name}</span></span>}
+          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}<span className="text-ink-muted">, {serviceTitle(b)}</span></span>}
           <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ink-muted">
             {b.status === "completed" && <Check aria-hidden className="h-3.5 w-3.5 text-success" />}
             {b.note && <StickyNote aria-hidden className="h-3 w-3" />}
@@ -180,7 +180,7 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
           </span>
         </span>
         {height >= 34 && <span className={cx("block truncate text-[13px] font-medium", off && "text-ink-muted line-through")}>{clientName(b)}</span>}
-        {height >= 46 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : b.service_name}{who && ` · ${who}`}</span>}
+        {height >= 46 && <span className="block truncate text-xs text-ink-muted">{off ? "Absent" : serviceTitle(b)}{who && ` · ${who}`}</span>}
         {height >= 78 && b.note && <span className="mt-0.5 line-clamp-2 text-xs italic text-ink-muted">{b.note}</span>}
       </button>
       {movable && height >= 34 && <span aria-hidden onPointerDown={onResize} className="absolute inset-x-0 bottom-0 hidden h-1.5 cursor-ns-resize md:block" />}

@@ -16,6 +16,7 @@ import { euros } from "@/lib/format";
 import { DEMO, caseFilePath } from "@/lib/routes";
 import { MessageText } from "@/components/messages/Planned";
 import { DuplicatePair } from "./Duplicates";
+import { CareNote } from "@/components/CareNote";
 import { ClientPacks } from "./Carnets";
 import { ClientFiles } from "./Files";
 
@@ -102,6 +103,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               </section>
             )}
 
+            <CareNote texts={[c.note]} />
             {full && (
               <dl className="grid grid-cols-3 divide-x divide-line rounded-card bg-paper py-3 text-center">
                 <div><dd className="tabular text-lg font-semibold">{c.spent_cents ? euros(c.spent_cents) : c.visits ? "—" : "0 €"}</dd><dt className="text-xs text-ink-muted">en prestations</dt></div>

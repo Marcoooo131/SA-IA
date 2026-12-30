@@ -11,7 +11,7 @@ les notes de ses rendez-vous.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -25,6 +25,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..langues import lang_of
 from ..scheduling.holidays import is_holiday
+from ..scheduling.slots import closing
 from . import carnets, extras, hours, notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
@@ -119,11 +120,12 @@ async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     stats = await _client_stats(conn, sorted({r["client_key"] for r in rows if r["client_key"]}))
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
     more = await extras.of_bookings(conn, [r["id"] for r in rows])
+    seats = await carnets.covered(conn) if rows else set()
     out = []
     for r in map(promotions.fold, rows):
         key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
-                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "can_act": auth.role != "employee" or mine}
+                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "covered": str(r["id"]) in seats, "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
             item.update(price_cents=None, price_from=False, origin=None, promo=None, extras=[{**x, "price_cents": None} for x in item["extras"]])
             if item["client"]:
@@ -229,7 +231,7 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
         dues = (await carnets.dues_of(conn, [person["client_id"]])).get(str(person["client_id"]), []) if person and not employee else []
     return {**item, "email": email, "client_note": client_note, "spent_cents": spent if not employee else None,
             "answers": (case or {}).get("answers") or [], "files": files["n"] if files else 0,
-            "notes": [_out(n) for n in notes], "pack": carnets.seat(packs, booking_id), "dues": dues, "offered": offered,
+            "notes": [_out(n) for n in notes], "pack": carnets.seat(packs, booking_id), "missed": carnets.missed(packs, row) if not employee else None, "dues": dues, "offered": offered,
             "client_id": str(person["client_id"]) if person and not employee else None,
             "history": [_out(h) for h in history if str(h["id"]) != str(booking_id)][:8],
             "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None, "messages": messages,
@@ -281,7 +283,8 @@ async def _outside(conn, tenant: dict, resource_id: UUID, start: datetime, end: 
         return Refused("holiday", "Ce jour est férié.", True)
     rules = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = :r AND weekday = :w",
                             r=resource_id, w=s.isoweekday())
-    if s.date() != e.date() or not any(x["start_time"] <= s.time() and e.time() <= x["end_time"] for x in rules):
+    night = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = :r AND weekday = :w AND start_time = '00:00'", r=resource_id, w=(s.date() + timedelta(days=1)).isoweekday()) if s.date() != e.date() or e.time() > time(23, 58) else []
+    if not any(x["start_time"] <= s.time() and end <= closing(s.date(), x["end_time"], tz, [(y["start_time"], y["end_time"]) for y in night]) for x in rules):
         return Refused("outside_hours", "Ce créneau est en dehors des horaires d'ouverture.", True)
     return None
 

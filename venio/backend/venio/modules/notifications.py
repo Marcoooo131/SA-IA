@@ -18,6 +18,7 @@ import asyncio
 import logging
 import smtplib
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 from email.utils import parseaddr
 from typing import Any
@@ -118,7 +119,16 @@ async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict,
     # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
     if "client_review_request" not in off:
         await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
-                       max(booking["ends_at"], now) + REVIEW_DELAY)
+                       _by_day(max(booking["ends_at"], now) + REVIEW_DELAY, tenant.get("timezone") or "Europe/Paris"))
+
+
+def _by_day(at: datetime, tz_name: str) -> datetime:
+    """Jamais la nuit : après 21 h, le lendemain à 10 h."""
+    local = at.astimezone(ZoneInfo(tz_name))
+    if 8 <= local.hour < 21:
+        return at
+    day = local.date() + timedelta(days=1 if local.hour >= 21 else 0)
+    return datetime(day.year, day.month, day.day, 10, tzinfo=ZoneInfo(tz_name)).astimezone(timezone.utc)
 
 
 async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only: bool = False) -> None:

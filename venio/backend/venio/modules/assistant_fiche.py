@@ -86,7 +86,7 @@ async def _paid(q: Ask) -> dict | None:
     if not c:
         return problem
     m = re.search(r"(\d+(?:[.,]\d{1,2})?) ?(?:€|euros?)", q.said)
-    owes = bool(re.search(r"\bdoit\b|\bpas (?:encore )?(?:paye|regle)|\bjamais (?:paye|regle)|\bme doit\b", q.said))
+    owes = bool(re.search(r"\bdoit\b|\bpas (?:encore )?(?:paye|regle)|\bjamais (?:paye|regle)|\bme doit\b|\b(?:paye|paie|regle)(?:ra)? (?:pas|jamais)\b", q.said))
     part = next((x for x in ("l'acompte", "le solde", "la moitie", "les arrhes", "sa seance", "la facture") if x in q.said), "").replace("moitie", "moitié").replace("seance", "séance")
     text = f"{q.today:%d/%m/%Y} : {'reste à payer' if owes else 'a payé'}{' ' + part if part else ''}{f' {m[1]} €' if m else ''}"
     return await _write(q, c, text, "Veanio ne suit pas les paiements de vos clients, mais je peux l'écrire sur sa fiche : vous le verrez à sa prochaine visite.")
@@ -101,6 +101,15 @@ async def _likes(q: Ask) -> dict | None:
     if re.match(r"allergi", plain(what)):
         return await _write(q, c, _cap(what), "Je le note sur sa fiche, et je vous le rappelle à chaque réservation. Gardez l'essentiel, sans détail médical. Rien ne change tant que vous ne confirmez pas.")
     return await _write(q, c, _cap(what), "Je peux le noter sur sa fiche : je vous le rappelle à chaque réservation. Rien ne change tant que vous ne confirmez pas.")
+
+
+async def _kid(q: Ask) -> dict | None:
+    """« Tom, le fils de Rose, est allergique aux arachides, note-le » : sur la fiche de Rose, avec le nom de Tom."""
+    c, _ = await q.client(q.part("who"))
+    if not c or find_time(q.said):
+        return None
+    kid = re.sub(r"(?i)(?:\s+de|\s*d['’])$", "", q.part("kid")).strip(" ,")
+    return await _write(q, c, _cap(f"{kid} {q.part('what')}"), "Je le note sur sa fiche, et je vous le rappelle à chaque réservation. Gardez l'essentiel, sans détail médical. Rien ne change tant que vous ne confirmez pas.")
 
 
 async def _ready(q: Ask) -> dict | None:
@@ -388,14 +397,15 @@ async def _until_noon(q: Ask) -> dict | None:
 OWN = r"(?!qui\b|quand\b|combien\b|je\b|j'|tu\b|il\b|elle\b|on\b|vous\b|nous\b|c'est\b)"
 SAME = "|".join(DAYS)
 RULES = (
-    (rf"^(?P<ask>{POSE} .+?)[ ,;:]+(?:(?:a |c'est )?(?:l'|son )?adresse(?: c'est)? ?:? ?|c'est (?:au )?|au )?(?P<where>{STREET}.*)$", _at_address),
+    (rf"^(?P<ask>(?:{POSE} |(?=.*\d ?h)(?:[a-z' -]+ )?(?:chez|pour|avec) ).+?)[ ,;:]+(?:(?:a |c'est )?(?:l'|son )?adresse(?: c'est)? ?:? ?|c'est (?:au )?|au )?(?P<where>{STREET}.*)$", _at_address),
     (rf"^{OWN}(?P<who>{NAME}) (?:habite|a demenage|demenage|loge|est domiciliee?)(?: maintenant| desormais)? (?:au |a |c'est )?(?P<where>.{{4,}})$", _lives),
     (rf"^(?:change |modifie |note |ajoute |mets )?(?:l'|la nouvelle |son |sa )?adresse (?:de |d'|chez )(?P<who>{NAME}?) ?(?:,|:|c'est|est|par|en) ?(?:au )?(?P<where>(?!mail\b|e-?mail\b).{{4,}})$", _lives),
     (rf"^(?:mets |note |ajoute |c'est )?(?:son |l')?adresse(?: c'est| est)? ?:? ?(?:au )?(?P<where>{STREET}.*)(?P<who>)$", _lives),
     (rf"^(?:c'est ou|ou (?:est[- ]ce|habite|c'est)|c'est (?:a )?quelle adresse)(?: chez| pour)? (?P<who>{NAME})$", _tell),
     (rf"^(?:c'est quoi |quelle? (?:est |etait )?|rappelle[- ]moi |donne[- ]moi |dis[- ]moi |il a quoi comme |elle a quoi comme )?(?:la |le |l'|les |son |sa |ses )?(?P<what>voiture|vehicule|auto|plaque|kilometrage|panne|projet|surface|budget|demande|reponses?|adresse|digicode|code|formule|teinte|couleur|taille|pointure)s? (?:de |d'|du |a |chez )(?P<who>{NAME})$", _tell),
     (rf"^(?P<who>{NAME}) (?:elle |il )?(?:m'|nous |vient de |m'a |a |n'a |me |nous a |ne m'a |ne nous a |n'a toujours )*(?:deja |bien |toujours |encore |tout |pas |jamais )*(?:paye|regle|doit|doit encore)\b(?! par)(?: .*)?$", _paid),
-    (rf"^(?:note (?:bien )?que |retiens que |attention |sache que )?{OWN}(?P<who>{NAME}) (?:elle |il )?(?:est |a une )(?P<what>allergi.+)$", _likes),
+    (rf"^(?:note (?:bien )?que |retiens que |attention |sache que )?(?P<kid>(?:[a-z-]+[ ,]+)?(?:le |la |les |son |sa )?(?:fils|fille|petite?|bebe|enfants?|mari|femme|mere|pere|jumeaux|jumelles) (?:de |d'))(?P<who>{NAME}?) (?P<what>(?:est|a|ne|n'|sont|fait|mange|prend|dort)\b.+?)(?:[ ,]+(?:note|retiens|marque|garde)(?:[- ]?(?:le|ca|la))?)?$", _kid),
+    (rf"^(?:note (?:bien )?que |retiens que |attention |sache que )?{OWN}(?P<who>{NAME}?) (?:elle |il )?(?:est |a une )(?P<what>allergi.+?)(?:[ ,]+(?:note|retiens|marque)(?:[- ]?(?:le|ca))?)?$", _likes),
     (rf"^(?:note (?:bien )?que |retiens que )?{OWN}(?P<who>{NAME}) (?:elle |il )?(?P<what>(?:n'aime pas|aime|adore|deteste|prefere (?:le|la|les|l'|qu)|ne supporte pas|ne veut (?:jamais|que)|veut toujours|vient toujours)(?! (?:.* )?(?:{SAME}|demain|aujourd'hui)\b)\b.+)$", _likes),
     (rf"^(?:la |le |l'|les |sa |son )(?P<thing>[a-z0-9-]+(?: [a-z0-9-]+)?) (?:de |d')(?P<who>{NAME}) (?:est |sera |sont |seront )(?P<state>pret(?:e|s|es)?|repare(?:e|s|es)?|fini(?:e|s|es)?|termine(?:e|s|es)?|arrive(?:e|s|es)?)(?: (?P<when>(?:a |vers |demain|ce |cet |{SAME}).*?))?(?:[ ,]+(?:et )?(?:tu peux )?(?:la |le |lui )?(?:previens|dis|avertis|prevenir|ecris)(?:[- ](?:la|le|lui|les))?)?$", _ready),
     (rf"^(?:{POSE}|cale) (?:un (?:rendez[- ]?vous|rdv) (?:pour |a ))?(?P<det>la|le|l|sa|son|une?)(?:'| )(?P<kin>{KIN}) (?:de |d'|a )(?P<who>{WHO}) (?={WHEN}).*$", _for_kin),

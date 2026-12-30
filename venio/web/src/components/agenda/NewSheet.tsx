@@ -15,7 +15,19 @@ import { Sheet } from "./Sheet";
 import { When } from "./When";
 
 type Found = { key: string; first_name: string; last_name: string | null; phone: string | null; email: string | null; visits: number; no_shows: number };
+/** « ines » trouve Inès : pas de fiche en double. */
+async function known(name: string): Promise<Found[]> {
+  const words = plain(name).trim().split(/\s+/);
+  const r = await api<{ clients: Found[] }>(`/clients?q=${encodeURIComponent(name.trim().split(/\s+/).at(-1)!)}`);
+  return r.clients.filter((c) => { const all = plain(`${clientName(c)} ${c.phone ?? ""} ${c.email ?? ""}`); return words.every((w) => all.includes(w)); }).slice(0, 5);
+}
 type Created = { created: { id: string }[]; skipped: { start: string; reason: string }[]; emailed: boolean };
+
+// La saisie en cours survit à un rechargement ou à une page fermée par le téléphone. Rien ne quitte l'appareil.
+const DRAFT = "veanio:nouveau-rdv", KEPT = 30 * 60_000;
+type Written = { name: string; phone: string; email: string; note: string; address: string };
+const written = (): Written | null => { try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null"); return d && Date.now() - d.at < KEPT ? d : null; } catch { return null; } };
+const forget = () => { try { sessionStorage.removeItem(DRAFT); } catch { /* navigation privée */ } };
 
 export function NewSheet({ prefill, services, resources, onClose, onCreated, onBlocked }: {
   prefill: Prefill & { day: string; minutes: number; auto?: boolean }; services: Service[]; resources: Resource[]; onClose: () => void;
@@ -26,9 +38,12 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const people = resources.filter((r) => r.is_active);
   const [tab, setTab] = useState<"rdv" | "bloc">("rdv");
   const [client, setClient] = useState(prefill.client ?? null);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [draft] = useState(() => (prefill.client ? null : written()));
+  const [name, setName] = useState(draft?.name ?? "");
+  const [phone, setPhone] = useState(draft?.phone ?? "");
+  const [email, setEmail] = useState(draft?.email ?? "");
+  const [isNew, setIsNew] = useState(false);
+  const [twins, setTwins] = useState<Found[]>([]);   // quelqu'un porte déjà ce nom : la question est posée avant de créer une fiche
   const [found, setFound] = useState<Found[]>([]);
   const [serviceId, setServiceId] = useState(prefill.serviceId ?? services.find((s) => s.is_active)?.id ?? "");
   const base = services.find((s) => s.id === serviceId), offered = base?.extras ?? [];
@@ -44,8 +59,8 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const [until, setUntil] = useState(prefill.day);
   const [reason, setReason] = useState("");
   const [blockWho, setBlockWho] = useState(prefill.resourceId ?? "");
-  const [address, setAddress] = useState("");
-  const [note, setNote] = useState("");
+  const [address, setAddress] = useState(draft?.address ?? "");
+  const [note, setNote] = useState(draft?.note ?? "");
   const [repeat, setRepeat] = useState(0);
   const [count, setCount] = useState(6);
   const [notify, setNotify] = useState(true);
@@ -53,22 +68,29 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; force: boolean } | null>(null);
 
+  useEffect(() => {
+    if (client || ![name, phone, email, note, address].some((x) => x.trim())) return;
+    try { sessionStorage.setItem(DRAFT, JSON.stringify({ name, phone, email, note, address, at: Date.now() })); } catch { /* navigation privée */ }
+  }, [client, name, phone, email, note, address]);
+
   // Clients déjà connus, proposés pendant la frappe.
   useEffect(() => {
+    setTwins([]); setIsNew(false);
     if (client || name.trim().length < 2) { setFound([]); return; }
     let live = true;
-    const last = name.trim().split(/\s+/).at(-1)!;
-    const t = setTimeout(() => api<{ clients: Found[] }>(`/clients?q=${encodeURIComponent(last)}`).then((r) => {
-      const words = plain(name).trim().split(/\s+/);   // « ines » trouve Inès : pas de fiche en double
-      if (live) setFound(r.clients.filter((c) => { const all = plain(`${clientName(c)} ${c.phone ?? ""} ${c.email ?? ""}`); return words.every((w) => all.includes(w)); }).slice(0, 5));
-    }).catch(() => {}), 220);
+    const t = setTimeout(() => known(name).then((l) => { if (live) setFound(l); }).catch(() => {}), 220);
     return () => { live = false; clearTimeout(t); };
   }, [name, client]);
   useEffect(() => { setError(null); }, [day, time, serviceId, resourceId, duration, end, plus]);
 
-  const submit = async (force = false) => {
+  const submit = async (force = false, who = client, sure = isNew) => {
     setBusy(true); setError(null);
     try {
+      if (tab === "rdv" && !who && !sure) {
+        const words = plain(name).trim().split(/\s+/), digits = phone.replace(/\D/g, "").slice(-9);
+        const same = (await known(name).catch(() => [])).filter((c) => words.every((w) => plain(clientName(c)).split(/[\s-]+/).includes(w)) && !(digits && c.phone && c.phone.replace(/\D/g, "").slice(-9) !== digits));
+        if (same.length) { setTwins(same.slice(0, 3)); setBusy(false); return; }
+      }
       if (tab === "bloc") {
         const a = toInstant(day, allDay ? 0 : fromHm(time), tz), b = allDay ? toInstant(until < day ? day : until, 1440, tz) : toInstant(day, fromHm(end), tz);
         if (b <= a) { setError({ text: "L'heure de fin doit être après le début.", force: false }); setBusy(false); return; }
@@ -77,10 +99,12 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
         return;
       }
       const [first, ...rest] = name.trim().split(/\s+/);
-      onCreated(await api<Created>("/agenda/bookings", { method: "POST", body: {
+      const made = await api<Created>("/agenda/bookings", { method: "POST", body: {
         service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration, extras: plus,
-        ...(client ? { client_key: client.key } : { first_name: first ?? "", last_name: rest.join(" "), phone, email }),
-        address, note, notify, promo, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } }));
+        ...(who ? { client_key: who.key } : { first_name: first ?? "", last_name: rest.join(" "), phone, email }),
+        address, note, notify, promo, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } });
+      forget();
+      onCreated(made);
     } catch (e) {
       setError({ text: errorMessage(e), force: e instanceof ApiError && !!e.extra.forceable });
       setBusy(false);
@@ -90,8 +114,13 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const durations = [...new Set([15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, service?.duration_min ?? 60])].sort((a, b) => a - b);
 
   return (
-    <Sheet guard title={tab === "rdv" ? "Nouveau rendez-vous" : "Bloquer du temps"} onClose={onClose} footer={
+    <Sheet guard title={tab === "rdv" ? "Nouveau rendez-vous" : "Bloquer du temps"} onClose={() => { forget(); onClose(); }} footer={
       <div className="space-y-2">
+        {twins.length > 0 && <Alert kind="info"><p className="font-medium">{twins.length > 1 ? "Vous avez déjà des clients de ce nom" : `Vous avez déjà ${clientName(twins[0])}`}</p>
+          <div className="mt-1 flex flex-wrap gap-x-4">
+            {twins.map((c) => <button key={c.key} type="button" className="min-h-11 text-left font-semibold underline underline-offset-2" onClick={() => { const mine = { key: c.key, name: clientName(c), phone: c.phone, email: c.email }; setClient(mine); setTwins([]); submit(false, mine); }}>{twins.length > 1 ? `C'est ${clientName(c)}${c.phone ? `, ${c.phone}` : ""}` : "C'est cette personne"}</button>)}
+            <button type="button" className="min-h-11 font-semibold underline underline-offset-2" onClick={() => { setTwins([]); setIsNew(true); submit(false, null, true); }}>Non, nouvelle fiche</button>
+          </div></Alert>}
         {error && <Alert kind={error.force ? "warning" : "error"}>{error.text}{error.force && <button type="button" className="ml-1 font-semibold underline" onClick={() => submit(true)}>Placer quand même</button>}</Alert>}
         <Button form="agenda-new" type="submit" className="w-full" size="lg" loading={busy}>{tab === "rdv" ? "Ajouter le rendez-vous" : "Bloquer"}</Button>
       </div>}>
@@ -99,6 +128,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
         {!prefill.client && <Tabs label="Type d'ajout" value={tab} onChange={(v) => { setTab(v); setError(null); }} items={[{ value: "rdv" as const, label: "Rendez-vous" }, { value: "bloc" as const, label: "Bloquer du temps" }]} />}
         {tab === "rdv" ? (
           <>
+            {draft && !client && <p className="text-sm text-ink-muted">Votre saisie a été reprise.</p>}
             {client ? (
               <div className="flex items-center gap-3 rounded-control bg-paper p-3">
                 <UserRound aria-hidden className="h-5 w-5 text-ink-muted" />

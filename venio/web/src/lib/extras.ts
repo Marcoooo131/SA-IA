@@ -1,4 +1,5 @@
 // Suppléments d'une prestation, carnets de séances et sommes à régler (backend/venio/modules/extras.py et carnets.py).
+import type { Answers, FlowDefinition } from "./flow";
 import { durationLabel, euros, type Priced } from "./format";
 
 export type Extra = { id: string; name: string; price_cents: number | null; minutes: number };
@@ -15,3 +16,11 @@ export function withExtras<T extends Priced>(service: T, chosen: Extra[]): T {
 }
 
 export const names = (list?: { name: string }[] | null) => (list ?? []).map((x) => x.name).join(", ");
+
+const bare = (t: string) => ` ${t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/** Les suppléments que les réponses demandent déjà : « Nail art » coché dans les questions l'est aussi ici, avec son prix et sa durée. */
+export function asked(def: FlowDefinition | null, answers: Answers, offered: Extra[]): Extra[] {
+  const said = (def?.steps ?? []).flatMap((st) => { const v = answers[st.id]; return st.options.filter((o) => (Array.isArray(v) ? v.includes(o.value) : v === o.value)).map((o) => bare(o.label)); });
+  return offered.filter((x) => said.some((l) => l.includes(bare(x.name)) || (bare(x.name).includes(l) && l.trim().length > 3)));
+}

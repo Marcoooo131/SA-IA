@@ -65,9 +65,10 @@ export type Priced = { duration_min: number; price_cents?: number | null; price_
 export function euros(cents: number): string {
   const whole = Math.floor(cents / 100), rest = cents % 100;
   const text = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
-  return rest ? `${text},${String(rest).padStart(2, "0")} €` : `${text} €`;
+  return rest ? `${text},${String(rest).padStart(2, "0")}\u00a0€` : `${text}\u00a0€`;   // jamais « 80 » d'un côté et « € » de l'autre
 }
 export function priceLabel(s: Priced): string | null {
+  if (s.price_cents === 0 && !s.price_from) return "Gratuit";
   if (s.price_cents !== null && s.price_cents !== undefined) return `${s.price_from ? "dès " : ""}${euros(s.price_cents)}`;
   return s.price_display || null;
 }

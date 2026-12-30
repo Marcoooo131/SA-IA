@@ -170,8 +170,8 @@ async def audit_log(limit: int = Query(default=200, ge=1, le=500), auth: Auth = 
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
             conn,
-            "SELECT a.created_at, a.action, a.target, a.data, u.full_name AS actor, concat_ws(' ', k.first_name, k.last_name) AS person FROM audit_log a"
-            " LEFT JOIN app_user u ON u.id = a.actor_user_id LEFT JOIN client k ON a.action LIKE 'client.%' AND k.id::text = a.target ORDER BY a.created_at DESC LIMIT :n", n=limit)
+            "SELECT a.created_at, a.action, a.target, a.data, u.full_name AS actor, concat_ws(' ', k.first_name, k.last_name) AS person, s.summary FROM audit_log a"
+            " LEFT JOIN assistant_action s ON a.action = 'assistant.action' AND s.id::text = a.target LEFT JOIN app_user u ON u.id = a.actor_user_id LEFT JOIN client k ON a.action LIKE 'client.%' AND k.id::text = a.target ORDER BY a.created_at DESC LIMIT :n", n=limit)
     return [{"created_at": r["created_at"].isoformat(), "action": r["action"],
              "label": ACTION_LABELS.get(r["action"].split(":")[0], r["action"]), "target": r["target"],
              "data": r["data"], "detail": _detail(r), "actor": r["actor"] or "Veanio"} for r in rows]
@@ -182,6 +182,8 @@ CHANGED = {"first_name": "prénom", "last_name": "nom", "phone": "téléphone", 
 
 def _detail(r: dict) -> str:
     """De qui il s'agit, et ce qui a changé : « Nora Benali : téléphone »."""
+    if r["summary"]:   # une carte acceptée : ce qu'elle disait
+        return r["summary"][:200]
     d = r["data"] or {}
     what = ", ".join(CHANGED.get(k, k) for k in d.get("champs", [])) if r["action"] == "client.update" else f"{d.get('ajoutes', 0)} ajoutés, {d.get('deja_connus', 0)} déjà connus" if r["action"] == "client.import" else ""
     return " : ".join(x for x in (r["person"], what) if x)

@@ -206,6 +206,13 @@ function ServicesTab() {
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
   const cents = (v: string) => (v.trim() === "" ? null : Math.round(Number(v.replace(",", ".")) * 100));
 
+  const gaps = new Set(services.filter((s) => s.is_active).map((s) => s.buffer_after_min)), gap = gaps.size === 1 ? [...gaps][0] : null;
+  const space = (minutes: number) => run(async () => {
+    await api("/settings/battement", { method: "PUT", body: { minutes } });
+    const put = (l: Service[] | null) => l?.map((s) => (s.is_active ? { ...s, buffer_after_min: minutes } : s)) ?? null;
+    saved.current = put(saved.current); setServices(put);
+  }, "Enregistré pour toutes vos prestations. Les rendez-vous déjà pris ne bougent pas.");
+
   const save = async (s: Service) => {
     const kept = s.extras?.filter((x) => x.name.trim());
     await api(`/settings/services/${s.id}`, { method: "PUT", body: s });
@@ -240,6 +247,13 @@ function ServicesTab() {
           <Field label="Prix (€)"><Input inputMode="decimal" value={adding.price} placeholder="35" onChange={(e) => setAdding({ ...adding, price: e.target.value })} /></Field>
           <Button type="submit" loading={busy}>Ajouter la prestation</Button>
         </form>
+      </Card>}
+      {services.some((s) => s.is_active) && <Card className="flex flex-wrap items-center justify-between gap-3 !py-4">
+        <label htmlFor="battement" className="min-w-0 flex-1"><span className="block font-semibold">Temps entre deux rendez-vous</span><span className="block text-sm text-ink-muted">Rangement, trajet : gardé libre après chaque rendez-vous, pour toutes vos prestations.</span></label>
+        <Select id="battement" className="!w-auto" value={gap === null ? "" : String(gap)} onChange={(e) => space(Number(e.target.value))}>
+          {gap === null && <option value="" disabled>Différent selon la prestation</option>}
+          {[...new Set([0, 5, 10, 15, 20, 30, 45, 60, ...(gap === null ? [] : [gap])])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n ? durationLabel(n) : "Aucun"}</option>)}
+        </Select>
       </Card>}
       <datalist id="rubriques">{[...new Set(services.map((s) => s.category).filter(Boolean))].map((c) => <option key={c} value={c!} />)}</datalist>
       <ul className="space-y-3">{services.map((s) => {

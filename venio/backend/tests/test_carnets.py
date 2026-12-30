@@ -326,3 +326,27 @@ async def test_what_was_said_is_not_lost_and_she_is_still_she(client_factory, db
     assert "« Avec sa fille »" in out["actions"][0]["summary"], out
     out = await _say(pro, "Note qu'elle aime le thé", out["context"])
     assert "Ajouter à la fiche de Rose" in out["actions"][0]["summary"], out
+
+
+async def test_a_missed_session_counts_only_if_asked_and_only_once(client_factory, db):  # noqa: F811
+    pro, t = await _salon(client_factory, db)
+    rose = await _rose(pro)
+    await pro.post(f"/api/carnets/client/{rose}", json={"total": 10})
+    s = await db.fetchrow("SELECT id FROM service WHERE tenant_id = $1 LIMIT 1", t)
+    r = await db.fetchval("SELECT id FROM resource WHERE tenant_id = $1 LIMIT 1", t)
+    contact = await db.fetchrow("SELECT f.id AS f FROM case_file f JOIN contact c ON c.id = f.contact_id WHERE c.client_id = $1::uuid LIMIT 1", rose)
+    now = datetime.now(timezone.utc)
+    b = await db.fetchval("INSERT INTO booking (tenant_id, service_id, resource_id, case_file_id, starts_at, ends_at, time_range, status) SELECT $1, $2, $3, $4, $5, $6, tstzrange($5, $6), 'no_show' RETURNING id",
+                          t, s["id"], r, contact["f"], now - timedelta(minutes=2), now - timedelta(minutes=1))
+    left = lambda d: d["packs"][0]["used"]   # noqa: E731
+    card = lambda: pro.get(f"/api/agenda/bookings/{b}")   # noqa: E731
+    assert (await card()).json()["missed"] == {"name": "10 séances", "counted": False}
+    for _ in range(2):   # un appui de trop ne compte rien de plus
+        assert (await pro.put(f"/api/carnets/manquee/{b}", json={"count": True})).status_code == 200
+    assert (await card()).json()["missed"]["counted"] is True
+    assert left((await pro.get("/api/clients/detail", params={"key": rose})).json()) == 1
+    assert "déjà fait" in (await _ask(pro, "Rose a raté sa séance, compte-la quand même"))["text"]
+    await pro.put(f"/api/carnets/manquee/{b}", json={"count": False})
+    assert left((await pro.get("/api/clients/detail", params={"key": rose})).json()) == 0
+    out = await _say(pro, "Rose a raté sa séance, compte-la quand même")
+    assert "compter la séance" in out["actions"][0]["summary"] and left((await pro.get("/api/clients/detail", params={"key": rose})).json()) == 1, out

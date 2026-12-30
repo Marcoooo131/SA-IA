@@ -107,6 +107,6 @@ export const SECTORS: Sector[] = [
 export const LANDING: Record<string, string> = {
   coiffure: "logiciel-rendez-vous-coiffeur", ongles: "logiciel-rendez-vous-prothesiste-ongulaire", artisans: "logiciel-rendez-vous-artisan",
   menage: "logiciel-reservation-menage-domicile", "garde-enfants": "logiciel-reservation-baby-sitter",
-  creche: "logiciel-reservation-creche", "pet-sitting": "logiciel-reservation-pet-sitting",
+  creche: "logiciel-reservation-creche", "pet-sitting": "logiciel-reservation-pet-sitting", sport: "logiciel-rendez-vous-coach-sportif",
   garages: "logiciel-rendez-vous-garage", demenagement: "logiciel-rendez-vous-demenageur", immobilier: "logiciel-rendez-vous-agence-immobiliere",
 };
