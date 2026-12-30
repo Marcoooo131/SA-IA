@@ -42,7 +42,7 @@ export default function AssistantPage() {
       </Section>
 
       <Section title="Tout votre espace, sur un seul écran." intro="L'heure, votre journée, ce qu'il a remarqué, vos tâches et la conversation. En plein écran sur l'ordinateur comme sur le téléphone.">
-        <div className="overflow-hidden rounded-frame bg-paper shadow-float"><Capture src="app-assistant.jpg" width={2560} height={1600} alt="L'assistant de Veanio en plein écran : la journée à gauche, le cerveau et ses modules au centre, ce qu'il propose à droite (données fictives)" /></div>
+        <div className="overflow-hidden rounded-frame bg-paper shadow-float"><Capture src="app-assistant.jpg" sizes="(min-width: 1300px) 1240px, 94vw" width={2560} height={1600} alt="L'assistant de Veanio en plein écran : la journée à gauche, le cerveau et ses modules au centre, ce qu'il propose à droite (données fictives)" /></div>
       </Section>
 
       <Section tone="surface" title="Vous gardez la main." intro="Pour chaque sujet, vous choisissez jusqu'où il va. Une offre à un client, une réponse à un avis ou un congé attendent toujours votre accord.">

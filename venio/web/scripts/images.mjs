@@ -11,7 +11,8 @@ for (const dir of ["public/captures", "public/guide"]) {
     const { width, height } = await sharp(src).metadata();
     const [large, small] = height > width ? [780, 420] : [1280, 640];
     before += (await stat(src)).size;
-    for (const [out, w] of [[`${base}.webp`, large], [`${base}-s.webp`, small]]) {
+    // Capture d'ordinateur en haute définition : une version « -l » pour les grands écrans, où 1 280 points paraissent flous.
+    for (const [out, w] of [[`${base}.webp`, large], [`${base}-s.webp`, small], ...(width >= 2560 && dir.endsWith("captures") ? [[`${base}-l.webp`, 2560]] : [])]) {
       if (!(await newer(src, out))) await sharp(src).resize({ width: w, withoutEnlargement: true }).webp({ quality: 80, effort: 6 }).toFile(out);
     }
     after += (await stat(`${base}.webp`)).size;
