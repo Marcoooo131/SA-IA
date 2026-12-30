@@ -70,38 +70,11 @@ export default function MissedCallsPage() {
           <Button variant="ghost" onClick={load} icon={<RefreshCw aria-hidden className="h-4 w-4" />}>Actualiser</Button>
           <Link href="/app/messages" className={buttonClass("secondary")}><MessageSquare aria-hidden className="h-4 w-4" />Répondre</Link>
           <Link href="/app/parametres?onglet=appels" className={buttonClass("secondary")}><Settings aria-hidden className="h-4 w-4" />Réglages</Link>
-          <Button onClick={() => setSimOpen(true)} disabled={!hasTestLine} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>Simuler un appel manqué</Button>
+          <Button variant="ghost" onClick={() => setSimOpen(true)} disabled={!hasTestLine} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>Simuler un appel manqué</Button>
         </div>
       </div>
 
-      {calls !== null && (app ? (
-        <Alert kind={app.status === "paused" ? "warning" : "success"} title={app.status === "paused" ? "La réponse automatique est en pause" : "Les SMS partent depuis l'application Veanio"}>
-          {app.status === "paused" ? "Aucun SMS ne part de votre téléphone. Réactivez-la dans l'application : Menu, Réponse automatique aux appels manqués." : "Votre téléphone répond à vos appels manqués, avec votre numéro et votre forfait. Pour modifier le message ou vérifier l'envoi : Menu, Réponse automatique aux appels manqués."}
-        </Alert>
-      ) : !forward && (
-        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués.{PAYS === "FR" && <> Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.</>}{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
-      ))}
-      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
       {error && <Alert>{error}</Alert>}
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {stats ? <>
-          <Card><Kpi label="Appels manqués" value={stats.missed} hint={`sur ${stats.days} jours`} /></Card>
-          <Card><Kpi label="SMS déclenchés" value={stats.triggered} hint={`${stats.sent} réellement envoyé(s)`} /></Card>
-          <Card><Kpi label="Liens ouverts" value={stats.clicked} /></Card>
-          <Card><Kpi label="Rendez-vous récupérés" value={stats.booked} hint={`${stats.started} parcours commencé(s)`} /></Card>
-          <Card><Kpi label="Taux de récupération" value={pct(stats.recovery_rate)} hint={stats.reliable ? "rendez-vous / appels manqués" : "Indicatif : moins de 20 appels manqués"} /></Card>
-        </> : Array.from({ length: 5 }, (_, i) => <Card key={i} className="space-y-3"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-8 w-1/3" /></Card>)}
-      </div>
-
-      {stats && stats.not_sent_reasons.length > 0 && (
-        <Card>
-          <h2 className="mb-3 font-semibold">Pourquoi certains SMS ne sont pas partis</h2>
-          <ul className="flex flex-wrap gap-2">
-            {stats.not_sent_reasons.map((r) => <li key={r.reason}><Badge>{r.label} · {r.count}</Badge></li>)}
-          </ul>
-        </Card>
-      )}
 
       {calls === null ? <Card className="space-y-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /><Skeleton className="h-4 w-2/3" /></Card>
         : calls.length === 0 ? (
@@ -110,7 +83,11 @@ export default function MissedCallsPage() {
             Les appels de vos lignes suivies apparaîtront ici, avec le SMS envoyé et le rendez-vous obtenu.
           </EmptyState>
         ) : (
-          <Table>
+          <>
+          <ul className="space-y-3 md:hidden">
+            {calls.map((c) => <CallCard key={c.call_id} c={c} tz={tz} onDetail={() => setDetail(c)} />)}
+          </ul>
+          <div className="hidden md:block"><Table>
             <thead><tr><Th>Date</Th><Th>Numéro</Th><Th>Appel</Th><Th>SMS</Th><Th>Suivi</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
             <tbody>
               {calls.map((c) => {
@@ -118,8 +95,8 @@ export default function MissedCallsPage() {
                 return (
                   <tr key={c.call_id} className={c.handled_at ? "text-ink-muted" : undefined}>
                     <Td><span className="whitespace-nowrap first-letter:uppercase">{fmtDateTime(c.started_at, tz)}</span>{c.is_test && <span className="block text-xs text-ink-subtle">Ligne de test</span>}</Td>
-                    <Td className="whitespace-nowrap font-medium">{c.number_masked}</Td>
-                    <Td><Badge tone={c.outcome === "answered" || c.outcome === "transferred" ? "good" : c.outcome === "pending" ? "info" : "warning"}>{OUTCOME_LABELS[c.outcome]}</Badge></Td>
+                    <Td className="whitespace-nowrap font-medium">{c.client_name && <span className="block">{c.client_name}</span>}{c.number_display || "Numéro masqué"}</Td>
+                    <Td><Badge tone={c.outcome === "answered" || c.outcome === "transferred" ? "good" : c.outcome === "pending" ? "info" : "warning"}>{OUTCOME_LABELS[c.outcome]}</Badge>{c.handled_at && <span className="ml-1"><Badge tone="good">Traité</Badge></span>}</Td>
                     <Td>
                       <Badge tone={s.tone}>{s.label}</Badge>
                       {c.decision === "not_sent" && c.reason_label && <span className="mt-1 block text-xs text-ink-muted">{c.reason_label}</span>}
@@ -143,12 +120,64 @@ export default function MissedCallsPage() {
                 );
               })}
             </tbody>
-          </Table>
+          </Table></div>
+          </>
         )}
+
+      {calls !== null && (app ? (
+        <Alert kind={app.status === "paused" ? "warning" : "success"} title={app.status === "paused" ? "La réponse automatique est en pause" : "Les SMS partent depuis l'application Veanio"}>
+          {app.status === "paused" ? "Aucun SMS ne part de votre téléphone. Réactivez-la dans l'application : Menu, Réponse automatique aux appels manqués." : "Votre téléphone répond à vos appels manqués, avec votre numéro et votre forfait. Pour modifier le message ou vérifier l'envoi : Menu, Réponse automatique aux appels manqués."}
+        </Alert>
+      ) : !forward && (
+        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués.{PAYS === "FR" && <> Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.</>}{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
+      ))}
+      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {stats ? <>
+          <Card><Kpi label="Appels manqués" value={stats.missed} hint={`sur ${stats.days} jours`} /></Card>
+          <Card><Kpi label="SMS déclenchés" value={stats.triggered} hint={`${stats.sent} réellement envoyé(s)`} /></Card>
+          <Card><Kpi label="Liens ouverts" value={stats.clicked} /></Card>
+          <Card><Kpi label="Rendez-vous récupérés" value={stats.booked} hint={`${stats.started} parcours commencé(s)`} /></Card>
+          <Card><Kpi label="Taux de récupération" value={pct(stats.recovery_rate)} hint={stats.reliable ? "rendez-vous / appels manqués" : "Indicatif : moins de 20 appels manqués"} /></Card>
+        </> : Array.from({ length: 5 }, (_, i) => <Card key={i} className="space-y-3"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-8 w-1/3" /></Card>)}
+      </div>
+
+      {stats && stats.not_sent_reasons.length > 0 && (
+        <Card>
+          <h2 className="mb-3 font-semibold">Pourquoi certains SMS ne sont pas partis</h2>
+          <ul className="flex flex-wrap gap-2">
+            {stats.not_sent_reasons.map((r) => <li key={r.reason}><Badge>{r.label || "Raison non enregistrée"} · {r.count}</Badge></li>)}
+          </ul>
+        </Card>
+      )}
 
       <SimulateModal open={simOpen} onClose={() => setSimOpen(false)} onDone={() => { setSimOpen(false); toast("Appel simulé : décision dans quelques secondes"); load(); watch(); }} />
       <DetailModal call={detail} tz={tz} onClose={() => setDetail(null)} onChanged={() => { setDetail(null); load(); }} />
     </div>
+  );
+}
+
+/** Sur téléphone : qui, quand, et un bouton pour rappeler, sans rien faire glisser. */
+function CallCard({ c, tz, onDetail }: { c: McCall; tz: string; onDetail: () => void }) {
+  const known = c.client_name || c.callback_name, late = c.outcome === "missed" || c.outcome === "abandoned";
+  return (
+    <li className="rounded-card border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="break-words font-semibold">{known || c.number_display || "Numéro masqué"}</p>
+          {known && c.number_display && <p className="text-sm text-ink-muted">{c.number_display}</p>}
+          <p className="mt-0.5 text-sm text-ink-muted first-letter:uppercase">{fmtDateTime(c.started_at, tz)}{c.is_test ? ", ligne de test" : ""}</p>
+        </div>
+        <Badge tone={c.booked_at || c.handled_at || !late ? "good" : "warning"}>{c.booked_at ? "Rendez-vous pris" : c.handled_at ? "Traité" : late ? "À rappeler" : OUTCOME_LABELS[c.outcome]}</Badge>
+      </div>
+      {c.callback_requested_at && <p className="mt-2 rounded-control bg-signal-soft px-2 py-1 text-sm text-signal-strong"><strong>Demande de rappel</strong>{c.callback_note ? ` : ${c.callback_note}` : ""}</p>}
+      {c.decision === "sent" && <p className="mt-2 text-sm text-ink-muted">SMS : {smsState(c).label.toLowerCase()}</p>}
+      <div className="mt-3 flex gap-2">
+        {c.number_tel && <a href={`tel:${c.number_tel}`} className={buttonClass("primary", "md", "min-h-11 flex-1")}><Phone aria-hidden className="h-4 w-4" />Rappeler</a>}
+        <Button variant="secondary" className="min-h-11" onClick={onDetail}>Détail</Button>
+      </div>
+    </li>
   );
 }
 
@@ -214,7 +243,7 @@ function DetailModal({ call, tz, onClose, onChanged }: { call: McCall | null; tz
           onClick={() => act("ex", () => api("/missed-calls/exclusions", { method: "POST", body: { number: c.number_tel, label: "Exclu depuis l'historique" } }), "Numéro exclu des SMS")}>Exclure ce numéro</Button>}
         {c.recovery_id && !c.handled_at && <Button variant="secondary" loading={busy === "h"} icon={<CheckCheck aria-hidden className="h-4 w-4" />}
           onClick={() => act("h", () => api(`/missed-calls/recoveries/${c.recovery_id}/handled`, { method: "POST" }), "Marqué comme traité")}>Marquer comme traité</Button>}
-        {c.number_tel && <a href={`tel:${c.number_tel}`} className={buttonClass("primary")}><Phone aria-hidden className="h-4 w-4" />Rappeler</a>}
+        {c.number_tel && <a href={`tel:${c.number_tel}`} className={buttonClass("primary", "md", "order-first w-full sm:order-none sm:w-auto")}><Phone aria-hidden className="h-4 w-4" />Rappeler</a>}
       </>}>
       {c && (
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[144px_1fr]">

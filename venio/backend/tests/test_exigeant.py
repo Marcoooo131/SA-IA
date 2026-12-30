@@ -1,4 +1,5 @@
 """Les phrases du client exigeant (exigeant/README.md) : chaque reproche corrigé laisse ici de quoi ne plus jamais casser."""
+import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -8,7 +9,7 @@ import pytest
 from conftest import next_open_day
 from test_autonomy import _ask, _book
 from test_lots import _pro, _t, _visit
-from venio.modules.understand import find_time, understand
+from venio.modules.understand import clash, find_time, spoken, understand
 
 TUE, PARIS = date(2026, 12, 29), ZoneInfo("Europe/Paris")
 
@@ -380,3 +381,243 @@ async def test_what_must_be_said_before_the_yes(client_factory, db):
     assert out["actions"] == [] and "sans message" in out["text"]
     out = await _ask(pro, f"N'oublie pas de mettre Rose {said} à 14h")
     assert "Rien n'est réservé" in out["text"] and out["suggestions"][0].startswith("Mets Rose")
+
+
+# ------------------------------------------------------------------ manche 2 : Yann, artisan, tout à la voix
+
+WED = date(2026, 12, 30)
+
+
+@pytest.mark.parametrize("said,written", [
+    ("bloque demain de quatorze heures à seize heures", "bloque demain de 14h à 16h"), ("mardi à dix heures et demie", "mardi à 10h30"), ("à onze heures moins le quart", "à 10h45"), ("demain à midi et quart", "demain à 12h15"),
+    ("zéro six douze trente-quatre cinquante-six soixante-dix-huit", "06 12 34 56 78"), ("du quinze au vingt-deux février", "du 15 au 22 février"), ("la coupe passe à cinquante euros", "la coupe passe à 50 euros"),
+    ("bon alors euh mets Nora mercredi six à quatorze heures", "mets Nora mercredi 6 à 14h"), ("Dis à Nora que j'arrive à quatorze heures", "Dis à Nora que j'arrive à quatorze heures"), ("Je voudrais une demi-heure de plus", "Je voudrais une demi-heure de plus"),
+])
+def test_what_dictation_writes_in_words(said, written):
+    assert spoken(said) == written and spoken(written) == written
+
+
+@pytest.mark.parametrize("text,at", [("mets Inès mercredi à dix heures non attends onze heures", time(11)), ("mets Morvan mercredi à neuf heures plutôt dix heures", time(10)), ("mets Inès mercredi à neuf heures ah non pas neuf heures onze heures", time(11)),
+                                     ("décale Yvonne à lundi seize heures non dix-sept heures", time(17)), ("Mets Karim mercredi à neuf heures et quart", time(9, 15))])
+def test_the_corrected_hour_counts(text, at):
+    assert understand(text, WED).at == at
+
+
+def test_the_corrected_person_counts():
+    assert understand("annule Nora euh non Yvonne", WED).names == ["Yvonne"] and understand("c'est pas Nora c'est Rose qui décale à mardi 9h", WED).names == ["Rose"] and understand("Mets euh Nora jeudi à 14h", WED).kind == "rdv"
+    w = understand("mets Nora mardi à 10h non jeudi", WED)
+    assert (w.day, w.at) == (date(2026, 12, 31), time(10))
+
+
+@pytest.mark.parametrize("text,at,minutes", [("faut que je passe voir Karim mardi à dix heures et demie pour un devis ça va durer deux heures", time(10, 30), 120), ("mets Karim mardi à 10h pour 2h", time(10), 120), ("mets Karim mardi de 14h à 16h30", time(14), 150),
+                                             ("mets Karim mardi pour 14h", time(14), None), ("mets Karim lundi à 14h pour une demi-heure", time(14), 30)])
+def test_the_length_that_was_said(text, at, minutes):
+    w = understand(text, WED)
+    assert (w.kind, w.at, w.lasting) == ("rdv", at, minutes)
+
+
+@pytest.mark.parametrize("text,kind", [("Rose demain elle peut pas à quinze heures elle voudrait plutôt mardi", "deplacer"), ("si j'annule Rose elle est prévenue ou pas", "et_si"), ("supprime la tâche", "taches"), ("supprime la tâche appeler Nora", "tache_faite"),
+                                       ("annule-la", "annuler"), ("merci c'est bon", "politesse"), ("rappelle moi demain à huit heures de commander le placo", "tache")])
+def test_words_from_the_building_site(text, kind):
+    assert understand(text, WED).kind == kind
+
+
+def _on(d: date) -> str:
+    return f"{d.day}/{d.month:02d}"
+
+
+async def test_closing_dictated_hours_and_two_days(client_factory):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, "bloque demain de quatorze heures à seize heures")
+    assert "de 14h à 16h" in out["actions"][0]["summary"], out
+    out = await _ask(pro, "bloque moi lundi et mardi pour un chantier")
+    assert "du lundi" in out["actions"][0]["summary"] and "au mardi" in out["actions"][0]["summary"], out
+    out = await _ask(pro, "ferme le 15 et le 16 février")
+    assert "15 février" in out["actions"][0]["summary"] and "16 février" in out["actions"][0]["summary"], out
+    for text in ("ferme lundi et mercredi", "bloque lundi et mardi de 9h à 11h"):   # rien ne se perd en silence
+        out = await _ask(pro, text)
+        assert out["actions"] == [] and len(out["suggestions"]) == 2 and "Une carte par jour" in out["text"], out
+    out = await _ask(pro, "mets une pause mercredi à midi et quart pendant une heure")
+    assert "de 12h15 à 13h15" in out["actions"][0]["summary"], out
+
+
+async def test_another_sentence_never_completes_the_card(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Mets Sophie et Rose le {_on(day)} à 10h")
+    for text in ("j'ai des appels en absence", "attends j'ai quelqu'un au téléphone"):
+        assert (await _ask(pro, text, out["context"]))["actions"] == [], text
+    assert len((await _ask(pro, "Rose", out["context"]))["actions"]) == 1
+
+
+async def test_the_length_is_booked_and_shown(client_factory, db):
+    pro, t = await _two(client_factory, db)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Mets Rose le {_on(day)} à 9h pour 2h")
+    assert "09:00, jusqu'à 11:00" in out["actions"][0]["summary"], out
+    assert (await pro.post(f"/api/assistant/actions/{out['actions'][0]['id']}/confirm")).status_code == 200
+    assert await db.fetchval("SELECT ends_at - starts_at FROM booking WHERE tenant_id = $1 AND status = 'confirmed' AND starts_at > now()", t) == timedelta(hours=2)
+    out = await _ask(pro, f"Mets Sophie Martin le {_on(day)} à 10h pour 2h")   # Rose est là jusqu'à 11h : on le dit, et la durée ne se perd pas
+    assert out["actions"] == [] and "2 h de suite ne tiennent pas" in out["text"] and out["suggestions"], out
+    out = await _ask(pro, out["suggestions"][0], out["context"])
+    a, b = [datetime.strptime(x, "%H:%M") for x in re.search(r"à (\d\d:\d\d), jusqu'à (\d\d:\d\d)", out["actions"][0]["summary"]).groups()]
+    assert b - a == timedelta(hours=2)
+
+
+async def test_no_it_is_someone_else_takes_the_first_card_away(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    day = next_open_day(3)
+    first = await _ask(pro, f"Mets Sophie Martin le {_on(day)} à 10h")
+    out = await _ask(pro, "non l'autre", first["context"])
+    assert "Sophie Le Goff" in out["actions"][0]["summary"] and first["actions"][0]["id"] in out["dropped"], out
+    assert (await pro.post(f"/api/assistant/actions/{first['actions'][0]['id']}/confirm")).status_code != 200
+    out = await _ask(pro, "non je me suis trompé c'est Rose", out["context"])
+    assert "Rose Petit" in out["actions"][0]["summary"] and "10:00" in out["actions"][0]["summary"], out
+    out = await _ask(pro, "et Sophie Martin à seize heures", out["context"])
+    assert "Sophie Martin" in out["actions"][0]["summary"] and "16:00" in out["actions"][0]["summary"], out
+    out = await _ask(pro, "oui et préviens-la", out["context"])
+    assert out["actions"] == [] and "Confirmer" in out["text"]
+
+
+async def test_what_if_is_answered_not_prepared(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    out = await _ask(pro, "si j'annule Rose elle est prévenue ou pas")
+    assert out["actions"] == [] and "reçoit un e-mail" in out["text"], out
+
+
+async def test_a_misheard_name_offers_the_closest(client_factory, db):
+    pro, _ = await _two(client_factory, db)
+    day = next_open_day(3)
+    out = await _ask(pro, f"Mets Rause le {_on(day)} à 10h")
+    assert out["actions"] == [] and out["suggestions"][0] == "Rose Petit", out
+    assert "Rose Petit" in (await _ask(pro, "Rose Petit", out["context"]))["actions"][0]["summary"]
+
+
+async def _missed_calls(client_factory, db):
+    pro, t = await _two(client_factory, db)
+    await db.execute("UPDATE client SET phone = '+33639980000' WHERE tenant_id = $1 AND first_name = 'Rose'", t)
+    line = await db.fetchval("INSERT INTO telephony_line (tenant_id, label, mode, provider) VALUES ($1, 'Test', 'simulator', 'simulator') RETURNING id", t)
+    for n, m in (("+33611000001", 12), ("+33639980000", 20)):
+        call = await db.fetchval("INSERT INTO call (tenant_id, line_id, provider, provider_call_id, from_number, outcome, started_at) VALUES ($1, $2, 'simulator', gen_random_uuid()::text, $3, 'missed', now() - make_interval(mins => $4)) RETURNING id", t, line, n, m)
+        await db.execute("INSERT INTO missed_call_recovery (tenant_id, call_id, from_number, decision, created_at) VALUES ($1, $2, $3, 'not_sent', now() - make_interval(mins => $4))", t, call, n, m)
+    return pro, t
+
+
+@pytest.mark.parametrize("text", ["j'ai raté des appels", "qui m'a appelé", "rappelle le monsieur de tout à l'heure", "c'était quoi le numéro de celui qui a appelé il y a dix minutes", "qui a essayé de me joindre", "y a quelqu'un qui a appelé pendant que j'étais sur le chantier",
+                                  "est-ce que j'ai raté un appel", "je dois rappeler qui", "j'ai des appels en absence"])
+async def test_who_called(client_factory, db, text):
+    pro, _ = await _missed_calls(client_factory, db)
+    out = await _ask(pro, text)
+    assert out["actions"] == [] and [r["href"] for r in out["rows"]] == ["tel:+33611000001", "tel:+33639980000"] and "06 11 00 00 01, il y a 12 minutes" in out["text"], out
+
+
+async def test_called_back_is_handled_everywhere(client_factory, db):
+    pro, t = await _missed_calls(client_factory, db)
+    assert "Rose Petit a appelé il y a" in (await _ask(pro, "à quelle heure Rose a appelé"))["text"]
+    [a] = (await _ask(pro, "j'ai rappelé Rose"))["actions"]
+    assert "Rose Petit" in a["summary"] and (await pro.get("/api/inbox")).json()["counts"]["a_traiter"] == 2
+    assert (await pro.post(f"/api/assistant/actions/{a['id']}/confirm")).status_code == 200
+    assert (await pro.get("/api/inbox")).json()["counts"]["a_traiter"] == 1
+    assert [r["title"] for r in (await _ask(pro, "qui m'a appelé"))["rows"]] == ["06 11 00 00 01"]
+
+
+async def test_no_line_is_not_no_call(client_factory):
+    pro, _ = await _pro(client_factory)
+    assert "pas encore relié" in (await _ask(pro, "j'ai raté des appels ?"))["text"]
+
+
+async def test_new_clients_keep_a_clean_card(client_factory):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, "nouveau client Patrick Tanguy zéro six douze trente-quatre cinquante-six soixante-dix-huit")
+    assert out["actions"][0]["summary"] == "Nouveau client : Patrick Tanguy, 06 12 34 56 78."
+    assert "Le Bihan" in (await _ask(pro, "nouveau client monsieur Le Bihan"))["actions"][0]["summary"]
+    day = next_open_day(3)
+    out = await _ask(pro, f"nouveau client Loïc Guéguen 06 45 78 12 40 le {_on(day)} à neuf heures")
+    assert "Loïc Guéguen (nouvelle fiche, 06 45 78 12 40)" in out["actions"][0]["summary"], out
+    out = await _ask(pro, "j'ai un nouveau client")
+    assert out["actions"] == [] and "prénom" in out["text"]
+
+
+async def test_sms_that_cannot_leave_is_said_before(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    await _visit(db, await _t(db, slug), "Nora", -40, "nora@exemple.fr")
+    await db.execute("UPDATE client SET phone = '+33639980000' WHERE first_name = 'Nora' AND tenant_id = $1", await _t(db, slug))
+    out = await _ask(pro, "Écris un SMS à Nora : j'arrive")
+    assert out["actions"] == [] and "pas encore activé" in out["text"], out
+
+
+async def test_plutot_moves_the_booking_instead_of_adding_one(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    day = next_open_day(3)
+    await _book(pro, db, await _t(db, slug), day)
+    out = await _ask(pro, f"Yanis le {_on(day)} plutôt à 11h")
+    assert out["actions"][0]["summary"].startswith("Déplacer le rendez-vous de Yanis"), out
+
+
+async def test_a_new_person_with_a_known_name_is_not_the_old_one(client_factory, db):
+    pro, t = await _missed_calls(client_factory, db)
+    day = _on(next_open_day(3))
+    out = await _ask(pro, f"nouveau client Rose 07 55 44 33 24 le {day} à quatorze heures")   # une autre Rose : nouvelle fiche, et c'est dit
+    assert "Rose (nouvelle fiche, 07 55 44 33 24)" in out["actions"][0]["summary"] and "vous avez déjà Rose Petit" in out["text"], out
+    assert (await pro.post(f"/api/assistant/actions/{out['actions'][0]['id']}/confirm")).status_code == 200
+    assert await db.fetchval("SELECT count(*) FROM client WHERE tenant_id = $1 AND first_name = 'Rose'", t) == 2
+    out = await _ask(pro, f"nouveau client Sophie Martin le {day} à 16h")   # sans numéro : on demande si c'est elle
+    assert out["actions"] == [] and out["suggestions"] == ["Sophie Martin"], out
+    assert "pour Sophie Martin," in (await _ask(pro, "oui", out["context"]))["actions"][0]["summary"]
+    out = await _ask(pro, f"Mets un nouveau rendez-vous à Sophie Le Goff le {day} à 17h")
+    assert "pour Sophie Le Goff," in out["actions"][0]["summary"], out
+
+
+@pytest.mark.parametrize("text,want", [("bloque jeudi en huit de quatorze heures à seize heures non dix-sept heures", ["de 14h à 17h"]), ("ferme lundi à partir de 16h non 17h", ["à partir de 17h"]), ("bloque trois jours à partir de lundi", ["du lundi", "au mercredi"]),
+                                       ("ferme deux semaines à partir du 1er février", ["1er février", "14 février"]), ("ferme lundi mardi et mercredi", ["du lundi", "au mercredi"])])
+async def test_closing_exactly_what_was_said(client_factory, text, want):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, text)
+    assert len(out["actions"]) == 1 and all(w in out["actions"][0]["summary"] for w in want), out
+
+
+async def test_closing_never_guesses_a_whole_day(client_factory):
+    pro, _ = await _pro(client_factory)
+    out = await _ask(pro, "bloque lundi matin et mardi après-midi")
+    assert out["actions"] == [] and out["suggestions"][0].endswith(" matin") and out["suggestions"][1].endswith(" après-midi"), out
+    out = await _ask(pro, "bloque lundi 14h 16h")
+    assert out["actions"] == [] and "quelle heure" in out["text"], out
+
+
+def test_the_day_and_the_date_must_agree():
+    span_, day, other, said = clash("mets Karim mercredi 14 janvier à 9h", WED)
+    assert (day, other, said) == (date(2027, 1, 14), date(2027, 1, 13), "mercredi")
+    assert clash("mets Karim jeudi 14 janvier à 9h", WED) is None and clash("mets Karim jeudi 14h", WED) is None
+
+
+def test_a_reminder_with_a_full_date():
+    w = understand("rappelle moi vendredi 8 à 7h30 de prendre deux sacs de ciment", WED)
+    assert (w.kind, w.day, w.at) == ("tache", date(2027, 1, 8), time(7, 30)) and w.text.startswith("prendre deux sacs de ciment")
+
+
+async def test_a_taken_place_is_said_before_the_card(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    t, day = await _t(db, slug), next_open_day(3)
+    await _book(pro, db, t, day, "10:00")
+    await _visit(db, t, "Nora", -40, "nora@exemple.fr")
+    out = await _ask(pro, f"Mets Nora le {_on(day)} à 15h")
+    assert (await pro.post(f"/api/assistant/actions/{out['actions'][0]['id']}/confirm")).status_code == 200
+    out = await _ask(pro, "décale Nora à 10h")
+    assert out["actions"] == [] and "vous avez déjà Yanis" in out["text"] and out["suggestions"], out
+
+
+async def test_a_nameless_new_client_never_moves_the_last_one(client_factory, db):
+    pro, slug = await _pro(client_factory)
+    day = next_open_day(3)
+    await _book(pro, db, await _t(db, slug), day, "10:00")
+    out = await _ask(pro, "avance Yanis de 30 minutes")
+    assert out["actions"], out
+    out = await _ask(pro, f"mets un nouveau client le {_on(day)} à 15h", out["context"])
+    assert out["actions"] == [] and "appelle" in out["text"], out
+    out = await _ask(pro, "Paul Roy 06 11 22 33 44", out["context"])
+    assert "Paul Roy (nouvelle fiche, 06 11 22 33 44)" in out["actions"][0]["summary"] and "15:00" in out["actions"][0]["summary"], out
+
+
+def test_cannot_come_rather_another_day():
+    w = understand("Sophie Martin peut pas lundi, plutôt mercredi 15h", WED)
+    assert (w.kind, w.source, w.day, w.at) == ("deplacer", date(2027, 1, 4), date(2027, 1, 6), time(15))

@@ -46,6 +46,52 @@ python exigeant/salon.py dire "Mets Nora jeudi à 14h"
 
 Le plus récent en haut. Garder les 15 dernières manches ; résumer les plus anciennes en une ligne.
 
+### Manche 2, 30 décembre 2026 : Yann, artisan, tout à la voix
+
+Partie vue : les appels manqués. Assistant 4/10, puis 7/10 après corrections ; écran des appels manqués 5/10, puis 8/10. Plus de 460 phrases, en deux passages, 66 cartes acceptées. Les dangers trouvés au second passage sont corrigés et couverts par des tests, mais Yann ne les a pas encore rejoués.
+
+**Corrigé**
+
+- La dictée en toutes lettres : heures, dates, minutes, euros, numéro de téléphone. « bloque demain de quatorze heures à seize heures » fermait à partir de 16h.
+- Se reprendre dans la phrase : « à dix heures non attends onze heures », « de 14h à 16h non 17h », « annule Nora euh non Yvonne ».
+- La durée dite est réservée (« ça va durer deux heures », « de 14h à 16h »), la carte montre l'heure de fin, et Veanio dit quand elle ne tient pas.
+- Fermer exactement ce qui est dit : « lundi et mardi », « trois jours à partir de lundi », une carte par jour pour des demi-journées ou des jours séparés. Une heure mal comprise ne ferme plus la journée entière.
+- Une phrase sans rapport ne complète plus une carte. « supprime la tâche » n'annule plus un client. « elle peut pas, elle voudrait plutôt mardi » déplace au lieu d'annuler.
+- « nouveau client Nora 07 55… » quand une Nora existe : une nouvelle fiche, et c'est dit. Avant, l'ancienne était prise et le numéro perdu.
+- « mercredi 14 janvier » quand le 14 est un jeudi : la question est posée.
+- Les appels : « j'ai raté des appels », « rappelle le monsieur de tout à l'heure », « à quelle heure Nora a appelé », « j'ai rappelé Nora ».
+- Après une carte : « non Rose », « non l'autre », « et Karim à 16h », « oui et préviens-le ». L'ancienne carte est retirée.
+- Un prénom mal entendu (« Carime ») propose le plus proche. Jour férié, jour fermé et place prise sont dits avant l'accord. 9h15 est accepté.
+- L'écran des appels sur téléphone : la liste d'abord, le nom, le numéro entier, « Rappeler » en grand, « Traité » visible ici et dans les messages.
+
+**Refusé**
+
+- « Combien de temps entre Nora et Rose » : plus tard. Yann l'accepte.
+- Cacher la carte « Appel découverte » choisie par habitude : l'heure de fin la montre, et une carte se refuse.
+
+**Décidé par Marco le 30 décembre**
+
+- Les réglages des appels manqués sont réécrits en mots simples : plus de « Variables », « segment », « alphabet étendu », « ARCEP ».
+- L'accueil dit « 39 € par mois, 100 SMS inclus » au lieu de « tout compris ».
+
+**À décider par Marco**
+
+- Les ronds de l'écran de l'assistant se chevauchent sur téléphone dès qu'on parle, et cachent « Messages ».
+- Les autres points de la manche 1 ci-dessous attendent toujours.
+
+**Reste à faire**
+
+- Montrer dans les réglages le texte exact que reçoit la personne qui a appelé.
+- Une nouvelle personne dictée en plusieurs fois : le nom, puis le numéro, puis le jour.
+- Deux fiches au même nom : « Lequel ? » n'a pas d'issue ; proposer le numéro.
+- « écris au 06 11 00 00 01 que… », « le numéro inconnu c'est Marcel Dubois ».
+- « mets pas Karim, mets Rose jeudi à 9h », « non celui de Nora », « lundi alors, même heure ».
+- « combien de temps dure une visite », « j'attaque à sept heures », « rallonge Karim d'une heure », « congés du 2 au 6 non au 8 ».
+- Une adresse dans la phrase (« au 12 rue des Lilas ») est prise pour un nom.
+- « Que sais-tu faire ? » donne des exemples de coiffure à un artisan.
+- La pastille de la cloche ne baisse pas quand un appel est traité.
+- De la manche 1 : la fiche compte « 1 annulation » contre la cliente quand c'est le salon qui annule ; « Durée et prix indiqués par le salon » sans prix rempli ; annuler sans prévenir.
+
 ### Manche 1, 29 décembre 2026 : Maëlle, coiffeuse
 
 Assistant 3/10, puis 6/10 après une première série de corrections ; app 7/10, site 7/10. Plus de 300 phrases, en deux passages. La seconde série de corrections n'a pas encore été rejouée par elle.
@@ -69,16 +115,5 @@ Assistant 3/10, puis 6/10 après une première série de corrections ; app 7/10,
 **À décider par Marco**
 
 - Les mots de l'écran de l'assistant : « modules », « Modèles d'IA », « Automatisations » à côté de « Automatismes ».
-- Le site dit « 39 € par mois, tout compris », les tarifs comptent les SMS au-delà de 100.
 - La page tarifs parle d'« une entreprise à devis » et ne liste pas ce que comprend l'abonnement.
 - La page de réservation : quatre questions avant la première heure, et un décor qui remplit le premier écran.
-
-**Reste à faire**
-
-- Après une carte : « non l'autre », « non Rose », « et Karim à 16h », « oui et préviens-la », « les deux », « aucun ».
-- Une nouvelle cliente dictée en plusieurs fois : le nom, puis le numéro, puis le jour.
-- « Je peux prendre quelqu'un à 10h demain ? », « combien de temps dure une couleur », « mets-moi une pause jeudi à 12h ».
-- La fiche compte « 1 annulation » contre la cliente même quand c'est le salon qui annule.
-- « Durée et prix indiqués par le salon » s'affiche quand aucun prix n'est rempli.
-- Un prénom mal entendu (« Norra ») : proposer le plus proche.
-- Annuler sans prévenir : aucun écran ne le permet.

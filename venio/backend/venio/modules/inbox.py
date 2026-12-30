@@ -47,7 +47,7 @@ def _item(r: dict) -> dict:
     out = {k: _iso(v) for k, v in r.items() if k != "ref"}
     if r["source"] == "appel":
         out["name"] = r["name"] or phone.display(r["phone"])
-        out["preview"] = r["preview"] or ("A réservé ensuite" if r["booked_at"] else "SMS envoyé avec le lien de réservation" if r["decision"] == "sent" else "Sans SMS")
+        out["preview"] = r["preview"] or ("A réservé ensuite" if r["booked_at"] else "SMS envoyé avec le lien de réservation" if r["decision"] == "sent" else "Personne n'a encore répondu" if r["stage"] in OPEN else "Aucun SMS envoyé")
         out["title"] = f"{r['n']} appels manqués" if r["n"] > 1 else "Appel manqué"
     else:
         out["title"], out["preview"] = KIND.get(r["source"], "Message"), r["preview"][:200]

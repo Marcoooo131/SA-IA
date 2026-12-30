@@ -84,7 +84,7 @@ export default function Home() {
               <LineButton href="/demo" night className="max-sm:w-full">Voir la démo</LineButton>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
-              {["14\u00a0jours sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, tout compris", "Fait en France"].map((t) => (
+              {["14\u00a0jours sans carte bancaire", "Sans engagement", "39\u00a0€ par mois, 100\u00a0SMS inclus", "Fait en France"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="h-1 w-1 rounded-full bg-signal" />{t}</li>
               ))}
             </ul>
