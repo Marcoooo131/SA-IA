@@ -1,12 +1,12 @@
 // Rubriques de l'espace pro, rangées par usage. Une seule liste pour le menu, la barre du téléphone et la recherche.
-import { Building2, CalendarDays, Clapperboard, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Package, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, Clapperboard, CreditCard, FileText, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Package, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import type { Me } from "@/components/AppShell";
 import { LANGUE } from "@/langues/langue";
 import { DEMO } from "@/lib/routes";
 
 export type NavItem = { href: string; label: string; Icon: LucideIcon; hint?: string };
 // Rubriques pas encore proposées au Portugal (voir venio/docs/portugais.md).
-const ABSENT_PT = ["/app/assistant", "/app/instagram", "/app/campagnes", "/app/parametres?onglet=acomptes"];
+const ABSENT_PT = ["/app/assistant", "/app/devis", "/app/instagram", "/app/campagnes", "/app/parametres?onglet=acomptes"];
 const offered = (n: NavItem) => LANGUE === "fr" || !ABSENT_PT.includes(n.href);
 const ALL: { title: string | null; items: NavItem[] }[] = [
   { title: null, items: [
@@ -22,6 +22,7 @@ const ALL: { title: string | null; items: NavItem[] }[] = [
     { href: "/app/campagnes", label: "Campagnes", Icon: Megaphone, hint: "relance marketing groupe envoi" },
     { href: "/app/avis", label: "Avis", Icon: Star, hint: "notes" }, { href: "/app/fidelite", label: "Fidélité", Icon: Gift, hint: "cartes tampons" }, { href: "/app/parrainage", label: "Parrainage", Icon: HeartHandshake, hint: "code mois offert" }] },
   { title: "Entreprise", items: [
+    { href: "/app/devis", label: "Devis et plans", Icon: FileText, hint: "chiffrage tarifs croquis cotes mesures métré artisan pdf" },
     { href: "/app/stock", label: "Stock", Icon: Package, hint: "produits fournisseurs commandes achats inventaire alerte prix" }, { href: "/app/employes", label: "Employés", Icon: IdCard, hint: "équipe congés heures activité droits" }, { href: "/app/etablissements", label: "Établissements", Icon: Building2, hint: "plusieurs lieux salons ajouter" }, { href: "/app/parcours", label: "Parcours", Icon: Workflow, hint: "questions formulaire" },
     { href: "/app/parametres", label: "Paramètres", Icon: Settings, hint: "horaires prestations" }] },
 ];
@@ -44,7 +45,7 @@ const EMPLOYEE: NavItem[] = [{ href: "/app/agenda", label: "Agenda", Icon: Calen
 const PLANITY_HIDDEN = ["/app/dossiers", "/app/parcours"];
 
 // La démonstration hors ligne n'a pas de serveur : ces rubriques n'y auraient rien à montrer.
-const ONLINE_ONLY = ["/app/assistant", "/app/campagnes", "/app/etablissements"];
+const ONLINE_ONLY = ["/app/assistant", "/app/devis", "/app/campagnes", "/app/etablissements"];
 // Le serveur refuse aussi ces rubriques à l'accueil : elles ne lui sont pas montrées.
 const MANAGERS = ["/app/employes", "/app/campagnes", "/app/instagram", "/app/etablissements"];
 

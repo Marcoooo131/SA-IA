@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, MessageSquareReply, Mic, Monitor, Package, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
+import { FileText, ChevronRight, CreditCard, Gift, Globe, Headset, HeartHandshake, IdCard, LifeBuoy, LogOut, MessageSquare, MessageSquareReply, Mic, Monitor, Package, Palmtree, PhoneMissed, Settings, Star, Store, Tag, type LucideIcon } from "lucide-react-native";
 import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { type Me } from "../api";
 import { HoldButton } from "../components/gestes";
@@ -12,7 +12,7 @@ type Item = { Icon: LucideIcon; title: string; text?: string; path: string };
 export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?: string) => void; logout: () => void }) {
   const pt = langueActuelle() === "pt";   // pas encore d'assistant en portugais
   const activity: Item[] = [
-    ...(pt ? [] : [{ Icon: Mic, title: t("Parler à Veanio"), text: t("Votre assistant, à la voix ou à l'écrit"), path: "/app/assistant" }]),
+    ...(pt ? [] : [{ Icon: Mic, title: t("Parler à Veanio"), text: t("Votre assistant, à la voix ou à l'écrit"), path: "/app/assistant" }, { Icon: FileText, title: "Devis et plans", text: "Tarifs, devis calculés, plans cotés", path: "/app/devis" }]),
     { Icon: Globe, title: t("Ma page de réservation"), text: me.public_url.replace("https://", ""), path: `/r/${me.tenant.slug}` },
     { Icon: PhoneMissed, title: t("Appels manqués"), path: "/app/appels" },
     { Icon: MessageSquare, title: t("Messages"), path: "/app/messages" },

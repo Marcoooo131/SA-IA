@@ -1,11 +1,14 @@
 "use client";
 // Conversation de l'assistant, commune à la page et au panneau. Une action préparée attend toujours une confirmation.
-import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Phone, Route, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarDays, Camera, Check, ChevronRight, HeartHandshake, Inbox, MessageSquareText, Mic, Phone, Route, Sparkles, Sun, TrendingUp, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, cx, useToast } from "@/components/ui";
+import { DocCard } from "@/components/devis/Cards";
+import { Alert, Button, Card, Spinner, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import type { Doc } from "@/lib/devis";
+import { askCamera, shrink } from "@/lib/photo";
 import { announce } from "@/lib/veanio";
 import { yesNo } from "@/lib/voice";
 
@@ -13,8 +16,9 @@ export type AssistantStatus = { available: boolean; enabled: boolean; can_enable
 export type AssistantClient = { id: string; name: string };
 export type Row = { title: string; sub: string; href: string | null };
 export type Action = { id: string; summary: string; path?: string; state?: "pending" | "busy" | "done" | "cancelled" | "failed" | "expired"; href?: string | null; error?: string };
-export type Turn = { role: "user" | "assistant"; text: string; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; dropped?: string[]; error?: boolean; model?: { name: string | null; place: string | null; why: string } };
-export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[] };
+export type Photo = { id: string; url: string };
+export type Turn = { role: "user" | "assistant"; text: string; photos?: Photo[]; documents?: Doc[]; steps?: string[]; rows?: Row[]; actions?: Action[]; suggestions?: string[]; speech?: string; context?: Record<string, unknown>; go?: string; dropped?: string[]; error?: boolean; model?: { name: string | null; place: string | null; why: string } };
+export type Past = { id: string; question: string; at: string; text: string; rows?: Row[]; actions?: Action[]; documents?: Doc[] };
 type Quick = readonly [string, string, LucideIcon];
 
 const ALL: Record<string, Quick> = {
@@ -49,9 +53,9 @@ export function useConversation(client?: AssistantClient | null, off = false) {
   useEffect(() => { if (!off) load(); }, [load, off]);
 
   /** Ajoute la question, puis la réponse, et rend celle-ci pour qu'elle puisse aussi être dite à voix haute. */
-  const run = async (label: string, call: (next: Turn[]) => Promise<Omit<Turn, "role">>): Promise<Turn | null> => {
+  const run = async (label: string, call: (next: Turn[]) => Promise<Omit<Turn, "role">>, photos?: Photo[]): Promise<Turn | null> => {
     if (busy) return null;
-    const next: Turn[] = [...turns.map((t) => ({ ...t, suggestions: undefined })), { role: "user", text: label }];
+    const next: Turn[] = [...turns.map((t) => ({ ...t, suggestions: undefined })), { role: "user", text: label, photos }];
     setTurns(next); setBusy(true);
     let turn: Turn;
     try { turn = { role: "assistant", ...await call(next) }; } catch (e) { turn = { role: "assistant", text: errorMessage(e), error: true }; }
@@ -63,16 +67,16 @@ export function useConversation(client?: AssistantClient | null, off = false) {
     return turn;
   };
   const quick = (key: string, label: string) => key === "organiser" ? ask(label) : run(label, () => api("/assistant/quick", { method: "POST", body: { key, client_id: client?.id ?? null } }));
-  const ask = (q: string) => run(q, async (next) => {
+  const ask = (q: string, photos?: Photo[]) => run(q, async (next) => {
     // Les derniers échanges seulement ; la conversation doit commencer par une question.
     const history = next.filter((t) => !t.error).slice(-11).map(({ role, text, rows }) => ({ role, text: (rows?.length ? `${text} ${rows.map((r) => r.title).join(" ; ")}` : text).slice(0, 2000) }));
     while (history[0]?.role !== "user") history.shift();
     // Ce dont on parlait (client, rendez-vous, heures proposées) repart avec la question : « le premier », « annule-le ».
     const context = [...turns].reverse().find((t) => t.role === "assistant" && !t.error)?.context ?? null;
-    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null, context } });
+    const r = await api<Omit<Turn, "role">>("/assistant/ask", { method: "POST", body: { turns: history, client_id: client?.id ?? null, context, photos: photos?.map((p) => p.id) ?? [] } });
     if (status?.available && status.enabled) setStatus((x) => x && { ...x, used: x.used + 1 });
     return r;
-  });
+  }, photos);
   /** Une carte décidée ailleurs (l'onglet Missions) ne reste pas « à confirmer » ici. */
   const mark = (id: string, p: Partial<Action>) => setTurns((ts) => ts.map((t) => ({ ...t, actions: t.actions?.map((x) => (x.id === id ? { ...x, ...p } : x)) })));
   /** Rend un message si l'action n'a pas pu se faire, sinon rien. */
@@ -82,7 +86,7 @@ export function useConversation(client?: AssistantClient | null, off = false) {
     try { const r = await api<{ href?: string | null }>(`/assistant/${a.path ?? `actions/${a.id}`}/${ok ? "confirm" : "cancel"}`, { method: "POST" }); set({ state: ok ? "done" : "cancelled", href: r.href }); if (ok) { announce(); if (!quiet) toast("C'est fait"); } return null; }
     catch (e) { set({ state: "failed", error: errorMessage(e) }); return errorMessage(e); }
   };
-  const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions }]);
+  const reopen = (p: Past) => setTurns((t) => [...t, { role: "user", text: p.question }, { role: "assistant", text: p.text, rows: p.rows, actions: p.actions, documents: p.documents }]);
   return { status, error, turns, busy, load, quick, ask, decide, mark, reopen, clear: () => setTurns([]) };
 }
 export type Talk = ReturnType<typeof useConversation>;
@@ -106,9 +110,15 @@ export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, 
     <div className={className}>
       <ol aria-live="polite" className="space-y-4">{turns.map((t, i) => i < from ? null : (
         <li key={i} className={cx("flex", t.role === "user" ? "justify-end" : "justify-start")}>
-          {t.role === "user" ? <p className="max-w-[85%] break-words rounded-card bg-ink px-4 py-2.5 text-white">{t.text}</p> : (
+          {t.role === "user" ? (
+            <div className="max-w-[85%] space-y-2">
+              {!!t.photos?.length && <div className="flex justify-end gap-2">{t.photos.map((p) => <img key={p.id} src={p.url} alt="Photo envoyée" className="h-36 w-auto max-w-full rounded-card object-cover" />)}{/* eslint-disable-line @next/next/no-img-element */}</div>}
+              <p className="ml-auto w-fit break-words rounded-card bg-ink px-4 py-2.5 text-white">{t.text}</p>
+            </div>) : (
             <div className="fade-in w-full max-w-[95%] space-y-3">
               <p className={cx("whitespace-pre-line", t.error && "text-danger")}>{t.text}</p>
+              {!!t.documents?.length && t.documents.map((d) => <DocCard key={d.id} doc={d} onNavigate={onNavigate} />)}
+              {!!t.steps?.length && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">{t.steps.map((x) => <span key={x} className="flex items-center gap-1"><Check aria-hidden className="h-3.5 w-3.5 text-signal-strong" />{x[0].toUpperCase() + x.slice(1)}</span>)}</p>}
               {!!t.rows?.length && <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface shadow-card">{t.rows.map((r, k) => { const inner = <><span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span>{r.sub && <span className="line-clamp-3 text-sm text-ink-muted">{r.sub}</span>}</span><RowIcon href={r.href} className="text-ink-subtle" /></>;
                 return <li key={k}><RowLink href={r.href} onNavigate={onNavigate} className="flex items-center gap-3 px-4 py-3" hover="hover:bg-sunken/70">{inner}</RowLink></li>; })}</ul>}
               {t.model && <p className="text-xs text-ink-muted">{t.model.name ? `${t.model.name}, ${t.model.place}. ${t.model.why[0].toUpperCase()}${t.model.why.slice(1)}.` : t.model.why}</p>}
@@ -140,18 +150,36 @@ export function QuickChips({ list, busy, onPick }: { list: Quick[]; busy: boolea
   return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{list.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => onPick(k, l)} className="press min-h-11 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium disabled:opacity-50">{l}</button>)}</div>;
 }
 
-export function Composer({ talk, client, className, onVoice }: { talk: Talk; client?: AssistantClient | null; className?: string; onVoice?: () => void }) {
-  const [text, setText] = useState("");
-  const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim(); if (!q || talk.busy) return; setText("");
+/** La zone d'écriture. On parle, on écrit, ou on joint une photo : elle part avec la phrase. */
+export function Composer({ talk, client, className, onVoice, photo = false }: { talk: Talk; client?: AssistantClient | null; className?: string; onVoice?: () => void; photo?: boolean }) {
+  const toast = useToast(), [text, setText] = useState(""), [shots, setShots] = useState<Photo[]>([]), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
+  const send = (e?: React.FormEvent) => { e?.preventDefault(); const q = text.trim() || (shots.length ? "Voilà la photo du lieu." : ""); if (!q || talk.busy || busy) return; setText(""); setShots([]);
     // Une carte attend : « oui » la confirme et « non » l'abandonne, comme à voix haute.
-    const card = talk.turns[talk.turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card ? yesNo(q) : null;
-    if (card && word !== null) talk.decide(card, word); else talk.ask(q); };
+    const card = talk.turns[talk.turns.length - 1]?.actions?.find((a) => !a.state || a.state === "pending"), word = card && !shots.length ? yesNo(q) : null;
+    if (card && word !== null) talk.decide(card, word); else talk.ask(q, shots.length ? shots : undefined); };
+  const add = async (list: FileList | null) => {
+    const some = [...(list ?? [])].slice(0, 3 - shots.length);
+    if (file.current) file.current.value = "";
+    if (!some.length) return;
+    setBusy(true);
+    try { for (const f of some) { const form = new FormData(); form.append("file", await shrink(f), "photo.jpg"); const p = await api<Photo>("/plans-cotes/photos", { method: "POST", form }); setShots((x) => [...x, p]); } }
+    catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
   return (
-    <form onSubmit={send} className={cx("flex items-end gap-2 rounded-frame border border-line bg-surface p-2", className)}>
-      <textarea rows={1} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Votre demande"
-        placeholder={client ? "Mets-le jeudi à 14h" : "Mets Nora jeudi à 14h"} className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 !outline-none placeholder:text-ink-subtle" />
-      {onVoice && !text.trim() && <button type="button" onClick={onVoice} aria-label="Parler à Veanio" title="Parler à Veanio" className="press grid h-11 w-11 place-items-center rounded-full bg-signal text-ink"><Mic aria-hidden className="h-5 w-5" /></button>}
-      <button type="submit" disabled={!text.trim() || talk.busy} aria-label="Envoyer" className="press grid h-11 w-11 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><ArrowUp aria-hidden className="h-5 w-5" /></button>
+    <form onSubmit={send} className={cx("rounded-frame border border-line bg-surface p-2", className)}>
+      {(shots.length > 0 || busy) && <div className="flex gap-2 px-1 pb-2 pt-1">{shots.map((p) => (
+        <span key={p.id} className="relative"><img src={p.url} alt="Photo à envoyer" className="h-16 w-16 rounded-field object-cover" />{/* eslint-disable-line @next/next/no-img-element */}
+          <button type="button" aria-label="Retirer la photo" onClick={() => setShots((x) => x.filter((y) => y.id !== p.id))} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-ink text-white"><X aria-hidden className="h-4 w-4" /></button></span>))}
+        {busy && <span className="grid h-16 w-16 place-items-center rounded-field bg-sunken"><Spinner className="h-5 w-5" label="Envoi de la photo" /></span>}</div>}
+      <div className="flex items-end gap-1.5">
+        {photo && <><input ref={file} type="file" accept="image/*" multiple hidden aria-label="Photo du lieu" onChange={(e) => add(e.target.files)} />
+          <button type="button" disabled={busy || shots.length >= 3} onClick={async () => { await askCamera(); file.current?.click(); }} aria-label="Joindre une photo" title="Joindre une photo" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-sunken hover:text-ink disabled:opacity-40"><Camera aria-hidden className="h-5 w-5" /></button></>}
+        <textarea rows={1} value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Votre demande"
+          placeholder={client ? "Mets-le jeudi à 14h" : shots.length ? "Dites ce qui va où" : "Dites ce qu'il vous faut"} className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 !outline-none placeholder:text-ink-subtle" />
+        {onVoice && !text.trim() && !shots.length && <button type="button" onClick={onVoice} aria-label="Parler à Veanio" title="Parler à Veanio" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-signal text-ink"><Mic aria-hidden className="h-5 w-5" /></button>}
+        <button type="submit" disabled={(!text.trim() && !shots.length) || talk.busy || busy} aria-label="Envoyer" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><ArrowUp aria-hidden className="h-5 w-5" /></button>
+      </div>
     </form>
   );
 }
