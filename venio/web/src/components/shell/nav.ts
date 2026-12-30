@@ -1,10 +1,14 @@
 // Rubriques de l'espace pro, rangées par usage. Une seule liste pour le menu, la barre du téléphone et la recherche.
 import { Building2, CalendarDays, Clapperboard, CreditCard, Gift, Headset, HeartHandshake, IdCard, Inbox, LayoutDashboard, Megaphone, MessageSquare, Package, Palmtree, PhoneMissed, Send, Settings, Sparkles, Star, Store, Tag, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import type { Me } from "@/components/AppShell";
+import { LANGUE } from "@/langues/langue";
 import { DEMO } from "@/lib/routes";
 
 export type NavItem = { href: string; label: string; Icon: LucideIcon; hint?: string };
-export const NAV: { title: string | null; items: NavItem[] }[] = [
+// Rubriques pas encore proposées au Portugal (voir venio/docs/portugais.md).
+const ABSENT_PT = ["/app/assistant", "/app/instagram", "/app/campagnes", "/app/parametres?onglet=acomptes"];
+const offered = (n: NavItem) => LANGUE === "fr" || !ABSENT_PT.includes(n.href);
+const ALL: { title: string | null; items: NavItem[] }[] = [
   { title: null, items: [
     { href: "/app", label: "Accueil", Icon: LayoutDashboard, hint: "tableau de bord aujourd'hui" }, { href: "/app/agenda", label: "Agenda", Icon: CalendarDays, hint: "rendez-vous planning" },
     { href: "/app/dossiers", label: "Demandes", Icon: Inbox, hint: "dossiers" }, { href: "/app/clients", label: "Clients", Icon: Users, hint: "fiches liste d'attente" },
@@ -21,6 +25,7 @@ export const NAV: { title: string | null; items: NavItem[] }[] = [
     { href: "/app/stock", label: "Stock", Icon: Package, hint: "produits fournisseurs commandes achats inventaire alerte prix" }, { href: "/app/employes", label: "Employés", Icon: IdCard, hint: "équipe congés heures activité droits" }, { href: "/app/etablissements", label: "Établissements", Icon: Building2, hint: "plusieurs lieux salons ajouter" }, { href: "/app/parcours", label: "Parcours", Icon: Workflow, hint: "questions formulaire" },
     { href: "/app/parametres", label: "Paramètres", Icon: Settings, hint: "horaires prestations" }] },
 ];
+export const NAV = ALL.map((g) => ({ ...g, items: g.items.filter(offered) }));
 /** Hors menu principal : compte, abonnement et aide. */
 export const ACCOUNT: NavItem[] = [
   { href: "/app/profil", label: "Mon profil", Icon: UserRound, hint: "nom mot de passe sécurité mouvement compte" }, { href: "/app/abonnement", label: "Abonnement", Icon: CreditCard, hint: "facture paiement carte" },
@@ -33,7 +38,7 @@ export const DEEP: NavItem[] = [
   { href: "/app/parametres?onglet=appels", label: "Régler les appels manqués", Icon: PhoneMissed, hint: "sms automatique" }, { href: "/app/parametres?onglet=acomptes", label: "Acomptes", Icon: CreditCard, hint: "stripe paiement" },
   { href: "/app/parametres?onglet=agendas", label: "Relier Google, Apple ou Outlook", Icon: CalendarDays, hint: "agenda synchroniser ical" }, { href: "/app/messages?onglet=modeles", label: "Modèles de messages", Icon: MessageSquare, hint: "texte sms rappel confirmation réponse rapide" },
   { href: "/app/employes?onglet=acces", label: "Droits et accès", Icon: IdCard, hint: "rôle responsable accueil" }, { href: "/app/ma-page/studio", label: "Studio de ma page", Icon: Store, hint: "modèle couleurs photos" },
-];
+].filter(offered);
 const EMPLOYEE: NavItem[] = [{ href: "/app/agenda", label: "Agenda", Icon: CalendarDays }, { href: "/app/mon-espace", label: "Congés et heures", Icon: Palmtree }];
 // Complément Planity : la prise de rendez-vous se fait sur Planity, ces rubriques ne servent pas.
 const PLANITY_HIDDEN = ["/app/dossiers", "/app/parcours"];

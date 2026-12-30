@@ -6,6 +6,7 @@ import { useMe } from "@/components/AppShell";
 import {
   Alert, Badge, Button, Card, EmptyState, Field, Input, Kpi, Modal, Select, Skeleton, Table, Td, Th, buttonClass, useToast,
 } from "@/components/ui";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { fmtDateTime, pct } from "@/lib/format";
@@ -128,7 +129,7 @@ export default function MissedCallsPage() {
           {app.status === "paused" ? "Aucun SMS ne part de votre téléphone. Réactivez-la dans l'application : Menu, Réponse automatique aux appels manqués." : "Votre téléphone répond à vos appels manqués, avec votre numéro et votre forfait. Pour modifier le message ou vérifier l'envoi : Menu, Réponse automatique aux appels manqués."}
         </Alert>
       ) : !forward && (
-        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués. Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
+        <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués.{PAYS === "FR" && <> Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.</>}{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
       ))}
       {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
 
@@ -196,7 +197,7 @@ function Funnel({ c, inline }: { c: McCall; inline?: boolean }) {
 }
 
 function SimulateModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const [num, setNum] = useState("06 12 34 56 78");
+  const [num, setNum] = useState(PAYS === "FR" ? "06 12 34 56 78" : "912 345 678");
   const [scenario, setScenario] = useState("missed");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from . import traduire
 from .config import get_settings
 from .db import dispose_engine, tx
 from .modules import activity, ai_costs, alerts, assistant, audience, automations, autonomy, calendars, campaigns, computers, connect, hours, inbox, message_templates, organisation, second_factor, billing, business, clients, deposits, push, reviews, waitlist, contact_requests, crm, demo, missions, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, linkedin, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, muse, agenda, employees, page_design, promotions, stock, support, social, pilotage, publications, trends
@@ -44,7 +45,7 @@ def create_app() -> FastAPI:
                   docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-Resume-Token"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-Resume-Token", "X-Veanio-Langue"],
     )
 
     trusted_hosts = {urlsplit(o).netloc for o in [*settings.cors_origins, settings.public_base_url] if o}
@@ -72,12 +73,17 @@ def create_app() -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    app.add_middleware(traduire.Traduction)   # la plus extérieure : elle traduit aussi les refus des couches précédentes
+
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception):
         """Erreur imprévue : message clair pour l'utilisateur, alerte pour l'équipe (chemin générique, sans identifiant)."""
         route = request.scope.get("route")
         asyncio.get_running_loop().create_task(alerts.record(exc, f"{request.method} {getattr(route, 'path', 'adresse inconnue')}"))
-        return JSONResponse({"detail": {"code": "server_error", "message": "Un problème est survenu de notre côté. L'équipe est prévenue, réessayez dans un instant."}},
+        message = "Un problème est survenu de notre côté. L'équipe est prévenue, réessayez dans un instant."
+        if request.headers.get("x-veanio-langue") == "pt":   # cette réponse part sans repasser par la couche de traduction
+            message = traduire.texte(message)
+        return JSONResponse({"detail": {"code": "server_error", "message": message}},
                             status_code=500)
 
     @app.get("/api/health")

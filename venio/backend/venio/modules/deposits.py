@@ -22,6 +22,7 @@ from ..config import get_settings
 from ..db import execute, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import lang_of
 from .booking_core import utcnow
 
 router = APIRouter(prefix="/api/deposits", tags=["acomptes"])
@@ -168,16 +169,18 @@ async def start_checkout(conn, tenant: dict[str, Any], booking_id: UUID, service
                          email: str, cfg: dict[str, Any]) -> dict[str, Any]:
     """Session de paiement Stripe pour l'acompte ; le créneau reste bloqué pendant le paiement."""
     fee = 0   # frais Stripe prélevés directement à l'entreprise par Stripe
+    pt = lang_of(tenant) == "pt"
+    page = f"{'/pt' if pt else ''}/r/{tenant['slug']}"
     session = await _stripe("POST", "/checkout/sessions", {
-        "mode": "payment", "customer_email": email, "locale": "fr",
+        "mode": "payment", "customer_email": email, "locale": "pt" if pt else "fr",
         "line_items": [{"quantity": 1, "price_data": {
             "currency": "eur", "unit_amount": amount,
-            "product_data": {"name": f"Acompte — {service['name']}", "description": tenant["name"]}}}],
+            "product_data": {"name": f"{'Sinal' if pt else 'Acompte'} — {service['name']}", "description": tenant["name"]}}}],
         "payment_intent_data": {"metadata": {"venio_deposit": "1", "booking_id": str(booking_id), "tenant_id": str(tenant["id"])}},
         "metadata": {"venio_deposit": "1", "booking_id": str(booking_id), "tenant_id": str(tenant["id"])},
         "expires_at": int((utcnow() + timedelta(minutes=30)).timestamp()) + 60,
-        "success_url": _url(f"/r/{tenant['slug']}?paiement=ok"),
-        "cancel_url": _url(f"/r/{tenant['slug']}?paiement=annule"),
+        "success_url": _url(f"{page}?paiement=ok"),
+        "cancel_url": _url(f"{page}?paiement=annule"),
     }, idempotency_key=f"deposit-{booking_id}", account=cfg["stripe_account_id"])
     await execute(conn, "UPDATE booking SET hold_expires_at = now() + make_interval(mins => :m) WHERE id = :b",
                   m=PAY_WINDOW_MIN, b=booking_id)

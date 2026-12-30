@@ -34,18 +34,20 @@ const LABELS: Record<string, string> = {
   "carte-de-fidelite-digitale": "Carte de fidélité digitale",
 };
 
+const adresse = (m: Metier) => m.path ?? `/${m.slug}`;
+
 export function metierMetadata(m: Metier): Metadata {
   return {
     title: { absolute: `${m.title} · Veanio` },
     description: m.description,
-    alternates: { canonical: `/${m.slug}` },
-    openGraph: { title: m.title, description: m.description, url: `${SITE}/${m.slug}`, type: "website" },
+    alternates: { canonical: adresse(m) },
+    openGraph: { title: m.title, description: m.description, url: `${SITE}${adresse(m)}`, type: "website" },
   };
 }
 
 export function MetierLanding({ m }: { m: Metier }) {
   const parent: [string, string] = m.usage ? ["Fonctionnalités", "/fonctionnalites"] : ["Secteurs", "/secteurs"];
-  const ld = graph(webPage(`/${m.slug}`, m.title, m.description), breadcrumbs(parent, [LABELS[m.slug], `/${m.slug}`]));
+  const ld = graph(webPage(adresse(m), m.title, m.description), breadcrumbs(parent, [LABELS[m.slug], adresse(m)]));
   const others = METIERS.filter((x) => x.slug !== m.slug);
   return (
     <>
@@ -121,7 +123,7 @@ export function MetierLanding({ m }: { m: Metier }) {
           <nav key={title} aria-label={title} className="mt-12 text-sm text-ink-muted">
             <p className="mb-2 font-semibold text-ink">{title}</p>
             <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-              {list.map((o) => <li key={o.slug}><Link href={`/${o.slug}`} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
+              {list.map((o) => <li key={o.slug}><Link href={adresse(o)} className="underline underline-offset-2 hover:text-ink">{LABELS[o.slug]}</Link></li>)}
             </ul>
           </nav>
         ))}

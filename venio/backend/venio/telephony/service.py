@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, j
+from ..langues import Lang, country_of, lang_of, site_url
 from ..scheduling.holidays import is_holiday
 from . import phone, sms
 from .adapters import CallEvent, CallEventType
@@ -53,8 +54,8 @@ def new_link_code() -> str:
     return "".join(secrets.choice(_ALPHABET) for _ in range(8))
 
 
-def link_url(code: str) -> str:
-    return f"{get_settings().public_base_url.rstrip('/')}/c/{code}"
+def link_url(code: str, lang: Lang = "fr") -> str:
+    return site_url(f"/c/{code}", lang)
 
 
 # ----------------------------------------------------------------------------- réglages
@@ -98,6 +99,7 @@ async def ingest(conn: AsyncConnection, tenant_id: UUID, line: dict[str, Any], e
                  delay_override_s: int | None = None) -> list[UUID]:
     """Enregistre des événements (idempotent) et programme l'évaluation des appels manqués."""
     touched: list[UUID] = []
+    country = country_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant_id))
     _, cfg = await load_settings(conn)
     for ev in events:
         raw = await fetch_one(
@@ -108,7 +110,7 @@ async def ingest(conn: AsyncConnection, tenant_id: UUID, line: dict[str, Any], e
         )
         if not raw:
             continue  # webhook rejoué : déjà traité
-        from_number = phone.normalize(ev.from_raw)
+        from_number = phone.normalize(ev.from_raw, country)   # le journal d'un téléphone portugais écrit « 912345678 »
         await execute(
             conn,
             "INSERT INTO call (tenant_id, line_id, provider, provider_call_id, from_number, from_raw, to_number, started_at)"
@@ -201,7 +203,9 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
     if line["provider"] == APP_PROVIDER and report is None:
         return "ignored"   # sans le téléphone, personne ne peut envoyer ce SMS
     tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, holidays_country, status, public_profile, is_demo,"
-                                   " sales_demo FROM tenant")
+                                   " sales_demo, settings FROM tenant")
+    lang, country = lang_of(tenant), country_of(tenant)
+    phone.use_country(country)
     # Salon de démonstration des vendeurs : le prospect qui appelle reçoit le SMS à toute heure, sans crédit décompté,
     # au plus une fois par heure, même s'il a déjà fait la démo (ses données sont effacées après 24 h).
     sales_demo = bool(tenant["sales_demo"])
@@ -261,13 +265,13 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
         ring_seconds = (call["ended_at"] - call["started_at"]).total_seconds()
     from ..modules.booking_core import load_default_flow
     has_page = tenant["status"] == "active" and (await load_default_flow(conn)) is not None
-    template = cfg.template_text()
+    template = cfg.template_text(lang)
     if not on_app and "{lien}" not in template:
         # Le renvoi d'appel annonce un lien à l'appelant : le SMS le contient toujours.
         template = f"{template.rstrip()} {{lien}}"
     needs_link = "{lien}" in template
-    values = {**(await _caller_name(conn, number) if number and known_contact else {}), **sms.call_moment(call["started_at"].astimezone(tz))}
-    text = sms.render(template, tenant["name"], link_url("XXXXXXXX"), cfg.stop_mention, values)
+    values = {**(await _caller_name(conn, number) if number and known_contact else {}), **sms.call_moment(call["started_at"].astimezone(tz), lang)}
+    text = sms.render(template, tenant["name"], link_url("XXXXXXXX", lang), cfg.stop_mention, values)
     credits_needed = sms.segments(text)["segments"]
     sent_today = (await fetch_one(
         conn, f"SELECT count(*) AS n FROM missed_call_recovery WHERE decision = 'sent' AND decided_at > :s{really}",
@@ -283,7 +287,8 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
 
     facts = Facts(
         enabled=enabled, line_active=line["status"] == "active", outcome=call["outcome"], from_number=number,
-        is_mobile=phone.is_fr_mobile(number),
+        # Au Portugal, seule l'application Android répond pour l'instant (forfait du professionnel) : aucun SMS payé à l'unité.
+        is_mobile=phone.is_mobile(number, country) and (country == "FR" or on_app or line["provider"] == "simulator"),
         excluded=bool(number and (exclusions.get(number) == "excluded" or number in await _excluded_numbers(conn, line, tenant))),
         opted_out=exclusions.get(number) == "opt_out",
         sent_in_burst_window=(await count_sent(now - timedelta(hours=1 if sales_demo else cfg.burst_window_hours))
@@ -324,7 +329,7 @@ async def evaluate(conn: AsyncConnection, recovery_id: UUID, report: PhoneReport
         return "not_sent"
 
     code = new_link_code()
-    body = sms.render(template, tenant["name"], link_url(code), cfg.stop_mention, values)
+    body = sms.render(template, tenant["name"], link_url(code, lang), cfg.stop_mention, values)
     seg = sms.segments(body)["segments"]
     await execute(conn, "INSERT INTO recovery_link (code, tenant_id, recovery_id) VALUES (:c, :t, :r)",
                   c=code, t=tenant["id"], r=recovery_id)

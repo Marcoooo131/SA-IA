@@ -44,6 +44,13 @@ class CallRulesTest {
     assertEquals("06 •• •• 56 78", CallRules.mask("0033612345678"))
     assertEquals("06 12 34 56 78", CallRules.local("+33612345678"))
     assertEquals("+32470123456", CallRules.local("+32470123456"))
+    assertEquals("912 345 678", CallRules.local("+351912345678"))
+    assertEquals("912 345 678", CallRules.local("912345678"))
+    assertEquals("912 ••• 678", CallRules.mask("00351912345678"))
+    assertTrue(CallRules.samePerson("+351912345678", "912345678"))
+    assertEquals("Chamada perdida: resposta pronta", Words.say("pt", "Appel manqué : réponse prête"))
+    assertEquals("Toque para enviar o SMS para 912 345 678.", Words.say("pt", "Touchez pour envoyer le SMS au {0}.", "912 345 678"))
+    assertEquals("Touchez pour envoyer le SMS au 06 12 34 56 78.", Words.say(null, "Touchez pour envoyer le SMS au {0}.", "06 12 34 56 78"))
   }
 
   @Test fun ringIsKnownOnlyForThatCall() {

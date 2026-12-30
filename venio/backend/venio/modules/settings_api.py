@@ -84,7 +84,7 @@ class ProfileIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     notification_email: EmailStr
     timezone: str = "Europe/Paris"
-    holidays_country: Literal["FR"] | None = "FR"
+    holidays_country: Literal["FR", "PT"] | None = "FR"
     branding: Branding
     public_profile: PublicProfile
     settings: TenantSettings

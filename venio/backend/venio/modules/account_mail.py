@@ -20,21 +20,40 @@ outbox: deque[dict[str, str]] = deque(maxlen=50)
 SIGNATURE = "\n\n— L'équipe Veanio\nCet email est envoyé automatiquement, merci de ne pas y répondre."
 
 
-def reset_message(full_name: str, link: str) -> tuple[str, str]:
+SIGNATURE_PT = "\n\n— A equipa Veanio\nEste e-mail é enviado automaticamente, por favor não responda."
+
+
+def reset_message(full_name: str, link: str, lang: str = "fr") -> tuple[str, str]:
+    if lang == "pt":
+        return ("Definir uma nova palavra-passe Veanio",
+                f"Olá {full_name},\n\nPediu para definir uma nova palavra-passe. Este link é válido durante 30 minutos "
+                f"e só funciona uma vez:\n\n{link}\n\nSe não foi você que fez este pedido, ignore este e-mail: "
+                f"a sua palavra-passe atual continua válida.{SIGNATURE_PT}")
     return ("Réinitialisation de votre mot de passe Veanio",
             f"Bonjour {full_name},\n\nVous avez demandé à réinitialiser votre mot de passe. Ce lien est valable 30 minutes "
             f"et ne fonctionne qu'une fois :\n\n{link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet email : "
             f"votre mot de passe actuel reste valable.{SIGNATURE}")
 
 
-def verify_message(full_name: str, link: str) -> tuple[str, str]:
+def verify_message(full_name: str, link: str, lang: str = "fr") -> tuple[str, str]:
+    if lang == "pt":
+        return ("Confirme o seu e-mail",
+                f"Olá {full_name},\n\nPara confirmar o e-mail da sua conta Veanio, abra este link (válido durante 48 horas):"
+                f"\n\n{link}\n\nEsta confirmação permite-nos contactá-lo em caso de necessidade e proteger a sua conta.{SIGNATURE_PT}")
     return ("Confirmez votre adresse email",
             f"Bonjour {full_name},\n\nPour confirmer l'adresse email de votre compte Veanio, ouvrez ce lien (valable 48 heures) :"
             f"\n\n{link}\n\nCette confirmation nous permet de vous joindre en cas de besoin et de sécuriser votre compte.{SIGNATURE}")
 
 
 def welcome_message(full_name: str, company: str, app_link: str, page_link: str, verify_link: str,
-                    trial_days: int) -> tuple[str, str]:
+                    trial_days: int, lang: str = "fr") -> tuple[str, str]:
+    if lang == "pt":
+        trial = (f"O seu teste gratuito de {trial_days} dias começa agora, sem cartão bancário." if trial_days
+                 else "Escolha um plano no separador Subscrição para ativar o seu espaço.")
+        return (f"Bem-vindo ao Veanio: o seu espaço {company} está pronto",
+                f"Olá {full_name},\n\nO seu espaço Veanio foi criado. {trial}\n\nO seu espaço (agenda, pedidos, definições):\n"
+                f"{app_link}\n\nA sua página de marcações, para partilhar com os seus clientes:\n{page_link}\n\n"
+                f"Para proteger a sua conta, confirme o seu e-mail (link válido durante 48 horas):\n{verify_link}{SIGNATURE_PT}")
     trial = (f"Votre essai gratuit de {trial_days} jours commence maintenant, sans carte bancaire. Seul le numéro "
              f"Veanio pour vos appels manqués est réservé à l'abonnement.") if trial_days else "Choisissez une offre dans l'onglet Abonnement pour activer votre espace."
     return (f"Bienvenue sur Veanio : votre espace {company} est prêt",
@@ -51,7 +70,12 @@ def signup_alert(full_name: str, email: str, company: str, vertical: str, page_l
             f"Essai gratuit : {trial_days} jours\n\nRépondez à cet email pour écrire directement à la personne.")
 
 
-def password_changed_message(full_name: str) -> tuple[str, str]:
+def password_changed_message(full_name: str, lang: str = "fr") -> tuple[str, str]:
+    if lang == "pt":
+        return ("A sua palavra-passe foi alterada",
+                f"Olá {full_name},\n\nA palavra-passe da sua conta Veanio acabou de ser alterada. Por segurança, as sessões "
+                f"abertas noutros aparelhos foram terminadas. Se não foi você, defina imediatamente uma nova palavra-passe e "
+                f"avise o seu contacto Veanio.{SIGNATURE_PT}")
     return ("Votre mot de passe a été modifié",
             f"Bonjour {full_name},\n\nLe mot de passe de votre compte Veanio vient d'être modifié. Par sécurité, vos sessions "
             f"ouvertes sur d'autres appareils ont été fermées. Si vous n'êtes pas à l'origine de ce changement, répondez à votre contact Veanio ou réinitialisez "

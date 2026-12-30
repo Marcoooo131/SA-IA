@@ -1,6 +1,8 @@
 // Accès à l'API Veanio (mêmes adresses que le site). La session est un cookie : sur Android, il est
 // conservé par le système et partagé avec les pages de la version complète ouvertes dans l'application.
 // EXPO_PUBLIC_VEANIO_SITE : adresse d'un serveur d'essai, seulement pour les tests sur émulateur (.github/workflows/veanio-appels.yml).
+import { langueActuelle, t } from "./langue";
+
 export const SITE = process.env.EXPO_PUBLIC_VEANIO_SITE || "https://veanio.fr";
 
 export class ApiError extends Error {
@@ -13,25 +15,28 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     r = await fetch(`${SITE}/api${path}`, {
       method: opts.method ?? "GET",
       credentials: "include",
-      headers: { Accept: "application/json", ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      // La langue de l'écran : le serveur répond avec les mêmes mots (erreurs, activité, raisons d'un SMS non envoyé).
+      headers: { Accept: "application/json", "X-Veanio-Langue": langueActuelle(), ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Pas de connexion internet. Réessayez.");
+    throw new ApiError(0, t("Pas de connexion internet. Réessayez."));
   }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
-    const msg = data?.detail?.message ?? (typeof data?.detail === "string" ? data.detail : null) ?? "Une erreur est survenue.";
+    const msg = data?.detail?.message ?? (typeof data?.detail === "string" ? data.detail : null) ?? t("Une erreur est survenue.");
     throw new ApiError(r.status, msg, data?.detail?.code ?? "");
   }
   return data as T;
 }
 
-export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Une erreur est survenue.");
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : t("Une erreur est survenue."));
 
 export type Me = {
   role?: "owner" | "admin" | "member" | "employee";
   user: { full_name: string; email: string };
+  /** Langue des écrans : celle de l'entreprise, ou celle choisie dans le profil. */
+  language?: string;
   tenant: { name: string; slug: string; timezone: string; complement?: { enabled: boolean; booking_url: string | null } };
   access?: { public_blocked: boolean };
   public_url: string;

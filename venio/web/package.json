@@ -2,11 +2,12 @@
   "name": "venio-web",
   "version": "1.0.0",
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "next build",
+    "dev": "npm run langues && next dev -p 3000",
+    "build": "npm run langues && next build",
     "start": "next start -p 3000",
-    "typecheck": "tsc --noEmit",
-    "images": "node scripts/images.mjs"
+    "typecheck": "npm run langues -- --verifier && npm run langues && tsc --noEmit",
+    "images": "node scripts/images.mjs",
+    "langues": "node scripts/langues.mjs"
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders": "^5.3.1",

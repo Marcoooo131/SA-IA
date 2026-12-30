@@ -15,6 +15,7 @@ from fastapi import APIRouter, Query, Response
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
+from ..langues import TIMEZONES, day_month, lang_of, site_url
 from ..security import signed_token, unsign_token
 from . import account_mail, lots
 from .billing import onboarding_steps
@@ -40,6 +41,20 @@ TIPS: dict[str, tuple[str, str, str]] = {
 }
 
 
+TIPS_PT: dict[str, tuple[str, str, str]] = {
+    "prestations": ("Os seus serviços estão prontos, falta só verificá-los",
+                    "O Veanio preparou os serviços habituais da sua atividade. Mantenha os que faz, retire os outros e corrija as durações e os preços: "
+                    "são eles que os seus clientes veem.", "/app/demarrage?etape=prestations"),
+    "horaires": ("Quando é que os seus clientes podem marcar?",
+                 "A sua página propõe horários de exemplo. Escolha os seus, para que cada marcação caia no momento certo.", "/app/demarrage?etape=horaires"),
+    "page": ("A sua página à sua imagem",
+             "Acrescente uma frase de boas-vindas, o seu telefone e o seu logótipo: os seus clientes percebem logo que estão no sítio certo.", "/app/ma-page"),
+    "publier": ("Envie o seu link a um primeiro cliente",
+                "A sua página está pronta. Envie o link a um cliente que conheça bem, por SMS ou WhatsApp: vai ver uma marcação a sério chegar à sua agenda.",
+                "/app/demarrage?etape=partage"),
+}
+
+
 def _url(path: str) -> str:
     return f"{get_settings().public_base_url.rstrip('/')}{path}"
 
@@ -59,9 +74,35 @@ def _sign(tenant_id, tips: bool) -> str:
     return f"\n\nUne question ? Répondez simplement à cet email.\n\n— L'équipe Veanio{stop}"
 
 
+def _compose_pt(kind: str, tenant_id, first: str, company: str, page_link: str, todo: list[str], bookings: int,
+                trial_end: datetime, price: str) -> tuple[str, str] | None:
+    hello, end = f"Olá {first},\n\n", day_month(trial_end.astimezone(ZoneInfo(TIMEZONES["PT"])), "pt")
+    sign = "\n\nAlguma dúvida? Basta responder a este e-mail.\n\n— A equipa Veanio"
+    if kind in ("j1", "j3", "j7"):
+        step = next((k for k in TIPS_PT if k in todo), None)
+        if step is None:
+            return None
+        subject, text, path = TIPS_PT[step]
+        lead = f"Vai a meio do seu teste, que termina a {end}.\n\n" if kind == "j7" else ""
+        return subject, f"{hello}{lead}{text}\n\n{_url(path)}{sign}\n\nDeixar de receber estes conselhos: {_stop_link(tenant_id)}"
+    count = f"{bookings} {'marcações feitas' if bookings > 1 else 'marcação feita'} online desde a sua inscrição. " if bookings else ""
+    kept = "As marcações já confirmadas mantêm-se e os seus dados são conservados. Pode exportá-los a qualquer momento no seu perfil."
+    if kind == "j12":
+        return (f"O seu teste termina a {end}",
+                f"{hello}O teste gratuito de {company} termina a {end}. {count}\n\nNada será cobrado: não temos o seu cartão.\n\n"
+                f"Sem subscrição, a sua página deixa de aceitar novas marcações e o seu espaço fica em pausa. {kept}\n\n"
+                f"Para continuar sem interrupção: {price} por mês, sem fidelização.\n\n{_url('/app/abonnement')}{sign}")
+    return ("O seu teste terminou, o seu espaço está à sua espera",
+            f"{hello}O teste gratuito de {company} terminou. {count}A sua página {page_link} já não aceita novas marcações.\n\n{kept}\n\n"
+            f"Volta tudo assim que subscrever, com as mesmas definições e o mesmo link: {price} por mês, sem fidelização."
+            f"\n\n{_url('/app/abonnement')}\n\nO Veanio não lhe convém? Responda-nos numa frase: a sua opinião ajuda-nos.{sign}")
+
+
 def compose(kind: str, *, tenant_id, first: str, company: str, page_link: str, todo: list[str], bookings: int,
-            trial_end: datetime, price: str) -> tuple[str, str] | None:
+            trial_end: datetime, price: str, lang: str = "fr") -> tuple[str, str] | None:
     """Objet et texte, ou None s'il n'y a rien d'utile à dire."""
+    if lang == "pt":
+        return _compose_pt(kind, tenant_id, first, company, page_link, todo, bookings, trial_end, price)
     hello = f"Bonjour {first},\n\n"
     if kind in ("j1", "j3", "j7"):
         step = next((k for k in TIPS if k in todo), None)
@@ -106,17 +147,17 @@ async def run(now: datetime | None = None) -> int:
 
 async def _one(d: dict) -> int:
     async with tx(tenant_id=d["tenant_id"]) as conn:
-        t = await fetch_one(conn, "SELECT name, slug FROM tenant WHERE id = :t", t=d["tenant_id"])
+        t = await fetch_one(conn, "SELECT name, slug, settings FROM tenant WHERE id = :t", t=d["tenant_id"])
         sub = await fetch_one(conn, "SELECT s.trial_ends_at, p.monthly_cents FROM subscription s JOIN plan p ON p.id = s.plan_id")
         steps = await onboarding_steps(conn)
         n = (await fetch_one(conn, "SELECT count(*) AS n FROM booking WHERE intake_session_id IS NOT NULL AND status IN ('confirmed','completed','no_show')"))["n"]
         # Réservé avant l'envoi : deux serveurs ne peuvent pas envoyer le même message.
         if not await fetch_one(conn, "INSERT INTO trial_mail (tenant_id, kind) VALUES (:t, :k) ON CONFLICT DO NOTHING RETURNING kind", t=d["tenant_id"], k=d["kind"]):
             return 0
-    cents = sub["monthly_cents"] or 0
-    message = compose(d["kind"], tenant_id=d["tenant_id"], first=(d["full_name"] or "").split(" ")[0] or "à vous", company=t["name"], page_link=_url(f"/r/{t['slug']}"),
+    cents, lang = sub["monthly_cents"] or 0, lang_of(t)
+    message = compose(d["kind"], tenant_id=d["tenant_id"], first=(d["full_name"] or "").split(" ")[0] or ("" if lang == "pt" else "à vous"), company=t["name"], page_link=site_url(f"/r/{t['slug']}", lang),
                       todo=[s["key"] for s in steps if not s["done"]], bookings=n, trial_end=sub["trial_ends_at"],
-                      price=f"{cents // 100} €" if cents % 100 == 0 else f"{cents / 100:.2f} €".replace(".", ","))
+                      price=f"{cents // 100} €" if cents % 100 == 0 else f"{cents / 100:.2f} €".replace(".", ","), lang=lang)
     if message is None:
         return 0
     if await account_mail.send(d["email"], *message, reply_to=get_settings().sales_inbox or None):

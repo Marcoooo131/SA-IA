@@ -119,7 +119,7 @@ function PeopleList({ people, total, onOpen }: { people: Member[]; total: number
         <li key={m.id}>
           <button type="button" onClick={() => onOpen(m.id)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 text-left hover:bg-sunken/50 md:grid-cols-[auto_1.6fr_1fr_1fr_1fr_auto] md:gap-x-5">
             <Face name={m.name} color={m.color} />
-            <span className="min-w-0"><span className="block truncate font-medium">{m.name}</span><span className="block truncate text-sm text-ink-muted first-letter:uppercase">{[m.job_title, m.access === "responsable" ? "responsable" : null].filter(Boolean).join(", ") || "poste à renseigner"}</span></span>
+            <span className="min-w-0"><span className="block truncate font-medium">{m.name}</span><span className="block truncate text-sm text-ink-muted first-letter:uppercase">{[m.job_title, m.access === "responsable" ? "Responsable".toLowerCase() : null].filter(Boolean).join(", ") || "poste à renseigner"}</span></span>
             <span className="max-md:order-last max-md:col-start-2">{m.is_active ? <Badge dot tone={m.today.key === "present" ? "good" : m.today.key === "absent" ? "warning" : "neutral"}>{m.today.label}</Badge> : <Badge>Inactif</Badge>}</span>
             <span className="text-sm max-md:hidden"><span className="tabular block font-medium">{daysLabel(m.balance.leave_left)}</span><span className="text-ink-muted">de congés</span></span>
             <span className="text-sm max-md:hidden"><span className="tabular block font-medium">{m.service_ids.length} sur {total}</span><span className="text-ink-muted">prestation{total > 1 && "s"}</span></span>

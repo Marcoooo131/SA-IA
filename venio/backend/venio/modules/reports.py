@@ -8,6 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from ..config import get_settings
+from ..langues import PT_MONTHS, lang_of
 from ..db import execute, fetch_one
 from . import promotions
 
@@ -69,7 +70,34 @@ async def build(conn, tenant: dict[str, Any], month_start: date) -> dict[str, An
     }
 
 
-def render(tenant_name: str, r: dict[str, Any]) -> tuple[str, str]:
+def _render_pt(tenant_name: str, r: dict[str, Any]) -> tuple[str, str]:
+    lines = [f"Olá,\n\nAqui está o seu balanço Veanio de {r['month']} para {tenant_name}.\n"]
+    if r["recovered"]:
+        lines.append(f"📞 {r['recovered']} cliente(s) recuperado(s) depois de uma chamada perdida"
+                     + (f", cerca de {_euros(r['recovered_cents'])} de faturação" if r["recovered_cents"] else "")
+                     + f" ({r['sms_sent']} SMS enviados).")
+    elif r["sms_sent"]:
+        lines.append(f"📞 {r['sms_sent']} SMS enviados depois de uma chamada perdida.")
+    lines.append(f"📅 {r['honored']} marcações realizadas" + (f", cerca de {_euros(r['revenue_cents'])} de serviços" if r["revenue_cents"] else "")
+                 + f", {r['online_bookings']} feitas online este mês.")
+    if r["no_shows"] or r["cancelled"]:
+        lines.append(f"↩️ {r['cancelled']} cancelamento(s), {r['no_shows']} falta(s).")
+    if r["reviews"]:
+        lines.append(f"⭐ {r['reviews']} nova(s) opinião(ões), nota média {str(r['review_avg']).replace('.', ',')}/5.")
+    tips = []
+    if not r["sms_sent"]:
+        tips.append("Ative a resposta às chamadas perdidas na aplicação Android: cada chamada não atendida recebe o seu link.")
+    if not r["reviews"]:
+        tips.append("Partilhe o seu código QR (A minha página › Partilhar): mais marcações, mais opiniões.")
+    if tips:
+        lines.append("\nOs nossos conselhos:\n- " + "\n- ".join(tips))
+    lines.append(f"\nO seu painel: {get_settings().public_base_url}/app\n\n— A equipa Veanio")
+    return f"O seu balanço Veanio de {r['month']}", "\n".join(lines)
+
+
+def render(tenant_name: str, r: dict[str, Any], lang: str = "fr") -> tuple[str, str]:
+    if lang == "pt":
+        return _render_pt(tenant_name, r)
     lines = [f"Bonjour,\n\nVoici votre bilan Veanio de {r['month']} pour {tenant_name}.\n"]
     if r["recovered"]:
         lines.append(f"📞 {r['recovered']} client(s) rattrapé(s) après un appel manqué"
@@ -99,7 +127,7 @@ def render(tenant_name: str, r: dict[str, Any]) -> tuple[str, str]:
 async def run(conn, tenant_id: UUID) -> str:
     """Tâche « monthly_report » : envoie le bilan du mois écoulé puis programme le suivant."""
     from . import account_mail
-    tenant = await fetch_one(conn, "SELECT id, name, timezone, notification_email, is_demo FROM tenant WHERE id = :t", t=tenant_id)
+    tenant = await fetch_one(conn, "SELECT id, name, timezone, notification_email, is_demo, settings FROM tenant WHERE id = :t", t=tenant_id)
     if not tenant:
         return "gone"
     await schedule_next(conn, tenant_id, tenant["timezone"])
@@ -108,6 +136,9 @@ async def run(conn, tenant_id: UUID) -> str:
     today = datetime.now(ZoneInfo(tenant["timezone"])).date()
     previous = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
     report = await build(conn, tenant, previous)
-    subject, body = render(tenant["name"], report)
+    lang = lang_of(tenant)
+    if lang == "pt":
+        report["month"] = f"{PT_MONTHS[previous.month - 1]} de {previous.year}"
+    subject, body = render(tenant["name"], report, lang)
     await account_mail.send(tenant["notification_email"], subject, body)
     return "sent"

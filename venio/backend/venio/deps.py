@@ -8,6 +8,7 @@ from .config import get_settings
 from .db import execute, fetch_one, tx
 from .errors import api_error
 from .security import token_hash
+from .telephony.phone import use_country
 
 COOKIE = "venio_session"
 ROLE_LEVEL = {"employee": 0, "member": 1, "admin": 2, "owner": 3}
@@ -57,13 +58,14 @@ async def current_auth(request: Request) -> Auth:
         raise api_error(401, "unauthenticated", "Session expirée, reconnectez-vous.")
     async with tx(tenant_id=sess["tenant_id"], user_id=sess["user_id"]) as conn:
         member = await fetch_one(
-            conn, "SELECT m.role, t.status FROM membership m JOIN tenant t ON t.id = m.tenant_id"
+            conn, "SELECT m.role, t.status, t.settings->>'country' AS country FROM membership m JOIN tenant t ON t.id = m.tenant_id"
             " WHERE m.tenant_id = :t AND m.user_id = :u",
             t=sess["tenant_id"], u=sess["user_id"],
         )
         blocked = not _always_open(request.url.path) and await _unpaid(conn, sess["tenant_id"])
     if not member:
         raise api_error(403, "forbidden", "Vous n'avez plus accès à cet espace.")
+    use_country(member["country"])
     if member["status"] == "suspended":
         raise api_error(403, "workspace_suspended", "Cet espace est suspendu. Contactez le support Veanio.")
     if member["role"] == "employee" and not request.url.path.startswith(EMPLOYEE_PATHS):

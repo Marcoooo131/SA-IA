@@ -22,6 +22,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from ..db import execute, fetch_all, fetch_one, is_sqlstate, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
+from ..langues import lang_of
 from ..scheduling.holidays import is_holiday
 from . import hours, notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
@@ -223,7 +224,7 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
             "notes": [_out(n) for n in notes],
             "history": [_out(h) for h in history if str(h["id"]) != str(booking_id)][:8],
             "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None,
-            "manage_url": None if employee else notifications.manage_url(tenant["slug"], booking_id)}
+            "manage_url": None if employee else notifications.manage_url(tenant["slug"], booking_id, lang_of(tenant))}
 
 
 @router.get("/slots")

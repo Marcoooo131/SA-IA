@@ -7,9 +7,11 @@ import { AccountSettings } from "@/components/AccountSettings";
 import { useMe } from "@/components/AppShell";
 import { SecondFactor } from "@/components/org/SecondFactor";
 import { PushToggle } from "@/components/PushToggle";
+import { LanguageChoice } from "@/components/shell/LanguageChoice";
 import { Alert, Button, Card, CardHeader, Field, Input, Switch, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { setCalm } from "@/lib/motion";
+import { DEMO } from "@/lib/routes";
 
 const ROLE = { owner: "Propriétaire", admin: "Responsable", member: "Accueil", employee: "Salarié" };
 
@@ -47,6 +49,7 @@ export function ProfileView() {
         <Card>
           <CardHeader title="Préférences" description="Sur cet appareil" />
           <Switch checked={still} onChange={(v) => { setStill(v); setCalm(v); }} label="Réduire les animations" description="Les écrans changent sans glissement ni effet. Le réglage de votre téléphone est aussi respecté." />
+          {!DEMO && <LanguageChoice />}
         </Card>
       </div>
       <PushToggle />

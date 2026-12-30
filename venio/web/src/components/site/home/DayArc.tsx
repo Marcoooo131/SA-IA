@@ -89,7 +89,7 @@ export function DayArc() {
           <LineButton href={`/inscription?metier=${sector.metier}`} night={night} className="max-sm:w-full">Essai gratuit</LineButton>
           <button type="button" onClick={() => { touched.current = true; if (playing) stop(); else play(full ? START : now); }} className="press min-h-11 px-3 font-medium underline decoration-current/40 underline-offset-4">{playing ? "Pause" : full ? "Revoir la journée" : "Lire la journée"}</button>
         </div>
-        <p className={cx("mt-6 max-w-3xl", night ? "text-white/80" : "text-ink-muted")}><span className={cx("font-semibold", night ? "text-white" : "text-ink")}>Avant chaque rendez-vous, Veanio demande&nbsp;: </span>{sector.questions.filter((q) => q.includes("?")).slice(0, 3).map((q) => q.replace(/ \((?:avec|en cas).*?\)/, "").replace(" ?", "\u00a0?")).join(" ")}</p>
+        <p className={cx("mt-6 max-w-3xl", night ? "text-white/80" : "text-ink-muted")}><span className={cx("font-semibold", night ? "text-white" : "text-ink")}>Avant chaque rendez-vous, Veanio demande&nbsp;: </span>{sector.questions.filter((q) => q.includes("?")).slice(0, 3).map((q) => q.replace(/ \((?:avec|en cas|com|em caso).*?\)/, "").replace(" ?", "\u00a0?")).join(" ")}</p>
         <p className={cx("mt-3 text-sm", night ? "text-white/70" : "text-ink-subtle")}>Journée simulée, avec des noms fictifs. <Link href="/secteurs" className="underline underline-offset-2">Tous les métiers</Link></p>
       </div>
     </section>

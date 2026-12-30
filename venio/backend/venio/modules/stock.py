@@ -22,6 +22,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..traduire import pour
 from ..ratelimit import limit
 from . import account_mail, alerts, lots, push, stock_prices
 from .privacy import audit
@@ -471,7 +472,9 @@ async def _tell(tenant_id: UUID, title: str, short: str, lines: list[str], closi
     async with tx(tenant_id=tenant_id) as conn:
         if await public_blocked(conn):
             return
-        t = await fetch_one(conn, "SELECT t.notification_email, (SELECT u.email FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = t.id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1) AS owner FROM tenant t WHERE t.id = :t", t=tenant_id)
+        t = await fetch_one(conn, "SELECT t.notification_email, t.settings, (SELECT u.email FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = t.id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1) AS owner FROM tenant t WHERE t.id = :t", t=tenant_id)
+        tr = pour(t)
+        title, short, lines, closing = tr(title), tr(short), [tr(x) for x in lines], tr(closing)
         try:
             async with conn.begin_nested():
                 await push.send_all(conn, title, short[:160], "/app/stock")
@@ -479,7 +482,7 @@ async def _tell(tenant_id: UUID, title: str, short: str, lines: list[str], closi
             log.warning("notification de stock non envoyée")
     to = t["notification_email"] or t["owner"]
     if to:
-        await account_mail.send(to, title, "Bonjour,\n\n" + "\n".join(f"- {x}" for x in lines) + f"\n\n{closing}\n{get_settings().public_base_url.rstrip('/')}/app/stock?onglet={tab}\n\nL'équipe Veanio")
+        await account_mail.send(to, title, tr("Bonjour,") + "\n\n" + "\n".join(f"- {x}" for x in lines) + f"\n\n{closing}\n{get_settings().public_base_url.rstrip('/')}/app/stock?onglet={tab}\n\n{tr("L'équipe Veanio")}")
 
 
 async def warn_low() -> int:

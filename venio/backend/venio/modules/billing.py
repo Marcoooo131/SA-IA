@@ -23,6 +23,7 @@ from ..db import execute, fetch_all, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
+from ..langues import country_of
 from ..telephony import phone, sms
 
 router = APIRouter(prefix="/api/billing", tags=["abonnement"])
@@ -247,10 +248,15 @@ async def onboarding_steps(conn) -> list[dict]:
     ]
 
 
+async def _in_france(conn) -> bool:
+    """Le SMS d'essai est payé par Veanio et part d'un expéditeur français : proposé en France seulement."""
+    return country_of(await fetch_one(conn, "SELECT settings FROM tenant")) == "FR"
+
+
 async def _trial_call(conn) -> str | None:
     """Numéro à appeler pour recevoir le vrai SMS, si l'équipe l'a ouvert (VENIO_TRIAL_CALL_OPEN) et qu'un numéro est relié au salon de démonstration."""
     from . import lots
-    if not get_settings().trial_call_open or not await lots.ready41(conn):
+    if not get_settings().trial_call_open or not await lots.ready41(conn) or not await _in_france(conn):
         return None
     return (await fetch_one(conn, "SELECT trial_call_number() AS n"))["n"]
 
@@ -262,6 +268,8 @@ async def _trial_sms(conn, auth: Auth) -> bool:
     if auth.role not in ("owner", "admin") or not trial_sms_possible() or not await lots.ready42(conn):
         return False
     if access_state(await load_subscription(conn))["state"] not in ("trial", "trial_paid"):
+        return False
+    if not await _in_france(conn):
         return False
     return (await fetch_one(conn, "SELECT count(*) AS n FROM trial_sms"))["n"] < 2
 

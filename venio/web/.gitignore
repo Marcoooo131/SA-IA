@@ -3,3 +3,6 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 out/
+# Version portugaise, fabriquée à chaque construction (scripts/langues.mjs)
+src/_pt/
+src/app/pt/

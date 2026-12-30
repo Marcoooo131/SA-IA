@@ -1,5 +1,6 @@
 // Employés : types renvoyés par /api/hr et libellés d'affichage.
 import { plusDays, spanLabel } from "./agenda";
+import { abrege } from "./format";
 
 export type AbsenceType = "cp" | "rtt" | "recup" | "unpaid" | "sick" | "family" | "training" | "other";
 export type Absence = { id: string; resource_id: string; name: string | null; type: AbsenceType; label: string; start_date: string; end_date: string; start_noon: boolean; end_noon: boolean;
@@ -36,7 +37,7 @@ export const STATUS: Record<string, { label: string; tone: "good" | "warning" | 
 export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { ...o, timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-export const dayLabel = (day: string) => fmt(day, { weekday: "short", day: "numeric", month: "short" });
+export const dayLabel = (day: string) => abrege(fmt(day, { weekday: "short", day: "numeric", month: "short" }));
 export const dateLabel = (day: string) => fmt(day, { day: "numeric", month: "long", year: "numeric" });
 export const monthLabel = (month: string) => fmt(`${month}-01`, { month: "long", year: "numeric" });
 export function shiftMonth(month: string, n: number): string {

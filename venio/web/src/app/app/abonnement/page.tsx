@@ -4,6 +4,7 @@ import { Check, CreditCard, ExternalLink, MessageSquareText, Minus } from "lucid
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Alert, Badge, Button, Card, CardHeader, Skeleton, Table, Td, Th, cx, useToast } from "@/components/ui";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { DEMO, withBase } from "@/lib/routes";
@@ -23,7 +24,7 @@ type Billing = {
 
 const euros = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
-const ROWS: [string, string, (v: unknown) => string | boolean][] = [
+const ALL_ROWS: [string, string, (v: unknown) => string | boolean][] = [
   ["feature.missed_calls", "Récupération des appels manqués", (v) => v === true],
   ["limit.phone_lines", "Lignes téléphoniques suivies", (v) => String(v ?? "—")],
   ["limit.sms_credits_per_month", "Crédits SMS inclus / mois", (v) => String(v ?? 0)],
@@ -31,6 +32,7 @@ const ROWS: [string, string, (v: unknown) => string | boolean][] = [
   ["limit.bookings_per_month", "Rendez-vous / mois", (v) => (v === null ? "Illimités" : String(v))],
   ["limit.flows", "Parcours publiés", (v) => (v === null ? "Illimités" : String(v))],
 ];
+const ROWS = ALL_ROWS.filter(([k]) => PAYS === "FR" || !/phone_lines|sms_credits/.test(k));   // au Portugal, les SMS partent du téléphone du professionnel
 
 const STATUS: Record<string, { label: string; tone: "good" | "bad" | "warning" | "info" | "neutral" }> = {
   trial: { label: "Essai gratuit", tone: "info" }, trial_paid: { label: "Essai — abonnement enregistré", tone: "good" },
@@ -177,7 +179,7 @@ export default function SubscriptionPage() {
         </section>
       )}
 
-      {b && (
+      {b && PAYS === "FR" && (
         <Card>
           <CardHeader title="Crédits SMS" description="Utilisés par la récupération des appels manqués. Le forfait du mois est consommé en premier, puis les crédits achetés, qui n'expirent pas." />
           <div className="grid gap-4 sm:grid-cols-2">

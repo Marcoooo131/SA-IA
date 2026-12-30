@@ -1,4 +1,5 @@
 // Fiches clients : types renvoyés par /api/clients (backend/venio/modules/clients.py) et textes d'affichage.
+import { PAYS } from "@/langues/langue";
 export type ClientRow = {
   key: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number; no_shows: number;
   last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean; to_call?: boolean; tags?: string[];
@@ -28,9 +29,11 @@ export const SEGMENT_HELP: Partial<Record<Segment, string>> = {
 };
 
 export const fullName = (c: { first_name: string; last_name?: string | null }) => [c.first_name, c.last_name].filter(Boolean).join(" ");
-/** 06 12 34 56 78 plutôt que +33612345678. */
+/** 06 12 34 56 78 plutôt que +33612345678 ; 912 345 678 au Portugal. */
 export function showPhone(p: string | null | undefined): string {
   if (!p) return "";
+  const pt = PAYS === "PT" && /^(?:\+351|00351)?([29]\d{2})(\d{3})(\d{3})$/.exec(p.replace(/[^\d+]/g, ""));
+  if (pt) return pt.slice(1).join(" ");
   const d = p.replace(/[^\d+]/g, "").replace(/^0033/, "+33"), n = d.startsWith("+33") ? `0${d.slice(3)}` : d;
   return /^0\d{9}$/.test(n) ? n.replace(/(\d{2})(?=\d)/g, "$1 ") : p;
 }

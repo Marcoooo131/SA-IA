@@ -31,6 +31,7 @@ log = logging.getLogger("venio.leads")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 router = APIRouter(prefix="/api/leads", tags=["leads"])
 
+SPEAKS = {"fr": "", "pt": "portugais (demande faite sur le site portugais)"}
 MODE_LABELS = {"physique": "Rendez-vous en personne", "telephone": "Appel téléphonique"}
 STATUS_LABELS = {"micro": "Micro-entrepreneur", "societe": "Société", "agent": "Agent commercial", "projet": "Pas encore immatriculé"}
 
@@ -50,6 +51,7 @@ class MeetingIn(_Base):
     city: str = Field(default="", max_length=120)
     availability: str = Field(default="", max_length=300)
     message: str = Field(default="", max_length=2000)
+    language: Literal["fr", "pt"] = "fr"               # langue du site utilisé : celle dans laquelle rappeler
     ref: str = Field(default="", max_length=200)       # d'où vient la visite, ramené au nom du site
 
 
@@ -57,6 +59,7 @@ class DemoIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     reach: str = Field(min_length=6, max_length=254)   # téléphone ou e-mail, un seul champ
     trade: str = Field(default="", max_length=120)
+    language: Literal["fr", "pt"] = "fr"
     done: bool = False                                 # déjà allée au bout de la démonstration
     ref: str = Field(default="", max_length=200)
     accept_privacy: bool
@@ -111,7 +114,7 @@ async def request_meeting(body: MeetingIn) -> dict:
     if body.mode == "physique" and not city:
         raise api_error(422, "city_required", "Indiquez la ville où vous rencontrer.")
     text = _lines([
-        ("Type", MODE_LABELS[body.mode]), ("Nom", name), ("Entreprise", body.company.strip()),
+        ("Type", MODE_LABELS[body.mode]), ("Langue", SPEAKS[body.language]), ("Nom", name), ("Entreprise", body.company.strip()),
         ("Métier", body.trade.strip()), ("Ville", city), ("Email", str(body.email)), ("Téléphone", phone),
         ("Disponibilités", body.availability.strip()),
     ])
@@ -119,7 +122,7 @@ async def request_meeting(body: MeetingIn) -> dict:
         text += f"\n\nMessage :\n{body.message.strip()}"
     kept = await site_contacts.add(
         "rendez_vous", name=name, phone=phone, email=body.email, company=body.company, trade=body.trade, city=city, source=source_of(body.ref),
-        message=_lines([("Souhaite", MODE_LABELS[body.mode]), ("Disponibilités", body.availability.strip()), ("Message", body.message.strip())]),
+        message=_lines([("Langue", SPEAKS[body.language]), ("Souhaite", MODE_LABELS[body.mode]), ("Disponibilités", body.availability.strip()), ("Message", body.message.strip())]),
         consent="Formulaire de rendez-vous : utiliser ces informations pour organiser ce rendez-vous et me recontacter.")
     await _deliver(f"[Veanio] {MODE_LABELS[body.mode]} : {name}",
                    f"Nouvelle demande de rendez-vous depuis le site Veanio.\n\n{text}\n\nRépondez directement à cet email pour joindre la personne.",
@@ -151,7 +154,7 @@ async def demo_contact(body: DemoIn) -> dict:
         await site_contacts.demo_done(kept)
     await _deliver(f"[Veanio] Démonstration : {name}",
                    "Une personne qui essaie la démonstration souhaite être recontactée.\n\n"
-                   + _lines([("Nom", name), ("Métier", trade), ("Téléphone", phone or ""), ("Email", email or ""),
+                   + _lines([("Langue", SPEAKS[body.language]), ("Nom", name), ("Métier", trade), ("Téléphone", phone or ""), ("Email", email or ""),
                              ("Démonstration", "terminée" if body.done else "en cours")])
                    + "\n\nElle est aussi dans le back-office, rubrique Contacts du site.", email, kept=bool(kept))
     return {"ok": True, "token": signed_token(get_settings().secret_key, "demo-contact", str(kept)) if kept else None}

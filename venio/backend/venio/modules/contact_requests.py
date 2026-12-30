@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from ..db import fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth
 from ..errors import api_error
+from ..langues import lang_of
 from ..ratelimit import limit
 from . import account_mail
 from .public import PHONE_RE, _tenant_or_404
@@ -18,6 +19,7 @@ public_router = APIRouter(prefix="/api/public", tags=["public"])
 router = APIRouter(prefix="/api", tags=["requests"])
 
 KIND_LABELS = {"sav": "SAV / après-vente", "question": "Question", "autre": "Autre demande"}
+KIND_LABELS_PT = {"sav": "Pós-venda", "question": "Pergunta", "autre": "Outro pedido"}
 
 
 class RequestIn(BaseModel):
@@ -53,11 +55,16 @@ async def create_request(slug: str, body: RequestIn, background: BackgroundTasks
         info = await fetch_one(conn, "SELECT notification_email, is_demo FROM tenant")
     if info and info["notification_email"] and not info["is_demo"]:
         contact = " · ".join(x for x in (body.email or "", phone) if x)
-        background.add_task(
-            account_mail.send, info["notification_email"], f"{KIND_LABELS[body.kind]} : {name}",
+        subject, text = (
+            f"{KIND_LABELS_PT[body.kind]}: {name}",
+            f"Novo pedido recebido a partir da sua página Veanio.\n\nTipo: {KIND_LABELS_PT[body.kind]}\nDe: {name}"
+            f"\nContacto: {contact}\n\n{message}\n\nEncontra-o no Veanio, em Mensagens.",
+        ) if lang_of(tenant) == "pt" else (
+            f"{KIND_LABELS[body.kind]} : {name}",
             f"Nouvelle demande reçue depuis votre page Veanio.\n\nType : {KIND_LABELS[body.kind]}\nDe : {name}"
             f"\nContact : {contact}\n\n{message}\n\nRetrouvez-la dans Veanio, rubrique Messages.",
         )
+        background.add_task(account_mail.send, info["notification_email"], subject, text)
     return {"id": str(row["id"]), "ok": True}
 
 

@@ -10,6 +10,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { useStretch } from "../motion";
 import { buzz, C, SETTLE, SHADOW, SNAP } from "../theme";
+import { t } from "../langue";
 
 export function LogoMark({ size = 28, ink = C.ink }: { size?: number; ink?: string }) {
   return (
@@ -58,7 +59,7 @@ export function Loading({ rows = 4 }: { rows?: number }) {
   useEffect(() => { v.value = withRepeat(withTiming(1, { duration: 760, easing: Easing.inOut(Easing.quad) }), -1, true); }, [v]);
   const a = useAnimatedStyle(() => ({ opacity: v.value }));
   return (
-    <Card style={{ overflow: "hidden" }}><Animated.View style={a} accessibilityLabel="Chargement">
+    <Card style={{ overflow: "hidden" }}><Animated.View style={a} accessibilityLabel={t("Chargement")}>
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={[s.row, { minHeight: 68 }]}><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.sunken }} />
           <View style={{ flex: 1, gap: 8 }}><View style={{ height: 12, borderRadius: 6, backgroundColor: C.sunken, width: `${66 - (i % 3) * 12}%` }} /><View style={{ height: 10, borderRadius: 5, backgroundColor: C.sunken, width: `${42 + (i % 2) * 10}%` }} /></View></View>))}
@@ -106,8 +107,8 @@ export function ContactButtons({ phone }: { phone: string | null }) {
   const tel = phone.replace(/\s/g, "");
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
-      <Touch accessibilityLabel={`SMS au ${phone}`} haptic="press" depth={0.88} onPress={() => Linking.openURL(`sms:${tel}`)} style={[s.round, { backgroundColor: C.sunken }]}><MessageSquare size={18} color={C.ink} strokeWidth={1.9} /></Touch>
-      <Touch accessibilityLabel={`Appeler le ${phone}`} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${tel}`)} style={[s.round, { backgroundColor: C.ink }]}><Phone size={18} color="#fff" strokeWidth={1.9} /></Touch>
+      <Touch accessibilityLabel={t("SMS au {0}", phone)} haptic="press" depth={0.88} onPress={() => Linking.openURL(`sms:${tel}`)} style={[s.round, { backgroundColor: C.sunken }]}><MessageSquare size={18} color={C.ink} strokeWidth={1.9} /></Touch>
+      <Touch accessibilityLabel={t("Appeler le {0}", phone)} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${tel}`)} style={[s.round, { backgroundColor: C.ink }]}><Phone size={18} color="#fff" strokeWidth={1.9} /></Touch>
     </View>
   );
 }
@@ -144,12 +145,12 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={leave}>
       <GestureHandlerRootView style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={leave} /></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel={t("Fermer")} style={{ flex: 1 }} onPress={leave} /></Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: height - insets.top - 24 }, sheet]}>
           <GestureDetector gesture={pan}><View style={{ paddingTop: 8, paddingBottom: 13, paddingHorizontal: 21 }}>
             <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cfcbc1", marginBottom: 13 }} />
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 13 }}><View style={{ flex: 1 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }} numberOfLines={1}>{title}</Text>{!!subtitle && <Text style={{ color: C.muted, marginTop: 2, fontSize: 14 }}>{subtitle}</Text>}</View>
-              <Touch accessibilityLabel="Fermer" onPress={leave} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 36, height: 36 }]}><X size={18} color={C.ink} /></Touch></View>
+              <Touch accessibilityLabel={t("Fermer")} onPress={leave} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 36, height: 36 }]}><X size={18} color={C.ink} /></Touch></View>
           </View></GestureDetector>
           <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: footer ? 13 : insets.bottom + 21, gap: 13 }}>{children}</ScrollView>
           {footer && <View style={{ paddingHorizontal: 21, paddingTop: 13, paddingBottom: insets.bottom + 13, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View>}

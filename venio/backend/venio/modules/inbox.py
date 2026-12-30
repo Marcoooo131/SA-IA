@@ -16,6 +16,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import country_of, lang_of
 from ..telephony import phone
 from ..telephony.sms import economical, segments
 from . import clients, lots, message_templates
@@ -140,7 +141,7 @@ async def detail(item: str, auth: Auth = Depends(member)) -> dict:
             events.append({"kind": x["kind"], "at": x["created_at"], "mine": True, "text": x["body"], "state": x["status"], "author": x["full_name"], "error": x["last_error"]})
         events.sort(key=lambda e: e["at"])
         card = await _card(conn, row)
-        t = await fetch_one(conn, "SELECT name, slug, notification_email FROM tenant WHERE id = :t", t=auth.tenant_id)
+        t = await fetch_one(conn, "SELECT name, slug, notification_email, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
         saved = await fetch_all(conn, "SELECT title, body FROM message_template WHERE key LIKE 'reponse:%' ORDER BY updated_at")
         number = phone.normalize(row["phone"])
         from .notifications import sms_stopped
@@ -149,11 +150,11 @@ async def detail(item: str, auth: Auth = Depends(member)) -> dict:
     name = " ".join(x for x in (card["first_name"], card["last_name"]) if x) if card else row["name"]
     first = card["first_name"] if card else (row["name"] or "").split(" ")[0]
     values = {"prenom": first, "nom": "", "entreprise": t["name"], "lien": f"{get_settings().public_base_url}/r/{t['slug']}", "date": "", "prestation": ""}
-    replies = [(r["title"], r["body"]) for r in saved] or message_templates.DEFAULT_REPLIES
+    replies = [(r["title"], r["body"]) for r in saved] or (message_templates.DEFAULT_REPLIES_PT if lang_of(t) == "pt" else message_templates.DEFAULT_REPLIES)
     return {"id": item, "name": name or (phone.display(number) if number else "Inconnu"), "phone": number or row["phone"], "display": phone.display(number) if number else row["phone"],
             "email": row["email"], "stage": row["stage"], "assignee_id": _iso(row["assignee_id"]), "events": [{**e, "at": _iso(e["at"])} for e in events],
             "client": {k: card[k] for k in ("key", "first_name", "last_name", "note", "favorite")} if card else None,
-            "can_sms": bool(phone.is_fr_mobile(number)) and get_settings().paid_sending_enabled and not blocked, "sms_blocked": blocked, "reply_to": t["notification_email"], "team": team,
+            "can_sms": bool(phone.is_fr_mobile(number)) and country_of(t) == "FR" and get_settings().paid_sending_enabled and not blocked, "sms_blocked": blocked, "reply_to": t["notification_email"], "team": team,
             "replies": [{"title": a, "body": message_templates.fill(b, values)} for a, b in replies]}
 
 
@@ -225,12 +226,12 @@ async def reply(item: str, body: ReplyIn, auth: Auth = Depends(member)) -> dict:
         row = await _load(conn, item)
         sent = None
         if body.channel != "note":
-            t = await fetch_one(conn, "SELECT name FROM tenant WHERE id = :t", t=auth.tenant_id)
+            t = await fetch_one(conn, "SELECT name, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
             to = row["email"] if body.channel == "email" else phone.normalize(row["phone"])
-            if not to or (body.channel == "sms" and not phone.is_fr_mobile(to)):
+            if not to or (body.channel == "sms" and (not phone.is_fr_mobile(to) or country_of(t) != "FR")):
                 raise api_error(422, "no_address", "Pas d'adresse e-mail pour ce contact." if body.channel == "email" else "Ce numéro ne reçoit pas de SMS.")
             sent = await send_message(conn, auth.tenant_id, channel=body.channel, to=to, body=text if body.channel == "sms" else f"{text}\n\n— {t['name']}",
-                                      subject=f"Réponse de {t['name']}" if body.channel == "email" else None, key="reply")
+                                      subject=f"{'Resposta de' if lang_of(t) == 'pt' else 'Réponse de'} {t['name']}" if body.channel == "email" else None, key="reply")
         await execute(conn, f"INSERT INTO exchange (tenant_id, {'recovery_id' if row['kind'] == 'a' else 'request_id'}, kind, body, author_id, notification_id)"
                             " VALUES (:t, :r, :k, :b, :u, :n)", t=auth.tenant_id, r=row["id"], k=body.channel, b=text, u=auth.user_id, n=sent)
         if sent and row["stage"] in OPEN:

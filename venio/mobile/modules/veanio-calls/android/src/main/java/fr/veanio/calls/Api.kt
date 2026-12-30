@@ -14,7 +14,7 @@ internal class PhoneUnknown : IOException("Téléphone non relié")
 /** Demande refusée par Veanio : inutile de la répéter. */
 internal class Refused(message: String) : IOException(message)
 
-internal class Api(private val site: String, private val token: String) {
+internal class Api(private val site: String, private val token: String, private val lang: String? = null) {
 
   fun post(path: String, body: JSONObject = JSONObject()): JSONObject {
     val c = URL("$site/api/telephony/app/$path").openConnection() as HttpURLConnection
@@ -27,6 +27,7 @@ internal class Api(private val site: String, private val token: String) {
       c.setRequestProperty("Authorization", "Bearer $token")
       c.setRequestProperty("Content-Type", "application/json")
       c.setRequestProperty("Accept", "application/json")
+      if (lang != null) c.setRequestProperty("X-Veanio-Langue", lang)      // les raisons arrivent dans cette langue
       c.outputStream.use { it.write(body.toString().toByteArray()) }
       val code = c.responseCode
       val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()

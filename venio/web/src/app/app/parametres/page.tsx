@@ -11,6 +11,7 @@ import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
+import { LANGUE, PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_LABELS, durationLabel, fmtDateTime, priceLabel } from "@/lib/format";
 import { DEMO, publicPagePath, withBase } from "@/lib/routes";
@@ -19,20 +20,22 @@ import { PageSkeleton, Pills } from "@/components/motion";
 
 const TABS = [["page", "Page publique"], ["horaires", "Horaires"], ["prestations", "Prestations"], ["absences", "Absences"], ["agendas", "Autres agendas"], ["appels", "Appels manqués"], ["acomptes", "Acomptes"], ["planity", "Planity"], ["compte", "Mon compte"]] as const;
 type Tab = (typeof TABS)[number][0];
+// Acomptes et Planity : pas proposés au Portugal pour le moment ; autres agendas : pas de serveur dans la démonstration.
+const SHOWN = TABS.filter(([k]) => (LANGUE === "fr" || (k !== "acomptes" && k !== "planity")) && (!DEMO || k !== "agendas"));
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("page");
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("onglet");
     if (t === "equipe") window.location.replace(withBase("/app/employes"));
-    if (t && TABS.some(([k]) => k === t)) setTab(t as Tab);
+    if (t && SHOWN.some(([k]) => k === t)) setTab(t as Tab);
   }, []);
   // Assistant de configuration : l'étape « horaires » est validée quand l'entreprise les a consultés.
   useEffect(() => { if (tab === "horaires" && !DEMO) api("/onboarding", { method: "POST", body: { seen: "horaires" } }).catch(() => {}); }, [tab]);
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
-      <Pills label="Réglages" value={tab} items={DEMO ? TABS.filter(([k]) => k !== "agendas") : TABS} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
+      <Pills label="Réglages" value={tab} items={SHOWN} onChange={(k) => { setTab(k); window.history.replaceState(null, "", `?onglet=${k}`); }} />
       <div key={tab} className="page-in">
       {tab === "page" && <ProfileTab />}
       {tab === "horaires" && <HoursTab />}
@@ -133,11 +136,11 @@ function ProfileTab() {
         <Field label="Délai minimum pour annuler ou déplacer en ligne (heures)">
           <Input type="number" min={0} max={168} value={p.settings.cancel_notice_min / 60} onChange={(e) => setP({ ...p, settings: { ...p.settings, cancel_notice_min: Math.round(Number(e.target.value) * 60) } })} />
         </Field>
-        <Checkbox checked={p.holidays_country === "FR"} onChange={(e) => setP({ ...p, holidays_country: e.target.checked ? "FR" : null })}
+        <Checkbox checked={!!p.holidays_country} onChange={(e) => setP({ ...p, holidays_country: e.target.checked ? PAYS : null })}
           label="Fermé les jours fériés (France)" />
-        <Checkbox checked={!!p.settings.sms_reminders} onChange={(e) => setP({ ...p, settings: { ...p.settings, sms_reminders: e.target.checked } })}
+        {PAYS === "FR" && <Checkbox checked={!!p.settings.sms_reminders} onChange={(e) => setP({ ...p, settings: { ...p.settings, sms_reminders: e.target.checked } })}
           label="Rappel par SMS la veille du rendez-vous"
-          description="En plus de l'e-mail. Réduit fortement les oublis. 1 SMS = 1 crédit de votre forfait (abonnement payé requis)." />
+          description="En plus de l'e-mail. Réduit fortement les oublis. 1 SMS = 1 crédit de votre forfait (abonnement payé requis)." />}
       </Card>
       <div className="space-y-3 lg:col-span-2">{feedback}<Button type="submit" loading={busy}>Enregistrer</Button></div>
     </form>

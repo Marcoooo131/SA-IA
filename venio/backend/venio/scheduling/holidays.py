@@ -1,4 +1,5 @@
-"""Jours fériés (France métropolitaine). Les autres pays seront ajoutés à la demande."""
+"""Jours fériés : France métropolitaine et Portugal (les 13 nationaux). Les jours fériés municipaux, propres à chaque
+ville au Portugal, se posent comme une fermeture dans l'agenda."""
 from datetime import date, timedelta
 from functools import lru_cache
 
@@ -20,9 +21,17 @@ def easter_sunday(year: int) -> date:
 
 @lru_cache(maxsize=64)
 def holidays(country: str | None, year: int) -> frozenset[date]:
-    if country != "FR":
+    if country not in ("FR", "PT"):
         return frozenset()
     easter = easter_sunday(year)
+    if country == "PT":   # article 234 du Código do Trabalho
+        return frozenset({
+            date(year, 1, 1), date(year, 4, 25), date(year, 5, 1), date(year, 6, 10), date(year, 8, 15),
+            date(year, 10, 5), date(year, 11, 1), date(year, 12, 1), date(year, 12, 8), date(year, 12, 25),
+            easter - timedelta(days=2),   # vendredi saint
+            easter,
+            easter + timedelta(days=60),  # Fête-Dieu (Corpo de Deus)
+        })
     return frozenset({
         date(year, 1, 1), date(year, 5, 1), date(year, 5, 8), date(year, 7, 14),
         date(year, 8, 15), date(year, 11, 1), date(year, 11, 11), date(year, 12, 25),

@@ -184,7 +184,7 @@ def resolve_service_key(defn: FlowDefinition, answers: dict[str, Any]) -> str:
     return defn.service_rules[-1].service  # inatteignable : la dernière règle est sans condition
 
 
-def display_value(step: Step, value: Any) -> str:
+def display_value(step: Step, value: Any, lang: str = "fr") -> str:
     if not is_answered(value):
         return "—"
     if step.type in ("single_choice", "service"):
@@ -193,9 +193,9 @@ def display_value(step: Step, value: Any) -> str:
         labels = {o.value: o.label for o in step.options}
         return ", ".join(labels.get(v, v) for v in value)
     if step.type == "yes_no":
-        return "Oui" if value else "Non"
+        return ("Sim" if value else "Não") if lang == "pt" else ("Oui" if value else "Non")
     if step.type == "photos":
-        return f"{len(value)} fichier(s)"
+        return f"{len(value)} {'ficheiro(s)' if lang == 'pt' else 'fichier(s)'}"
     if step.type in ("number", "slider") and step.unit:
         return f"{value:g} {step.unit}" if isinstance(value, float) else f"{value} {step.unit}"
     if step.type == "date":
@@ -204,7 +204,7 @@ def display_value(step: Step, value: Any) -> str:
     return str(value)
 
 
-def summarize(defn: FlowDefinition, answers: dict[str, Any]) -> list[dict[str, Any]]:
+def summarize(defn: FlowDefinition, answers: dict[str, Any], lang: str = "fr") -> list[dict[str, Any]]:
     """Réponses du chemin effectivement suivi, dans l'ordre, avec libellés lisibles."""
     state = walk(defn, answers)
     out = []
@@ -212,10 +212,11 @@ def summarize(defn: FlowDefinition, answers: dict[str, Any]) -> list[dict[str, A
         step = defn.step(sid)
         out.append(
             {"step": sid, "type": step.type, "question": step.title,
-             "value": answers.get(sid), "display": display_value(step, answers.get(sid))}
+             "value": answers.get(sid), "display": display_value(step, answers.get(sid), lang)}
         )
     return out
 
 
-def summary_text(items: list[dict[str, Any]]) -> str:
-    return " · ".join(f"{i['question'].rstrip(' ?')} : {i['display']}" for i in items if i["display"] != "—")
+def summary_text(items: list[dict[str, Any]], lang: str = "fr") -> str:
+    colon = ": " if lang == "pt" else " : "
+    return " · ".join(f"{i['question'].rstrip(' ?')}{colon}{i['display']}" for i in items if i["display"] != "—")

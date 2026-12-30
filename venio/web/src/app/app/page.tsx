@@ -15,7 +15,7 @@ import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
-import { fmtTime, pct } from "@/lib/format";
+import { abrege, fmtTime, pct } from "@/lib/format";
 import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
 
 type Dashboard = {
@@ -152,7 +152,7 @@ function Stat({ label, value, href, hot }: { label: string; value: number; href?
 
 /** Les sept prochains jours, une barre par jour ; toucher un jour ouvre l'agenda dessus. */
 function WeekBars({ week, tz, now }: { week: Status["week"]; tz: string; now: number }) {
-  const days = Array.from({ length: 7 }, (_, i) => { const t = now + i * 86_400_000, day = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(t); return { day, count: week.find((w) => w.day === day)?.count ?? 0, name: i === 0 ? "auj." : new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: tz }).format(t) }; });
+  const days = Array.from({ length: 7 }, (_, i) => { const t = now + i * 86_400_000, day = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(t); return { day, count: week.find((w) => w.day === day)?.count ?? 0, name: i === 0 ? "auj." : abrege(new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: tz }).format(t)) }; });
   const max = Math.max(4, ...days.map((x) => x.count));
   return (
     <Card>

@@ -9,6 +9,7 @@ import { Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-n
 import Animated, { cancelAnimation, Easing, interpolate, interpolateColor, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { reveal } from "../intro";
 import { buzz, C, TITLE } from "../theme";
+import { t as dire } from "../langue";
 
 const K = 4.125;                         // points d'écran par unité du logo : 32 unités = 132, comme l'écran de lancement natif
 const DOT = [6.5, 23.5], RING = [24.1, 10], THICK = 2.4, RAD = 4.5;
@@ -139,7 +140,7 @@ export function Splash({ enter, onDone }: { enter: SharedValue<number>; onDone: 
       <Animated.View pointerEvents="none" accessible accessibilityLabel="Veanio" style={[{ position: "absolute", left: lockX + 16 * K * LOCK + 4, top: H / 2 - WORD * 0.72, flexDirection: "row", overflow: "hidden" }, word]}>
         {LETTERS.map(([c, kern], i) => <Letter key={i} c={c} kern={kern} i={i} t={t} />)}
       </Animated.View>
-      <Pressable style={StyleSheet.absoluteFill} onPress={skip} accessibilityLabel="Passer l'introduction" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={skip} accessibilityLabel={dire("Passer l'introduction")} />
     </Animated.View>
   );
 }
