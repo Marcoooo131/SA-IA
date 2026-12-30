@@ -14,7 +14,13 @@ from appels_android import APP, adb, find, prepare, scroll, shell, shot, site, s
 def relancer() -> None:
     shell(f"am force-stop {APP}")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-    wait("Menu", 60)
+    fin = time.time() + 120
+    while time.time() < fin and not find("Menu", exact=True):   # l'émulateur perd parfois son lien avec le serveur : on le refait
+        adb("reverse", "tcp:3000", "tcp:3000")
+        if find("Réessayer", exact=True):
+            tap("Réessayer", exact=True)
+        time.sleep(3)
+    wait("Menu", 30)
     time.sleep(5)
 
 

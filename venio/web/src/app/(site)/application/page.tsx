@@ -45,7 +45,7 @@ export default function ApplicationPage() {
           <AppDownload href={APK_URL} />
           <span className="text-sm text-ink-muted">Android 7 ou plus récent, gratuit. Déjà installée ? Téléchargez-la à nouveau pour passer à la dernière version.</span>
         </div>
-        <ul className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+        <ul tabIndex={0} aria-label="Écrans de l'application" className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
           {SCREENS.map((x) => (
             <li key={x.src} className="w-[64%] shrink-0 snap-center sm:w-auto">
               <Capture src={x.src} alt={`${x.alt} (données d'exemple)`} width={780} height={1688} className="rounded-[28px] border-[6px] border-ink bg-surface shadow-float" />

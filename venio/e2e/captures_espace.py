@@ -1,7 +1,7 @@
 """Captures de l'espace pro pour le site (public/captures) et le guide (public/guide), dans une entreprise fictive.
 Jamais de faux écran : une démonstration est ouverte sur le vrai produit, remplie par l'API, puis photographiée.
 
-    python venio/e2e/server.py &  (cd venio/web && npm run build && npm start) &
+    VENIO_STRIPE_SECRET_KEY=sk_test_captures VENIO_STRIPE_LIVE_ENABLED=true python venio/e2e/server.py &  (cd venio/web && npm run build && npm start) &
     python venio/e2e/captures_espace.py [http://localhost:3000] [nom…]      puis  cd venio/web && npm run images
 """
 import os
@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("http")]
 SITE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://localhost:3000")
+STATIQUE = "/SA-IA/venio" in SITE   # démonstration sans serveur : elle montre les acomptes comme un compte relié à Stripe
 PUBLIC = Path(__file__).parent.parent / "web/public"
 PARIS = ZoneInfo("Europe/Paris")
 JOUR = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -84,6 +85,37 @@ class Studio:
         for x in ("Commander du shampoing", "Rappeler le fournisseur"):
             self.api("POST", "/assistant/pilot/tasks", {"title": x})
 
+        self.demande()
+
+    def demande(self):
+        """Une cliente réserve sur la page du salon, comme une vraie : la fiche de la demande montre ses réponses."""
+        lien = self.api("GET", "/auth/me")["public_url"].split("/r/")[-1]
+        c = self.contexte(390, 844, mobile=True)
+        p = c.new_page()
+        p.goto(f"{SITE}/r/{lien}")
+        zone = p.locator('section[aria-label="Prise de rendez-vous"]')
+        vu = lambda t: zone.get_by_text(t).locator("visible=true").count() > 0   # noqa: E731
+        for _ in range(18):
+            p.wait_for_timeout(900)
+            if vu("Rendez-vous confirmé"):
+                break
+            if vu("Vérifiez votre demande"):
+                p.get_by_role("button", name=re.compile("Confirmer le rendez-vous")).click()
+            elif vu("Vos coordonnées"):
+                for k, v in (("given-name", "Zoé"), ("family-name", "Martin"), ("email", "zoe@exemple.fr"), ("tel", "06 39 98 41 27")):
+                    if p.locator(f"input[autocomplete={k}]").count():
+                        p.locator(f"input[autocomplete={k}]").first.fill(v)
+                p.get_by_text(re.compile("J'accepte que")).first.click()
+                p.get_by_role("button", name=re.compile("Vérifier ma demande")).click()
+            elif vu("Choisissez votre rendez-vous"):
+                zone.get_by_role("button", name=re.compile(r"\d{2}:\d{2}")).nth(3).click()
+            elif vu("Passer cette question"):
+                zone.get_by_text("Passer cette question").first.click()
+            else:
+                choix = zone.locator("button").filter(has_text=re.compile("Couleur racines|Longs|Oui"))
+                choix.first.click()
+        c.close()
+
     def photo(self, dossier, nom, chemin, attendre=None, marques=(), avant=None, tel=False, bas=0):
         if ARGS and nom not in ARGS:
             return
@@ -100,6 +132,7 @@ class Studio:
                 p.wait_for_timeout(500)
             # Adresse du serveur d'essai remplacée par la vraie : c'est celle que voit un professionnel.
             p.evaluate("(u)=>{const w=document.createTreeWalker(document.body,4);while(w.nextNode())w.currentNode.data=w.currentNode.data.replaceAll(u,'https://veanio.fr');document.querySelectorAll('input').forEach(i=>{if(i.value.includes(u))i.value=i.value.replaceAll(u,'https://veanio.fr')})}", SITE)
+            p.add_style_tag(content="[role=note]{display:none!important}") if STATIQUE else None
             boites = []
             for n, (ou, texte) in enumerate(marques, 1):
                 e = p.locator(ou).locator("visible=true").first
@@ -128,8 +161,33 @@ def suite(*f):
     return tout
 
 
+def statique(pw):
+    """Les acomptes dépendent d'un compte Stripe relié : pris dans la démonstration statique (NEXT_PUBLIC_VENIO_DEMO=1)."""
+    s = Studio.__new__(Studio)
+    s.nav = pw.chromium.launch(args=["--lang=fr-FR"], env={**os.environ, "LANGUAGE": "fr_FR", "LANG": "fr_FR.UTF-8"})
+    s.pc = s.contexte(1280, 800)
+    s.p = p = s.pc.new_page()
+    p.goto(f"{SITE}/inscription")
+    p.get_by_role("button", name=re.compile("Salon de coiffure")).last.click()
+    p.locator("input[autocomplete=organization]").fill("Salon Camille")
+    p.locator("input[autocomplete=name]").fill("Camille Dupont")
+    bouton("Continuer")(p)
+    p.locator("input[type=email]").fill("camille@exemple.fr")
+    p.locator("input[type=password]").fill("mot-de-passe-long")
+    p.get_by_text("J'accepte les").first.click()
+    p.get_by_role("button", name=re.compile("Créer mon espace")).click()
+    p.wait_for_url(re.compile("/app"))
+    p.wait_for_timeout(2500)
+    onglet = lambda t: [(f'main button:has-text("{t}"), main [role=tab]:has-text("{t}")', f"Onglet « {t} »")]   # noqa: E731
+    s.photo("captures", "app-acomptes", "/app/parametres?onglet=acomptes")
+    s.photo("guide", "c19-acomptes", "/app/parametres?onglet=acomptes", None, onglet("Acomptes"))
+    s.nav.close()
+
+
 def main():
     with sync_playwright() as pw:
+        if STATIQUE:
+            return statique(pw)
         s = Studio(pw)
         onglet = lambda x: f'button:has-text("{x}"), a:has-text("{x}")'   # noqa: E731
         c = lambda *a, **k: s.photo("captures", *a, **k)   # noqa: E731
@@ -143,7 +201,7 @@ def main():
         c("app-reglages-sms", "/app/parametres?onglet=appels")
         c("app-campagnes", "/app/campagnes")
         c("app-clients", "/app/clients", "text=Camille Roux", avant=clic("Camille Roux"))
-        c("app-dossier", "/app/dossiers", "text=Camille Roux", avant=clic("Camille Roux"))
+        c("app-dossier", "/app/dossiers", "text=Zoé Martin", avant=clic("Zoé Martin"))
         c("app-stock", "/app/stock", "text=Oxydant")
         c("app-messages", "/app/messages", "text=06 39 98 00", avant=clic("06 39 98 00"))
         c("mobile-clients", "/app/clients", "text=Camille Roux", tel=True)
@@ -168,7 +226,7 @@ def main():
         g("c18-avis", "/app/avis")
         g("c20-compte", "/app/profil", "text=Notifications sur ce", [('h2:has-text("Notifications sur ce")', "Être prévenu à chaque rendez-vous")])
         g("c21-demandes", "/app/dossiers", "text=Camille Roux", [('main button:has-text("Nouvelles")', "Filtrer les demandes")])
-        g("c21-dossier", "/app/dossiers", "text=Camille Roux", avant=clic("Camille Roux"))
+        g("c21-dossier", "/app/dossiers", "text=Zoé Martin", avant=clic("Zoé Martin"))
         g("c22-envois", "/app/envois")
         g("c23-abonnement", "/app/abonnement")
         g("c26-employes", "/app/employes", "text=Yasmine", [('main button:has-text("Employé")', "Ajouter une personne")])
