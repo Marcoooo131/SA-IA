@@ -7,6 +7,7 @@ import { useMe } from "@/components/AppShell";
 import { Sheet } from "@/components/agenda/Sheet";
 import { Alert, Badge, Button, Checkbox, Field, Input, Select, Textarea, useToast } from "@/components/ui";
 import { dayOf } from "@/lib/agenda";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { bookingPath } from "@/lib/routes";
@@ -45,7 +46,7 @@ export function AbsenceSheet({ people, who, day, self, onClose, onDone }: { peop
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         {!self && <Field label="Employé"><Select value={f.resource_id} onChange={(e) => setF({ ...f, resource_id: e.target.value })}>{people?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>}
-        <Field label="Type"><Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as AbsenceType })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
+        <Field label="Type"><Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as AbsenceType })}>{Object.entries(TYPES).filter(([k]) => PAYS === "FR" || k !== "rtt").map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Premier jour"><Input type="date" value={f.start} onChange={(e) => e.target.value && setF({ ...f, start: e.target.value, end: f.end < e.target.value || single ? e.target.value : f.end })} /></Field>
           <Field label="Dernier jour"><Input type="date" min={f.start} value={f.end} onChange={(e) => e.target.value && setF({ ...f, end: e.target.value })} /></Field>

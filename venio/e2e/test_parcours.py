@@ -9,41 +9,12 @@ from urllib.parse import urljoin, urlparse
 
 import psycopg
 import pytest
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, expect
 from server import url
 
 SITE = os.environ.get("VENIO_E2E_URL", "http://localhost:3000")
 PASSWORD = "motdepasse-solide"
 PHONE, DESK = {"width": 390, "height": 844}, {"width": 1280, "height": 860}
-
-
-@pytest.fixture(scope="session")
-def browser():
-    with sync_playwright() as pw:
-        b = pw.chromium.launch()
-        yield b
-        b.close()
-
-
-@pytest.fixture
-def open_page(browser, request):
-    """Un visiteur neuf. À la fin, aucune erreur JavaScript n'est tolérée ; une capture est gardée si le test échoue."""
-    pages, errors = [], []
-
-    def make(size=PHONE) -> Page:
-        c = browser.new_context(viewport=size, locale="fr-FR", timezone_id="Europe/Paris", reduced_motion="reduce")
-        c.add_init_script("try{localStorage.setItem('veanio-visite','1')}catch(e){}")   # visite guidée déjà vue
-        p = c.new_page()
-        p.set_default_timeout(15_000)
-        p.on("pageerror", lambda e: errors.append(f"{p.url} : {e}"))
-        pages.append(p)
-        return p
-    yield make
-    os.makedirs("test-results", exist_ok=True)
-    for i, p in enumerate(pages):
-        p.screenshot(path=f"test-results/{request.node.name}-{i}.png")
-        p.context.close()
-    assert not errors, errors
 
 
 def sql(query: str, *args):

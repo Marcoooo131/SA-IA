@@ -1,5 +1,6 @@
 "use client";
 // Fiche d'un client : qui il est, comment le joindre, et tout ce qui s'est passé avec lui.
+import { LANGUE } from "@/langues/langue";
 import { LiquidHeart } from "@/components/motion/gestes";
 import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -68,7 +69,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               <Link className={action} href={`/app/agenda?nouveau=1&client=${encodeURIComponent(id)}`}><CalendarPlus aria-hidden className="h-5 w-5" />RDV</Link>
             </div>
 
-            {full && !DEMO && <button type="button" onClick={() => openAssistant({ id, name: fullName(c) })} className="press-soft flex min-h-12 w-full items-center gap-3 rounded-control bg-signal-soft px-4 text-left text-sm font-medium"><Sparkles aria-hidden className="h-5 w-5 shrink-0 text-signal-strong" /><span className="flex-1">Demander à l&apos;assistant</span><ChevronRight aria-hidden className="h-4 w-4 text-ink-muted" /></button>}
+            {full && !DEMO && LANGUE === "fr" && <button type="button" onClick={() => openAssistant({ id, name: fullName(c) })} className="press-soft flex min-h-12 w-full items-center gap-3 rounded-control bg-signal-soft px-4 text-left text-sm font-medium"><Sparkles aria-hidden className="h-5 w-5 shrink-0 text-signal-strong" /><span className="flex-1">Demander à l&apos;assistant</span><ChevronRight aria-hidden className="h-4 w-4 text-ink-muted" /></button>}
 
             {c.duplicates?.map((p) => <DuplicatePair key={p.clients.map((x) => x.id).join()} pair={p} current={id} onDone={(key) => { onChanged(); if (key && key !== id) onOpen(key); else load(); }} />)}
 

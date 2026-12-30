@@ -24,6 +24,8 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
+from ..traduire import pour
+from ..langues import Lang, country_of, lang_of
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
 from . import account_mail, staffing
@@ -83,7 +85,7 @@ def measure(a: dict, rules: list, country: str | None, first: date | None = None
 
 
 def leave_period(today: date, month: int = 6) -> tuple[date, date]:
-    """Période de congés en cours : du 1er juin au 31 mai, sauf autre mois choisi par l'entreprise."""
+    """Période de congés en cours : du 1er juin au 31 mai en France, l'année civile au Portugal, sauf autre mois choisi par l'entreprise."""
     start = date(today.year if today.month >= month else today.year - 1, month, 1)
     return start, date(start.year + 1, month, 1) - timedelta(days=1)
 
@@ -97,7 +99,8 @@ class Context:
         self.tenant, self.rules, self.today = tenant, rules, today
         self.country = tenant["holidays_country"]
         month = (tenant["settings"] or {}).get("leave_period_month")
-        self.period = leave_period(today, month if month in (1, 4, 6) else 6)
+        self.lang, self.portugal = lang_of(tenant), country_of(tenant) == "PT"
+        self.period = leave_period(today, month if month in (1, 4, 6) else 1 if self.portugal else 6)
 
 
 async def _context(conn, auth: Auth) -> Context:
@@ -144,7 +147,9 @@ async def _balances(conn, ctx: Context, profiles: dict[UUID, dict]) -> dict[UUID
         used, waiting = float(t.get("taken") or 0), float(t.get("pending") or 0)
         # Par défaut 5 semaines de congés, comptées en jours travaillés par cette personne (30 si elle travaille 6 jours, 15 si elle en travaille 3).
         auto = p["leave_allowance"] is None
-        rights = 5.0 * (len({w for w, _, _ in ctx.rules.get(rid, [])}) or 5) if auto else float(p["leave_allowance"])
+        # Au Portugal : 22 jours ouvrés pour 5 jours par semaine (article 238 du Código do Trabalho).
+        week = len({w for w, _, _ in ctx.rules.get(rid, [])}) or 5
+        rights = float(p["leave_allowance"]) if not auto else float(min(22, round(22 * week / 5))) if ctx.portugal else 5.0 * week
         out[rid] = {"leave_allowance": rights, "leave_auto": auto, "leave_adjust": float(adjust), "leave_taken": used, "leave_pending": waiting,
                     "leave_left": rights + float(adjust) - used,
                     "overtime_minutes": int((by_hours.get(rid) or {}).get("n") or 0) - int((by_recup.get(rid) or {}).get("n") or 0)}
@@ -393,7 +398,11 @@ async def _approve(conn, auth: Auth, ctx: Context, a: dict, answer: str | None =
                                  " WHERE id = :i RETURNING *", o=off["id"], u=auth.user_id, i=a["id"], an=answer)
 
 
-def _dates(a: dict) -> str:
+def _dates(a: dict, lang: Lang = "fr") -> str:
+    if lang == "pt":
+        if a["start_date"] == a["end_date"]:
+            return f"em {a['start_date']:%d/%m/%Y}{' (tarde)' if a['start_noon'] else ' (manhã)' if a['end_noon'] else ''}"
+        return f"de {a['start_date']:%d/%m/%Y}{' à tarde' if a['start_noon'] else ''} a {a['end_date']:%d/%m/%Y}{' ao meio-dia' if a['end_noon'] else ''}"
     half = " (après-midi)" if a["start_noon"] else " (matin)" if a["end_noon"] and a["start_date"] == a["end_date"] else ""
     if a["start_date"] == a["end_date"]:
         return f"le {a['start_date']:%d/%m/%Y}{half}"
@@ -450,6 +459,14 @@ async def decide(absence_id: UUID, body: DecisionIn, background: BackgroundTasks
         who = await _resource(conn, a["resource_id"])
         affected = await _affected(conn, ctx, a) if a["status"] == "approved" else []
     if body.status and who["email"] and who["user_id"] != auth.user_id:
+        base = get_settings().public_base_url.rstrip('/')
+        if ctx.lang == "pt":
+            verb = {"approved": "aceite", "refused": "recusada", "cancelled": "cancelada"}[body.status]
+            subject, text = f"A sua ausência foi {verb}", (
+                f"Olá {who['name'].split()[0]},\n\nA sua ausência {_dates(a, 'pt')} foi {verb} por {ctx.tenant['name']}."
+                + (f"\n\nMensagem: {answer}" if answer else "") + f"\n\nAs suas férias e horas: {base}/app/mon-espace{account_mail.SIGNATURE_PT}")
+            background.add_task(account_mail.send, who["email"], subject, text)
+            return {"absence": _absence(a), "bookings": _affected_out(affected)}
         verb = {"approved": "acceptée", "refused": "refusée", "cancelled": "annulée"}[body.status]
         background.add_task(account_mail.send, who["email"], f"Votre absence est {verb}",
                             f"Bonjour {who['name'].split()[0]},\n\nVotre absence {_dates(a)} est {verb} par {ctx.tenant['name']}."
@@ -566,22 +583,23 @@ async def export(month: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"), auth: A
         await audit(conn, auth, "employee.export", month)
     num = lambda x: f"{x:.2f}".rstrip("0").rstrip(".").replace(".", ",")  # noqa: E731
     hours = lambda m: num(m / 60)  # noqa: E731
+    t = pour(ctx.tenant)
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow([_cell(ctx.tenant["name"]), f"Mois : {first:%m/%Y}"])
+    w.writerow([_cell(ctx.tenant["name"]), t(f"Mois : {first:%m/%Y}")])
     w.writerow([])
-    w.writerow(["Employé", "Poste", "Contrat", "Heures prévues", "Heures d'absence", "Heures supp. validées", "Heures récupérées",
-                "Heures supp. payées", "Heures du mois", *(f"{v} (jours)" for v in TYPES.values())])
+    w.writerow([*map(t, ("Employé", "Poste", "Contrat", "Heures prévues", "Heures d'absence", "Heures supp. validées", "Heures récupérées",
+                         "Heures supp. payées", "Heures du mois")), *(t(f"{v} (jours)") for v in TYPES.values())])
     for r in rows:
         w.writerow([_cell(r["name"]), _cell(r["job_title"] or ""), r["contract"], hours(r["planned_minutes"]), hours(r["absent_minutes"]),
                     hours(r["overtime_minutes"]), hours(r["recovered_minutes"]), hours(r["paid_minutes"]), hours(r["worked_minutes"]),
                     *(num(r["absences"].get(k, 0)) for k in TYPES)])
     if detail:
         w.writerow([])
-        w.writerow(["Détail des absences", "Type", "Début", "Fin", "Jours décomptés"])
+        w.writerow([*map(t, ("Détail des absences", "Type", "Début", "Fin", "Jours décomptés"))])
         for a in detail:
-            w.writerow([_cell(a["name"]), TYPES[a["type"]], f"{a['start_date']:%d/%m/%Y}{' après-midi' if a['start_noon'] else ''}",
-                        f"{a['end_date']:%d/%m/%Y}{' midi' if a['end_noon'] else ''}", num(float(a["days"]))])
+            w.writerow([_cell(a["name"]), t(TYPES[a["type"]]), f"{a['start_date']:%d/%m/%Y}{' ' + t('après-midi') if a['start_noon'] else ''}",
+                        f"{a['end_date']:%d/%m/%Y}{' ' + t('midi') if a['end_noon'] else ''}", num(float(a["days"]))])
     return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="employes-{month}.csv"'})
 
@@ -613,7 +631,11 @@ async def request_absence(body: AbsenceIn, background: BackgroundTasks, auth: Au
         ctx = await _context(conn, auth)
         mine = await _mine(conn, auth)
         a = await _insert(conn, auth, ctx, mine["id"], body)
-    if ctx.tenant["notification_email"]:
+    if ctx.tenant["notification_email"] and ctx.lang == "pt":
+        background.add_task(account_mail.send, ctx.tenant["notification_email"], f"Pedido de ausência de {mine['name']}",
+                            f"Olá,\n\n{mine['name']} pede uma ausência {_dates(a, 'pt')}.\n\nPara aceitar ou recusar:"
+                            f" {get_settings().public_base_url.rstrip('/')}/app/employes{account_mail.SIGNATURE_PT}")
+    elif ctx.tenant["notification_email"]:
         background.add_task(account_mail.send, ctx.tenant["notification_email"], f"Demande d'absence de {mine['name']}",
                             f"Bonjour,\n\n{mine['name']} demande une absence {_dates(a)}.\n\nPour accepter ou refuser :"
                             f" {get_settings().public_base_url.rstrip('/')}/app/employes{account_mail.SIGNATURE}")

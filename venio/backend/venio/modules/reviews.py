@@ -19,6 +19,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import Lang, lang_of, site_url
 from ..ratelimit import limit
 from ..security import new_token, token_hash
 
@@ -50,7 +51,7 @@ async def summary(conn) -> dict[str, Any] | None:
     return {"average": float(row["average"]), "count": int(row["count"])}
 
 
-async def create_request(conn, tenant_slug: str, booking_id: UUID) -> str | None:
+async def create_request(conn, tenant_slug: str, booking_id: UUID, lang: Lang = "fr") -> str | None:
     """Prépare l'avis d'un rendez-vous (appelé à l'envoi de l'e-mail) et renvoie le lien personnel, ou None."""
     b = await fetch_one(
         conn, "SELECT b.id, b.tenant_id, b.starts_at, b.status, s.name AS service, c.first_name, c.last_name"
@@ -66,7 +67,7 @@ async def create_request(conn, tenant_slug: str, booking_id: UUID) -> str | None
               " VALUES (:t, :b, :h, :a, :s, :v)",
         t=b["tenant_id"], b=booking_id, h=token_hash(token), a=_author(b["first_name"], b["last_name"]),
         s=b["service"], v=b["starts_at"])
-    return f"{get_settings().public_base_url.rstrip('/')}/r/{tenant_slug}/avis/{token}"
+    return site_url(f"/r/{tenant_slug}/avis/{token}", lang)
 
 
 def _public(r: dict) -> dict:
@@ -134,10 +135,15 @@ async def submit(slug: str, token: str, body: ReviewIn, background: BackgroundTa
     if notify and notify["notification_email"]:
         from . import account_mail
         stars = "★" * body.rating + "☆" * (5 - body.rating)
-        background.add_task(
-            account_mail.send, notify["notification_email"], f"Nouvel avis client : {stars}",
-            f"{r['author_name']} a laissé un avis ({body.rating}/5) après « {r['service_name']} ».\n\n"
-            f"{(body.comment or '').strip()}\n\nRépondre publiquement : {get_settings().public_base_url}/app/avis")
+        said, where = (body.comment or "").strip(), f"{get_settings().public_base_url}/app/avis"
+        subject, text = (
+            f"Nova opinião de cliente: {stars}",
+            f"{r['author_name']} deixou uma opinião ({body.rating}/5) depois de «{r['service_name']}».\n\n{said}\n\nResponder publicamente: {where}",
+        ) if lang_of(tenant) == "pt" else (
+            f"Nouvel avis client : {stars}",
+            f"{r['author_name']} a laissé un avis ({body.rating}/5) après « {r['service_name']} ».\n\n{said}\n\nRépondre publiquement : {where}",
+        )
+        background.add_task(account_mail.send, notify["notification_email"], subject, text)
     return {"ok": True}
 
 

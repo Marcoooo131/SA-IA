@@ -29,7 +29,8 @@ import { Login } from "./src/screens/Login";
 import { Menu } from "./src/screens/Menu";
 import { Scanner } from "./src/screens/Scanner";
 import { Web } from "./src/screens/Web";
-import { buzz, C, SETTLE, SNAP } from "./src/theme";
+import { buzz, C, SETTLE, setZone, SNAP } from "./src/theme";
+import { choisirLangue, page, t, useLangue } from "./src/langue";
 
 type Tab = "accueil" | "agenda" | "demandes" | "fidelite" | "clients" | "menu";
 type Over = { kind: "scan" } | { kind: "reply" } | { kind: "web"; path: string; title: string } | null;
@@ -48,7 +49,7 @@ export default function App() {
 }
 
 function Root() {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), langue = useLangue();
   const [intro, setIntro] = useState(true), enter = useSharedValue(1);   // enter : l'application arrive derrière l'anneau de l'introduction
   const arrive = useAnimatedStyle(() => ({ flex: 1, transform: [{ scale: 0.9 + enter.value * 0.1 }] }));
   const done = useCallback(() => setIntro(false), []);
@@ -64,9 +65,9 @@ function Root() {
   const setTab = useCallback((t: Tab) => { setTabState(t); setVisits((v) => ({ ...v, [t]: (v[t] ?? 0) + 1 })); }, []);
   const loadMe = useCallback(() => {
     setOffline("");
-    api<Me>("/auth/me").then(setMe).catch((e) => {
+    api<Me>("/auth/me").then((x) => { choisirLangue(x.language); setZone(x.tenant.timezone); setMe(x); }).catch((e) => {
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setMe(false);
-      else setOffline(e instanceof Error ? e.message : "Connexion impossible.");
+      else setOffline(e instanceof Error ? e.message : t("Connexion impossible."));
     });
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
@@ -76,7 +77,7 @@ function Root() {
   // Toucher une notification ouvre la page dont elle parle : le stock, sinon l'agenda (« Nouveau rendez-vous »).
   useEffect(() => {
     const openIt = (r: Notifications.NotificationResponse) => {
-      if (String(r.notification.request.content.data?.url ?? "").startsWith("stock")) setOver({ kind: "web", path: "/app/stock", title: "Stock" });
+      if (String(r.notification.request.content.data?.url ?? "").startsWith("stock")) setOver({ kind: "web", path: "/app/stock", title: t("Stock") });
       else { setOver(null); setTab("agenda"); }
     };
     Notifications.getLastNotificationResponseAsync().then((r) => { if (r) openIt(r); }).catch(() => {});
@@ -97,14 +98,17 @@ function Root() {
   }, [over, tab, connected, setTab]);
 
   const open = useCallback((path: string, title = "Veanio") => {
-    if (path.startsWith("/r/") || path === "/guide") { Linking.openURL(`${SITE}${path}`); return; }
+    if (path.startsWith("/r/") || path === "/guide") { Linking.openURL(`${SITE}${page(path)}`); return; }
     webBack.current = { can: false, go: () => {} };
-    setOver(path === "#reponse" ? { kind: "reply" } : { kind: "web", path, title });
+    setOver(path === "#reponse" ? { kind: "reply" } : { kind: "web", path: page(path), title });
   }, []);
   const go = useCallback((t: string) => (t === "scan" ? setOver({ kind: "scan" }) : setTab(t as Tab)), [setTab]);
   const openNews = useCallback(() => setNews(true), []);
   // Au retour d'une page du site, l'onglet se relit : ce qui a changé là-bas apparaît ici.
-  const closed = useCallback(() => { setOver(null); setTab(tab); }, [setTab, tab]);
+  const closed = useCallback(() => {
+    if (over?.kind === "web" && over.path.startsWith("/app/profil")) loadMe();   // la langue a pu être changée dans le profil
+    setOver(null); setTab(tab);
+  }, [over, loadMe, setTab, tab]);
   const logout = async () => {
     await unregisterDevice(); await stopReply();
     try { await api("/auth/logout", { method: "POST" }); } catch { /* déconnexion locale quand même */ }
@@ -112,7 +116,7 @@ function Root() {
   };
 
   const complement = !!(me && me.tenant.complement?.enabled), employee = !!(me && me.role === "employee");
-  const tabs = ([["accueil", "Accueil", House], ["agenda", "Agenda", CalendarDays], complement ? ["fidelite", "Fidélité", Gift] : ["demandes", "Demandes", Inbox], ["clients", "Clients", Users], ["menu", "Menu", LayoutGrid]] as [Tab, string, LucideIcon][])
+  const tabs = ([["accueil", t("Accueil"), House], ["agenda", t("Agenda"), CalendarDays], complement ? ["fidelite", t("Fidélité"), Gift] : ["demandes", t("Demandes"), Inbox], ["clients", t("Clients"), Users], ["menu", t("Menu"), LayoutGrid]] as [Tab, string, LucideIcon][])
     .filter(([k]) => !employee || ["accueil", "agenda", "menu"].includes(k));
 
   const screen = (t: Tab, user: Me): ReactNode => {
@@ -127,23 +131,23 @@ function Root() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}><StatusBar style={intro ? "light" : "dark"} />
-      <Animated.View style={[{ paddingTop: insets.top }, arrive]}>
+      <Animated.View key={langue} style={[{ paddingTop: insets.top }, arrive]}>
       {me === null ? (offline ? (
-        <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", padding: 21, gap: 13 }}><View style={{ alignItems: "center" }}><LogoMark size={56} /></View><Text style={{ fontSize: 17, color: C.ink, textAlign: "center" }}>{offline}</Text><Button title="Réessayer" onPress={loadMe} /></Animated.View>
+        <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", padding: 21, gap: 13 }}><View style={{ alignItems: "center" }}><LogoMark size={56} /></View><Text style={{ fontSize: 17, color: C.ink, textAlign: "center" }}>{offline}</Text><Button title={t("Réessayer")} onPress={loadMe} /></Animated.View>
       ) : <View style={{ padding: 21, paddingTop: 70 }}><Loading rows={6} /></View>)
-        : me === false ? <Login onLogged={loadMe} onCards={() => open("/cartes", "Mes cartes")} />
+        : me === false ? <Login onLogged={loadMe} onCards={() => open("/cartes", t("Mes cartes"))} />
         : <>
           <View style={{ height: 60, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 21, paddingRight: 13 }}>
             {tab === "accueil" ? <><LogoMark size={30} /><Text numberOfLines={1} style={{ flex: 1, fontSize: 17, fontWeight: "700", color: C.ink }}>{me.tenant.name}</Text></>
               : <Animated.Text key={tab} entering={FadeIn.duration(220)} accessibilityRole="header" style={{ flex: 1, fontSize: 26, fontWeight: "700", letterSpacing: -0.5, color: C.ink }}>{tabs.find((t) => t[0] === tab)?.[1]}</Animated.Text>}
-            <Touch accessibilityLabel={feed.unseen ? `Activité, ${feed.unseen} nouveauté(s)` : "Activité"} haptic="tap" depth={0.88} onPress={openNews} style={s.round}><Bell size={22} color={C.ink} strokeWidth={1.9} />
+            <Touch accessibilityLabel={feed.unseen ? t("Activité, {0} nouveauté(s)", feed.unseen) : t("Activité")} haptic="tap" depth={0.88} onPress={openNews} style={s.round}><Bell size={22} color={C.ink} strokeWidth={1.9} />
               {feed.unseen > 0 && <Animated.View key={feed.unseen} entering={ZoomIn.springify().stiffness(320).damping(15)} style={{ position: "absolute", top: 3, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: C.signal, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.ink }}>{feed.unseen > 9 ? "9+" : feed.unseen}</Text></Animated.View>}</Touch>
           </View>
           <View style={{ flex: 1 }}>{tabs.map(([k], i) => visits[k] ? <Pane key={k} on={tab === k} side={Math.sign(i - tabs.findIndex((t) => t[0] === tab))}>{screen(k, me)}</Pane> : null)}
-            {!employee && !me.access?.public_blocked && tab !== "fidelite" && <VeanioButton onPress={() => open("/app/assistant?parler=1", "Veanio")} />}</View>
+            {!employee && !me.access?.public_blocked && tab !== "fidelite" && langue !== "pt" && <VeanioButton onPress={() => open("/app/assistant?parler=1", "Veanio")} />}</View>
           <TabBar tabs={tabs} tab={tab} onTab={setTab} bottom={insets.bottom} dot={!!me.support_unread} />
         </>}
-      {over && <Overlay key={over.kind === "web" ? over.path : over.kind} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? "Scanner une carte" : over.kind === "reply" ? "Réponse aux appels manqués" : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>
+      {over && <Overlay key={over.kind === "web" ? over.path : over.kind} top={insets.top} bottom={insets.bottom} title={over.kind === "scan" ? t("Scanner une carte") : over.kind === "reply" ? t("Réponse aux appels manqués") : over.title} onClosed={closed} closer={close} back={() => { if (over.kind === "web" && webBack.current.can) { webBack.current.go(); return true; } return false; }}>
         {over.kind === "scan" ? <Scanner onClose={() => close.current()} /> : over.kind === "reply" ? (me ? <AutoReply me={me} open={open} /> : null) : <Web path={over.path} onNavigate={(can, goBack) => { webBack.current = { can, go: goBack }; }} />}</Overlay>}
       {news && <ActivitySheet items={feed.items} seen={feed.seen} open={open} onClose={() => { setNews(false); feed.markSeen(); }} />}
       </Animated.View>
@@ -196,7 +200,7 @@ function Overlay({ title, top, bottom, children, onClosed, closer, back }: { tit
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
       <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,13,30,0.35)" }, veil]} />
       <Animated.View accessibilityViewIsModal style={[{ flex: 1, backgroundColor: C.paper, paddingTop: top, paddingBottom: bottom }, page]}>
-        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 5 }}><Touch accessibilityLabel="Retour" haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 5 }}><Touch accessibilityLabel={t("Retour")} haptic="tap" depth={0.88} onPress={leave} style={s.round}><ChevronLeft size={26} color={C.ink} /></Touch><Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: "700", color: C.ink }}>{title}</Text></View>
         <View style={{ flex: 1 }}>{children}</View>
         <GestureDetector gesture={pan}><View style={{ position: "absolute", left: 0, top: top + 56, bottom: 0, width: 22 }} /></GestureDetector>
       </Animated.View>

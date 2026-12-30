@@ -6,6 +6,7 @@ import { palette, type Business, type Finish, type Pattern, type ProgramFace } f
 import { QrScanner } from "@/components/loyalty/QrScanner";
 import { useQuality } from "@/components/loyalty/quality";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, ConfirmDialog, Field, Input, Modal, Select, Switch, Tabs, Textarea, cx, useToast } from "@/components/ui";
+import { PAYS } from "@/langues/langue";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { PageSkeleton } from "@/components/motion";
@@ -101,8 +102,8 @@ function Cards({ onOpen, onCreated }: { onOpen: (id: string) => void; onCreated:
             <Field label="Mobile"><Input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
             <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
           </div>
-          <div className="mt-3"><Checkbox label="Le client accepte de recevoir un SMS s'il n'est pas revenu depuis longtemps (désinscription possible depuis sa carte)"
-            checked={form.sms_consent} onChange={(e) => setForm({ ...form, sms_consent: e.target.checked })} /></div>
+          {PAYS === "FR" && <div className="mt-3"><Checkbox label="Le client accepte de recevoir un SMS s'il n'est pas revenu depuis longtemps (désinscription possible depuis sa carte)"
+            checked={form.sms_consent} onChange={(e) => setForm({ ...form, sms_consent: e.target.checked })} /></div>}
           <div className="mt-4 flex gap-2"><Button onClick={create}>Créer la carte</Button><Button variant="secondary" onClick={() => setForm(null)}>Annuler</Button></div>
         </Card>
       ) : <Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ first_name: "", last_name: "", phone: "", email: "", sms_consent: false })}>Nouvelle carte</Button>}
@@ -202,9 +203,9 @@ function CardPanel({ card, program, onChange, onClose }: { card: CardD; program:
           {card.email && <a className="inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-2 text-sm font-medium" href={`mailto:${card.email}?subject=${encodeURIComponent("Votre carte de fidélité")}&body=${encodeURIComponent(share)}`}>Par email</a>}
           <a className="inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-2 text-sm font-medium" href={card.url} target="_blank" rel="noreferrer"><QrCode className="h-4 w-4" />Voir la carte</a>
         </div>
-        <div className="mt-4"><Switch checked={card.sms_consent} disabled={DEMO}
+        {PAYS === "FR" && <div className="mt-4"><Switch checked={card.sms_consent} disabled={DEMO}
           onChange={async (v) => { try { onChange(await api<CardD>(`/loyalty/cards/${card.id}`, { method: "PATCH", body: { sms_consent: v } })); } catch (e) { toast(errorMessage(e), "error"); } }}
-          label="SMS de relance" description="Le client a accepté d'être relancé par SMS s'il ne revient pas." /></div>
+          label="SMS de relance" description="Le client a accepté d'être relancé par SMS s'il ne revient pas." /></div>}
       </Card>
       {!!card.entries?.length && (
         <Card>
@@ -301,7 +302,8 @@ function Studio({ program, onSaved }: { program: Program; onSaved: (p: Program) 
               : <Field label="Pourcentage crédité (%)" hint={`Exemple : ${f.percent || 0} % d'un achat de 40 € = ${eur(40 * (f.percent || 0))} dans la cagnotte.`}><Input type="number" inputMode="numeric" min={1} max={50} value={f.percent || ""} onChange={(e) => set("percent", Number(e.target.value))} /></Field>}
             <Field label="Conditions" optional hint="Visibles par le client sous sa carte."><Textarea maxLength={300} value={f.terms ?? ""} onChange={(e) => set("terms", e.target.value)} placeholder="Un tampon par visite, non cumulable avec les promotions." /></Field>
           </>)}
-          {step(4, "Faire revenir vos clients", <>
+          {/* Relance payée par les crédits SMS de Veanio : pas proposée hors de France. */}
+          {PAYS === "FR" && step(4, "Faire revenir vos clients", <>
             <Switch checked={f.winback_enabled} onChange={(v) => set("winback_enabled", v)} label="Relance par SMS" description="Le client qui a une cagnotte ou des tampons et ne revient pas reçoit un SMS (une fois, en journée, hors dimanche, s'il l'a accepté). Consomme vos crédits SMS." />
             {f.winback_enabled && <Field label="Relancer après (jours sans visite)"><Input type="number" inputMode="numeric" min={14} max={365} value={f.winback_days || ""} onChange={(e) => set("winback_days", Number(e.target.value))} /></Field>}
           </>)}

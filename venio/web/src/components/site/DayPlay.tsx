@@ -6,11 +6,10 @@ import { ArrowLeft, ArrowRight, Check, Gift, PhoneMissed, Phone, RotateCcw, Spar
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Task } from "@/components/ai/Pilot";
 import { DayThread, type Stop } from "@/components/dashboard/DayThread";
 import { DemoContact } from "@/components/site/DemoContact";
 import { Guide } from "@/components/site/demo/Guide";
-import { client, guide, idees, type Did, type Monde } from "@/components/site/demo/moteur";
+import { TACHES, client, guide, idees, type Did, type Monde } from "@/components/site/demo/moteur";
 import { useConversationDemo } from "@/components/site/demo/useConversationDemo";
 import { Button, SmsBubble, buttonClass, cx } from "@/components/ui";
 import { PLAYS, DAYS, type Play } from "@/content/journees";
@@ -22,7 +21,6 @@ const iso = (min: number) => new Date(Date.UTC(2027, 0, 12, 0, min)).toISOString
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const STEPS: [number, string][] = [[510, "Vous ouvrez votre espace"], [540, "Le téléphone sonne"], [545, "Un appel à rattraper"], [600, "Le client réserve"], [605, "Sa fiche se remplit"], [660, "Une place se libère"], [840, "Ceux qu'on ne voit plus"], [960, "La fidélité"], [1080, "Votre journée"]];
 const EcranAssistant = dynamic(() => import("@/components/site/demo/EcranAssistant").then((m) => m.EcranAssistant), { ssr: false });
-const TACHES: Task[] = [{ id: "t1", title: "Commander ce qui manque", due_on: null, due_at: null, urgent: false, done: false }, { id: "t2", title: "Rappeler le comptable", due_on: null, due_at: null, urgent: false, done: false }];
 const isDone = (i: number, d: Did) => [d.open, d.rang, d.recall, d.slot, d.note, d.fill !== undefined, d.wrote, d.gift, true][i];
 
 const box = "rounded-card border border-line bg-surface";
@@ -74,7 +72,7 @@ export function DayPlay() {
         <div className="px-4 pb-6 md:px-8 md:pb-8">
           <p className="text-sm text-ink-muted">Moment {step + 1} sur {STEPS.length}</p>
           <h3 ref={head} tabIndex={-1} className="mt-1 font-display text-3xl font-semibold text-ink !outline-none md:text-4xl">{title}</h3>
-          <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+          <div className="mt-5 grid items-start gap-5 lg:gap-10 lg:has-[>.guide]:grid-cols-[minmax(0,1fr)_340px]">
           <Guide dit={aide.dit} bouton={aide.bouton} idees={idees(monde).length} cache={!!depuis} onFaire={() => { if (aide.faire) act(aide.faire); }} onOuvrir={(d) => { count("jeu"); setDepuis(d); }} />
           <div key={`${id}${step}`} className="fade-in min-h-[300px] space-y-4 lg:order-first" aria-live="polite"><Moment i={step} p={p} did={did} act={act} count={day.length} day={day} taps={taps} metier={metier} trade={DAYS.find((d) => d.id === id)!.label} setPicked={(picked) => setDid((x) => ({ ...x, picked }))} /></div>
           </div>

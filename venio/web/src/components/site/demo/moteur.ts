@@ -1,7 +1,7 @@
 // L'assistant de la démonstration : il répond dans la page, à partir de la journée fictive affichée à l'écran.
 // Aucun appel au serveur, aucune IA extérieure, aucun envoi. Il ne connaît que cette journée, et le dit quand on sort du cadre.
 import type { Turn } from "@/components/ai/conversation";
-import type { Initiative } from "@/components/ai/Pilot";
+import type { Initiative, Task } from "@/components/ai/Pilot";
 import type { Play } from "@/content/journees";
 
 export type Rdv = [minute: number, nom: string, quoi: string];
@@ -9,6 +9,9 @@ export type Did = { open?: true; rang?: true; recall?: "call" | "wait"; slot?: n
 export type Monde = { p: Play; jour: Rdv[]; now: number; step: number; did: Did };
 type Effet = (d: Did) => Partial<Did>;
 export type Reponse = Omit<Turn, "role"> & { effets?: Record<string, Effet> };
+
+/** Les tâches du jour, au début de la démonstration. */
+export const TACHES: Task[] = [{ id: "t1", title: "Commander ce qui manque", due_on: null, due_at: null, urgent: false, done: false }, { id: "t2", title: "Rappeler le comptable", due_on: null, due_at: null, urgent: false, done: false }];
 
 export const h = (m: number) => `${Math.floor(m / 60)}\u00a0h${m % 60 ? `\u00a0${String(m % 60).padStart(2, "0")}` : ""}`;
 const simple = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, "'").trim();
@@ -109,10 +112,10 @@ export function repondre(phrase: string, w: Monde): Reponse {
   return { text: `Dans cette démonstration, je ne connais que la journée de ${p.pro}. Essayez par exemple :`, suggestions: [...ESSAIS, ...(prochain ? [`Dis à ${prochain[1]} que j'ai 10 minutes de retard`] : [])] };
 }
 
-/** Ce que Veanio dit à chaque moment, avant et après le geste, et ce qu'il peut faire à la place du visiteur. */
 /** Chez le pet sitter, le nom est celui de l'animal : c'est sa famille qui écrit et réserve. */
 export const client = (p: Play, nom: string) => (p.id === "pet-sitting" ? `La famille de ${nom}` : nom);
 
+/** Ce que Veanio dit à chaque moment, avant et après le geste, et ce qu'il peut faire à la place du visiteur. */
 export function guide(w: Monde): { dit: string; faire?: Partial<Did>; bouton?: string } {
   const { p, did, step, jour } = w, a = (avant: string, fait: unknown, apres: string, faire: Partial<Did>, bouton = "Faites-le pour moi") => (fait ? { dit: apres } : { dit: avant, faire, bouton });
   switch (step) {

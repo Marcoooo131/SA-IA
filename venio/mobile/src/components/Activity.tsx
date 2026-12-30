@@ -6,6 +6,7 @@ import { api, type Activity } from "../api";
 import { ago, C } from "../theme";
 import { Drop } from "./gestes";
 import { Empty, Loading, Rise, Section, Touch, useToast } from "./ui";
+import { t } from "../langue";
 
 const LOOK: Record<Activity["kind"], [LucideIcon, string, string]> = {
   confirmed: [CalendarCheck, C.goodSoft, C.good], rescheduled: [CalendarClock, C.infoSoft, C.info], cancelled: [CalendarX, C.dangerSoft, C.danger], call: [PhoneMissed, C.signalSoft, C.signalStrong],
@@ -20,7 +21,7 @@ export function useActivity(on: boolean) {
     const r = await api<{ items: Activity[] }>("/activity").catch(() => null);
     if (!r) return;
     const fresh = known.current ? r.items.filter((i) => !known.current!.has(i.id)) : [];
-    if (fresh[0]) toast(fresh.length > 1 ? `${fresh.length} nouveautés` : `${fresh[0].title} : ${fresh[0].text}`);
+    if (fresh[0]) toast(fresh.length > 1 ? t("{0} nouveautés", fresh.length) : `${fresh[0].title} : ${fresh[0].text}`);
     known.current = new Set(r.items.map((i) => i.id)); setItems(r.items);
   }, [toast]);
   useEffect(() => {
@@ -45,10 +46,10 @@ export function ActivityRow({ a, fresh, onPress }: { a: Activity; fresh?: boolea
 
 export function ActivitySheet({ items, seen, onClose, open }: { items: Activity[] | null; seen: number; onClose: () => void; open: (path: string, title?: string) => void }) {
   const today = new Date().toDateString(), rest = (items ?? []).filter((i) => !i.todo);
-  const groups: [string, Activity[]][] = [["À traiter", (items ?? []).filter((i) => i.todo)], ["Aujourd'hui", rest.filter((i) => new Date(i.at).toDateString() === today)], ["Plus tôt", rest.filter((i) => new Date(i.at).toDateString() !== today)]];
+  const groups: [string, Activity[]][] = [[t("À traiter"), (items ?? []).filter((i) => i.todo)], [t("Aujourd'hui"), rest.filter((i) => new Date(i.at).toDateString() === today)], [t("Plus tôt"), rest.filter((i) => new Date(i.at).toDateString() !== today)]];
   return (
-    <Drop title="Activité" subtitle="30 derniers jours" onClose={onClose}>
-      {(leave) => !items ? <Loading /> : items.length === 0 ? <Empty>Les rendez-vous, appels manqués, messages et avis s&apos;afficheront ici.</Empty>
+    <Drop title={t("Activité")} subtitle={t("30 derniers jours")} onClose={onClose}>
+      {(leave) => !items ? <Loading /> : items.length === 0 ? <Empty>{t("Les rendez-vous, appels manqués, messages et avis s'afficheront ici.")}</Empty>
         : groups.filter(([, l]) => l.length).map(([t, l]) => <Section key={t} title={t}><View>{l.map((a, i) => <Rise key={a.id} i={i}><ActivityRow a={a} fresh={Date.parse(a.at) > seen} onPress={() => leave(() => open(a.href, a.title))} /></Rise>)}</View></Section>)}
     </Drop>
   );

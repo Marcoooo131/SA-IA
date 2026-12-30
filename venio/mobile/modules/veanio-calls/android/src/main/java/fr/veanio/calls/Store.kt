@@ -162,6 +162,7 @@ internal class Store private constructor(context: Context) :
     const val RING_END = "sonnerie_fin"
     const val CHECKED = "controle"
     const val SERVER = "serveur"
+    const val LANG = "langue"               // celle de l'entreprise, donnée par Veanio
     const val LAST_CALL = "dernier_appel"
     const val LAST_SMS = "dernier_sms"
     const val LAST_ERROR = "derniere_erreur"

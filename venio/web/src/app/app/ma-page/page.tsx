@@ -6,6 +6,7 @@ import { useMe } from "@/components/AppShell";
 import { GoogleProfileCard } from "@/components/GoogleProfileCard";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Switch, Textarea, cx, useToast } from "@/components/ui";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 import { merge, useTexts, useVeanio } from "@/lib/veanio";
 import { durationLabel, priceLabel } from "@/lib/format";
@@ -217,7 +218,7 @@ export default function MyPage() {
                 </Card>
               )}
               <ShareKit url={pageUrl} name={p.name} />
-              <Card className="space-y-3">
+              {PAYS === "FR" && <Card className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="flex items-center gap-2 font-semibold">Annuaire Veanio {p.directory_listed && <Badge tone="good">Visible</Badge>}</h2>
@@ -236,7 +237,7 @@ export default function MyPage() {
                 <Link className="inline-flex items-center gap-1.5 text-sm font-medium underline" href="/trouver" target="_blank">
                   <Search aria-hidden className="h-4 w-4" />Voir l&apos;annuaire
                 </Link>
-              </Card>
+              </Card>}
             </>
           )}
           {error && <Alert>{error}</Alert>}

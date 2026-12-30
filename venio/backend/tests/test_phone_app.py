@@ -269,7 +269,7 @@ async def test_forwarded_line_keeps_the_job(client_factory, database):
 async def test_ping_status_and_disconnect(client_factory):
     pro, tel = await _pro(client_factory, {"rejected_calls": "send"})
     r = await tel.client.post("/api/telephony/app/ping", json={"send_mode": "auto", "health": {"call_log": True, "sms": True}}, headers=tel.headers)
-    assert r.json() == {"settings": {"enabled": True, "rejected_calls": True}}
+    assert r.json() == {"settings": {"enabled": True, "rejected_calls": True, "language": "fr"}}
     s = (await pro.get("/api/missed-calls/phone", params={"install_id": "install-0001"})).json()
     assert s["available"] and s["device"]["this_phone"] and s["device"]["send_mode"] == "auto" and s["device"]["health"]["sms"] is True
     assert (await pro.get("/api/missed-calls/phone", params={"install_id": "install-9999"})).json()["device"]["this_phone"] is False

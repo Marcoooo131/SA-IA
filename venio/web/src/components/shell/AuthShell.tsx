@@ -4,6 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { DrawnCheck } from "@/components/motion";
+import { LanguageSwitch } from "@/components/site/LanguageSwitch";
 import { Input, Logo } from "@/components/ui";
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -29,7 +30,7 @@ export function AuthShell({ title, intro, children, progress = 0.5, wide }: { ti
         <p className="mt-auto max-w-sm font-display text-3xl font-semibold leading-tight">Du premier signal au rendez-vous, sans décrocher.</p>
       </aside>
       <div className="flex min-h-dvh flex-col px-5 py-8 lg:py-12">
-        <Link href="/" className="press self-start lg:hidden"><Logo className="text-lg" /></Link>
+        <div className="flex items-center justify-between"><Link href="/" className="press lg:hidden"><Logo className="text-lg" /></Link><LanguageSwitch className="ml-auto" /></div>
         <div className={`mx-auto my-auto w-full py-10 ${wide ? "max-w-xl" : "max-w-sm"}`}>
           <h1 className="font-display text-4xl font-semibold tracking-tight">{title}</h1>
           {intro && <p className="mt-2 text-ink-muted">{intro}</p>}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Field } from "@/components/ui";
 import { AuthShell, PasswordInput } from "@/components/shell/AuthShell";
 import { api, errorMessage } from "@/lib/api";
+import { LANGUE } from "@/langues/langue";
 
 export default function NewPassword() {
   const [token, setToken] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export default function NewPassword() {
     if (password.length < 10) { setError("Le mot de passe doit contenir au moins 10 caractères."); return; }
     if (password !== confirm) { setError("Les deux mots de passe ne sont pas identiques."); return; }
     setLoading(true);
-    try { await api("/auth/password/reset", { method: "POST", body: { token, password } }); setDone(true); }
+    try { await api("/auth/password/reset", { method: "POST", body: { token, password, language: LANGUE } }); setDone(true); }
     catch (err) { setError(errorMessage(err)); }
     setLoading(false);
   }
@@ -42,7 +43,7 @@ export default function NewPassword() {
           <Field label="Nouveau mot de passe"><PasswordInput aria-label="Nouveau mot de passe" required min={10} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
           <Field label="Confirmez le mot de passe"><PasswordInput aria-label="Confirmez le mot de passe" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
           {error && (
-            <Alert>{error}{/plus valable/.test(error) && <> <Link href="/mot-de-passe-oublie" className="font-semibold underline underline-offset-2">Demander un nouveau lien</Link></>}</Alert>
+            <Alert>{error}{/plus valable|já não é válido/.test(error) && <> <Link href="/mot-de-passe-oublie" className="font-semibold underline underline-offset-2">Demander un nouveau lien</Link></>}</Alert>
           )}
           <Button type="submit" loading={loading} disabled={token === null} size="lg" className="w-full">Enregistrer</Button>
         </form>

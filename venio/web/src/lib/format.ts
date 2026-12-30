@@ -1,10 +1,12 @@
 const TZ_DEFAULT = "Europe/Paris";
+/** Jour abrégé : le portugais écrit « segunda » en entier là où le français dit « lun. ». Trois lettres suffisent, et tiennent dans une case. */
+export const abrege = (s: string) => s.replace(/^(\p{L}{3})\p{L}+/u, "$1");
 
 export function fmtDateTime(iso: string, tz = TZ_DEFAULT): string {
   return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
 }
 export function fmtDate(iso: string, tz = TZ_DEFAULT): string {
-  return new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
+  return abrege(new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: tz }).format(new Date(iso)));
 }
 export function fmtTime(iso: string, tz = TZ_DEFAULT): string {
   return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
@@ -12,7 +14,7 @@ export function fmtTime(iso: string, tz = TZ_DEFAULT): string {
 export function fmtDayLabel(isoDate: string): { weekday: string; day: string; month: string } {
   const d = new Date(`${isoDate}T12:00:00`);
   return {
-    weekday: new Intl.DateTimeFormat("fr-FR", { weekday: "short" }).format(d).replace(".", ""),
+    weekday: abrege(new Intl.DateTimeFormat("fr-FR", { weekday: "short" }).format(d)).replace(".", ""),
     day: String(d.getDate()),
     month: new Intl.DateTimeFormat("fr-FR", { month: "short" }).format(d).replace(".", ""),
   };

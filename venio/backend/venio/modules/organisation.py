@@ -19,8 +19,10 @@ from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
 from ..flows.templates import TEMPLATES
+from ..langues import country_of, lang_of
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
+from ..traduire import texte
 from . import account_mail, clients, hours, lots, promotions
 from .provisioning import create_tenant
 
@@ -83,9 +85,15 @@ async def invite(body: InviteIn, background: BackgroundTasks, auth: Auth = Depen
             raise api_error(409, "already_member", "Cette personne a déjà un accès. Changez ses droits dans la liste.")
         await execute(conn, "INSERT INTO membership (tenant_id, user_id, role) VALUES (:t, :u, :r)", t=auth.tenant_id, u=user["id"], r=body.role)
         token = None if user["password_hash"] else await _new_account_token(conn, user["id"], "password_reset", timedelta(days=7))
-        name = (await fetch_one(conn, "SELECT name FROM tenant WHERE id = :t", t=auth.tenant_id))["name"]
+        tenant = await fetch_one(conn, "SELECT name, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
+        name = tenant["name"]
         await clients._audit(conn, auth, "team.role", user["id"], {"après": body.role})
     base = get_settings().public_base_url.rstrip("/")
+    if lang_of(tenant) == "pt":
+        how = f"Crie a sua palavra-passe (link válido durante 7 dias): {base}/pt/nova-palavra-passe?jeton={token}" if token else f"Inicie sessão com a sua conta Veanio habitual: {base}/pt/entrar"
+        background.add_task(account_mail.send, body.email, f"O seu acesso a {name} no Veanio",
+                            f"Olá {body.full_name.split()[0]},\n\n{auth.full_name} deu-lhe acesso ({texte(ROLES[body.role][0])}) a {name}.\n\n{how}{account_mail.SIGNATURE_PT}")
+        return {"ok": True}
     how = f"Créez votre mot de passe (lien valable 7 jours) : {base}/mot-de-passe/nouveau?jeton={token}" if token else f"Connectez-vous avec votre compte Veanio habituel : {base}/connexion"
     background.add_task(account_mail.send, body.email, f"Votre accès à {name} sur Veanio",
                         f"Bonjour {body.full_name.split()[0]},\n\n{auth.full_name} vous a donné un accès « {ROLES[body.role][0]} » à {name}.\n\n{how}{account_mail.SIGNATURE}")
@@ -202,7 +210,9 @@ async def add_place(body: PlaceIn, auth: Auth = Depends(owner)) -> dict:
         if count["n"] >= 10:
             raise api_error(409, "limit_reached", "Contactez Veanio pour ouvrir plus de 10 établissements.")
         trial = await fetch_one(conn, "SELECT trial_ends_at FROM subscription WHERE tenant_id = :t", t=auth.tenant_id)
+        here = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id)
     async with tx(user_id=auth.user_id) as conn:
-        tid, slug = await create_tenant(conn, name=" ".join(body.name.split()), vertical=body.vertical, owner_id=auth.user_id, owner_name=auth.full_name, owner_email=auth.email)
+        tid, slug = await create_tenant(conn, name=" ".join(body.name.split()), vertical=body.vertical, owner_id=auth.user_id, owner_name=auth.full_name, owner_email=auth.email,
+                                        language=lang_of(here), country=country_of(here))   # même langue et même pays que l'établissement actuel
         await execute(conn, "UPDATE subscription SET trial_ends_at = coalesce(:e, now()) WHERE tenant_id = :t", e=trial["trial_ends_at"] if trial else None, t=tid)
     return {"id": str(tid), "slug": slug}

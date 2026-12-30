@@ -24,6 +24,8 @@ from typing import Any
 import httpx
 
 from ..config import get_settings
+from ..langues import country_of
+from ..traduire import pour
 
 GOOGLE_SAVE = "https://pay.google.com/gp/v/save/"
 GOOGLE_API = "https://walletobjects.googleapis.com/walletobjects/v1"
@@ -70,17 +72,19 @@ def _google_objects(tenant: dict, program: dict, card: dict) -> tuple[dict, dict
     class_id, object_id = _ids(tenant, card)
     branding = tenant.get("branding") or {}
     logo = branding.get("logo_url") or "https://marcoooo131.github.io/SA-IA/signature-veanio/logo-veanio.png"
+    t = pour(tenant)
     label, value = _balance_text(program, card)
-    klass = {"id": class_id, "issuerName": tenant["name"][:60], "programName": f"Fidélité {tenant['name']}"[:60],
+    label = t(label)
+    klass = {"id": class_id, "issuerName": tenant["name"][:60], "programName": t(f"Fidélité {tenant['name']}")[:60],
              "programLogo": {"sourceUri": {"uri": logo}}, "hexBackgroundColor": _hex(program.get("card_color") or branding.get("primary_color"), INK),
-             "reviewStatus": "UNDER_REVIEW", "countryCode": "FR"}
+             "reviewStatus": "UNDER_REVIEW", "countryCode": country_of(tenant)}
     points = ({"label": label, "balance": {"money": {"micros": card["balance_cents"] * 10_000, "currencyCode": "EUR"}}}
               if program["mode"] == "cagnotte" else {"label": label, "balance": {"string": value}})
     obj = {"id": object_id, "classId": class_id, "state": "ACTIVE", "accountId": card["number"],
            "accountName": f"{card['first_name']} {card.get('last_name') or ''}".strip(), "loyaltyPoints": points,
            "barcode": {"type": "QR_CODE", "value": card["url"], "alternateText": card["number"]},
-           "textModulesData": [{"header": "Programme", "body": _reward_text(program)}],
-           "linksModuleData": {"uris": [{"uri": card["url"], "description": "Ma carte et réservation"}]}}
+           "textModulesData": [{"header": t("Programme"), "body": t(_reward_text(program))}],
+           "linksModuleData": {"uris": [{"uri": card["url"], "description": t("Ma carte et réservation")}]}}
     return klass, obj
 
 
@@ -147,21 +151,23 @@ def apple_pkpass(tenant: dict, program: dict, card: dict) -> bytes:
     from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
     from cryptography.x509 import load_pem_x509_certificate
     s = get_settings()
+    t = pour(tenant)
     label, value = _balance_text(program, card)
+    label = t(label)
     bg = _hex(program.get("card_color") or (tenant.get("branding") or {}).get("primary_color"), INK)
     pass_json = {
         "formatVersion": 1, "passTypeIdentifier": s.apple_pass_type_id, "teamIdentifier": s.apple_team_id,
-        "serialNumber": str(card["id"]), "organizationName": tenant["name"][:60], "description": f"Carte de fidélité {tenant['name']}"[:120],
+        "serialNumber": str(card["id"]), "organizationName": tenant["name"][:60], "description": t(f"Carte de fidélité {tenant['name']}")[:120],
         "logoText": tenant["name"][:30], "backgroundColor": _rgb(bg), "foregroundColor": "rgb(255, 255, 255)",
         "labelColor": _rgb(ORANGE),
         "storeCard": {
             "primaryFields": [{"key": "balance", "label": label, "value": value}],
-            "secondaryFields": [{"key": "name", "label": "Titulaire", "value": card["first_name"]},
-                                {"key": "visits", "label": "Passages", "value": str(card["visits"])}],
-            "auxiliaryFields": [{"key": "program", "label": "Programme", "value": _reward_text(program)}],
-            "backFields": [{"key": "number", "label": "N° de carte", "value": card["number"]},
-                           {"key": "link", "label": "Ma carte et réservation", "value": card["url"]},
-                           {"key": "info", "label": "Mise à jour", "value": "Le solde s'actualise en rouvrant votre carte depuis le lien."}],
+            "secondaryFields": [{"key": "name", "label": t("Titulaire"), "value": card["first_name"]},
+                                {"key": "visits", "label": t("Passages"), "value": str(card["visits"])}],
+            "auxiliaryFields": [{"key": "program", "label": t("Programme"), "value": t(_reward_text(program))}],
+            "backFields": [{"key": "number", "label": t("N° de carte"), "value": card["number"]},
+                           {"key": "link", "label": t("Ma carte et réservation"), "value": card["url"]},
+                           {"key": "info", "label": t("Mise à jour"), "value": t("Le solde s'actualise en rouvrant votre carte depuis le lien.")}],
         },
         "barcodes": [{"format": "PKBarcodeFormatQR", "message": card["url"], "messageEncoding": "iso-8859-1", "altText": card["number"]}],
     }

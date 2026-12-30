@@ -5,22 +5,13 @@ import { Logo, buttonClass, cx } from "@/components/ui";
 import { OpenSearch } from "@/components/motion/gestes";
 import { SOCIALS } from "@/content/veanio";
 import { HeaderBar, HeaderNav } from "./HeaderBar";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { MobileMenu } from "./MobileMenu";
 import { Decor } from "./studio/Decor";
 import { Reveal } from "./Motion";
+import { ANNUAIRE, COMPARER, LEGAL, METIERS_LIENS, NAV, PLUS, USAGES } from "./nav";
 
-export const NAV = [
-  { href: "/fonctionnalites", label: "Fonctionnalités" },
-  { href: "/assistant", label: "Assistant" },
-  { href: "/secteurs", label: "Secteurs" },
-  { href: "/tarifs", label: "Tarifs" },
-  { href: "/demo", label: "Démo" },
-  { href: "/aide", label: "Aide" },
-  { href: "/ressources", label: "Ressources" },
-  { href: "/faq", label: "FAQ" },
-  { href: "/application", label: "Appli" },
-  { href: "/contact", label: "Rendez-vous" },
-];
+export { NAV };
 
 export function SiteHeader() {
   return (
@@ -28,11 +19,13 @@ export function SiteHeader() {
         <Link href="/" aria-label="Veanio, accueil" className="press"><Logo className="text-lg" /></Link>
         <HeaderNav items={NAV.slice(0, 5)} more={NAV.slice(5)} />
         <div className="hidden shrink-0 items-center gap-1 xl:flex">
-          <OpenSearch label="Trouver un pro" />
+          <LanguageSwitch />
+          {ANNUAIRE && <OpenSearch label="Trouver un pro" />}
           <Link href="/connexion" className={cx(buttonClass("ghost"), "whitespace-nowrap")}>Se connecter</Link>
           <Link href="/inscription" className={cx(buttonClass("primary"), "ml-1 whitespace-nowrap")}>Essai gratuit</Link>
         </div>
         <div className="flex shrink-0 items-center gap-1 xl:hidden">
+        <LanguageSwitch compact className="max-[359px]:hidden" />
         <Link href="/inscription" className={cx(buttonClass("primary"), "!px-3.5 whitespace-nowrap")}>Essai gratuit</Link>
         <MobileMenu>
           <div className="mb-2 grid grid-cols-2 gap-2 border-b border-line pb-2">
@@ -40,22 +33,13 @@ export function SiteHeader() {
             <Link href="/inscription" className={cx(buttonClass("primary"), "!px-2 whitespace-nowrap")}>Essai gratuit</Link>
           </div>
           {NAV.map((n) => <Link key={n.href} href={n.href} className="block rounded-control px-3 py-2.5 text-ink hover:bg-sunken">{n.label}</Link>)}
-          <Link href="/trouver" className="mt-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>
+          {ANNUAIRE && <Link href="/trouver" className="mt-2 flex items-center gap-2 rounded-control bg-sunken px-3 py-2.5 font-medium text-ink"><Search aria-hidden className="h-4 w-4" />Trouver un pro</Link>}
+          <div className="mt-2 flex items-center justify-between px-3 py-1 text-ink-muted">Langue<LanguageSwitch /></div>
         </MobileMenu>
         </div>
     </HeaderBar>
   );
 }
-
-const LEGAL = [
-  { href: "/legal/mentions-legales", label: "Mentions légales" },
-  { href: "/legal/cgv", label: "CGV" },
-  { href: "/legal/cgu", label: "CGU" },
-  { href: "/legal/confidentialite", label: "Confidentialité" },
-  { href: "/legal/sous-traitance", label: "Sous-traitance des données" },
-  { href: "/legal/cookies", label: "Cookies" },
-];
-
 
 export function SiteFooter() {
   return (
@@ -65,38 +49,27 @@ export function SiteFooter() {
           <Logo className="text-lg" />
           <p className="mt-3 max-w-xs text-sm text-ink-muted">Le secrétariat de vos rendez-vous, sans embaucher de secrétaire.</p>
           <p className="mt-3 text-xs text-ink-subtle">Données hébergées dans l&apos;Union européenne.</p>
+          {ANNUAIRE && <>
           <p className="mt-4 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/trouver">Particulier ? Trouvez un professionnel et réservez</Link></p>
-          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Veanio</Link></p>
+          <p className="mt-2 text-sm"><Link className="font-medium text-ink underline underline-offset-2" href="/devenir-vendeur">Devenir vendeur indépendant Veanio</Link></p></>}
           <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {SOCIALS.map((s) => <a key={s.href} href={s.href} target="_blank" rel="noreferrer me" className="text-ink-muted hover:text-ink"><span className="font-medium text-ink">{s.label}</span> {s.handle}</a>)}
           </p>
         </div>
         <nav aria-label="Produit" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Produit</p>
-          <ul className="space-y-2">{[...NAV, { href: "/a-propos", label: "À propos" }].map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
+          <ul className="space-y-2">{[...NAV, ...PLUS].map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
         </nav>
         <nav aria-label="Par métier" className="text-sm">
           <p className="mb-3 font-semibold text-ink">Par métier</p>
           <ul className="space-y-2">
-            {[["logiciel-rendez-vous-coiffeur", "Coiffeurs"], ["logiciel-rendez-vous-barbier", "Barbiers"], ["logiciel-rendez-vous-prothesiste-ongulaire", "Prothésistes ongulaires"],
-              ["logiciel-rendez-vous-artisan", "Artisans du bâtiment"], ["logiciel-rendez-vous-plombier", "Plombiers"], ["logiciel-rendez-vous-electricien", "Électriciens"], ["logiciel-rendez-vous-menuisier", "Menuisiers"], ["logiciel-rendez-vous-cuisiniste", "Cuisinistes"], ["logiciel-reservation-menage-domicile", "Ménage à domicile"],
-              ["logiciel-reservation-baby-sitter", "Baby-sitters"], ["logiciel-reservation-creche", "Crèches et micro-crèches"],
-              ["logiciel-reservation-pet-sitting", "Pet sitters"], ["logiciel-rendez-vous-garage", "Garages"], ["logiciel-rendez-vous-demenageur", "Déménageurs"],
-              ["logiciel-rendez-vous-agence-immobiliere", "Agences immobilières"]].map(([slug, label]) => (
-              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
+            {METIERS_LIENS.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}
           </ul>
         </nav>
         <nav aria-label="Usages et informations légales" className="text-sm">
-          <p className="mb-3 font-semibold text-ink">Usages</p>
-          <ul className="mb-8 space-y-2">
-            {[["sms-appel-manque", "SMS après appel manqué"], ["logiciel-prise-de-rendez-vous", "Prise de rendez-vous en ligne"], ["logiciel-planning-equipe", "Planning d'équipe"], ["logiciel-gestion-clients", "Gestion de clients"], ["carte-de-fidelite-digitale", "Carte de fidélité digitale"]].map(([slug, label]) => (
-              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
-          </ul>
-          <p className="mb-3 font-semibold text-ink">Comparer</p>
-          <ul className="mb-8 space-y-2">
-            {[["alternative-planity", "Alternative à Planity"], ["veanio-vs-calendly", "Veanio ou Calendly"]].map(([slug, label]) => (
-              <li key={slug}><Link className="text-ink-muted hover:text-ink" href={`/${slug}`}>{label}</Link></li>))}
-          </ul>
+          {([["Usages", USAGES], ["Comparer", COMPARER]] as const).map(([title, list]) => list.length > 0 && (
+            <div key={title}><p className="mb-3 font-semibold text-ink">{title}</p>
+              <ul className="mb-8 space-y-2">{list.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul></div>))}
           <p className="mb-3 font-semibold text-ink">Légal</p>
           <ul className="space-y-2">{LEGAL.map((n) => <li key={n.href}><Link className="text-ink-muted hover:text-ink" href={n.href}>{n.label}</Link></li>)}</ul>
         </nav>

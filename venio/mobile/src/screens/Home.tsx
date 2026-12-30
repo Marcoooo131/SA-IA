@@ -11,6 +11,7 @@ import { DayThread } from "../components/DayThread";
 import { Plate, Relay } from "../components/gestes";
 import { Button, Card, Divider, ErrorText, LinkText, Loading, Rise, Section, Touch, s } from "../components/ui";
 import { C, fmtDate, fmtTime, minutesOf, SHADOW, span, TITLE } from "../theme";
+import { t } from "../langue";
 
 type Dashboard = { today: Booking[]; upcoming: Booking[]; new_cases: { id: string; created_at: string; first_name: string; last_name: string | null; service_name: string }[]; counts: Record<string, number> };
 
@@ -31,18 +32,18 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
 
   const live = (d?.today ?? []).filter((b) => b.status !== "cancelled"), next = live.find((b) => b.status === "confirmed" && Date.parse(b.starts_at) > now);
   const left = live.filter((b) => Date.parse(b.starts_at) > now).length, hour = Math.floor(minutesOf(now, tz) / 60);
-  const line = !d ? " " : live.length === 0 ? "Rien de prévu aujourd'hui." : next ? `${left === live.length ? `${live.length} rendez-vous aujourd'hui` : `Encore ${left} rendez-vous`}, le prochain dans ${span(Math.max(1, Math.round((Date.parse(next.starts_at) - now) / 60000)))}.` : `Journée terminée : ${live.length} rendez-vous.`;
+  const line = !d ? " " : live.length === 0 ? t("Rien de prévu aujourd'hui.") : next ? t("{0}, le prochain dans {1}.", left === live.length ? t("{0} rendez-vous aujourd'hui", live.length) : t("Encore {0} rendez-vous", left), span(Math.max(1, Math.round((Date.parse(next.starts_at) - now) / 60000)))) : t("Journée terminée : {0} rendez-vous.", live.length);
   // Le doigt sur le fil : la phrase dit ce qui se passe à cette heure-là, et le ciel passe à la nuit le soir.
   const [scrub, setScrub] = useState<number | null>(null);
   const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const during = scrub === null ? undefined : live.find((b) => { const a = minutesOf(b.starts_at, tz), z = b.ends_at ? minutesOf(b.ends_at, tz) : a + 45; return scrub >= a && scrub < z; });
   const after = scrub === null ? undefined : live.find((b) => minutesOf(b.starts_at, tz) > scrub);
-  const said = scrub === null ? line : during ? `${hm(scrub)}, ${nameOf(during)}, ${during.service_name}.` : after ? `${hm(scrub)}, libre jusqu'à ${fmtTime(after.starts_at, tz)}.` : `${hm(scrub)}, plus rien de prévu.`;
+  const said = scrub === null ? line : during ? `${hm(scrub)}, ${nameOf(during)}, ${during.service_name}.` : after ? t("{0}, libre jusqu'à {1}.", hm(scrub), fmtTime(after.starts_at, tz)) : t("{0}, plus rien de prévu.", hm(scrub));
   const evening = scrub === null ? hour >= 18 || hour < 6 : scrub >= 1080, dusk = useSharedValue(0), sky = useAnimatedStyle(() => ({ opacity: dusk.value }));
   useEffect(() => { dusk.value = withTiming(evening ? 0.82 : 0, { duration: 600 }); }, [evening, dusk]);
-  const share = () => Share.share({ message: `Réservez votre rendez-vous en ligne : ${me.public_url}` });
+  const share = () => Share.share({ message: t("Réservez votre rendez-vous en ligne : {0}", me.public_url) });
   const quick = [
-    { label: "Scanner une carte", Icon: ScanLine, onPress: () => go("scan") }, { label: "Appels manqués", Icon: PhoneMissed, onPress: () => open("/app/appels", "Appels manqués") }, { label: "Promotions", Icon: Tag, onPress: () => open("/app/promotions", "Promotions") }];
+    { label: t("Scanner une carte"), Icon: ScanLine, onPress: () => go("scan") }, { label: t("Appels manqués"), Icon: PhoneMissed, onPress: () => open("/app/appels", t("Appels manqués")) }, { label: t("Promotions"), Icon: Tag, onPress: () => open("/app/promotions", t("Promotions")) }];
 
   return (
     <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 13, paddingBottom: 89, gap: 21 }} showsVerticalScrollIndicator={false}
@@ -52,7 +53,7 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
         <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#040814" }, sky]} />
         <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -170, bottom: -190, width: 420, height: 420, opacity: 0.8 }} />
         <View style={{ paddingHorizontal: 21, paddingTop: 21, paddingBottom: 13 }}>
-          <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 40, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
+          <Text style={{ fontFamily: TITLE, fontSize: 32, lineHeight: 40, color: "#fff" }} accessibilityRole="header">{hour < 5 || hour >= 18 ? t("Bonsoir") : t("Bonjour")} {me.user.full_name.split(" ")[0] || me.tenant.name}</Text>
           <Text style={{ marginTop: 5, fontSize: 16, lineHeight: 23, minHeight: 46, color: "rgba(255,255,255,0.82)", fontVariant: ["tabular-nums"] }}>{said}</Text>
         </View>
         {d ? <DayThread bookings={live} tz={tz} now={now} scrub={scrub} onScrub={setScrub} onOpen={setPick} /> : <View style={{ height: 128 }} />}
@@ -60,9 +61,9 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
           {next && <Animated.View key={next.id} entering={FadeIn.duration(300)} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
             <View style={{ flex: 1 }}><Touch onPress={() => setPick(next)} haptic="tap" depth={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}><Text style={{ fontSize: 24, fontWeight: "700", color: "#fff", fontVariant: ["tabular-nums"] }}>{fmtTime(next.starts_at, tz)}</Text>
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>{nameOf(next)}</Text><Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.66)", fontSize: 13 }}>{next.service_name}</Text></View></Touch></View>
-            {next.phone && <Touch accessibilityLabel={`Appeler ${nameOf(next)}`} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${next.phone!.replace(/\s/g, "")}`)} style={[s.round, { backgroundColor: "rgba(255,255,255,0.14)" }]}><Phone size={19} color="#fff" /></Touch>}
+            {next.phone && <Touch accessibilityLabel={t("Appeler {0}", nameOf(next))} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${next.phone!.replace(/\s/g, "")}`)} style={[s.round, { backgroundColor: "rgba(255,255,255,0.14)" }]}><Phone size={19} color="#fff" /></Touch>}
           </Animated.View>}
-          {pro && <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><Button title="Rendez-vous" Icon={CalendarPlus} variant="signal" onPress={() => open("/app/agenda?nouveau=1", "Nouveau rendez-vous")} /></View><View style={{ flex: 1 }}><Button title="Mon lien" Icon={Share2} variant="night" onPress={share} /></View></View>}
+          {pro && <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><Button title={t("Rendez-vous")} Icon={CalendarPlus} variant="signal" onPress={() => open("/app/agenda?nouveau=1", t("Nouveau rendez-vous"))} /></View><View style={{ flex: 1 }}><Button title={t("Mon lien")} Icon={Share2} variant="night" onPress={share} /></View></View>}
         </View>
       </View></Rise>
 
@@ -75,13 +76,13 @@ export function Home({ me, go, open, focus, activity, seen, onActivity }: { me: 
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: x.state === "on" ? C.good : x.state === "warn" ? C.danger : "#cfcbc1" }} /><Text style={{ fontWeight: "600", color: C.ink }}>{x.label}</Text><Text style={{ color: x.state === "warn" ? C.danger : C.muted }}>{x.text}</Text></Touch>))}</ScrollView>}
 
       {(!!d || !error) && <Relay ready={!!d} skeleton={<Loading />}>{d && <View style={{ marginTop: 13, gap: 34 }}>
-        {!!activity?.length && <Rise i={3}><Section title="Activité" action={<LinkText title="Tout voir" onPress={onActivity} />}><Card style={{ paddingHorizontal: 13, paddingVertical: 5 }}>{activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} onPress={() => open(a.href, a.title)} />)}</Card></Section></Rise>}
+        {!!activity?.length && <Rise i={3}><Section title={t("Activité")} action={<LinkText title={t("Tout voir")} onPress={onActivity} />}><Card style={{ paddingHorizontal: 13, paddingVertical: 5 }}>{activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} fresh={Date.parse(a.at) > seen} onPress={() => open(a.href, a.title)} />)}</Card></Section></Rise>}
         {!complement && pro && d.new_cases.length > 0 && (
-          <Rise i={4}><Section title="Nouvelles demandes" action={<LinkText title="Toutes" onPress={() => go("demandes")} />}>
+          <Rise i={4}><Section title={t("Nouvelles demandes")} action={<LinkText title={t("Toutes")} onPress={() => go("demandes")} />}>
             <Card>{d.new_cases.slice(0, 4).map((c, i) => (
               <View key={c.id}>{i > 0 && <Divider />}<Touch haptic="tap" depth={0.98} onPress={() => open(`/app/dossiers/${c.id}`, `${c.first_name} ${c.last_name ?? ""}`.trim())} style={s.row}>
                 <View style={{ flex: 1 }}><Text style={s.title} numberOfLines={1}>{c.first_name} {c.last_name}</Text><Text style={s.sub} numberOfLines={1}>{c.service_name}</Text></View><Text style={s.sub}>{fmtDate(c.created_at, tz)}</Text></Touch></View>))}</Card></Section></Rise>)}
-        {d.upcoming.length > 0 && <Rise i={5}><Section title="Prochains jours"><Card>{d.upcoming.slice(0, 5).map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} withDate onPress={() => setPick(b)} /></View>)}</Card></Section></Rise>}
+        {d.upcoming.length > 0 && <Rise i={5}><Section title={t("Prochains jours")}><Card>{d.upcoming.slice(0, 5).map((b, i) => <View key={b.id}>{i > 0 && <Divider />}<BookingItem b={b} tz={tz} withDate onPress={() => setPick(b)} /></View>)}</Card></Section></Rise>}
       </View>}</Relay>}
       {pick && <BookingSheet b={pick} me={me} open={open} onClose={() => setPick(null)} onChanged={load} />}
     </ScrollView>

@@ -5,6 +5,7 @@ import { typo } from "@/lib/typo";
 // Uniquement des fonctions réellement disponibles dans Veanio ; aucun avis ni chiffre inventé.
 export type Metier = {
   slug: string;
+  path?: string;             // adresse de la page, si ce n'est pas « /slug » (version portugaise)
   sector: string;            // ancre de /secteurs
   title: string;             // balise <title>, sans « · Veanio » (≤ 53 caractères, sinon Google la coupe)
   description: string;       // meta description (≤ 158 caractères)

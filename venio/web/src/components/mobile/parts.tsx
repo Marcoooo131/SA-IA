@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useMe } from "@/components/AppShell";
 import { type Row } from "@/components/BookingRow";
 import { Badge, cx } from "@/components/ui";
-import { BOOKING_STATUS, fmtTime } from "@/lib/format";
+import { abrege, BOOKING_STATUS, fmtTime } from "@/lib/format";
 import { bookingPath } from "@/lib/routes";
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -49,7 +49,7 @@ export function BookingItem({ b, tz, withDate }: { b: Row; tz: string; withDate?
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className="w-14 shrink-0">
-        {withDate && <span className="block text-[11px] font-medium text-ink-muted first-letter:uppercase">{new Date(b.starts_at).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: tz })}</span>}
+        {withDate && <span className="block text-[11px] font-medium text-ink-muted first-letter:uppercase">{abrege(new Date(b.starts_at).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: tz }))}</span>}
         <span className="block text-base font-semibold tabular-nums text-ink">{fmtTime(b.starts_at, tz)}</span>
       </span>
       <span className="min-w-0 flex-1">

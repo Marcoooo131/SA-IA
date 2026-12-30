@@ -31,7 +31,7 @@ jobs:
           echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "VERSION_NAME=2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Vérification du code
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit && node scripts/langues.mjs
       - name: Fichier Firebase (notifications)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

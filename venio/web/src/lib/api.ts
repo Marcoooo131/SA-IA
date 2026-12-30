@@ -1,3 +1,4 @@
+import { LANGUE, messageApi } from "@/langues/langue";
 import { DEMO } from "./routes";
 
 export class ApiError extends Error {
@@ -15,6 +16,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     const { demoApi } = await import("./demo/server");
     return (await demoApi(opts.method ?? "GET", path, opts.body, opts.form, opts.headers ?? {})) as T;
   }
+  if (LANGUE !== "fr") headers["X-Veanio-Langue"] = LANGUE;   // le serveur répond dans la langue de l'écran
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) {
@@ -33,7 +35,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     const detail = data?.detail;
     if (detail && typeof detail === "object" && !Array.isArray(detail)) {
       const { code, message, ...extra } = detail;
-      throw new ApiError(res.status, code ?? "error", message ?? "Une erreur est survenue.", extra);
+      throw new ApiError(res.status, code ?? "error", message ? messageApi(message) : "Une erreur est survenue.", extra);
     }
     if (Array.isArray(detail)) {
       throw new ApiError(res.status, "validation", "Certaines informations sont invalides : " +

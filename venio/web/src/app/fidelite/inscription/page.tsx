@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Checkbox, Field, Input, Spinner } from "@/components/ui";
 import { CardFlat } from "@/components/loyalty/LoyaltyCard";
 import type { ProgramFace } from "@/components/loyalty/model";
+import { PAYS } from "@/langues/langue";
 import { api, errorMessage } from "@/lib/api";
 
 type Info = { business: { name: string; slug: string; logo_url: string | null; color: string | null };
@@ -55,7 +56,7 @@ export default function JoinPage() {
           <Field label="Mobile"><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" /></Field>
           <Field label="Email" hint="Votre carte vous est aussi envoyée par email."><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></Field>
           <input type="text" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
-          {p.winback_enabled && <Checkbox label={`J'accepte de recevoir un SMS de ${info.business.name} si je ne suis pas revenu depuis longtemps (désinscription à tout moment depuis ma carte).`}
+          {PAYS === "FR" && p.winback_enabled && <Checkbox label={`J'accepte de recevoir un SMS de ${info.business.name} si je ne suis pas revenu depuis longtemps (désinscription à tout moment depuis ma carte).`}
             checked={f.sms_consent} onChange={(e) => setF({ ...f, sms_consent: e.target.checked })} />}
           <Checkbox label="J'accepte que mes coordonnées soient utilisées pour gérer ma carte de fidélité." checked={f.accept_privacy}
             onChange={(e) => setF({ ...f, accept_privacy: e.target.checked })} />

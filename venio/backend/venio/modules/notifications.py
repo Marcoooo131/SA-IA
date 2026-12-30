@@ -22,7 +22,6 @@ from email.message import EmailMessage
 from email.utils import parseaddr
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy.exc import DBAPIError
@@ -30,7 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
+from ..langues import Lang, country_of, day_time, lang_of, site_url
 from ..security import signed_token
+from ..telephony.phone import use_country
 from ..telephony.sms import economical, segments as sms_segments
 from . import alerts, promotions, staffing
 
@@ -38,19 +39,15 @@ log = logging.getLogger("venio.notifications")
 
 MAX_ATTEMPTS = 5
 MEETING_LABELS = {"on_site": "à votre adresse", "at_location": "dans nos locaux", "video": "en visio", "phone": "par téléphone"}
-FR_DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-FR_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
-             "octobre", "novembre", "décembre"]
+MEETING_LABELS_PT = {"on_site": "na sua morada", "at_location": "nas nossas instalações", "video": "por videochamada", "phone": "por telefone"}
 
 
-def manage_url(tenant_slug: str, booking_id: UUID | str) -> str:
-    s = get_settings()
-    return f"{s.public_base_url}/r/{tenant_slug}/rdv/{signed_token(s.secret_key, 'manage', str(booking_id))}"
+def manage_url(tenant_slug: str, booking_id: UUID | str, lang: Lang = "fr") -> str:
+    return site_url(f"/r/{tenant_slug}/rdv/{signed_token(get_settings().secret_key, 'manage', str(booking_id))}", lang)
 
 
 def fr_datetime(dt: datetime, tz_name: str) -> str:
-    local = dt.astimezone(ZoneInfo(tz_name))
-    return f"{FR_DAYS[local.weekday()]} {local.day} {FR_MONTHS[local.month - 1]} {local.year} à {local:%H:%M}"
+    return day_time(dt, tz_name)
 
 
 async def _enqueue(conn: AsyncConnection, tenant_id, booking_id, contact_id, template_key: str, to: str | None,
@@ -85,7 +82,7 @@ async def sms_stopped(conn: AsyncConnection, number: str | None) -> bool:
 
 def sms_reminders_on(tenant_settings: dict | None) -> bool:
     """Le rappel par SMS part vraiment : activé par le professionnel, et envois payants ouverts sur la plateforme."""
-    return bool((tenant_settings or {}).get("sms_reminders")) and get_settings().paid_sending_enabled
+    return bool((tenant_settings or {}).get("sms_reminders")) and get_settings().paid_sending_enabled and country_of(tenant_settings) == "FR"
 
 
 REVIEW_DELAY = timedelta(hours=2)
@@ -101,7 +98,7 @@ async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict,
     # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi). C'est un message lié
     # au rendez-vous, sans contenu commercial : le client en est informé avant de réserver et peut l'arrêter à tout moment.
     settings_row = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant["id"])
-    if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone"):
+    if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone") and country_of(settings_row) == "FR":
         from ..telephony.phone import normalize
         number = normalize(contact["phone"])
         when = booking["starts_at"] - timedelta(hours=24)
@@ -158,14 +155,73 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
         return subject, body
     from .message_templates import fill, with_link
     t, b, c = ctx["tenant"], ctx["booking"], ctx.get("contact") or {}
-    link = {"client_review_request": ctx.get("review_url"), "client_cancellation": f"{get_settings().public_base_url}/r/{t['slug']}"}.get(template_key, ctx.get("manage_url", ""))
-    text = fill(with_link(ctx["custom"]), {"prenom": c.get("first_name"), "nom": c.get("last_name"), "date": fr_datetime(b["starts_at"], t["timezone"]),
+    lang = lang_of(t)
+    link = {"client_review_request": ctx.get("review_url"), "client_cancellation": site_url(f"/r/{t['slug']}", lang)}.get(template_key, ctx.get("manage_url", ""))
+    text = fill(with_link(ctx["custom"]), {"prenom": c.get("first_name"), "nom": c.get("last_name"), "date": day_time(b["starts_at"], t["timezone"], lang),
                                             "prestation": ctx["service"]["name"], "entreprise": t["name"], "lien": link})
-    return subject, text if template_key.endswith("_sms") else f"{text}\n\n— {t['name']}\n(Message envoyé via Veanio)"
+    return subject, text if template_key.endswith("_sms") else f"{text}{_signature(t, lang)}"
+
+
+def _signature(tenant: dict[str, Any], lang: Lang) -> str:
+    return f"\n\n— {tenant['name']}\n({'Mensagem enviada através do Veanio' if lang == 'pt' else 'Message envoyé via Veanio'})"
+
+
+def _standard_pt(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
+    """Les mêmes messages que _standard, pour une entreprise qui a choisi le portugais."""
+    t, b = ctx["tenant"], ctx["booking"]
+    when, service = day_time(b["starts_at"], t["timezone"], "pt"), ctx["service"]["name"]
+    where = MEETING_LABELS_PT.get(ctx["service"]["meeting_type"], "")
+    staff = f" com {ctx['staff']}" if ctx.get("staff") else ""
+    asked = f"\nPessoa pedida: {ctx['staff']}" if ctx.get("staff") else ""
+    c = ctx.get("contact")
+    first = c["first_name"] if c else ""
+    who = f"{c['first_name']} {c.get('last_name') or ''}".strip() if c else ""
+    contact_line = f"{who} · {c.get('email') or ''} · {c.get('phone') or ''}" if c else ""
+    manage = ctx.get("manage_url", "")
+    dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
+    promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True), "pt")
+    signature = _signature(t, "pt")
+    if template_key == "client_confirmation":
+        return (f"Marcação confirmada — {when}",
+                f"Olá {first},\n\nA sua marcação «{service}»{staff}, {where}, está confirmada para {when}.{promo}\n\n"
+                f"Para reagendar ou cancelar: {manage}{signature}")
+    if template_key == "client_reminder_sms":
+        return (None, f"Lembrete {t['name']}: «{service}», {when}. Imprevisto? {manage}")
+    if template_key == "client_reminder":
+        return (f"Lembrete: a sua marcação, {when}",
+                f"Olá {first},\n\nLembramos a sua marcação «{service}»{staff}, {where}: {when}.{promo}\n\n"
+                f"Um imprevisto? Reagende ou cancele aqui: {manage}{signature}")
+    if template_key == "client_review_request":
+        return (f"A sua opinião sobre {t['name']}?",
+                f"Olá {first},\n\nObrigado pela sua visita: «{service}», {when}.\n\n"
+                f"A sua opinião ajuda os outros clientes e {t['name']}: 30 segundos, uma nota de 1 a 5 estrelas.\n"
+                f"{ctx.get('review_url', '')}\n\n"
+                f"Este link é pessoal: uma só opinião por marcação.{signature}")
+    if template_key == "client_cancellation":
+        return ("Marcação cancelada",
+                f"Olá {first},\n\nA sua marcação «{service}», {when}, foi cancelada.\n\n"
+                f"Pode voltar a marcar quando quiser: {site_url('/r/' + t['slug'], 'pt')}{signature}")
+    if template_key == "client_rescheduled":
+        return (f"Marcação alterada — {when}",
+                f"Olá {first},\n\nA sua marcação «{service}»{staff} passou para {when}.\n\n"
+                f"Para alterar: {manage}{signature}")
+    if template_key == "business_new_booking":
+        return (f"Nova marcação: {who} — {when}",
+                f"Nova marcação «{service}»: {when}.\n\nCliente: {contact_line}{asked}{promo}\n\n"
+                f"{ctx.get('summary') or ''}\n\nFicha completa: {dash}")
+    if template_key == "business_cancellation":
+        return (f"Marcação cancelada pelo cliente — {when}",
+                f"O cliente cancelou a marcação «{service}», {when}.\n\nCliente: {contact_line}\n\nFicha: {dash}")
+    if template_key == "business_rescheduled":
+        return (f"Marcação alterada — {when}",
+                f"A marcação «{service}» passou para {when}.\n\nCliente: {contact_line}\n\nFicha: {dash}")
+    raise ValueError(f"modèle inconnu : {template_key}")
 
 
 def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     """Renvoie (sujet, texte). Le texte est volontairement simple et lisible sur mobile."""
+    if lang_of(ctx["tenant"]) == "pt":
+        return _standard_pt(template_key, ctx)
     t, b = ctx["tenant"], ctx["booking"]
     when = fr_datetime(b["starts_at"], t["timezone"])
     where = MEETING_LABELS.get(ctx["service"]["meeting_type"], "")
@@ -181,7 +237,7 @@ def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
     promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True))   # prix promis au client
-    signature = f"\n\n— {t['name']}\n(Message envoyé via Veanio)"
+    signature = _signature(t, "fr")
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
                 f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}\n\n"
@@ -224,7 +280,7 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
     booking = await fetch_one(
         conn, "SELECT id, service_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b", b=notif["booking_id"]
     )
-    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding FROM tenant WHERE id = :t", t=notif["tenant_id"])
+    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings FROM tenant WHERE id = :t", t=notif["tenant_id"])
     service = await fetch_one(conn, "SELECT name, meeting_type FROM service WHERE id = :s", s=booking["service_id"])
     contact = None
     case = None
@@ -239,7 +295,7 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
             # L'entreprise voit toujours le montant ; le client, seulement si les prix sont affichés sur la page.
             "show_prices": notif["template_key"].startswith("business") or (tenant["branding"] or {}).get("show_prices", True) is not False,
             "tenant": tenant, "booking": booking, "service": service, "contact": contact, "staff": asked["name"] if asked else None,
-            "summary": case["summary"] if case else None, "manage_url": manage_url(tenant["slug"], booking["id"])}
+            "summary": case["summary"] if case else None, "manage_url": manage_url(tenant["slug"], booking["id"], lang_of(tenant)), "lang": lang_of(tenant)}
 
 
 # ----------------------------------------------------------------------------- envoi
@@ -324,8 +380,8 @@ async def send_trial_sms(to: str, body: str) -> None:
 
 
 async def _deliver_sms(conn: AsyncConnection, notif: dict, body: str) -> str:
-    """Tout SMS passe ici, sauf l'essai après l'inscription (send_trial_sms). Trois garde-fous avant le moindre appel réseau, dans cet ordre :
-    ligne de test (jamais d'envoi), interrupteur des envois payants, fournisseur SMS explicite."""
+    """Tout SMS passe ici, sauf l'essai après l'inscription (send_trial_sms). Quatre garde-fous avant le moindre appel réseau, dans cet ordre :
+    ligne de test (jamais d'envoi), interrupteur des envois payants, pays ouvert, fournisseur SMS explicite."""
     from ..telephony.service import recovery_line_provider, refund_credits
     settings = get_settings()
     if notif["template_key"] == "missed_call_sms" and await recovery_line_provider(conn, notif["id"]) == "simulator":
@@ -337,6 +393,11 @@ async def _deliver_sms(conn: AsyncConnection, notif: dict, body: str) -> str:
         log.info("[%s non envoyé — envois payants désactivés] à %s", notif["channel"], notif["to_address"])
         await refund_credits(conn, notif)
         await _mark(conn, notif["id"], "logged", "envoi-payant-desactive")
+        return "logged"
+    if country_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=notif["tenant_id"])) != "FR":
+        # Portugal : les SMS partent du téléphone du professionnel (application Android). L'envoi payé à l'unité n'y est pas ouvert.
+        await refund_credits(conn, notif)
+        await _mark(conn, notif["id"], "logged", "pays-non-ouvert")
         return "logged"
     if settings.sms_provider != "brevo":
         # Jamais de repli silencieux sur le fournisseur d'emails pour un SMS.
@@ -353,7 +414,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
     notif = await fetch_one(conn, "SELECT * FROM notification WHERE id = :n FOR UPDATE", n=notification_id)
     if not notif or notif["status"] != "scheduled":
         return "ignored"
-    demo = await fetch_one(conn, "SELECT is_demo FROM tenant WHERE id = :t", t=notif["tenant_id"])
+    demo = await fetch_one(conn, "SELECT is_demo, settings FROM tenant WHERE id = :t", t=notif["tenant_id"])
     if demo and demo["is_demo"]:
         # Espace de démonstration : rien ne part, jamais (ni email ni SMS), quel que soit le réglage.
         from ..telephony.service import refund_credits
@@ -371,7 +432,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
             from .reviews import create_request
             try:
                 async with conn.begin_nested():
-                    ctx["review_url"] = await create_request(conn, ctx["tenant"]["slug"], ctx["booking"]["id"])
+                    ctx["review_url"] = await create_request(conn, ctx["tenant"]["slug"], ctx["booking"]["id"], ctx["lang"])
             except DBAPIError:   # table des avis absente (migration 0021 non passée)
                 ctx["review_url"] = None
             if not ctx["review_url"]:
@@ -394,7 +455,7 @@ async def deliver(conn: AsyncConnection, notification_id: UUID) -> str:
                 await execute(conn, "UPDATE notification SET status = 'skipped', last_error = 'abonnement inactif' WHERE id = :n",
                               n=notification_id)
                 return "skipped"
-            body = economical(body)
+            body = economical(body, lang_of(demo))
             seg = sms_segments(body)["segments"]
             extra = await consume_credits(conn, notif["tenant_id"], seg)
             if extra is None:
@@ -438,6 +499,7 @@ async def run_due_jobs(batch: int = 20) -> int:
             n=batch,
         )
     for job in jobs:
+        use_country(None)   # chaque tâche repart du pays par défaut : la précédente pouvait concerner une autre entreprise
         try:
             async with tx(tenant_id=job["tenant_id"]) as conn:
                 if job["kind"] == "send_notification":

@@ -28,6 +28,8 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, Staff, current_auth, require_role, require_staff
 from ..errors import api_error
+from ..langues import lang_of
+from ..traduire import texte
 from . import account_mail
 
 log = logging.getLogger(__name__)
@@ -181,10 +183,17 @@ async def on_invoice_paid(tenant_id, invoice: dict[str, Any]) -> bool:
     async with tx(tenant_id=ref["referrer_tenant_id"]) as conn:
         owner = await fetch_one(conn, "SELECT u.email, u.full_name FROM membership m JOIN app_user u ON u.id = m.user_id"
                                       " WHERE m.tenant_id = :t AND m.role = 'owner' LIMIT 1", t=ref["referrer_tenant_id"])
+        lang = lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=ref["referrer_tenant_id"]))
     if owner:
         first = (owner["full_name"] or "").split(" ")[0]
         base = get_settings().public_base_url.rstrip("/")
         try:
+            if lang == "pt":
+                await account_mail.send(owner["email"], "Um mês grátis graças à sua recomendação",
+                                        f"Olá {first},\n\n{name} acabou de subscrever o Veanio com o seu código de recomendação: "
+                                        f"obrigado! Oferecemos-lhe um mês de subscrição ({texte(detail).lower()}).\n\n"
+                                        f"Continue a recomendar a partir do seu espaço: {base}/app/parrainage{account_mail.SIGNATURE_PT}")
+                return True
             await account_mail.send(owner["email"], "Un mois offert grâce à votre parrainage",
                                     f"Bonjour {first},\n\n{name} vient de s'abonner à Veanio avec votre code de parrainage : "
                                     f"merci ! Un mois d'abonnement vous est offert ({detail.lower()}).\n\n"

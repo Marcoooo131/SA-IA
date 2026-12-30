@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..db import execute, fetch_one, j, tx
 from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
+from ..langues import lang_of
 from ..ratelimit import limit
 from ..security import new_token, token_hash
 from ..telephony import phone
@@ -141,7 +142,8 @@ async def _open(conn, ep: dict[str, Any]) -> dict[str, Any]:
 async def _rules(conn, line: dict[str, Any]) -> dict[str, Any]:
     """Ce que le téléphone doit savoir pour ne signaler que les appels utiles."""
     enabled, cfg = await load_settings(conn)
-    return {"enabled": enabled and line["status"] == "active", "rejected_calls": cfg.rejected_calls == "send"}
+    tenant = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=line["tenant_id"])
+    return {"enabled": enabled and line["status"] == "active", "rejected_calls": cfg.rejected_calls == "send", "language": lang_of(tenant)}
 
 
 class PingIn(BaseModel):

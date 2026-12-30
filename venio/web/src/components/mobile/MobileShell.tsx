@@ -9,6 +9,7 @@ import { MeContext, type Me } from "@/components/AppShell";
 import { PageTransition, ThreadLoader, useGlide } from "@/components/motion";
 import { LogoMark, ToastProvider, cx } from "@/components/ui";
 import { buzz } from "@/lib/motion";
+import { useLangueDeLEspace } from "@/langues/espace";
 import { ApiError, api } from "@/lib/api";
 import { calm } from "@/lib/motion";
 
@@ -44,7 +45,8 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [intro, setIntro] = useState<boolean | null>(null);
   const router = useRouter();
-  const path = usePathname().replace(/\/$/, "") || "/m";
+  const path = usePathname().replace(/^\/pt(?=\/)|\/$/g, "") || "/m";
+  useLangueDeLEspace(me?.tenant.language);
 
   useEffect(() => {
     let seen = true;

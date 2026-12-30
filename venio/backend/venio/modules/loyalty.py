@@ -31,6 +31,7 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
+from ..langues import Lang, country_of, lang_of, site_url
 from ..ratelimit import limit
 from ..telephony.phone import normalize
 from ..words import chez
@@ -49,8 +50,8 @@ RECENT_SECONDS, CANCEL_HOURS = 60, 24
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 
-def card_url(token: str) -> str:
-    return f"{get_settings().public_base_url.rstrip('/')}/fidelite?c={token}"
+def card_url(token: str, lang: Lang = "fr") -> str:
+    return site_url(f"/fidelite?c={token}", lang)
 
 
 def euros(cents: int) -> str:
@@ -76,7 +77,7 @@ async def _card(conn, card_id: UUID | str) -> dict[str, Any] | None:
     if not row:
         return None
     card = {k: _iso(v) for k, v in row.items()}
-    card["url"] = card_url(row["token"])
+    card["url"] = card_url(row["token"], lang_of(await fetch_one(conn, "SELECT settings FROM tenant WHERE id = (SELECT tenant_id FROM loyalty_card WHERE id = :i)", i=card_id)))
     return card
 
 
@@ -119,9 +120,9 @@ async def read_program(auth: Auth = Depends(member)) -> dict:
         program = await get_program(conn, auth.tenant_id)
         stats = await fetch_one(conn, "SELECT count(*)::int AS cards, coalesce(sum(balance_cents), 0)::int AS balance,"
                                       " count(*) FILTER (WHERE sms_consent)::int AS sms FROM loyalty_card")
-        tenant = await fetch_one(conn, "SELECT slug, name, branding FROM tenant WHERE id = :t", t=auth.tenant_id)
+        tenant = await fetch_one(conn, "SELECT slug, name, branding, settings FROM tenant WHERE id = :t", t=auth.tenant_id)
     branding, slug = tenant["branding"] or {}, tenant["slug"]
-    return {**program, "stats": stats, "wallet": wallet_status(), "join_url": join_url(slug), "slug": slug,
+    return {**program, "stats": stats, "wallet": wallet_status(), "join_url": join_url(slug, lang_of(tenant)), "slug": slug,
             "business": {"name": tenant["name"], "logo_url": branding.get("logo_url"), "color": branding.get("primary_color")}}
 
 
@@ -393,7 +394,7 @@ async def _public(token: str) -> tuple[dict, dict, dict]:
     if not ref:
         raise api_error(404, "not_found", "Carte introuvable.")
     async with tx(tenant_id=ref["tenant_id"]) as conn:
-        tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile FROM tenant WHERE id = :t", t=ref["tenant_id"])
+        tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile, settings FROM tenant WHERE id = :t", t=ref["tenant_id"])
         program = await get_program(conn, ref["tenant_id"])
         card = await _card(conn, ref["card_id"])
     return tenant, program, card
@@ -441,14 +442,14 @@ async def _join_tenant(slug: str) -> dict:
         tenant = await _tenant_or_404(conn, slug)
     async with tx(tenant_id=tenant["id"]) as conn:
         program = await get_program(conn, tenant["id"])
-        full = await fetch_one(conn, "SELECT id, name, slug, branding FROM tenant WHERE id = :t", t=tenant["id"])
+        full = await fetch_one(conn, "SELECT id, name, slug, branding, settings FROM tenant WHERE id = :t", t=tenant["id"])
     if not program["enabled"]:
         raise api_error(404, "not_found", "Ce professionnel ne propose pas de carte de fidélité.")
     return {**full, "program": program}
 
 
-def join_url(slug: str) -> str:
-    return f"{get_settings().public_base_url.rstrip('/')}/fidelite/inscription?slug={slug}"
+def join_url(slug: str, lang: Lang = "fr") -> str:
+    return site_url(f"/fidelite/inscription?slug={slug}", lang)
 
 
 @public_router.get("/join/{slug}", dependencies=[Depends(limit("loyalty_card", 120, 3600))])
@@ -478,19 +479,28 @@ async def join(slug: str, body: JoinIn) -> dict:
         card_id, created = await ensure_card(conn, t["id"], first_name=body.first_name, last_name=body.last_name,
                                              email=str(body.email) if body.email else None, phone=phone, sms_consent=body.sms_consent)
         card = await _card(conn, card_id)
+    lang = lang_of(t)
     if created:
-        if card["email"]:
+        if card["email"] and lang == "pt":
+            await account_mail.send(card["email"], f"O seu cartão de fidelidade {t['name']}",
+                                    f"Olá {card['first_name']},\n\nO seu cartão de fidelidade {t['name']} está pronto: {card['url']}\n\n"
+                                    "Mostre o código QR em cada visita. Pode adicioná-lo ao telemóvel a partir deste link.")
+        elif card["email"]:
             await account_mail.send(card["email"], f"Votre carte de fidélité {t['name']}",
                                     f"Bonjour {card['first_name']},\n\nVotre carte de fidélité {t['name']} est prête : {card['url']}\n\n"
                                     "Présentez son QR code à chaque passage. Vous pouvez l'ajouter à votre téléphone depuis ce lien.")
         return {"ok": True, "created": True, "token": card["token"]}
     # Carte déjà existante : on ne l'affiche pas ici (n'importe qui pourrait taper ce numéro), on renvoie le lien.
     sent = None
-    if card["email"]:
+    if card["email"] and lang == "pt":
+        await account_mail.send(card["email"], f"O seu cartão de fidelidade {t['name']}",
+                                f"Olá {card['first_name']},\n\nEste é o link do seu cartão de fidelidade {t['name']}: {card['url']}")
+        sent = "email"
+    elif card["email"]:
         await account_mail.send(card["email"], f"Votre carte de fidélité {t['name']}",
                                 f"Bonjour {card['first_name']},\n\nVoici le lien de votre carte de fidélité {t['name']} : {card['url']}")
         sent = "email"
-    elif card["phone"]:
+    elif card["phone"] and country_of(t) == "FR":   # ailleurs, Veanio n'envoie pas de SMS payant : le professionnel redonne le lien
         from ..telephony.service import consume_credits
         from .notifications import sms_segments
         body_sms = f"{t['name']} : votre carte de fidélité {card['url']}"
@@ -513,9 +523,9 @@ async def join_qr(slug: str, download: bool = False) -> Response:
     """QR code d'inscription à afficher en boutique : le client crée sa carte en le scannant."""
     import io
     import segno
-    await _join_tenant(slug)
+    t = await _join_tenant(slug)
     buf = io.BytesIO()
-    segno.make(join_url(slug), error="m").save(buf, kind="svg", scale=8, border=2, dark="#14213D", xmldecl=False)
+    segno.make(join_url(slug, lang_of(t)), error="m").save(buf, kind="svg", scale=8, border=2, dark="#14213D", xmldecl=False)
     headers = {"Cache-Control": "public, max-age=3600"}
     if download:
         headers["Content-Disposition"] = f'attachment; filename="qr-fidelite-{slug}.svg"'
@@ -578,7 +588,7 @@ async def sync_google(tenant_id, card_id) -> None:
         return
     try:
         async with tx(tenant_id=tenant_id) as conn:
-            tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile FROM tenant WHERE id = :t", t=tenant_id)
+            tenant = await fetch_one(conn, "SELECT id, name, slug, branding, public_profile, settings FROM tenant WHERE id = :t", t=tenant_id)
             program = await get_program(conn, tenant_id)
             card = await _card(conn, card_id)
         if card:
@@ -611,7 +621,9 @@ async def run_winback(now: datetime | None = None) -> int:
     for tenant_id in tenants:
         try:
             async with tx(tenant_id=tenant_id) as conn:
-                tenant = await fetch_one(conn, "SELECT id, name, timezone FROM tenant WHERE id = :t", t=tenant_id)
+                tenant = await fetch_one(conn, "SELECT id, name, timezone, settings FROM tenant WHERE id = :t", t=tenant_id)
+                if country_of(tenant) != "FR":   # aucun SMS payé par Veanio hors de France
+                    continue
                 local = now.astimezone(ZoneInfo(tenant["timezone"]))
                 if local.weekday() == 6 or not 10 <= local.hour < 19:   # en journée, jamais le dimanche
                     continue
@@ -632,7 +644,7 @@ async def run_winback(now: datetime | None = None) -> int:
                     number = normalize(card["phone"])
                     if not number or await sms_stopped(conn, number):
                         continue
-                    body = winback_message(card["first_name"], tenant["name"], program, card, card_url(card["token"]))
+                    body = winback_message(card["first_name"], tenant["name"], program, card, card_url(card["token"], lang_of(tenant)))
                     seg = sms_segments(body)["segments"]
                     extra = await consume_credits(conn, tenant_id, seg)
                     if extra is None:
