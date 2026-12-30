@@ -2,14 +2,17 @@
 import * as Haptics from "expo-haptics";
 import { langueActuelle, region, t } from "./langue";
 
+// La même nuit que le site : noir chaud, verre fumé, et une seule lumière, l'orange de la lampe. `onInk` : texte posé sur du clair ou de l'orange.
 export const C = {
-  ink: "#14213d", muted: "#4a5468", subtle: "#6b7385", line: "#e6e3dc", paper: "#faf9f6", surface: "#ffffff",
-  sunken: "#f1efea", signal: "#f28c28", signalSoft: "#fdebd8", signalStrong: "#a6470a", danger: "#b42318", dangerSoft: "#fcedeb", good: "#1f7a4d", goodSoft: "#e8f3ec", info: "#1f4e8c", infoSoft: "#eaf0f8", night: "#17326b", blue: "#17326b", blueLight: "#244c9c",
+  ink: "#f4f1ea", onInk: "#14120f", muted: "#b9b4ab", subtle: "#969189", line: "#2b2b30", lineStrong: "#4a4a50", paper: "#0a0a0b", surface: "#161618",
+  sunken: "#222226", field: "#0f0f11", signal: "#f28c28", signalSoft: "#33230f", signalStrong: "#ffb05c", danger: "#ff9c90", dangerSoft: "#401c1a", good: "#7ad3a0", goodSoft: "#14301f", info: "#a9c6f5", infoSoft: "#1a2436",
+  warning: "#f2c063", warningSoft: "#372c14", night: "#111113", nightLight: "#232326",
 };
 // Espacements : la même suite que le site, 2, 3, 5, 8, 13, 21, 34, 55. 8 entre deux petits éléments, 13 entre des groupes,
 // 21 au bord de l'écran, 34 entre les grandes zones. Aucune autre valeur pour une marge, un retrait ou un écart.
-export const TITLE = "Fraunces";   // titres seulement ; le texte garde la police du téléphone
-export const SHADOW = "0 1px 2px rgba(20,33,61,0.05), 0 12px 24px -16px rgba(20,33,61,0.30)";
+export const TITLE = "Inter";      // titres seulement ; le texte garde la police du téléphone
+export const NAME = "Fraunces";    // le mot « Veanio » du logo
+export const SHADOW = "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05), 0 16px 28px -20px rgba(0,0,0,0.9)";   // verre fumé : la lumière vient du haut
 /** Ressorts : vif pour ce qu'on touche, posé pour ce qui arrive. */
 export const SNAP = { stiffness: 420, damping: 26, mass: 0.7 } as const;
 export const SETTLE = { stiffness: 230, damping: 27, mass: 0.9 } as const;

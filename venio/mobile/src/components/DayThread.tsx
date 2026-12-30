@@ -54,13 +54,13 @@ export function DayThread({ bookings, tz, now, scrub, onScrub, onOpen }: { booki
         </Svg>
         {[from, Math.round((from + to) / 120) * 60, to].map((m, i) => <Text key={m} style={{ position: "absolute", bottom: 0, fontSize: 12, color: "rgba(255,255,255,0.5)", ...(i === 0 ? { left: PAD - 6 } : i === 2 ? { right: PAD - 6 } : { left: x(m) - 14 }) }}>{m / 60} h</Text>)}
         <View pointerEvents="none" style={{ position: "absolute", left: x(here) - 8, top: y(here) - 8, width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
-          <Animated.View style={[{ position: "absolute", width: 14, height: 14, borderRadius: 7, backgroundColor: C.signal }, halo]} /><Animated.View style={[{ width: 16, height: 16, borderRadius: 8, backgroundColor: C.signal, borderWidth: 3, borderColor: C.night }, dot]} /></View>
+          <Animated.View style={[{ position: "absolute", width: 14, height: 14, borderRadius: 7, backgroundColor: C.signal }, halo]} /><Animated.View style={[{ width: 16, height: 16, borderRadius: 8, backgroundColor: C.signal, borderWidth: 3, borderColor: "#141210" }, dot]} /></View>
         {on && bookings.map((b, i) => {
           const next = i === nextI, past = scrub !== null ? at[i] < scrub : b.status === "completed" || at[i] < cur, miss = b.status === "no_show", r = next ? 22 : 16;
           return (
             <Animated.View key={b.id} entering={ZoomIn.delay(420 + i * 70).springify().stiffness(300).damping(17)} style={{ position: "absolute", left: x(at[i]) - 22, top: y(at[i]) - 22 }}>
               <Touch haptic="tap" depth={0.85} accessibilityLabel={`${fmtTime(b.starts_at, tz)}, ${b.first_name ?? t("Client")}, ${b.service_name}`} onPress={() => onOpen(b)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                <View style={{ width: r, height: r, borderRadius: r / 2, borderWidth: 3, borderColor: miss ? "#ff7a68" : "#fff", backgroundColor: past && !miss ? "#fff" : C.night, opacity: past ? 0.88 : 1, ...(next ? { boxShadow: "0 0 0 5px rgba(255,255,255,0.14)" } : {}) }} />
+                <View style={{ width: r, height: r, borderRadius: r / 2, borderWidth: 3, borderColor: miss ? "#ff7a68" : "#fff", backgroundColor: past && !miss ? "#fff" : "#141210", opacity: past ? 0.88 : 1, ...(next ? { boxShadow: "0 0 0 5px rgba(255,255,255,0.14)" } : {}) }} />
               </Touch>
               {shown.has(i) && <View pointerEvents="none" style={{ position: "absolute", top: -12, left: Math.min(Math.max(-33, 6 - (x(at[i]) - 22)), W - 6 - 110 - (x(at[i]) - 22)), width: 110 }}><Text numberOfLines={1} style={{ textAlign: "center", fontSize: 12, fontWeight: next ? "700" : "400", color: next ? "#fff" : "rgba(255,255,255,0.68)" }}>{fmtTime(b.starts_at, tz)} {b.first_name}</Text></View>}
             </Animated.View>);

@@ -91,7 +91,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           <Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }}>{card.first_name} {card.last_name}</Text>
           <Text style={{ fontSize: 14, color: C.muted }}>{t(card.visits > 1 ? "{0} passages" : "{0} passage", card.visits)}</Text>
         </View>
-        {!!done && <View style={{ flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#e8f3ec", borderRadius: 12, padding: 13 }}><CircleCheck size={22} color={C.good} /><Text style={{ color: C.good, fontWeight: "700", fontSize: 16, flex: 1 }}>{done}</Text></View>}
+        {!!done && <View style={{ flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: C.goodSoft, borderRadius: 12, padding: 13 }}><CircleCheck size={22} color={C.good} /><Text style={{ color: C.good, fontWeight: "700", fontSize: 16, flex: 1 }}>{done}</Text></View>}
         {!!error && <ErrorText>{error}</ErrorText>}
         {retry ? (
           <Card style={{ padding: 13, gap: 8 }}>
@@ -123,7 +123,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
         </Card>
       ) : (
         <>
-          <View style={{ width: side, height: side, alignSelf: "center", borderRadius: 24, overflow: "hidden", backgroundColor: "#0b1220" }}>
+          <View style={{ width: side, height: side, alignSelf: "center", borderRadius: 24, overflow: "hidden", backgroundColor: "#050506" }}>
             <CameraView style={{ flex: 1 }} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={(r) => open(r.data)} />
             <ScanFrame state={phase} size={side * 0.72} />
             <View style={{ position: "absolute", right: 12, top: 12 }}><Toggle on={torch} onChange={setTorch} label={t("Lampe")} Icon={torch ? Flashlight : FlashlightOff} /></View>

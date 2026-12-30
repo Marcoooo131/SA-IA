@@ -16,7 +16,7 @@ export function VeanioButton({ onPress }: { onPress: () => void }) {
   useEffect(whirl, [turn]);
   return (
     <Animated.View entering={ZoomIn.springify().stiffness(260).damping(18)} style={{ position: "absolute", right: 13, bottom: 13 }}>
-      <Touch accessibilityLabel={t("Parler à Veanio")} haptic="press" depth={0.9} onPress={() => { whirl(); onPress(); }} style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: "#070d1e", borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", boxShadow: "0 10px 22px -8px rgba(7,13,30,0.55)" }}>
+      <Touch accessibilityLabel={t("Parler à Veanio")} haptic="press" depth={0.9} onPress={() => { whirl(); onPress(); }} style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: "#0d0d10", borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", alignItems: "center", justifyContent: "center", boxShadow: "0 0 26px -2px rgba(242,140,40,0.55)" }}>
         <Animated.View style={spin}>
           <Svg width={50} height={50} viewBox="-25 -25 50 50">
             <Defs><RadialGradient id="lueur"><Stop offset="0" stopColor={C.signal} stopOpacity="0.9" /><Stop offset="1" stopColor={C.signal} stopOpacity="0" /></RadialGradient></Defs>

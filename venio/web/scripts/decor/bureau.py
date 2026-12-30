@@ -72,7 +72,7 @@ for x in (-4.7,-2.95,-1.2,.55,2.3,4.05): boite(.05,.11,3.05,sombre,(x,Y,1.52),r=
 boite(12,.11,.05,sombre,(0,Y,.08),r=.004); boite(12,.13,.16,sombre,(0,Y,2.98),r=.004); boite(12,.3,.06,noir,(0,Y-.1,.03))
 vm=bpy.data.materials.new('ville'); vm.use_nodes=True; N,L=vm.node_tree.nodes,vm.node_tree.links; N.clear(); t=N.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(D+('aube' if AUBE else 'nuit')+'.exr'); t.extension='EXTEND'; e=N.new('ShaderNodeEmission'); e.inputs[1].default_value=1.25 if AUBE else 1.0; o=N.new('ShaderNodeOutputMaterial'); L.new(t.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
 rect(33,16.5,vm,(-.2,20,1.55),(math.pi/2,0,0),'ville')
-PLAQUE=next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('plaque=')),None)   # plaque=fichier,u0,v0,u1,v1 : la même ville, plus fine, devant ; la mise au point se fait alors sur elle
+PLAQUE=next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('plaque=')),None)   # plaque=fichier,u0,v0,u1,v1 : la même ville, plus fine, devant
 if PLAQUE:
     a,bq,cq,dq=[float(v) for v in PLAQUE[1:]]; vp=vm.copy(); vp.node_tree.nodes['Image Texture'].image=bpy.data.images.load(D+PLAQUE[0]); rect(33*(cq-a),16.5*(dq-bq),vp,(-.2+((a+cq)/2-.5)*33,19.98,1.55+(.5-(bq+dq)/2)*16.5),(math.pi/2,0,0),'ville')
 gl=bpy.data.materials.new('vitre'); gl.use_nodes=True; N,L=gl.node_tree.nodes,gl.node_tree.links; N.clear(); tr=N.new('ShaderNodeBsdfTransparent'); gs=N.new('ShaderNodeBsdfGlossy'); gs.inputs['Roughness'].default_value=.0; fr=N.new('ShaderNodeFresnel'); fr.inputs[0].default_value=1.38; mx=N.new('ShaderNodeMixShader'); o=N.new('ShaderNodeOutputMaterial'); L.new(fr.outputs[0],mx.inputs[0]); L.new(tr.outputs[0],mx.inputs[1]); L.new(gs.outputs[0],mx.inputs[2]); L.new(mx.outputs[0],o.inputs[0])
@@ -127,15 +127,14 @@ if AUBE:
     sl=bpy.data.lights.new('s','SUN'); sl.energy=7; sl.angle=math.radians(1.2); sl.color=(1,.60,.30); so=bpy.data.objects.new('s',sl); so.rotation_euler=(math.radians(-81),0,math.radians(-13)); so.lightgroup='ville'; S.collection.objects.link(so)
 # ---------- caméras
 cam=bpy.data.cameras.new('c'); C=bpy.data.objects.new('c',cam); S.collection.objects.link(C); S.camera=C; cam.clip_end=100
-def vise(loc,cible,lens,foc,f,dx=0,dy=0):
-    C.location=loc; C.rotation_euler=(Vector(cible)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); cam.lens=lens; cam.shift_x,cam.shift_y=dx,dy; cam.dof.use_dof=True; cam.dof.focus_distance=foc; cam.dof.aperture_fstop=f; cam.dof.aperture_blades=9
-if VUE=='large': cam.sensor_width=36; vise((.56,-1.30,1.24),(.62,1.5,1.02),33,2.6,4.0,-.125,.01)
-if VUE=='portrait': cam.sensor_fit='HORIZONTAL'; vise((.56,-1.15,1.22),(.56,1.5,1.05),46,2.4,4.0,0,.285)
-if VUE=='tel': cam.sensor_fit='HORIZONTAL'; vise((.57,.56,.885),(.60,1.16,.842),(61 if RW>RH else 41),.60,2.6,(-.195 if RW>RH else 0),(-.012 if RW>RH else .045))
+def vise(loc,cible,lens,dx=0,dy=0):   # tout est net, du clavier à la ville
+    C.location=loc; C.rotation_euler=(Vector(cible)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); cam.lens=lens; cam.shift_x,cam.shift_y=dx,dy; cam.dof.use_dof=False
+if VUE=='large': cam.sensor_width=36; vise((.56,-1.30,1.24),(.62,1.5,1.02),33,-.125,.01)
+if VUE=='portrait': cam.sensor_fit='HORIZONTAL'; vise((.56,-1.15,1.22),(.56,1.5,1.05),46,0,.285)
+if VUE=='tel': cam.sensor_fit='HORIZONTAL'; vise((.57,.56,.885),(.60,1.16,.842),(61 if RW>RH else 41),(-.195 if RW>RH else 0),(-.012 if RW>RH else .045))
 if VUE=='tel' and RW<RH: cam.sensor_width=9; cam.sensor_fit='HORIZONTAL'
-if VUE=='table': vise((.98,.36,1.62),(.98,1.26,.74),32,1.2,5.6)
+if VUE=='table': vise((.98,.36,1.62),(.98,1.26,.74),32)
 S.render.resolution_x,S.render.resolution_y=RW,RH
-if PLAQUE: cam.dof.focus_distance=21
 if GROS: gx,gy,gw,gh=[float(v)/100 for v in GROS[1:]]; S.render.use_border=S.render.use_crop_to_border=True; S.render.border_min_x,S.render.border_max_x,S.render.border_min_y,S.render.border_max_y=gx,gx+gw,1-gy-gh,1-gy
 S.cycles.samples=SPP; S.cycles.use_adaptive_sampling=True; S.cycles.adaptive_threshold=.012; S.cycles.max_bounces=7; S.cycles.diffuse_bounces=3; S.cycles.glossy_bounces=5; S.cycles.transparent_max_bounces=8; S.cycles.sample_clamp_indirect=6; S.cycles.caustics_reflective=False; S.cycles.caustics_refractive=False; S.cycles.use_denoising=False; S.cycles.use_light_tree=True
 VL.cycles.denoising_store_passes=True; S.render.use_compositing=True

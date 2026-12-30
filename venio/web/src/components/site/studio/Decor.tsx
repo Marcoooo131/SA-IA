@@ -53,7 +53,7 @@ export function Decor({ vue, ref, reglage, photos, focus = 0.5, prioritaire, pos
       raf = 0;
       if (!gl || !pret || !vu || b.closest(".en-plongee")) return;   // pendant le zoom, l'image se fige : seul le mouvement compte
       dx += (mx - dx) * 0.07; dy += (my - dy) * 0.07;
-      const e = etat.current, W = b.clientWidth, H = b.clientHeight, q = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.round(W * q), h = Math.round(H * q);
+      const e = etat.current, W = b.clientWidth, H = b.clientHeight, q = Math.min(window.devicePixelRatio || 1, Math.max(1, dim.w / W)), w = Math.round(W * q), h = Math.round(H * q);
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
       const s = Math.max(W / dim.w, H / dim.h), kx = W / (dim.w * s), ky = H / (dim.h * s);
       gl.uniform4f(lieu.l, e.ville, e.lampe, e.ecran, e.appel); gl.uniform2f(lieu.k, kx, ky); gl.uniform2f(lieu.o, (1 - kx) * px, (1 - ky) * py);

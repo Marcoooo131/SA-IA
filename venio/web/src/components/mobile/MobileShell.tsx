@@ -31,7 +31,7 @@ function Splash({ onDone }: { onDone: () => void }) {
   }, [onDone]);
   return (
     <button type="button" aria-label="Passer l'introduction" onClick={onDone}
-      className="splash fixed inset-0 z-[60] flex items-center justify-center bg-white">
+      className="splash fixed inset-0 z-[60] flex items-center justify-center bg-paper">
       <span className="splash-name absolute text-sm font-medium tracking-wide text-ink">Veanio</span>
       <span className="flex items-center gap-3">
         <span className="splash-mark"><LogoMark animated className="h-16 w-16" /></span>
@@ -78,7 +78,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     <MeContext.Provider value={me}>
       <ToastProvider>
         {intro && <Splash onDone={endIntro} />}
-        <div className="min-h-dvh bg-paper pb-[calc(var(--tabbar,0px)+13px)]">
+        <div className="min-h-dvh pb-[calc(var(--tabbar,0px)+13px)]">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 glass px-4">
             <LogoMark className="h-6 w-6" />
             <h1 className="text-base font-semibold text-ink">{title}</h1>

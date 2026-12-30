@@ -48,14 +48,14 @@ export function HoldButton({ title, onConfirm, ask, Icon, busy, tone = "danger",
   const line = (color: string) => <View style={{ width: W || "100%", height: "100%", flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 13 }}>{Icon && <Icon size={18} color={color} strokeWidth={2} />}<Text numberOfLines={2} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{text}</Text></View>;
   return (
     <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel={title} onPressIn={start} onPressOut={stop} onPress={() => { if (plain) ask(); }} onLayout={(e) => setW(e.nativeEvent.layout.width - 2)}
-      style={{ height: big ? 58 : 52, borderRadius: 14, borderWidth: 1, borderColor: tone === "danger" ? "#eabdb7" : "#cfcbc1", backgroundColor: C.surface, overflow: "hidden", opacity: busy ? 0.55 : 1 }}>
-      <View pointerEvents="none" style={{ flex: 1 }}>{line(full)}<Animated.View importantForAccessibility="no-hide-descendants" style={[{ position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden", backgroundColor: full }, fill]}>{line("#fff")}</Animated.View></View>
+      style={{ height: big ? 58 : 52, borderRadius: 14, borderWidth: 1, borderColor: tone === "danger" ? "#5b2b27" : C.lineStrong, backgroundColor: C.surface, overflow: "hidden", opacity: busy ? 0.55 : 1 }}>
+      <View pointerEvents="none" style={{ flex: 1 }}>{line(full)}<Animated.View importantForAccessibility="no-hide-descendants" style={[{ position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden", backgroundColor: full }, fill]}>{line(C.onInk)}</Animated.View></View>
     </Pressable>
   );
 }
 
 /** Interrupteur écrasé : la bille s'étire en partant, s'aplatit, puis se redresse à l'arrivée. `rest` : couleur éteinte. */
-export function Toggle({ on, onChange, label, Icon, rest = "rgba(0,0,0,0.6)" }: { on: boolean; onChange: (v: boolean) => void; label: string; Icon?: LucideIcon; rest?: string }) {
+export function Toggle({ on, onChange, label, Icon, rest = "rgba(255,255,255,0.22)" }: { on: boolean; onChange: (v: boolean) => void; label: string; Icon?: LucideIcon; rest?: string }) {
   const A = 4, B = 34, K = 30, l = useSharedValue(on ? B : A), r = useSharedValue((on ? B : A) + K), flat = useSharedValue(1), first = useRef(true), v = useSharedValue(on ? 1 : 0);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -66,7 +66,7 @@ export function Toggle({ on, onChange, label, Icon, rest = "rgba(0,0,0,0.6)" }: 
   const ball = useAnimatedStyle(() => ({ left: l.value, width: r.value - l.value, transform: [{ scaleY: flat.value }] })), track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(v.value, [0, 1], [rest, C.signal]) }));
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} hitSlop={8} onPress={() => { buzz.tap(); onChange(!on); }}>
-      <Animated.View style={[{ width: 68, height: 38, borderRadius: 19 }, track]}><Animated.View style={[{ position: "absolute", top: 4, height: K, borderRadius: 15, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }, ball]}>{Icon && <Icon size={17} color={C.ink} strokeWidth={2.2} />}</Animated.View></Animated.View>
+      <Animated.View style={[{ width: 68, height: 38, borderRadius: 19 }, track]}><Animated.View style={[{ position: "absolute", top: 4, height: K, borderRadius: 15, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }, ball]}>{Icon && <Icon size={17} color={C.onInk} strokeWidth={2.2} />}</Animated.View></Animated.View>
     </Pressable>
   );
 }

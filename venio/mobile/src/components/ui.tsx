@@ -68,7 +68,7 @@ export function Loading({ rows = 4 }: { rows?: number }) {
 }
 
 const LOOKS = {   // fond, texte, contour, tranche
-  primary: [C.ink, "#fff", C.ink, "#050b1c"], secondary: [C.surface, C.ink, "#d9d4ca", "#cfc9bc"], danger: [C.surface, C.danger, "#eabdb7", "#e3aaa3"], signal: [C.signal, C.ink, C.signal, "#a6560d"], night: ["rgba(255,255,255,0.06)", "#fff", "rgba(255,255,255,0.3)", "transparent"],
+  primary: [C.signal, C.onInk, "#ffb266", "#a6560d"], secondary: [C.sunken, C.ink, "#3b3b41", "#0b0b0c"], danger: [C.surface, C.danger, "#5b2b27", "#0b0b0c"], signal: [C.signal, C.onInk, "#ffb266", "#a6560d"], night: ["rgba(255,255,255,0.06)", "#fff", "rgba(255,255,255,0.3)", "transparent"],
 } as const;
 const EDGE = 3;
 
@@ -85,15 +85,15 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, do
   const lean = (e: GestureResponderEvent) => { const { locationX: x, locationY: y } = e.nativeEvent; px.value = withTiming(Math.max(-1, Math.min(1, (x / W.current) * 2 - 1)) * 7, { duration: 110 }); py.value = withTiming(Math.max(-1, Math.min(1, (y / H) * 2 - 1)) * 2, { duration: 110 }); };
   const face = useAnimatedStyle(() => { const o = Math.min(1, open.value); return { top: down.value * EDGE + (1 - o) * (H / 2 - 4), height: 8 + (H - 8) * o, borderRadius: 4 + 10 * o, transform: [{ translateX: px.value * 0.3 }] }; });
   const side = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0.7, 1], [0, 1], "clamp") })), text = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0.6, 1], [0, 1], "clamp"), transform: [{ translateX: px.value }, { translateY: py.value }] })), fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
-  const label = done || title, color = done ? "#fff" : fg;
+  const label = done || title, color = done ? C.onInk : fg;
   return (
     <Pressable disabled={disabled || busy || !!done} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy }} onLayout={(e) => { W.current = e.nativeEvent.layout.width || 1; }}
       onPressIn={(e) => { down.value = withTiming(1, { duration: 70 }); lean(e); }} onPressMove={lean} onPressOut={() => { down.value = withSpring(0, SNAP); px.value = withSpring(0, SNAP); py.value = withSpring(0, SNAP); }} onPress={() => { buzz.press(); onPress(); }} style={{ height: H + EDGE, opacity: disabled && !busy && !done ? 0.45 : 1 }}>
       <View pointerEvents="none" style={{ flex: 1 }}>
-        <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: EDGE, height: H, borderRadius: 14, backgroundColor: done ? "#135233" : edge }, side]} />
-        <Animated.View style={[{ position: "absolute", left: 0, right: 0, overflow: "hidden", borderWidth: bar ? 0 : 1, borderColor: done ? C.good : border, backgroundColor: bar ? (variant === "night" || variant === "signal" ? "rgba(255,255,255,0.28)" : "#d4d7de") : done ? C.good : bg }, face]}>{bar && <Animated.View style={[{ height: "100%", borderRadius: 4, backgroundColor: C.signal }, fill]} />}</Animated.View>
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: EDGE, height: H, borderRadius: 14, backgroundColor: done ? "#2f7a54" : edge }, side]} />
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, overflow: "hidden", borderWidth: bar ? 0 : 1, borderColor: done ? C.good : border, backgroundColor: bar ? (variant === "night" ? "rgba(255,255,255,0.28)" : "#33333a") : done ? C.good : bg }, face]}>{bar && <Animated.View style={[{ height: "100%", borderRadius: 4, backgroundColor: C.signal }, fill]} />}</Animated.View>
         <Animated.View style={[{ height: H, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 13, top: 0 }, text]}>
-          {busy && reduced ? <ActivityIndicator color={color} /> : <>{Icon && !done && <Icon size={big ? 21 : 18} color={color} strokeWidth={2} />}{!!done && <Check size={19} color="#fff" strokeWidth={3} />}<Text numberOfLines={big ? 2 : 1} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{label}</Text></>}</Animated.View>
+          {busy && reduced ? <ActivityIndicator color={color} /> : <>{Icon && !done && <Icon size={big ? 21 : 18} color={color} strokeWidth={2} />}{!!done && <Check size={19} color={C.onInk} strokeWidth={3} />}<Text numberOfLines={big ? 2 : 1} style={{ color, fontWeight: "700", fontSize: big ? 17 : 15, flexShrink: 1, textAlign: "center" }}>{label}</Text></>}</Animated.View>
       </View>
     </Pressable>
   );
@@ -108,7 +108,7 @@ export function ContactButtons({ phone }: { phone: string | null }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
       <Touch accessibilityLabel={t("SMS au {0}", phone)} haptic="press" depth={0.88} onPress={() => Linking.openURL(`sms:${tel}`)} style={[s.round, { backgroundColor: C.sunken }]}><MessageSquare size={18} color={C.ink} strokeWidth={1.9} /></Touch>
-      <Touch accessibilityLabel={t("Appeler le {0}", phone)} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${tel}`)} style={[s.round, { backgroundColor: C.ink }]}><Phone size={18} color="#fff" strokeWidth={1.9} /></Touch>
+      <Touch accessibilityLabel={t("Appeler le {0}", phone)} haptic="press" depth={0.88} onPress={() => Linking.openURL(`tel:${tel}`)} style={[s.round, { backgroundColor: C.ink }]}><Phone size={18} color={C.onInk} strokeWidth={1.9} /></Touch>
     </View>
   );
 }
@@ -123,7 +123,7 @@ export function Pills<T extends string>({ items, value, onChange }: { items: [T,
         <Animated.View style={[{ position: "absolute", top: 4, bottom: 4, left: 0, borderRadius: 20, backgroundColor: C.ink }, a]} />
         {items.map(([v, l]) => (
           <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: v === value }} onLayout={(e) => { const { x: X, width } = e.nativeEvent.layout; setBox((b) => ({ ...b, [v]: { x: X, w: width } })); }} onPress={() => { if (v !== value) { buzz.tap(); onChange(v); } }} style={{ minHeight: 40, paddingHorizontal: 21, justifyContent: "center" }}>
-            <Text style={{ fontWeight: "600", fontSize: 14, color: v === value ? "#fff" : C.muted }}>{l}</Text></Pressable>))}
+            <Text style={{ fontWeight: "600", fontSize: 14, color: v === value ? C.onInk : C.muted }}>{l}</Text></Pressable>))}
       </View>
     </ScrollView>
   );
@@ -145,10 +145,10 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={leave}>
       <GestureHandlerRootView style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(7,13,30,0.5)" }, veil]}><Pressable accessibilityLabel={t("Fermer")} style={{ flex: 1 }} onPress={leave} /></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.62)" }, veil]}><Pressable accessibilityLabel={t("Fermer")} style={{ flex: 1 }} onPress={leave} /></Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: height - insets.top - 24 }, sheet]}>
           <GestureDetector gesture={pan}><View style={{ paddingTop: 8, paddingBottom: 13, paddingHorizontal: 21 }}>
-            <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cfcbc1", marginBottom: 13 }} />
+            <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong, marginBottom: 13 }} />
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 13 }}><View style={{ flex: 1 }}><Text style={{ fontSize: 20, fontWeight: "700", color: C.ink }} numberOfLines={1}>{title}</Text>{!!subtitle && <Text style={{ color: C.muted, marginTop: 2, fontSize: 14 }}>{subtitle}</Text>}</View>
               <Touch accessibilityLabel={t("Fermer")} onPress={leave} hitSlop={10} style={[s.round, { backgroundColor: C.sunken, width: 36, height: 36 }]}><X size={18} color={C.ink} /></Touch></View>
           </View></GestureDetector>
@@ -173,8 +173,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>{children}
       {note && <Animated.View key={note.id} pointerEvents="none" accessibilityLiveRegion="polite" entering={SlideInDown.springify().stiffness(260).damping(24)} exiting={FadeOut.duration(180)} style={[s.toast, { bottom: insets.bottom + 86 }]}>
-        <Animated.View entering={ZoomIn.delay(140).springify().stiffness(320).damping(16)}>{note.bad ? <CircleAlert size={20} color="#ff9b8f" /> : <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#58d69a", alignItems: "center", justifyContent: "center" }}><Check size={14} color={C.ink} strokeWidth={3} /></View>}</Animated.View>
-        <Text style={{ color: "#fff", fontWeight: "600", flexShrink: 1 }}>{note.text}</Text></Animated.View>}
+        <Animated.View entering={ZoomIn.delay(140).springify().stiffness(320).damping(16)}>{note.bad ? <CircleAlert size={20} color="#b42318" /> : <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#58d69a", alignItems: "center", justifyContent: "center" }}><Check size={14} color={C.onInk} strokeWidth={3} /></View>}</Animated.View>
+        <Text style={{ color: C.onInk, fontWeight: "600", flexShrink: 1 }}>{note.text}</Text></Animated.View>}
     </ToastContext.Provider>
   );
 }
@@ -197,6 +197,6 @@ export const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 13, paddingVertical: 13 },
   title: { fontSize: 16, fontWeight: "600", color: C.ink },
   sub: { fontSize: 13, color: C.muted, marginTop: 2 },
-  input: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: "#cfcbc1", backgroundColor: C.surface, paddingHorizontal: 13, fontSize: 16, color: C.ink },
-  toast: { position: "absolute", alignSelf: "center", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.ink, borderRadius: 26, paddingVertical: 13, paddingLeft: 13, paddingRight: 21, boxShadow: "0 18px 36px -12px rgba(20,33,61,0.55)" },
+  input: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: C.field, paddingHorizontal: 13, fontSize: 16, color: C.ink },
+  toast: { position: "absolute", alignSelf: "center", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.ink, borderRadius: 26, paddingVertical: 13, paddingLeft: 13, paddingRight: 21, boxShadow: "0 18px 36px -12px rgba(0,0,0,0.9)" },
 });

@@ -16,7 +16,7 @@ import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/compo
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { abrege, fmtTime, pct } from "@/lib/format";
-import { DEMO, bookingPath, caseFilePath } from "@/lib/routes";
+import { DEMO, bookingPath, caseFilePath, withBase } from "@/lib/routes";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
@@ -50,7 +50,7 @@ export default function DashboardPage() {
   const home: Home = { stats: d?.home?.stats ?? [], hidden: d?.home?.hidden ?? [], shortcuts: d?.home?.shortcuts ?? [] }, shows = (k: string) => !home.hidden.includes(k);
   const links = [...navFor(me).flatMap((g) => g.items), ...DEEP], shortcuts = home.shortcuts.map((h) => links.find((n) => n.href === h)).filter((n) => !!n);
   const tz = me.tenant.timezone, planity = !!me.tenant.complement?.enabled;
-  const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
+  const hour = parseInt(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now), 10);   // « 18 h » → 18
   const share = async () => {
     try {
       if (navigator.share && window.matchMedia("(pointer: coarse)").matches) await navigator.share({ title: me.tenant.name, text: "Réservez votre rendez-vous en ligne :", url: me.public_url });
@@ -68,13 +68,14 @@ export default function DashboardPage() {
       {error && <Alert>{error}</Alert>}
       <OnboardingCard />
 
-      <section className="night-panel relative overflow-hidden rounded-frame shadow-float" aria-label="Aujourd'hui">
+      <section className="bureau-tete rounded-frame text-white shadow-float" aria-label="Aujourd'hui">
+        <Bureau hour={hour} />
         <div className="px-5 pb-3 pt-6 md:px-8 md:pt-8">
           <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[2.6rem]">{hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour"} {me.user.full_name.split(" ")[0]}</h1>
           <p className="mt-2 min-h-6 text-white/75 md:text-lg" aria-live="polite">{line}</p>
         </div>
         <div className="px-1 md:px-4">{d ? <DayThread tz={tz} now={now} stops={live.map((b) => ({ id: b.id, at: b.starts_at, name: b.first_name ?? "Client", what: b.service_name, done: b.status === "completed", missed: b.status === "no_show", href: b.source ? "/app/agenda" : bookingPath(b.id) }))} /> : <div className="h-[132px]" />}</div>
-        <div className="mt-2 flex flex-col gap-3 border-t border-white/10 bg-white/[0.04] px-5 py-4 md:flex-row md:items-center md:px-8">
+        <div className="mt-2 flex flex-col gap-3 border-t border-white/10 bg-white/[0.05] px-5 backdrop-blur-md py-4 md:flex-row md:items-center md:px-8">
           {next ? (
             <div className="flex min-w-0 flex-1 items-center gap-4">
               <p className="tabular text-2xl font-semibold">{fmtTime(next.starts_at, tz)}</p>
@@ -83,7 +84,7 @@ export default function DashboardPage() {
             </div>
           ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}
           <div className="flex gap-2">
-            <Link href="/app/agenda?nouveau=1" className="press sheen inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-signal px-4 text-sm font-semibold text-ink md:flex-none"><CalendarPlus aria-hidden className="h-4 w-4" />Rendez-vous</Link>
+            <Link href="/app/agenda?nouveau=1" className="press sheen inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-signal px-4 text-sm font-semibold md:flex-none"><CalendarPlus aria-hidden className="h-4 w-4" />Rendez-vous</Link>
             <button type="button" onClick={share} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
           </div>
         </div>
@@ -142,6 +143,18 @@ export default function DashboardPage() {
   );
 }
 
+/** Le bureau du site, à la même heure que le pro : la lumière du jour, ou la ville la nuit. */
+function Bureau({ hour }: { hour: number }) {
+  const vue = hour >= 7 && hour < 18 ? "aube" : "tout";
+  return (
+    <picture aria-hidden>
+      <source type="image/avif" srcSet={withBase(`/decor/bureau-${vue}.avif`)} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={withBase(`/decor/bureau-${vue}.webp`)} alt="" decoding="async" fetchPriority="high" />
+    </picture>
+  );
+}
+
 const More = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="press -my-2 inline-flex min-h-10 items-center text-sm text-ink-muted underline underline-offset-2 hover:text-ink">{children}</Link>;
 
 function Stat({ label, value, href, hot }: { label: string; value: number; href?: string; hot?: boolean }) {
@@ -160,7 +173,7 @@ function WeekBars({ week, tz, now }: { week: Status["week"]; tz: string; now: nu
       <div className="grid grid-cols-7 gap-1.5 md:gap-3">{days.map((x, i) => (
         <Link key={x.day} href={`/app/agenda?jour=${x.day}`} aria-label={`${x.name} ${Number(x.day.slice(8))} : ${x.count} rendez-vous`} className="press group flex flex-col items-center gap-1.5 rounded-control py-1">
           <span className={cx("tabular text-sm font-semibold", x.count ? "text-ink" : "text-ink-subtle")}>{x.count}</span>
-          <span className="flex h-20 w-full max-w-10 items-end overflow-hidden rounded-lg bg-sunken"><span className={cx("grow-y block w-full rounded-lg transition-colors", i === 0 ? "bg-signal" : "bg-ink group-hover:bg-[#2b3f6d]")} style={{ height: `${(x.count / max) * 100}%`, animationDelay: `${i * 50}ms` }} /></span>
+          <span className="flex h-20 w-full max-w-10 items-end overflow-hidden rounded-lg bg-sunken"><span className={cx("grow-y block w-full rounded-lg transition-colors", i === 0 ? "bg-signal" : "bg-line-strong group-hover:bg-ink")} style={{ height: `${(x.count / max) * 100}%`, animationDelay: `${i * 50}ms` }} /></span>
           <span className="text-xs text-ink-muted">{x.name}</span>
         </Link>))}</div>
     </Card>

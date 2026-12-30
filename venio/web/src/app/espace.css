@@ -1,0 +1,48 @@
+/*
+ * Espace pro, connexion et inscription : le même studio de nuit que le site (studio.css), réglé pour travailler toute la journée.
+ * Les couleurs viennent de .studio ; ici, seulement ce qui est propre à l'espace. Le bureau suit l'heure : l'aube le jour, la ville la nuit.
+ */
+.espace { --chaud: radial-gradient(900px 420px at 88% -160px, rgb(242 140 40 / .15), transparent 70%); background: var(--chaud), var(--color-paper); }
+.espace :is(h1, h2, h3, .font-display.text-2xl) { font-family: var(--font-sans); } .espace h1 { font-weight: 560; letter-spacing: -.04em; }
+.espace .glide.bg-ink[class*="h-0.5"] ~ [aria-selected="true"] { color: var(--color-ink); }   /* onglet souligné : le texte reste clair */
+.espace .glass[data-tabs] { background: rgb(12 12 14 / .9) !important; }
+.espace .rail { background: linear-gradient(#111113, #0c0c0e); border-color: rgb(255 255 255 / .06); }
+/* cartes : un verre fumé qui prend la lumière par le haut */
+.espace :is(.bg-surface.shadow-card, .carte) { background: linear-gradient(165deg, rgb(255 255 255 / .062), rgb(255 255 255 / .018) 46%), #131315; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 0 0 1px rgb(255 255 255 / .05), 0 26px 50px -34px #000; }
+.espace .lift:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .1), 0 26px 50px -30px #000; }
+/* boutons : la lumière de la lampe, comme sur le site */
+.espace .relief { color: var(--noir); background: linear-gradient(#ffa64d, #f28c28); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 -10px 18px -10px rgb(150 62 0 / .5), 0 14px 32px -16px rgb(242 140 40 / .6); }
+.espace .relief:hover:not(:disabled) { background: linear-gradient(#ffb266, #f79636); } .espace .relief:disabled { box-shadow: none; }
+.espace .load-done { color: var(--noir); } .espace .loadable[data-loading] { background: var(--color-line-strong); }
+.espace .shimmer::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .07), transparent); }
+/* du blanc posé sur un fond devenu clair */
+.espace .text-white:is(.bg-ink, .bg-danger, .bg-success, .bg-info, .bg-warning, .bg-signal-strong) { color: var(--noir); }
+.espace .bg-ink [class*="text-white/"] { color: rgb(20 18 15 / .72); }
+.espace .control { background-color: #0f0f11; } .espace .control:focus { border-color: #ffb05c; --tw-ring-color: rgb(242 140 40 / .22); }
+.espace select.control { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9b4ab' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
+.espace [role="switch"][aria-checked="true"] { background: var(--color-signal); } .espace input[type="checkbox"]:checked { --check: var(--color-signal); }
+.espace dialog::backdrop { background: rgb(0 0 0 / .62); } .espace dialog:not(.voice) { background: #161618; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 0 1px rgb(255 255 255 / .07), 0 40px 90px -20px #000; }
+.espace .toast-in, .espace .toast-out { background: #f4f1ea; } .espace :is(.toast-in, .toast-out) svg { color: #994d00; }
+/* agenda */
+.espace .agenda-off { background: repeating-linear-gradient(135deg, #17171a 0 6px, #242428 6px 8px); }
+.espace .agenda-event { background: color-mix(in srgb, var(--c) 30%, #131315); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, #131315); } .espace .agenda-event:hover { background: color-mix(in srgb, var(--c) 40%, #131315); }
+.espace .agenda-event[data-status="completed"] { background: color-mix(in srgb, var(--c) 14%, #131315); } .espace .agenda-event:is([data-status="no_show"], [data-status="cancelled"]) { background: #131315; box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.espace .agenda-ghost { background: color-mix(in srgb, var(--c) 45%, #131315); } .espace .hr-pending { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 55%, #131315) 0 4px, #131315 4px 8px); }
+.espace .cockpit { --color-ink: #f4f1ea; --color-ink-muted: #b9b4ab; --color-ink-subtle: #a09b92; --color-paper: #0a0a0b; --color-surface: #141416; --color-sunken: #202024; --color-line: #2b2b30; --color-line-strong: #4a4a50; }
+/* panneaux de tête et assistant : la même nuit, sans le bleu */
+.espace .night-panel { background: radial-gradient(80% 130% at 92% -20%, rgb(242 140 40 / .24), transparent 60%), #111113; box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 0 0 1px rgb(255 255 255 / .05), 0 30px 60px -34px #000; }
+.espace .companion { box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 0 34px -4px rgb(242 140 40 / .55), 0 20px 40px -12px #000; }
+
+/* le bureau, en tête de l'accueil */
+.bureau-tete { position: relative; isolation: isolate; overflow: hidden; background: #0a0a0b; }
+.bureau-tete > picture { position: absolute; inset: 0; z-index: -2; } .bureau-tete > picture img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 58%; }
+.bureau-tete::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 8 9 / .86), rgb(8 8 9 / .46) 52%, rgb(8 8 9 / .1)), linear-gradient(transparent 20%, rgb(8 8 9 / .84) 78%); }
+.bureau-tete::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .07); }
+@media (max-width: 767px) { .bureau-tete::before { background: linear-gradient(rgb(8 8 9 / .72), rgb(8 8 9 / .3) 34%, rgb(8 8 9 / .82) 74%); } .bureau-tete > picture img { object-position: 74% 50%; } }
+@media (prefers-reduced-motion: no-preference) { .bureau-tete > picture img { animation: bureau-avance 14s cubic-bezier(.2, .6, .2, 1) both; transform-origin: 68% 60%; } @keyframes bureau-avance { from { transform: scale(1.09); } to { transform: none; } } }
+
+/* connexion et inscription : le bureau derrière, le formulaire dans un verre */
+.entree { position: relative; isolation: isolate; } .entree > picture { position: fixed; inset: 0; z-index: -2; } .entree > picture img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 60%; }
+.entree::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(8 8 9 / .62), rgb(8 8 9 / .34) 30%, rgb(8 8 9 / .74)); }
+.entree-verre { border-radius: 24px; background: linear-gradient(160deg, rgb(255 255 255 / .1), rgb(255 255 255 / .02) 44%), rgb(15 15 17 / .82); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1px rgb(255 255 255 / .08), 0 50px 90px -30px #000; backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); }
+@supports not (backdrop-filter: blur(1px)) { .entree-verre { background: #121214; } }

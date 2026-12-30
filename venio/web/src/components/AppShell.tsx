@@ -184,7 +184,7 @@ function SideNav({ me, path, locked, logout, onTour }: { me: Me; path: string; l
   }, [menu]);
   const row = "press-soft icon-live flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink-muted hover:bg-sunken hover:text-ink";
   return (
-    <aside data-chrome className="sticky top-0 hidden h-dvh flex-col border-r border-line/80 bg-[#f6f4ef] md:flex">
+    <aside data-chrome className="sticky top-0 hidden h-dvh flex-col rail border-r border-line/80 md:flex">
       <div className="px-5 pb-4 pt-5"><Link href="/app" aria-label="Veanio, accueil" className="press inline-block"><Logo /></Link></div>
       <nav ref={box} aria-label="Navigation principale" className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
         <span aria-hidden className="glide absolute rounded-control bg-surface shadow-card" style={style}><span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-signal" /></span>

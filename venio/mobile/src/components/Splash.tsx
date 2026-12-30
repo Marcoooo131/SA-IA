@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { cancelAnimation, Easing, interpolate, interpolateColor, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { reveal } from "../intro";
-import { buzz, C, TITLE } from "../theme";
+import { buzz, C, NAME as NAME_FONT } from "../theme";
 import { t as dire } from "../langue";
 
 const K = 4.125;                         // points d'écran par unité du logo : 32 unités = 132, comme l'écran de lancement natif
@@ -55,7 +55,7 @@ function Segment({ i, t }: { i: number; t: SharedValue<number> }) {
 
 function Letter({ c, kern, i, t }: { c: string; kern: number; i: number; t: SharedValue<number> }) {
   const a = useAnimatedStyle(() => { const p = part(t.value, NAME + i * 45, NAME + i * 45 + 480); return { opacity: part(p, 0, 0.3), transform: [{ translateY: (1 - over(p)) * WORD * 0.95 }, { rotate: `${(1 - out3(p)) * 9}deg` }] }; });
-  return <Animated.Text allowFontScaling={false} style={[{ fontFamily: TITLE, fontSize: WORD, lineHeight: WORD * 1.36, color: "#fff", marginLeft: kern * WORD }, a]}>{c}</Animated.Text>;
+  return <Animated.Text allowFontScaling={false} style={[{ fontFamily: NAME_FONT, fontSize: WORD, lineHeight: WORD * 1.36, color: "#fff", marginLeft: kern * WORD }, a]}>{c}</Animated.Text>;
 }
 
 const disc = (cx: number, cy: number, r: number) => ({ position: "absolute" as const, left: (cx - r) * K, top: (cy - r) * K, width: r * 2 * K, height: r * 2 * K, borderRadius: 9999 });
@@ -117,11 +117,11 @@ export function Splash({ enter, onDone }: { enter: SharedValue<number>; onDone: 
   return (
     <Animated.View onLayout={begin} style={[StyleSheet.absoluteFill, { zIndex: 10, overflow: "hidden" }, all]}>
       <Animated.View pointerEvents="none" style={[styles.logo, move]}>
-        <View style={{ position: "absolute", left: (RING[0] - hole) * K - B, top: (RING[1] - hole) * K - B, width: hole * 2 * K + B * 2, height: hole * 2 * K + B * 2, borderRadius: hole * K + B, borderWidth: B, borderColor: C.blue }} />
+        <View style={{ position: "absolute", left: (RING[0] - hole) * K - B, top: (RING[1] - hole) * K - B, width: hole * 2 * K + B * 2, height: hole * 2 * K + B * 2, borderRadius: hole * K + B, borderWidth: B, borderColor: C.paper }} />
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.blue }, back]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.paper }, back]}>
         <Animated.View style={[StyleSheet.absoluteFill, light]}>
-          <LinearGradient colors={[C.blueLight, C.blue, C.ink]} locations={[0, 0.5, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={["#1b1613", C.night, C.paper]} locations={[0, 0.5, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Animated.View style={[{ position: "absolute", right: -W * 0.55, top: -W * 0.45, width: W * 1.5, height: W * 1.5 }, cold]}><Image source={require("../../assets/glow-blue.png")} style={styles.fill} /></Animated.View>
           <Animated.View style={[{ position: "absolute", left: -W * 0.75, bottom: -W * 0.7, width: W * 1.7, height: W * 1.7 }, warm]}><Image source={require("../../assets/glow-orange.png")} style={styles.fill} /></Animated.View>
         </Animated.View>
