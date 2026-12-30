@@ -25,6 +25,7 @@ from ..telephony import phone, sms
 from ..telephony.adapters import CallEventType, SimulatorAdapter, TwilioAdapter, WebhookRejected, get_adapter
 from ..telephony.rules import REASONS, MissedCallConfig
 from ..telephony.service import APP_PROVIDER, ingest, link_url, load_settings, utcnow, webhook_secret
+from ..words import chez
 from . import lots
 
 router = APIRouter(prefix="/api/missed-calls", tags=["appels manqués"])
@@ -411,8 +412,9 @@ async def list_calls(auth: Auth = Depends(current_auth), limit_: int = 100) -> l
 @router.post("/recoveries/{recovery_id}/handled")
 async def mark_handled(recovery_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        stage = ", stage = CASE WHEN coalesce(stage, 'nouveau') IN ('nouveau', 'a_rappeler') THEN 'contacte' ELSE stage END" if await lots.ready(conn) else ""   # traité ici, traité aussi dans les messages
         row = await fetch_one(
-            conn, "UPDATE missed_call_recovery SET handled_at = COALESCE(handled_at, now()), handled_by = :u"
+            conn, f"UPDATE missed_call_recovery SET handled_at = COALESCE(handled_at, now()), handled_by = :u{stage}"
             " WHERE id = :r RETURNING handled_at", u=auth.user_id, r=recovery_id)
     if not row:
         raise api_error(404, "not_found", "Appel introuvable.")
@@ -602,7 +604,7 @@ async def twilio_voice(request: Request) -> Response:
         if not line or line["provider"] != TWILIO:
             return _twiml(None)
         await ingest(conn, ep["tenant_id"], line, events)
-    return _twiml(f"Bonjour, vous êtes bien chez {tenant['name']}. Nous ne pouvons pas vous répondre pour le moment. "
+    return _twiml(f"Bonjour, vous êtes bien {chez(tenant['name'])}. Nous ne pouvons pas vous répondre pour le moment. "
                   "Vous allez recevoir un SMS pour prendre rendez-vous en ligne ou demander à être rappelé. Au revoir.")
 
 

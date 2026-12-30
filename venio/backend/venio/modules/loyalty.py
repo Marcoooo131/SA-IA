@@ -33,6 +33,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony.phone import normalize
+from ..words import chez
 
 log = logging.getLogger("venio.loyalty")
 router = APIRouter(prefix="/api/loyalty", tags=["fidélité"])
@@ -590,11 +591,11 @@ async def sync_google(tenant_id, card_id) -> None:
 
 def winback_message(first_name: str, business: str, program: dict, card: dict, url: str) -> str:
     if program["mode"] == "cagnotte":
-        hook = f"votre cagnotte de {euros(card['balance_cents'])} vous attend chez {business} !"
+        hook = f"votre cagnotte de {euros(card['balance_cents'])} vous attend {chez(business)} !"
     else:
         left = max(program["stamps_goal"] - card["stamps"], 0)
-        hook = (f"votre récompense vous attend chez {business} : {program['reward_label']} !" if left == 0
-                else f"plus que {left} passage{'s' if left > 1 else ''} chez {business} avant : {program['reward_label']} !")
+        hook = (f"votre récompense vous attend {chez(business)} : {program['reward_label']} !" if left == 0
+                else f"plus que {left} passage{'s' if left > 1 else ''} {chez(business)} avant : {program['reward_label']} !")
     return f"{first_name}, {hook} Votre carte et réservation : {url}"
 
 

@@ -132,10 +132,10 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }:
         { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl" }[size])}>
       <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <h2 className="text-base font-semibold">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Fermer" className="press -m-2 rounded-full p-2 text-ink-muted hover:bg-sunken hover:text-ink"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label="Fermer" className="press -m-3 rounded-full p-3.5 text-ink-muted hover:bg-sunken hover:text-ink"><X className="h-4 w-4" /></button>
       </div>
       <div className="px-5 py-4 text-sm">{children}</div>
-      {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+      {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
     </dialog>
   );
 }

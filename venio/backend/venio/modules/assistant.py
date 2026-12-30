@@ -140,21 +140,51 @@ async def prepare_message(auth: Auth, t: dict, client_id: str = "", canal: str =
     to = c["email"] if canal == "email" else phone.normalize(c["phone"])
     if not to or (canal == "sms" and not phone.is_fr_mobile(to)):
         return {"erreur": "Ce client n'a pas d'adresse e-mail." if canal == "email" else "Ce client n'a pas de numéro de mobile."}
+    if canal == "sms" and not get_settings().paid_sending_enabled:   # dit avant l'accord, pas après
+        return {"erreur": "L'envoi de SMS n'est pas encore activé sur votre espace." + (f" Je peux lui écrire par e-mail : dites « Écris un e-mail à {c['first_name']} : … »." if c["email"] else f" Son numéro : {phone.display(to)}.")}
     text = texte.strip()[:1500 if canal == "email" else 480]
     if not text:
         return {"erreur": "Le message est vide."}
     return await _prepare(auth, "message", {"client_id": client_id, "channel": canal, "body": text}, f"{'SMS' if canal == 'sms' else 'E-mail'} à {clients.fullname(c)} : « {text[:300]} »")
 
 
-async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", **_: Any) -> dict:
-    c, known = await _client(auth, client_id), await services(auth, t)
+async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", nouveau: dict | None = None, minutes: int | None = None, **_: Any) -> dict:
+    """`nouveau` : une personne sans fiche (prénom, nom, téléphone, e-mail). La fiche naît avec le rendez-vous, après l'accord."""
+    c, known = nouveau or await _client(auth, client_id), await services(auth, t)
     s = next((x for x in known["prestations"] if x["id"] == prestation_id), None)
     p = next((x for x in known["equipe"] if x["id"] == personne_id), None) or (known["equipe"][0] if known["equipe"] else None)
     start = datetime.fromisoformat(debut)
     if not s or not p or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Prestation, personne ou horaire invalide. Reprends un début exact donné par creneaux_libres."}
-    return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), "client_key": client_id},
-                          f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)}, {fr_datetime(start, t['timezone'])}, avec {p['nom']}. Une confirmation lui sera envoyée.")
+    long = {"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}
+    until = f"{fr_datetime(start, t['timezone'])}, jusqu'à {(start + timedelta(minutes=minutes or s['duree_min'])).astimezone(ZoneInfo(t['timezone'])):%H:%M}"   # la fin est dite avant l'accord
+    if nouveau:
+        reach = ", ".join(x for x in (phone.display(c["phone"]) if c["phone"] else "", c["email"] or "") if x)
+        return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, **{k: v or "" for k, v in nouveau.items()}},
+                              f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)} (nouvelle fiche{', ' + reach if reach else ''}), {until}, avec {p['nom']}."
+                              + f" {_told(c['email'], 'Une confirmation lui sera envoyée')}")
+    return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, "client_key": client_id},
+                          f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)}, {until}, avec {p['nom']}. {_told(c['email'], 'Une confirmation lui sera envoyée')}")
+
+
+async def _mail_of(auth: Auth, b: dict) -> str | None:
+    """L'adresse où partira le message de ce rendez-vous, s'il y en a une."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        row = await fetch_one(conn, "SELECT c.email::text AS email FROM case_file cf JOIN contact c ON c.id = cf.contact_id WHERE cf.id = :c", c=b["case_file_id"]) if b["case_file_id"] else None
+    return row["email"] if row else None
+
+
+def _told(email: str | None, what: str) -> str:
+    """Qui sera prévenu, et comment. La confirmation part par e-mail : sans adresse, rien ne part, et c'est dit avant."""
+    return f"{what} par e-mail." if email else "Sans adresse e-mail sur sa fiche, aucun message ne partira : prévenez cette personne vous-même."
+
+
+async def supersede(auth: Auth, kind: str | None = None, key: str = "", value: str = "") -> list[str]:
+    """« Non, plutôt 15h » : la carte précédente ne doit plus pouvoir être confirmée à côté de la nouvelle. Sans précision (« laisse tomber ») : tout ce qui attend. Rend ce qui est retiré, pour l'écran."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        rows = await fetch_all(conn, "UPDATE assistant_action SET status = 'cancelled', decided_at = now() WHERE user_id = :u AND status = 'pending' AND created_at > now() - make_interval(mins => :m)"
+                                     " AND (CAST(:k AS text) IS NULL OR (kind = :k AND payload->>CAST(:f AS text) = :v)) RETURNING id", u=auth.user_id, m=CONFIRM_MIN, k=kind, f=key, v=value)
+    return [str(r["id"]) for r in rows]
 
 
 async def _booking(auth: Auth, booking_id: str) -> dict:
@@ -166,15 +196,19 @@ async def prepare_move(auth: Auth, t: dict, rendez_vous_id: str = "", debut: str
     b, start = await _booking(auth, rendez_vous_id), datetime.fromisoformat(debut)
     if b["status"] != "confirmed" or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Seul un rendez-vous confirmé se déplace, vers une date à venir."}
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:   # férié, fermé, hors horaires : dit avant l'accord, pas après
+        why = await agenda._outside(conn, await agenda._tenant(conn, auth), b["resource_id"], start, start + (b["ends_at"] - b["starts_at"]))
+    if why:
+        return {"erreur": f"{fr_datetime(start, t['timezone'])} : {why.message[0].lower()}{why.message[1:]} Choisissez un autre moment, ou passez par l'agenda pour le placer quand même."}
     return await _prepare(auth, "move", {"booking_id": rendez_vous_id, "start": start.isoformat()},
-                          f"Déplacer le rendez-vous de {_short(b['first_name'], b['last_name'])} du {fr_datetime(b['starts_at'], t['timezone'])} au {fr_datetime(start, t['timezone'])}. Le client sera prévenu.")
+                          f"Déplacer le rendez-vous de {_short(b['first_name'], b['last_name'])} du {fr_datetime(b['starts_at'], t['timezone'])} au {fr_datetime(start, t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu')}")
 
 
 async def prepare_cancel(auth: Auth, t: dict, rendez_vous_id: str = "", **_: Any) -> dict:
     b = await _booking(auth, rendez_vous_id)
     if b["status"] != "confirmed":
         return {"erreur": "Ce rendez-vous n'est pas à venir."}
-    return await _prepare(auth, "cancel", {"booking_id": rendez_vous_id}, f"Annuler le rendez-vous de {_short(b['first_name'], b['last_name'])}, {fr_datetime(b['starts_at'], t['timezone'])}. Le client sera prévenu.")
+    return await _prepare(auth, "cancel", {"booking_id": rendez_vous_id}, f"Annuler le rendez-vous de {_short(b['first_name'], b['last_name'])}, {fr_datetime(b['starts_at'], t['timezone'])}. {_told(await _mail_of(auth, b), 'Le client sera prévenu')}")
 
 
 async def by_rules(auth: Auth, t: dict, phrase: str = "", **_: Any) -> dict:
@@ -248,7 +282,7 @@ async def brief(auth: Auth, t: dict) -> dict:
     first = lambda b: b["client"].rsplit(" ", 1)[0] if b["client"].endswith(".") else b["client"]   # noqa: E731
     said = [f"{len(left)} rendez-vous {'encore ' if len(left) < len(booked) else ''}aujourd'hui, le prochain à {left[0]['heure']} avec {first(left[0])}." if left
             else "Plus de rendez-vous aujourd'hui." if booked else "Aucun rendez-vous aujourd'hui."]
-    said.append(f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Personne n'attend de réponse.")
+    said.append(f"{n} personne{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Personne n'attend de réponse.")
     rows = [{"title": f"{b['heure']} {b['client']}", "sub": f"{b['prestation']}, avec {b['avec']}", "href": f"/app/agenda?rdv={b['id']}"} for b in left[:3]]
     if n:
         i = wait["items"][0]
@@ -275,7 +309,7 @@ async def quick_answer(auth: Auth, t: dict, key: str, away: tuple[int, str] | No
     if key == "a_traiter":
         d = await inbox.list_items("a_traiter", None, auth)
         n = d["counts"]["a_traiter"]
-        return {"text": f"{n} conversation{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Tout est traité, rien n'attend.",
+        return {"text": f"{n} personne{'s attendent' if n > 1 else ' attend'} une réponse." if n else "Tout est traité, rien n'attend.",
                 "rows": [{"title": i["name"], "sub": f"{i['title']} : {i['preview'][:90]}", "href": f"/app/messages?id={i['id']}"} for i in d["items"][:8]]}
     if key == "relances":
         days, since = away or (0, "3 mois")
@@ -396,13 +430,15 @@ class TurnIn(BaseModel):
 
 class Context(BaseModel):
     """De quoi on parlait. Rendu avec la réponse précédente, renvoyé par l'écran : relu et vérifié ici, il ne donne aucun droit."""
-    intent: Literal["rdv", "deplacer", "idees", "site"] | None = None
+    intent: Literal["rdv", "deplacer", "idees", "site", "qui"] | None = None
     said: str | None = Field(default=None, max_length=200)   # la demande à compléter, quand il manquait une information
     client_id: str | None = Field(default=None, max_length=60)
     booking_id: UUID | None = None
     service_id: UUID | None = None
     day: date | None = None
     times: list[str] = Field(default_factory=list, max_length=6)
+    minutes: int | None = Field(default=None, ge=5, le=720)   # la durée demandée, tant que l'heure se cherche
+    choices: list[str] = Field(default_factory=list, max_length=6)   # les noms proposés : « la première »
 
     @field_validator("times")
     @classmethod
@@ -503,7 +539,7 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     question = body.turns[-1].text
     ctx = body.context.model_dump(mode="json", exclude_none=True) if body.context else None
     # Tâches, mémoire, journée et réglages du site : compris ici par des règles, jamais confiés à un prestataire.
-    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in assistant_pilot.KINDS or (ctx or {}).get("intent") in ("idees", "site") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question)
+    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in (*assistant_pilot.KINDS, *assistant_local.TALK) or (ctx or {}).get("intent") in ("idees", "site", "qui") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question)
     choice = None if own else await _choose(auth, t, question)
     if not choice or not choice.models:
         out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)

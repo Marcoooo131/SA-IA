@@ -26,6 +26,7 @@ from ..deps import ROLE_LEVEL, Auth, require_role
 from ..errors import api_error
 from ..telephony import phone
 from ..telephony.sms import economical
+from ..words import chez
 from . import agenda, business, campaigns, clients, inbox, lots
 from .notifications import sms_reminders_on, sms_stopped
 from .understand import day_name
@@ -120,7 +121,7 @@ async def _message(conn, t: dict, c: dict, text: str) -> dict | None:
 def _full(t: dict, m: dict, address: str) -> str:
     """Le texte envoyé : la mention et le lien de refus sont obligatoires pour une offre."""
     stop = campaigns.stop_url(t["slug"], m["channel"], address)
-    return economical(f"{m['text']} STOP : {stop}") if m["channel"] == "sms" else f"{m['text']}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu chez {t['name']}. Ne plus en recevoir : {stop}"
+    return economical(f"{m['text']} STOP : {stop}") if m["channel"] == "sms" else f"{m['text']}\n\n— {t['name']}\n\nVous recevez ce message car vous êtes déjà venu {chez(t['name'])}. Ne plus en recevoir : {stop}"
 
 
 async def candidates(conn, t: dict, service_id, text: str, limit: int = 3) -> list[dict]:
@@ -139,7 +140,7 @@ async def candidates(conn, t: dict, service_id, text: str, limit: int = 3) -> li
 
 
 def _offer(t: dict, start: datetime) -> str:
-    return f"une place vient de se libérer chez {t['name']} le {_when(start, t['timezone'])}. Si elle vous intéresse, réservez ici :"
+    return f"une place vient de se libérer {chez(t['name'])} le {_when(start, t['timezone'])}. Si elle vous intéresse, réservez ici :"
 
 
 async def _freed(conn, t: dict, now: datetime) -> list[dict]:
@@ -159,7 +160,7 @@ async def _freed(conn, t: dict, now: datetime) -> list[dict]:
         who = f"{len(found)} client{_s(len(found))} pourrai{'ent' if len(found) > 1 else 't'} le prendre" if found else "personne à qui le proposer directement"
         out.append({"subject": f"{b['resource_id']}:{b['starts_at'].isoformat()}", "expires_at": b["starts_at"] - timedelta(hours=1), "client_ids": [m["client_id"] for m in found],
                     "title": f"Créneau libéré {_when(b['starts_at'], t['timezone'])} : {who}.",
-                    "why": f"{b['first_name'] or 'Un client'} a annulé « {b['service']} »." + (f" {waiting} personne{_s(waiting)} de la liste d'attente déjà prévenue{_s(waiting)}." if waiting else "")
+                    "why": f"Rendez-vous annulé : {b['first_name'] or 'un client'}, « {b['service']} »." + (f" {waiting} personne{_s(waiting)} de la liste d'attente déjà prévenue{_s(waiting)}." if waiting else "")
                            + (" Déjà venus, rien de prévu : ceux de cette prestation d'abord." if found else ""),
                     "payload": {"messages": found, "slot": {"resource_id": str(b["resource_id"]), "start": b["starts_at"].isoformat(), "end": b["ends_at"].isoformat()}, "href": f"/app/agenda?jour={b['starts_at'].astimezone(ZoneInfo(t['timezone'])).date()}"}})
     return out
@@ -196,7 +197,7 @@ async def _lapsed(conn, t: dict, now: datetime) -> list[dict]:
           AND NOT EXISTS (SELECT 1 FROM veanio_initiative i WHERE i.kind = 'relance' AND i.subject = f.id::text)
           AND NOT EXISTS (SELECT 1 FROM veanio_initiative i WHERE i.kind = 'creneau' AND i.status IN ('open', 'running') AND f.id = ANY(i.client_ids)) AND {QUIET} ORDER BY f.visits DESC, f.last_visit DESC LIMIT 15""")
     for c in rows:
-        if m := await _message(conn, t, c, f"cela fait un moment ! Un créneau vous attend chez {t['name']} :"):
+        if m := await _message(conn, t, c, f"cela fait un moment ! Un créneau vous attend {chez(t['name'])} :"):
             months = max(3, (now - c["last_visit"]).days // 30)
             return [{"subject": str(c["id"]), "expires_at": now + timedelta(days=5), "client_ids": [str(c["id"])], "title": f"{clients.fullname(c)} : aucune visite depuis {months} mois.",
                      "why": f"Client fidèle : {c['visits']} visites, la dernière le {c['last_visit'].astimezone(ZoneInfo(t['timezone'])):%d/%m/%Y}.", "payload": {"messages": [m], "href": f"/app/clients?fiche={c['id']}"}}]
@@ -274,7 +275,7 @@ async def _leave_requests(conn, t: dict, now: datetime) -> list[dict]:
     for a in rows:
         when = day_name(a["start_date"]) if a["start_date"] == a["end_date"] else f"du {day_name(a['start_date'])} au {day_name(a['end_date'])}"
         out.append({"subject": str(a["id"]), "expires_at": now + timedelta(days=14), "title": f"{a['name']} demande un congé, {when}.",
-                    "why": f"{a['booked']} rendez-vous déjà pris{_s(a['booked'])} sur ces jours : à déplacer si vous acceptez." if a["booked"] else "Aucun rendez-vous pris sur ces jours.",
+                    "why": f"{a['booked']} rendez-vous déjà pris sur ces jours : à déplacer si vous acceptez." if a["booked"] else "Aucun rendez-vous pris sur ces jours.",
                     "payload": {"site": {"do": "conge", "id": str(a["id"]), "status": "approved"}, "say": f"Accepter l'absence de {a['name']}, {when}. Un e-mail lui sera envoyé.", "result": f"Absence de {a['name']} acceptée.", "href": "/app/employes"}})
     return out
 
@@ -483,7 +484,7 @@ async def _send_offers(auth: Auth, i: dict) -> str:
                         continue
                     contact = await fetch_one(conn, "SELECT id FROM contact WHERE client_id = :c ORDER BY created_at DESC LIMIT 1", c=c["id"])
                     when = campaigns.next_window(datetime.now(timezone.utc), t["timezone"], t["holidays_country"]) if way[0] == "sms" else None
-                    await inbox.send_message(conn, auth.tenant_id, channel=way[0], to=way[1], body=_full(t, m, way[1]), subject=f"{'Une place s’est libérée' if slot else 'Des nouvelles'} chez {t['name']}" if way[0] == "email" else None,
+                    await inbox.send_message(conn, auth.tenant_id, channel=way[0], to=way[1], body=_full(t, m, way[1]), subject=f"{'Une place s’est libérée' if slot else 'Des nouvelles'} {chez(t['name'])}" if way[0] == "email" else None,
                                              key="campaign", contact_id=contact["id"] if contact else None, when=when)
                     sent.append(m["first"])
             except HTTPException:

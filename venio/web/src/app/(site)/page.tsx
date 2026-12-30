@@ -66,7 +66,7 @@ export default function Home() {
       <Suspense><Clients /></Suspense>
       <Suspense><Automatisations /></Suspense>
 
-      <Section tone="night" title={<>Vous parlez. <span className="text-signal">Veanio s&apos;en occupe.</span></>} intro="Votre assistant prépare vos rendez-vous et vos messages, et vous signale ce qui vous échappe. Touchez une phrase pour essayer.">
+      <Section tone="night" title={<>Vous parlez. <span className="text-signal">Veanio s&apos;en occupe.</span></>} intro="Votre secrétaire digitale prépare vos rendez-vous et vos messages, et vous signale ce qui vous échappe. Touchez une phrase pour essayer.">
         <Suspense><Brain /></Suspense>
         <LineButton href="/assistant" night className="mt-8 max-sm:w-full">Découvrir l&apos;assistant</LineButton>
       </Section>

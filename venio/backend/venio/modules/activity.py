@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from ..db import fetch_all, fetch_one, tx
 from ..deps import Auth, current_auth, require_role
 from ..billing.service import access_state, load_subscription
+from ..telephony import phone
 from . import support
 from .complement import complement_of
 
@@ -53,11 +54,11 @@ async def activity(auth: Auth = Depends(current_auth)) -> dict:
         for r in await _rows(conn, BOOKING + mine, **({"u": auth.user_id} if employee else {})):
             items.append(_item(r, r["action"], TITLES[r["action"]], f"{r['who'] or 'Un client'}, {r['what']}", f"/app/agenda?rdv={r['booking_id']}"))
         if not employee:
-            for r in await _rows(conn, "SELECT 'call-' || r.id AS id, r.created_at AS at, r.id AS ref, r.from_number AS who, r.decision, r.booked_at, r.handled_at, n.status AS sms"
+            for r in await _rows(conn, "SELECT 'call-' || r.id AS id, r.created_at AS at, r.id AS ref, r.from_number AS who, (SELECT concat_ws(' ', k.first_name, k.last_name) FROM client k WHERE phone_key(k.phone) = phone_key(r.from_number) ORDER BY k.created_at LIMIT 1) AS name, r.decision, r.booked_at, r.handled_at, n.status AS sms"
                                        " FROM missed_call_recovery r LEFT JOIN notification n ON n.id = r.notification_id WHERE r.created_at > now() - interval '30 days'"):
                 sent = {"failed": "SMS non parti", "sending": "SMS en cours d'envoi"}.get(r["sms"], "SMS envoyé")
-                text = "a réservé ensuite" if r["booked_at"] else sent if r["decision"] == "sent" else "sans SMS"
-                items.append(_item(r, "call", "Appel manqué", f"{r['who'] or 'Numéro masqué'}, {text}", f"/app/messages?id=a-{r['ref']}" if r["who"] else "/app/appels",
+                text = "a réservé ensuite" if r["booked_at"] else sent if r["decision"] == "sent" else "à rappeler" if not r["handled_at"] else "traité"
+                items.append(_item(r, "call", "Appel manqué", f"{r['name'] or phone.display(r['who']) or 'Numéro masqué'}, {text}", f"/app/messages?id=a-{r['ref']}" if r["who"] else "/app/appels",
                                    todo=not r["booked_at"] and not r["handled_at"] and (r["decision"] == "not_sent" or r["sms"] == "failed")))
             for r in await _rows(conn, "SELECT 'message-' || id AS id, created_at AS at, id AS ref, name AS who, message, status FROM contact_request"
                                        " WHERE created_at > now() - interval '30 days'"):
