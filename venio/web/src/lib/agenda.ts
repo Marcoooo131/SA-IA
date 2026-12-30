@@ -16,7 +16,7 @@ export type Detail = Booking & {
   email: string | null; client_note: string; spent_cents: number | null; answers: { question: string; display: string }[]; files: number;
   notes: { id: string; body: string; created_at: string; author: string | null }[];
   history: { id: string; starts_at: string; status: string; service_name: string; price_cents: number | null }[];
-  reminder_at: string | null; manage_url: string | null;
+  reminder_at: string | null; manage_url: string | null; messages?: { id: string; label: string; channel: string; at: string; status: string; switch: boolean }[];
 };
 export type Service = Priced & { id: string; name: string; meeting_type: string; is_active: boolean; resource_ids?: string[]; promo?: Promo | null };
 

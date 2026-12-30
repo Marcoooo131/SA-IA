@@ -98,3 +98,64 @@ async def test_accueil_dit_ce_que_veanio_rapporte(client_factory):
     slot = next(s["start"] for d in (await pro.get("/api/agenda/slots", params={"service_id": service["id"], "from": str(next_open_day() + timedelta(days=1)), "days": 7})).json()["days"] for s in d["slots"])
     await pro.post("/api/agenda/bookings", json={"service_id": service["id"], "resource_id": who["id"], "start": slot, "first_name": "Rose", "last_name": "", "phone": "", "email": ""})
     assert (await pro.get("/api/dashboard")).json()["gain"]["count"] == 0              # posé par le professionnel : jamais compté
+
+
+async def _booked(pro, first="Rose", email="rose@exemple.fr", days=8):
+    service, who = (await pro.get("/api/settings/services")).json()[0], (await pro.get("/api/settings/resources")).json()[0]
+    slot = next(s["start"] for d in (await pro.get("/api/agenda/slots", params={"service_id": service["id"], "from": str(next_open_day() + timedelta(days=days)), "days": 7})).json()["days"] for s in d["slots"])
+    r = await pro.post("/api/agenda/bookings", json={"service_id": service["id"], "resource_id": who["id"], "start": slot, "first_name": first, "last_name": "", "phone": "", "email": email})
+    assert r.status_code == 201, r.text
+    return r.json()["created"][0]["id"], slot
+
+
+async def _messages(pro, bid):
+    return {m["label"]: m for m in (await pro.get(f"/api/agenda/bookings/{bid}")).json()["messages"]}
+
+
+async def test_ce_que_rose_va_recevoir(client_factory):
+    pro = await _pro(client_factory)
+    bid, slot = await _booked(pro)
+    m = await _messages(pro, bid)
+    assert {"Confirmation du rendez-vous", "Rappel du rendez-vous", "Demande d'avis"} == set(m)
+    text = (await pro.get(f"/api/notifications/{m['Rappel du rendez-vous']['id']}")).json()
+    assert "Rose" in text["text"] and text["to"] == "rose@exemple.fr"
+    # Coupé à la main : il ne part pas, il ne revient pas quand le rendez-vous bouge, et il se remet.
+    assert (await pro.post(f"/api/notifications/{m['Demande d' + chr(39) + 'avis']['id']}/stop")).status_code == 200
+    other = [s["start"] for d in (await pro.get("/api/agenda/slots", params={"service_id": (await pro.get("/api/settings/services")).json()[0]["id"], "from": slot[:10], "days": 7})).json()["days"] for s in d["slots"]][-1]
+    assert (await pro.patch(f"/api/agenda/bookings/{bid}", json={"start": other})).status_code == 200
+    m = await _messages(pro, bid)
+    assert m["Demande d'avis"]["status"] == "cancelled" and m["Rappel du rendez-vous"]["status"] == "scheduled"
+    assert (await pro.post(f"/api/notifications/{m['Demande d' + chr(39) + 'avis']['id']}/resume")).status_code == 200
+    assert (await _messages(pro, bid))["Demande d'avis"]["status"] == "scheduled"
+
+
+async def test_couper_pour_tous_ou_pour_un_client(client_factory):
+    pro = await _pro(client_factory)
+    a, _ = await _booked(pro)
+    r = await pro.put("/api/outbox/settings", json={"review": False})
+    assert r.json() == {"stopped": 1}
+    b, _ = await _booked(pro, "Nora", "nora@exemple.fr")
+    assert "Demande d'avis" not in await _messages(pro, b) and "Rappel du rendez-vous" in await _messages(pro, b)
+    key = (await pro.get(f"/api/agenda/bookings/{b}")).json()["client"]["key"]
+    assert (await pro.put(f"/api/clients/{key}/quiet", json={"quiet": True})).json() == {"stopped": 1}
+    assert (await pro.get("/api/clients/detail", params={"key": key})).json()["quiet"] is True
+    c, _ = await _booked(pro, "Nora", "nora@exemple.fr", 12)
+    assert list(await _messages(pro, c)) == ["Confirmation du rendez-vous"]
+
+
+async def test_annuler_sans_message(client_factory):
+    pro = await _pro(client_factory)
+    bid, _ = await _booked(pro)
+    assert (await pro.patch(f"/api/bookings/{bid}", json={"status": "cancelled", "notify": False})).status_code == 200
+    assert "Annulation du rendez-vous" not in await _messages(pro, bid)
+    key = (await pro.get(f"/api/agenda/bookings/{bid}")).json()["client"]["key"]
+    assert (await pro.get("/api/clients/detail", params={"key": key})).json()["cancelled"] == 0   # annulé par le professionnel
+
+
+async def test_sms_accentue_ne_coute_pas_plus(client_factory):
+    pro = await _pro(client_factory)
+    p = (await pro.get("/api/settings/profile")).json()
+    p["branding"] = {}; p["public_profile"] = {}; p["name"] = "Garage Benoît"   # noqa: E702
+    assert (await pro.put("/api/settings/profile", json=p)).status_code == 200
+    r = (await pro.post("/api/missed-calls/preview", json={"tone": "court"})).json()
+    assert r["segments"] == 1 and "Benoit" in r["text"]

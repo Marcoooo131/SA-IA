@@ -81,7 +81,7 @@ async def _need_ready(conn) -> None:
 
 # Une ligne par fiche, avec ce qui la qualifie. Les rendez-vous importés de Planity comptent comme les autres.
 STATS = """WITH visit AS (
-    SELECT cf.contact_id, b.starts_at, b.status FROM booking b JOIN case_file cf ON cf.id = b.case_file_id WHERE b.status NOT IN ('held', 'expired')
+    SELECT cf.contact_id, b.starts_at, CASE WHEN b.status = 'cancelled' AND b.cancelled_by = 'business' THEN 'closed' ELSE b.status END AS status FROM booking b JOIN case_file cf ON cf.id = b.case_file_id WHERE b.status NOT IN ('held', 'expired')
     UNION ALL SELECT contact_id, starts_at, status FROM external_booking WHERE contact_id IS NOT NULL
 ), stat AS (
     SELECT c.client_id AS id,
@@ -293,9 +293,9 @@ def _show_phone(v: str) -> str:
 async def _timeline(conn, ids: list[UUID], phones: list[str], emails: list[str], bookings: list[dict], keys: tuple = ()) -> list[dict]:
     events: list[dict] = []
 
-    def add(kind: str, at: datetime | None, title: str, text: str = "", href: str | None = None, state: str = "neutral") -> None:
+    def add(kind: str, at: datetime | None, title: str, text: str = "", href: str | None = None, state: str = "neutral", message: str | None = None) -> None:
         if at:
-            events.append({"kind": kind, "at": at, "title": title, "text": text, "href": href, "state": state})
+            events.append({"kind": kind, "at": at, "title": title, "text": text, "href": href, "state": state, "message": message})
 
     labels = {"confirmed": "Rendez-vous", "completed": "Rendez-vous honoré", "cancelled": "Rendez-vous annulé", "no_show": "Absence au rendez-vous"}
     for b in bookings:
@@ -307,12 +307,12 @@ async def _timeline(conn, ids: list[UUID], phones: list[str], emails: list[str],
         sms = {"failed": "SMS non parti, à rappeler", "sending": "SMS en cours d'envoi"}.get(r["sms"], "SMS envoyé")
         text = "a réservé ensuite" if r["booked_at"] else "traité" if r["handled_at"] else sms if r["decision"] == "sent" else "à rappeler"
         add("call", r["created_at"], "Appel manqué", text, f"/app/messages?id=a-{r['id']}", "good" if r["booked_at"] else "neutral" if r["handled_at"] or (r["decision"] == "sent" and r["sms"] != "failed") else "warn")
-    for r in await _safe(conn, "SELECT channel, template_key, status, provider, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
+    for r in await _safe(conn, "SELECT id, channel, template_key, status, provider, last_error, coalesce(sent_at, scheduled_for) AS at FROM notification"
                                " WHERE status <> 'cancelled' AND (contact_id = ANY(:ids) OR (channel = 'sms' AND to_address = ANY(:p)))"
                                " ORDER BY at DESC LIMIT 60", ids=ids, p=phones):
         add("sms" if r["channel"] == "sms" else "email", r["at"], TEMPLATES.get(r["template_key"], "Message"),
             f"{'SMS' if r['channel'] == 'sms' else 'E-mail'} {PHONE_STATE if r['provider'] == 'app' and r['status'] == 'logged' else SEND_STATE.get(r['status'], r['status'])}"
-            + (f" ({r['last_error']})" if r["status"] == "skipped" and r["last_error"] else ""), None, "bad" if r["status"] == "failed" else "neutral")
+            + (f" ({r['last_error']})" if r["status"] == "skipped" and r["last_error"] else ""), None, "bad" if r["status"] == "failed" else "neutral", str(r["id"]))
     for r in await _safe(conn, "SELECT id, created_at, kind, message, status FROM contact_request WHERE phone_key(phone) = ANY(:p) OR lower(email::text) = ANY(:e)"
                                " ORDER BY created_at DESC LIMIT 30", p=phones, e=emails):
         add("message", r["created_at"], KIND.get(r["kind"], "Message"), r["message"][:240], f"/app/messages?id=m-{r['id']}", "warn" if r["status"] == "new" else "neutral")
@@ -349,10 +349,10 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         from . import promotions
         from .agenda import _price_sql
         found = await fetch_all(
-            conn, f"SELECT b.id, b.starts_at, b.status, s.name AS service, cf.id AS case_file_id, {await _price_sql(conn)} FROM booking b"
+            conn, f"SELECT b.id, b.starts_at, b.status, b.cancelled_by, s.name AS service, cf.id AS case_file_id, {await _price_sql(conn)} FROM booking b"
                   " JOIN case_file cf ON cf.id = b.case_file_id JOIN service s ON s.id = b.service_id"
                   " WHERE cf.contact_id = ANY(:ids) AND b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC LIMIT 200", ids=ids)
-        bookings = [{**{k: b[k] for k in ("id", "starts_at", "status", "service", "case_file_id")}, "price_cents": promotions.fold(b).get("price_cents")}
+        bookings = [{**{k: b[k] for k in ("id", "starts_at", "status", "cancelled_by", "service", "case_file_id")}, "price_cents": promotions.fold(b).get("price_cents")}
                     for b in map(dict, found)]
         bookings += [{**r, "service": r["service"] or "Rendez-vous Planity", "case_file_id": None, "price_cents": None, "external": True} for r in await _safe(
             conn, "SELECT id, starts_at, status, service_name AS service FROM external_booking WHERE contact_id = ANY(:ids) ORDER BY starts_at DESC LIMIT 200", ids=ids)]
@@ -368,13 +368,14 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         pairs = await _pairs(conn, head["id"])
         events = await _timeline(conn, ids, phones, emails, bookings, (head["id"],))
         files = await _files(conn, ids)
+        quiet = ((await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}).get("sans_messages", [])
     return {
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
-        "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" for b in bookings),
+        "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" and b.get("cancelled_by") != "business" for b in bookings),   # une annulation du professionnel ne compte pas contre le client
         "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
         "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
         "has_note": bool(head["note"]),
-        "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped),
+        "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped), "quiet": str(head["id"]) in quiet,
         "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files,
     }
 
@@ -652,6 +653,7 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
                     await execute(conn, "DELETE FROM veanio_memory WHERE text ILIKE :w", w=_like(whole))
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
+        await execute(conn, "UPDATE tenant SET settings = jsonb_set(settings, '{sans_messages}', (settings->'sans_messages') - CAST(:c AS text)) WHERE id = :t AND settings->'sans_messages' ? :c", c=str(client_id), t=auth.tenant_id)
         await execute(conn, "UPDATE audit_log SET data = data - 'avant' WHERE target = :c AND data ? 'avant'", c=str(client_id))   # les anciennes coordonnées aussi
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})
     await asyncio.to_thread(_delete_files, keys)

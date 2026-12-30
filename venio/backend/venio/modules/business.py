@@ -213,6 +213,7 @@ class BookingPatch(BaseModel):
     status: Literal["confirmed", "completed", "no_show", "cancelled"] | None = None
     start: datetime | None = None
     resource_id: UUID | None = None   # attribuer le rendez-vous à un autre collaborateur
+    notify: bool = True               # annulation : écrire ou non au client
 
 
 @router.patch("/bookings/{booking_id}")
@@ -273,7 +274,7 @@ async def patch_booking(booking_id: UUID, body: BookingPatch, auth: Auth = Depen
             elif body.status in ("completed", "no_show"):
                 await deposits.mark_kept(conn, booking_id)
             if body.status == "cancelled":
-                await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business")
+                await notifications.on_booking_cancelled(conn, tenant, booking, contact, by="business", notify=body.notify)
         row = await fetch_one(conn, "SELECT b.id, b.starts_at, b.ends_at, b.status, b.resource_id, r.name AS resource_name FROM booking b"
                                     " JOIN resource r ON r.id = b.resource_id WHERE b.id = :b", b=booking_id)
     return _sid([row])[0]
@@ -400,7 +401,8 @@ async def list_notifications(limit: int = Query(default=100, le=500), auth: Auth
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
         rows = await fetch_all(
             conn,
-            "SELECT id, template_key, channel, to_address, status, provider, scheduled_for, sent_at, attempts, last_error"
-            " FROM notification ORDER BY scheduled_for DESC LIMIT :n", n=limit,
+            "SELECT n.id, n.template_key, n.channel, n.to_address, n.status, n.provider, n.scheduled_for, n.sent_at, n.attempts, n.last_error, n.booking_id,"
+            " nullif(concat_ws(' ', c.first_name, c.last_name), '') AS person"
+            " FROM notification n LEFT JOIN contact c ON c.id = n.contact_id ORDER BY n.scheduled_for DESC LIMIT :n", n=limit,
         )
     return _sid(rows)

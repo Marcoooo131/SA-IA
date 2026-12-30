@@ -48,17 +48,20 @@ async def _credits(conn) -> dict[str, Any]:
     return {"limit": await _entitlement(conn, "limit.sms_credits_per_month"), "used": int(used["value"]) if used else 0}
 
 
-def _preview(cfg: MissedCallConfig, tenant: dict[str, Any]) -> dict[str, Any]:
+def _preview(cfg: MissedCallConfig, tenant: dict[str, Any], on_app: bool = False) -> dict[str, Any]:
     """Le SMS tel qu'il partira, pour un client connu (« Camille Martin ») et pour un numéro inconnu.
     ``test_text`` : même message avec un lien qui s'ouvre vraiment, pour l'essai depuis le téléphone."""
     lang = lang_of(tenant)
     moment, template = sms.call_moment(utcnow().astimezone(ZoneInfo(tenant["timezone"])), lang), cfg.template_text(lang)
     known = {"prenom": "Camille", "nom": "Martin", **moment}
-    text = sms.render(template, tenant["name"], link_url("Ab3dEf9h", lang), cfg.stop_mention, known)
+    def shown(link: str, values: dict) -> str:
+        out = sms.render(template, tenant["name"], link, cfg.stop_mention, values)
+        return out if on_app else sms.economical(out, lang)   # comme à l'envoi : un accent rare ne triple pas le prix
+    text = shown(link_url("Ab3dEf9h", lang), known)
     page = site_url(f"/r/{tenant['slug']}", lang)
     return {"text": text, **sms.segments(text),
-            "text_unknown": sms.render(template, tenant["name"], link_url("Ab3dEf9h", lang), cfg.stop_mention, moment),
-            "test_text": sms.render(template, tenant["name"], page, cfg.stop_mention, known)}
+            "text_unknown": shown(link_url("Ab3dEf9h", lang), moment),
+            "test_text": shown(page, known)}
 
 
 TENANT = "SELECT name, slug, timezone, settings FROM tenant"
@@ -91,9 +94,9 @@ async def get_settings_(auth: Auth = Depends(current_auth)) -> dict:
         enabled, cfg = await load_settings(conn)
         configured = bool(await fetch_one(conn, "SELECT 1 FROM missed_call_settings"))
         tenant = await fetch_one(conn, TENANT)
-        credits = await _credits(conn)
+        credits, on_app = await _credits(conn), await _on_app(conn)
     return {
-        "enabled": enabled, "configured": configured, "config": cfg.model_dump(mode="json"), "preview": _preview(cfg, tenant),
+        "enabled": enabled, "configured": configured, "config": cfg.model_dump(mode="json"), "preview": _preview(cfg, tenant, on_app),
         "phone_default_text": sms.PHONE_DEFAULT_TEXT_PT if lang_of(tenant) == "pt" else sms.PHONE_DEFAULT_TEXT, "variables": [{"key": k, "label": v} for k, v in sms.VARIABLES.items() if k != "entreprise"],
         "templates": [{"tone": k, "label": v["label"], "text": v["text"]} for k, v in sms.templates(lang_of(tenant)).items()],
         "credits": credits, "paid_sending_enabled": get_settings().paid_sending_enabled,
@@ -109,7 +112,7 @@ async def put_settings(body: SettingsIn, auth: Auth = Depends(admin)) -> dict:
         raise api_error(422, "unknown_variable", f"Mot entre accolades inconnu : {{{unknown[0]}}}. Utilisez les boutons proposés.")
     async with tx(tenant_id=auth.tenant_id) as conn:
         tenant = await fetch_one(conn, TENANT)
-        prev = _preview(cfg, tenant)
+        prev = _preview(cfg, tenant, await _on_app(conn))
         if prev["segments"] > sms.MAX_SEGMENTS and not await _on_app(conn):
             raise api_error(422, "sms_too_long", f"Message trop long : {prev['segments']} SMS facturés par envoi (maximum {sms.MAX_SEGMENTS}).")
         await execute(
@@ -130,8 +133,8 @@ class PreviewIn(BaseModel):
 async def preview(body: PreviewIn, auth: Auth = Depends(current_auth)) -> dict:
     cfg = _validate_config({"tone": body.tone, "custom_text": body.custom_text, "stop_mention": body.stop_mention})
     async with tx(tenant_id=auth.tenant_id) as conn:
-        tenant = await fetch_one(conn, TENANT)
-    return {**_preview(cfg, tenant), "unknown_variables": sms.unknown_variables(cfg.template_text())}
+        tenant, on_app = await fetch_one(conn, TENANT), await _on_app(conn)
+    return {**_preview(cfg, tenant, on_app), "unknown_variables": sms.unknown_variables(cfg.template_text())}
 
 
 # ----------------------------------------------------------------------------- lignes

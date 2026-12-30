@@ -4,12 +4,13 @@ import { CalendarClock, Check, MapPin, MessageSquare, Phone, Repeat, RotateCcw, 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Button, Spinner, Textarea, buttonClass, cx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, Spinner, Textarea, buttonClass, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { type Booking, type Detail, ORIGIN, clientName, clientTags, dayOf, hm, longDay, minutesOf, smsHref, spanLabel } from "@/lib/agenda";
 import { BOOKING_STATUS, euros, fmtDateTime, fmtTime, priceLabel } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
 import { useVeanio } from "@/lib/veanio";
+import { PlannedMessages } from "@/components/messages/Planned";
 import { Sheet } from "./Sheet";
 
 export type Prefill = { client?: { key: string; name: string; phone: string | null; email: string | null }; serviceId?: string; resourceId?: string; day?: string; minutes?: number };
@@ -28,7 +29,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [clientNote, setClientNote] = useState<string | null>(null);
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false), [tell, setTell] = useState(true);
   const [early, setEarly] = useState<"" | "completed" | "no_show">("");   // rendez-vous pas encore commencé : un appui de trop ne le termine pas
   const ask = useRef<HTMLDivElement>(null);
   useEffect(() => { if (confirmCancel) ask.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [confirmCancel]);
@@ -87,7 +88,6 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
           {b.deposit && <p className="mt-1 text-ink-muted">Acompte de {euros(b.deposit.amount_cents)} {b.deposit.status === "refunded" ? "remboursé" : "payé"}</p>}
           {b.origin && <p className="mt-1 text-ink-muted">{ORIGIN[b.origin]}</p>}
           {b.external && <p className="mt-1 text-ink-muted">Importé depuis {b.resource_name} : modifiez-le là-bas.</p>}
-          {d?.reminder_at && b.status === "confirmed" && <p className="mt-1 text-ink-muted">Rappel prévu {fmtDateTime(d.reminder_at, tz)}</p>}
         </div>
 
         <div className={cx("grid gap-2", !employee && b.status === "confirmed" && !b.external ? "grid-cols-4" : "grid-cols-3")}>
@@ -126,6 +126,8 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
                 <Button type="submit" variant="secondary" loading={busy === "note"} disabled={!note.trim()}>Ajouter</Button>
               </form>}
             </section>
+            {!employee && !!d.messages?.length && <PlannedMessages list={d.messages} name={b.first_name || "ce client"} tz={tz} onChanged={load} />}
+            {!employee && d.messages?.length === 0 && b.status === "confirmed" && future && !d.email && <p className="text-sm text-ink-muted">Aucun message ne partira : {b.first_name || "ce client"} n&apos;a pas d&apos;adresse e-mail.</p>}
             {d.answers.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Ses réponses</h3>
@@ -148,8 +150,9 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             )}
             {confirmCancel && (
               <div ref={ask}><Alert kind="warning" title="Annuler ce rendez-vous ?">
-                <p>{d.email ? `${b.first_name} sera prévenu(e) par e-mail.` : "Ce client n'a pas d'e-mail : pensez à l'appeler ou à lui écrire."}{b.deposit?.status === "paid" && " Son acompte sera remboursé."}</p>
-                <div className="mt-2 flex flex-wrap gap-2"><Button variant="danger" loading={busy === "cancelled"} onClick={() => setStatus("cancelled", "Rendez-vous annulé.", true)}>Annuler le rendez-vous</Button><Button variant="ghost" onClick={() => setConfirmCancel(false)}>Garder</Button></div>
+                <p>{!d.email ? "Ce client n'a pas d'e-mail : pensez à l'appeler ou à lui écrire." : tell ? `${b.first_name} sera prévenu(e) par e-mail.` : `Aucun message ne partira : prévenez ${b.first_name} vous-même.`}{b.deposit?.status === "paid" && " Son acompte sera remboursé."}</p>
+                {d.email && <div className="mt-2"><Checkbox checked={tell} onChange={(e) => setTell(e.target.checked)} label="Prévenir par e-mail" /></div>}
+                <div className="mt-2 flex flex-wrap gap-2"><Button variant="danger" loading={busy === "cancelled"} onClick={() => act("cancelled", () => api(`/bookings/${b.id}`, { method: "PATCH", body: { status: "cancelled", notify: tell } }), tell ? "Rendez-vous annulé." : "Rendez-vous annulé, sans message.", true)}>Annuler le rendez-vous</Button><Button variant="ghost" onClick={() => setConfirmCancel(false)}>Garder</Button></div>
               </Alert></div>
             )}
             {!employee && !!d.spent_cents && <p className="text-xs text-ink-subtle">* Estimation d&apos;après vos prix affichés.</p>}

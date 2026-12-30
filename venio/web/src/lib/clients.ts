@@ -9,7 +9,7 @@ export type Counts = Record<Segment | "doublons", number>;
 export type ClientList = { clients: ClientRow[]; total?: number; counts?: Counts | null };
 export type PairCard = { id: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number; last_visit: string | null; next_visit: string | null };
 export type Pair = { reason: string; clients: [PairCard, PairCard] };
-export type ClientEvent = { kind: "booking" | "call" | "sms" | "email" | "message" | "loyalty" | "review" | "note"; at: string; title: string; text: string; href: string | null; state: "good" | "bad" | "warn" | "neutral" };
+export type ClientEvent = { kind: "booking" | "call" | "sms" | "email" | "message" | "loyalty" | "review" | "note"; at: string; title: string; text: string; href: string | null; state: "good" | "bad" | "warn" | "neutral"; message?: string | null };
 export type Identity = { first_name: string; last_name: string | null; email: string | null; phone: string | null; contact_ids: string[] };
 export type ClientFile = { id: string; name: string; mime: string; size: number; created_at: string; case_file_id: string | null; added: boolean };
 export type ClientDetail = ClientRow & {
@@ -17,7 +17,7 @@ export type ClientDetail = ClientRow & {
   note: string; bookings: { id: string; starts_at: string; status: string; service: string; case_file_id: string | null }[];
   // Absents tant que la base n'a pas reçu la mise à jour « fiche client unique ».
   created_at?: string; cancelled?: number; spent_cents?: number; events?: ClientEvent[]; loyalty?: { balance_cents: number; stamps: number; number: string }[];
-  sms_stop?: boolean; identities?: Identity[]; duplicates?: Pair[];
+  sms_stop?: boolean; quiet?: boolean; identities?: Identity[]; duplicates?: Pair[];
   merges?: { id: string; merged_at: string; first_name: string; last_name: string | null; reach: string | null; automatic: boolean }[];
 };
 

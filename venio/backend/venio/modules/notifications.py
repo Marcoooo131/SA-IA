@@ -86,27 +86,39 @@ def sms_reminders_on(tenant_settings: dict | None) -> bool:
 
 
 REVIEW_DELAY = timedelta(hours=2)
+REMINDERS = ("client_reminder", "client_reminder_sms", "client_review_request")
+STOPPED, MUTED = "arrêté par vous", "sans_messages"   # message coupé à la main ; clients qui ne reçoivent ni rappel ni demande d'avis
 RESCHEDULABLE = ("client_reminder", "client_review_request")
 
 
 async def schedule_reminders(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict) -> None:
     now = datetime.now(timezone.utc)
+    settings_row = await fetch_one(conn, "SELECT settings, (SELECT client_id::text FROM contact WHERE id = :c) AS client FROM tenant WHERE id = :t", t=tenant["id"], c=contact["id"])
+    chosen = (settings_row["settings"] if settings_row else None) or {}
+    if settings_row and settings_row["client"] in chosen.get(MUTED, []):
+        return
+    # Un message coupé à la main ne revient pas quand le rendez-vous est déplacé.
+    off = {r["template_key"] for r in await fetch_all(conn, "SELECT DISTINCT template_key FROM notification WHERE booking_id = :b AND status = 'cancelled' AND last_error = :s", b=booking["id"], s=STOPPED)}
+    if chosen.get("auto_reminder") is False:
+        off |= {"client_reminder", "client_reminder_sms"}
+    if chosen.get("auto_review") is False:
+        off.add("client_review_request")
     for template_key, before in (("client_reminder", timedelta(hours=24)),):
         when = booking["starts_at"] - before
-        if when > now + timedelta(minutes=30):
+        if when > now + timedelta(minutes=30) and template_key not in off:
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], template_key, contact.get("email"), when)
     # Rappel par SMS la veille, si le professionnel l'a activé (consomme des crédits SMS à l'envoi). C'est un message lié
     # au rendez-vous, sans contenu commercial : le client en est informé avant de réserver et peut l'arrêter à tout moment.
-    settings_row = await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=tenant["id"])
-    if (settings_row and (settings_row["settings"] or {}).get("sms_reminders")) and contact.get("phone") and country_of(settings_row) == "FR":
+    if chosen.get("sms_reminders") and "client_reminder_sms" not in off and contact.get("phone") and country_of(settings_row) == "FR":
         from ..telephony.phone import normalize
         number = normalize(contact["phone"])
         when = booking["starts_at"] - timedelta(hours=24)
         if number and when > now + timedelta(minutes=30) and not await sms_stopped(conn, number):
             await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_reminder_sms", number, when, channel="sms")
     # Demande d'avis, 2 heures après la fin du rendez-vous (sans effet si le rendez-vous est annulé ou non honoré).
-    await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
-                   max(booking["ends_at"], now) + REVIEW_DELAY)
+    if "client_review_request" not in off:
+        await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_review_request", contact.get("email"),
+                       max(booking["ends_at"], now) + REVIEW_DELAY)
 
 
 async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only: bool = False) -> None:
@@ -125,12 +137,12 @@ async def cancel_pending(conn: AsyncConnection, booking_id: UUID, reminders_only
         )
 
 
-async def on_booking_cancelled(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict | None, by: str) -> None:
+async def on_booking_cancelled(conn: AsyncConnection, tenant: dict, booking: dict, contact: dict | None, by: str, notify: bool = True) -> None:
     await cancel_pending(conn, booking["id"])
     from .waitlist import on_slot_freed
     await on_slot_freed(conn, tenant["id"], booking["id"])
     now = datetime.now(timezone.utc)
-    if contact:
+    if contact and notify:   # le professionnel peut prévenir lui-même : aucun message ne part alors
         await _enqueue(conn, tenant["id"], booking["id"], contact["id"], "client_cancellation", contact.get("email"), now)
     if by == "client":
         await _enqueue(conn, tenant["id"], booking["id"], None, "business_cancellation", tenant.get("notification_email"), now)

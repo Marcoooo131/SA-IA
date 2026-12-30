@@ -14,6 +14,7 @@ import { useVeanio } from "@/lib/veanio";
 import { type ClientDetail, type ClientEvent, type Identity, fullName, showDay, showPhone } from "@/lib/clients";
 import { euros } from "@/lib/format";
 import { DEMO, caseFilePath } from "@/lib/routes";
+import { MessageText } from "@/components/messages/Planned";
 import { DuplicatePair } from "./Duplicates";
 import { ClientFiles } from "./Files";
 
@@ -30,7 +31,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [group, setGroup] = useState<Group>("tout");
-  const [erasing, setErasing] = useState(false);
+  const [erasing, setErasing] = useState(false), [read, setRead] = useState<ClientEvent | null>(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => api<ClientDetail>(`/clients/detail?key=${encodeURIComponent(id)}`).then((d) => { setC(d); setError(""); }).catch((e) => setError(errorMessage(e))), [id]);
   useEffect(() => { setC(null); setNote(null); setEditing(false); setGroup("tout"); load(); }, [load]);
@@ -123,12 +124,14 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               {parts.filter(([, l]) => l.length).map(([title, list]) => (
                 <div key={title}>
                   <h4 className="mb-1 text-xs font-medium text-ink-muted">{title}</h4>
-                  <ol className="space-y-0.5">{list.map((e, i) => <EventRow key={`${e.kind}${e.at}${i}`} e={e} />)}</ol>
+                  <ol className="space-y-0.5">{list.map((e, i) => <EventRow key={`${e.kind}${e.at}${i}`} e={e} onRead={() => setRead(e)} />)}</ol>
                 </div>))}
             </section>
 
             {full && (
               <section className="space-y-5 border-t border-line pt-5">
+                <Switch label="Ni rappel, ni demande d'avis" description="La confirmation de ses rendez-vous part toujours." checked={!!c.quiet} disabled={busy === "quiet"}
+                  onChange={(v) => run("quiet", () => api(`/clients/${id}/quiet`, { method: "PUT", body: { quiet: v } }), v ? "Ces messages ne partiront plus vers ce client" : "Remis pour ses prochains rendez-vous")} />
                 <Switch label="Ne plus lui envoyer de SMS" description="Rappels, appels manqués et relances. Les e-mails continuent." checked={!!c.sms_stop} disabled={busy === "sms"}
                   onChange={(v) => patch({ sms_stop: v }, v ? "Plus aucun SMS pour ce client" : "SMS réactivés", "sms")} />
                 {(c.identities?.length ?? 0) > 1 && <Identities list={c.identities!} busy={busy} onSplit={(i) => run(i.contact_ids[0], async () => { const r = await api<{ key: string }>(`/clients/${id}/split`, { method: "POST", body: { contact_ids: i.contact_ids } }); onOpen(r.key); }, "Fiche séparée")} />}
@@ -142,8 +145,10 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
                 {(me.role === "owner" || me.role === "admin") && !DEMO && <Button variant="ghost" size="sm" className="!text-danger" onClick={() => setErasing(true)}>Effacer ce client et ses données</Button>}
               </section>
             )}
+            <MessageText id={read?.message ?? null} title={read?.title} onClose={() => setRead(null)} />
             <ConfirmDialog open={erasing} title={`Effacer ${fullName(c)} ?`} confirmLabel="Effacer définitivement" busy={busy === "erase"} onCancel={() => setErasing(false)}
               onConfirm={async () => { setBusy("erase"); try { await api(`/clients/${id}`, { method: "DELETE" }); toast("Client effacé"); onChanged(); onClose(); } catch (e) { setErasing(false); setError(errorMessage(e)); } setBusy(""); }}>
+              {c.next_visit && <strong className="mb-2 block text-ink">Attention : un rendez-vous est prévu le {new Date(c.next_visit).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Il disparaîtra de l&apos;agenda, sans message.</strong>}
               Ses rendez-vous, messages, photos, appels et sa carte de fidélité seront supprimés. C&apos;est irréversible. À faire si la personne demande l&apos;effacement de ses données.
             </ConfirmDialog>
           </>
@@ -153,7 +158,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
   );
 }
 
-function EventRow({ e }: { e: ClientEvent }) {
+function EventRow({ e, onRead }: { e: ClientEvent; onRead: () => void }) {
   const Icon = ICON[e.kind], d = new Date(e.at), href = e.href?.startsWith("/app/dossiers/") ? caseFilePath(e.href.split("/").pop()!) : e.href;
   const inner = (
     <>
@@ -165,6 +170,7 @@ function EventRow({ e }: { e: ClientEvent }) {
       </span>
     </>);
   const cls = "-mx-2 flex items-start gap-3 rounded-control px-2 py-2 text-sm";
+  if (e.message) return <li><button type="button" onClick={onRead} className={cx(cls, "w-[calc(100%+1rem)] text-left hover:bg-sunken")}>{inner}</button></li>;
   return <li>{href ? <Link href={href} className={cx(cls, "hover:bg-sunken")}>{inner}</Link> : <div className={cls}>{inner}</div>}</li>;
 }
 

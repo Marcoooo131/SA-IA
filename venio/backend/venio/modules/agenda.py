@@ -219,11 +219,13 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
         upcoming_reminder = await fetch_one(
             conn, "SELECT min(scheduled_for) AS at FROM notification WHERE booking_id = :b AND status = 'scheduled'"
                   " AND template_key IN ('client_reminder', 'client_reminder_sms')", b=booking_id)
+        from .outbox import of_booking
+        messages = await of_booking(conn, booking_id) if not employee else []
     return {**item, "email": email, "client_note": client_note, "spent_cents": spent if not employee else None,
             "answers": (case or {}).get("answers") or [], "files": files["n"] if files else 0,
             "notes": [_out(n) for n in notes],
             "history": [_out(h) for h in history if str(h["id"]) != str(booking_id)][:8],
-            "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None,
+            "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None, "messages": messages,
             "manage_url": None if employee else notifications.manage_url(tenant["slug"], booking_id, lang_of(tenant))}
 
 
