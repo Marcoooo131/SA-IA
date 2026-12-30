@@ -1,10 +1,11 @@
 "use client";
 // Le cerveau de Veanio sur le site : le même que dans l'espace pro, avec des exemples fictifs. On touche une phrase, il montre ce qu'il ferait.
 import { AlarmClockCheck, CalendarDays, Check, Gift, Inbox, Package, PhoneMissed, Star, Users, UsersRound, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Node, Scene } from "@/components/ai/core/scene";
 import { cx } from "@/components/ui";
-import { DEMOS, NODES } from "@/content/assistant";
+import { DEMOS, NODES, NODE_LINKS } from "@/content/assistant";
 import { calm } from "@/lib/motion";
 
 const ICONS: LucideIcon[] = [CalendarDays, Users, Inbox, PhoneMissed, Star, Package, Gift, UsersRound];
@@ -48,9 +49,9 @@ export function Brain() {
         {!ready && <span aria-hidden className="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,#ffd9a8_0,#f28c28_7%,rgb(47_107_255/.45)_34%,transparent_70%)]" />}
         <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
         <ul aria-label="Ce que Veanio relie">{area.w > 0 && spots.map((s, k) => { const I = ICONS[k], on = demo.uses.includes(k); return (
-          <li key={NODES[k]} className="absolute flex w-20 -translate-x-1/2 -translate-y-[22px] flex-col items-center gap-1" style={{ left: area.w / 2 + s.x, top: area.h / 2 - s.y }}>
-            <span className={cx("grid h-11 w-11 place-items-center rounded-full border transition-colors duration-500", on ? "border-signal bg-signal text-ink" : "border-[#55d6ff]/50 bg-[#0c2350]/85 text-[#c9f1ff]")}><I aria-hidden className="h-5 w-5" /></span>
-            <span className="text-center text-xs font-medium [text-shadow:0_0_6px_#040814,0_0_3px_#040814]">{NODES[k]}</span></li>); })}</ul>
+          <li key={NODES[k]} className="absolute w-20 -translate-x-1/2 -translate-y-[22px]" style={{ left: area.w / 2 + s.x, top: area.h / 2 - s.y }}><Link href={NODE_LINKS[k]} prefetch={false} data-zoom="" data-zoom-lueur="#1c4a86" className="group flex flex-col items-center gap-1 rounded-2xl">
+            <span className={cx("grid h-11 w-11 place-items-center rounded-full border transition-[color,background-color,border-color,scale] duration-300 group-hover:scale-110", on ? "border-signal bg-signal text-ink" : "border-[#55d6ff]/50 bg-[#0c2350]/85 text-[#c9f1ff]")}><I aria-hidden className="h-5 w-5" /></span>
+            <span className="text-center text-xs font-medium [text-shadow:0_0_6px_#040814,0_0_3px_#040814]">{NODES[k]}</span></Link></li>); })}</ul>
       </div>
       <div className="min-w-0">
         <p className="mb-3 text-sm text-white/70">Touchez une phrase. Exemples fictifs.</p>

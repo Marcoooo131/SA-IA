@@ -3,10 +3,14 @@
 // Tout se passe dans la page : aucun compte, aucun envoi, noms et chiffres fictifs.
 import { Cta } from "@/components/site/Cta";
 import { ArrowLeft, ArrowRight, Check, Gift, PhoneMissed, Phone, RotateCcw, Sparkles, UserRound } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DayThread, type Stop } from "@/components/dashboard/DayThread";
 import { DemoContact } from "@/components/site/DemoContact";
+import { Guide } from "@/components/site/demo/Guide";
+import { TACHES, client, guide, idees, type Did, type Monde } from "@/components/site/demo/moteur";
+import { useConversationDemo } from "@/components/site/demo/useConversationDemo";
 import { Button, SmsBubble, buttonClass, cx } from "@/components/ui";
 import { PLAYS, DAYS, type Play } from "@/content/journees";
 import { SECTORS } from "@/content/secteurs";
@@ -16,7 +20,7 @@ import { passage, type Passage } from "@/lib/passage";
 const iso = (min: number) => new Date(Date.UTC(2027, 0, 12, 0, min)).toISOString();
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const STEPS: [number, string][] = [[510, "Vous ouvrez votre espace"], [540, "Le téléphone sonne"], [545, "Un appel à rattraper"], [600, "Le client réserve"], [605, "Sa fiche se remplit"], [660, "Une place se libère"], [840, "Ceux qu'on ne voit plus"], [960, "La fidélité"], [1080, "Votre journée"]];
-type Did = { open?: true; rang?: true; recall?: "call" | "wait"; slot?: number; note?: string; fill?: boolean; picked: string[]; wrote?: true; gift?: true };
+const EcranAssistant = dynamic(() => import("@/components/site/demo/EcranAssistant").then((m) => m.EcranAssistant), { ssr: false });
 const isDone = (i: number, d: Did) => [d.open, d.rang, d.recall, d.slot, d.note, d.fill !== undefined, d.wrote, d.gift, true][i];
 
 const box = "rounded-card border border-line bg-surface";
@@ -28,7 +32,7 @@ export function DayPlay() {
   const [id, setId] = useState("coiffure");
   const [step, setStep] = useState(0);
   const [did, setDid] = useState<Did>({ picked: [] });
-  const [taps, setTaps] = useState(0);
+  const [taps, setTaps] = useState(0), [depuis, setDepuis] = useState<{ x: number; y: number } | null>(null), [taches, setTaches] = useState(TACHES);
   const head = useRef<HTMLHeadingElement>(null), chips = useRef<HTMLDivElement>(null), moved = useRef(false);
   const p = PLAYS.find((x) => x.id === id)!, metier = SECTORS.find((s) => s.id === id)!.metier;
   useEffect(() => { const m = new URLSearchParams(window.location.search).get("metier"); if (PLAYS.some((x) => x.id === m)) setId(m!); }, []);
@@ -38,15 +42,18 @@ export function DayPlay() {
   const count = (e: Passage) => { if (!counted.current.has(e)) { counted.current.add(e); passage(e); } };
   const act = (d: Partial<Did>) => { count("jeu"); setDid((x) => ({ ...x, ...d })); setTaps((n) => n + 1); };
   const go = (i: number) => { moved.current = true; setStep(i); if (i === STEPS.length - 1) { count("jeu_fin"); demoFinished(); } };
-  const restart = (next = id) => { moved.current = false; setId(next); setStep(0); setDid({ picked: [] }); setTaps(0); };
+  const restart = (next = id) => { moved.current = false; setId(next); setStep(0); setDid({ picked: [] }); setTaps(0); setTaches(TACHES); talk.clear(); };
 
   const [now, title] = STEPS[step], done = !!isDone(step, did), last = step === STEPS.length - 1;
   const reached = STEPS.findIndex((_, i) => !isDone(i, did)), upTo = reached < 0 ? STEPS.length - 1 : reached;
-  const day: [number, string, string][] = p.stops.filter(([m]) => m !== p.lost || step < 5);
+  let day: [number, string, string][] = p.stops.filter(([m]) => m !== p.lost || step < 5);
   if (did.slot !== undefined && step >= 3) day.push([did.slot, p.caller, p.need]);
   if (did.fill && step >= 5) day.push([p.lost, p.fill[0], p.fill[1]]);
-  day.sort((a, b) => a[0] - b[0]);
+  // Ce qui a été demandé à l'assistant change aussi la journée.
+  day = [...day, ...(did.plus ?? [])].map(([m, n, w]): [number, string, string] => [did.bouge?.[n] ?? m, n, w]).filter(([, n]) => !did.hors?.includes(n)).sort((a, b) => a[0] - b[0]);
   const stops: Stop[] = day.map(([m, name, what]) => ({ id: `${m}${name}`, at: iso(m), name, what, done: m + 30 < now }));
+
+  const monde: Monde = { p, jour: day, now, step, did }, aide = guide(monde), talk = useConversationDemo(monde, act);
 
   return (
     <div className="space-y-5">
@@ -65,13 +72,17 @@ export function DayPlay() {
         <div className="px-4 pb-6 md:px-8 md:pb-8">
           <p className="text-sm text-ink-muted">Moment {step + 1} sur {STEPS.length}</p>
           <h3 ref={head} tabIndex={-1} className="mt-1 font-display text-3xl font-semibold text-ink !outline-none md:text-4xl">{title}</h3>
-          <div key={`${id}${step}`} className="fade-in mt-5 min-h-[300px] max-w-3xl space-y-4" aria-live="polite"><Moment i={step} p={p} did={did} act={act} count={day.length} day={day} taps={taps} metier={metier} trade={DAYS.find((d) => d.id === id)!.label} setPicked={(picked) => setDid((x) => ({ ...x, picked }))} /></div>
+          <div className="mt-5 grid items-start gap-5 lg:gap-10 lg:has-[>.guide]:grid-cols-[minmax(0,1fr)_340px]">
+          <Guide dit={aide.dit} bouton={aide.bouton} idees={idees(monde).length} cache={!!depuis} onFaire={() => { if (aide.faire) act(aide.faire); }} onOuvrir={(d) => { count("jeu"); setDepuis(d); }} />
+          <div key={`${id}${step}`} className="fade-in min-h-[300px] space-y-4 lg:order-first" aria-live="polite"><Moment i={step} p={p} did={did} act={act} count={day.length} day={day} taps={taps} metier={metier} trade={DAYS.find((d) => d.id === id)!.label} setPicked={(picked) => setDid((x) => ({ ...x, picked }))} /></div>
+          </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {step > 0 && <Button variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => go(step - 1)}>Avant</Button>}
             {!last && done && <Button size="lg" onClick={() => go(step + 1)}>Aller à {hm(STEPS[step + 1][0])}<ArrowRight aria-hidden className="h-4 w-4" /></Button>}
           </div>
         </div>
       </div>
+      {depuis && <EcranAssistant monde={monde} act={act} talk={talk} metier={metier} depuis={depuis} taches={[taches, setTaches]} onClose={() => setDepuis(null)} />}
       <p className="text-sm text-ink-muted">Journée simulée : noms et chiffres fictifs, rien n&apos;est envoyé. Nous ne gardons vos coordonnées que si vous les laissez pour être rappelé.</p>
     </div>
   );
@@ -99,7 +110,7 @@ function Moment({ i, p, did, act, count, day, taps, metier, trade, setPicked }: 
     <div className={cx(box, "p-5")}><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full bg-sunken"><UserRound aria-hidden className="h-5 w-5" /></span><p><span className="block font-semibold">{p.caller}</span><span className="text-sm text-ink-muted">{p.need}{did.slot !== undefined && `, aujourd'hui à ${hm(did.slot)}`}</span></p></div>
       <dl className="mt-4 divide-y divide-line border-t border-line">{p.qa.map(([q, a]) => <div key={q} className="flex justify-between gap-4 py-2.5"><dt className="text-ink-muted">{q}</dt><dd className="text-right font-medium">{a}</dd></div>)}{did.note && <div className="slab-in flex justify-between gap-4 py-2.5"><dt className="text-ink-muted">Note privée</dt><dd className="text-right font-medium">{did.note}</dd></div>}</dl></div>
     {!did.note ? <div><p className="mb-2 font-medium">Ajoutez une note pour la prochaine fois</p><div className="flex flex-wrap gap-2">{p.notes.map((n) => <Button key={n} variant="secondary" onClick={() => act({ note: n })}>{n}</Button>)}</div></div> : <Ok>Toute votre équipe la verra, jamais le client.</Ok>}</>;
-  if (i === 5) { const lost = p.stops.find(([m]) => m === p.lost)!; return <><Say>{lost[1]} annule. L&apos;assistant a une idée.</Say>
+  if (i === 5) { const lost = p.stops.find(([m]) => m === p.lost)!; return <><Say>{client(p, lost[1])} annule. L&apos;assistant a une idée.</Say>
     <div className={cx(box, "border-signal/50 p-5")}><p className="flex items-center gap-2 font-semibold"><Sparkles aria-hidden className="h-5 w-5 text-signal-strong" />{hm(p.lost)} est libre. Je la propose à {p.fill[0]} ?</p><p className="mt-1.5 text-ink-muted">{p.fill[2]} {p.fill[1]}.</p>
       {did.fill === undefined && <div className="mt-4 flex gap-2"><Button icon={<Check className="h-4 w-4" />} onClick={() => act({ fill: true })}>Confirmer</Button><Button variant="secondary" onClick={() => act({ fill: false })}>Non merci</Button></div>}</div>
     {did.fill === true && <Ok><span>{p.fill[0]} accepte, la place est reprise. L&apos;assistant prépare, vous décidez : rien ne part sans votre accord.</span></Ok>}

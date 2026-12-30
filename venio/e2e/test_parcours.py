@@ -489,6 +489,94 @@ def test_the_site_shows_the_assistant(open_page):
     expect(p.get_by_text("C'est réservé.")).to_be_visible()
 
 
+def test_the_desk_objects_open_their_page(open_page):
+    """Accueil : on clique sur l'objet lui-même, il mène à la page qui en parle. Ordinateur et téléphone."""
+    for size in (DESK, PHONE):
+        for name, path in (("L'assistant", "/assistant"), ("Appels", "/sms-appel-manque"), ("Fonctions", "/fonctionnalites"), ("Votre métier", "/secteurs")):
+            p = open_page(size)
+            p.goto(f"{SITE}/")
+            p.get_by_role("navigation", name="Le bureau, objet par objet").get_by_role("link", name=re.compile(f"^{name}")).click()
+            p.wait_for_url(re.compile(f"{path}/?$"))
+        for scene, thing, path in (("planning", ".dalle", "/logiciel-planning-equipe"), ("clients", ".fiche-lieu", "/logiciel-gestion-clients"), ("appels", ".tel-ecran .objet-lien", "/sms-appel-manque")):
+            p = open_page(size)
+            p.goto(f"{SITE}/")
+            for _ in range(2):   # les scènes lointaines prennent leur vraie taille à leur approche
+                p.locator(f"#{scene} {thing}").evaluate("(e) => { const r = e.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - innerHeight) / 2, behavior: 'instant' }); }")
+                p.wait_for_timeout(600)
+            b = p.locator(f"#{scene} {thing}").bounding_box()
+            p.mouse.click(b["x"] + min(b["width"], size["width"] - b["x"]) / 2, b["y"] + b["height"] / 2)
+            p.wait_for_url(re.compile(f"{path}/?$"))
+    p = open_page()
+    p.goto(f"{SITE}/")
+    p.get_by_role("list", name="Ce que Veanio relie").scroll_into_view_if_needed()
+    p.get_by_role("list", name="Ce que Veanio relie").get_by_role("link", name="Stock").click()
+    p.wait_for_url(re.compile(r"/fonctionnalites/?#stock$"))
+    expect(p.get_by_role("heading", name="Stock et produits à racheter")).to_be_in_viewport()
+
+
+def test_entering_an_object(browser):
+    """Animations permises : la caméra entre dans l'objet, puis sa page est là, sans rideau qui reste. Ctrl + clic garde son effet habituel."""
+    c = browser.new_context(viewport=DESK, locale="fr-FR")
+    p, errors = c.new_page(), []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 and "/decor/" in r.url else None)
+    slow = dict(timeout=25_000)   # les serveurs de test dessinent la 3D sans carte graphique
+    p.goto(f"{SITE}/")
+    desk = p.get_by_role("navigation", name="Le bureau, objet par objet")
+    pc = desk.get_by_role("link", name=re.compile("^L'assistant"))
+    for link, path, title in ((pc, "/assistant", "Vous parlez"), (desk.get_by_role("link", name=re.compile("^Fonctions")), "/fonctionnalites", "Du premier contact"),
+                              (p.get_by_role("link", name=re.compile("Rendez-vous pris")), "/logiciel-prise-de-rendez-vous", "")):
+        link.click()
+        expect(p.locator(".plongee")).to_have_count(1)
+        p.wait_for_url(re.compile(f"{path}/?$"), **slow)
+        expect(p.locator(".plongee, .passage")).to_have_count(0, **slow)
+        expect(p.get_by_role("heading", level=1, name=re.compile(title))).to_be_visible()
+        p.go_back()
+        p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))
+    pc.click()
+    p.wait_for_timeout(500)
+    p.mouse.click(300, 300)   # un appui presse le pas
+    p.wait_for_url(re.compile("/assistant/?$"), **slow)
+    expect(p.locator(".plongee")).to_have_count(0, **slow)
+    p.go_back()
+    p.wait_for_url(re.compile(f"{re.escape(SITE)}/?$"))
+    with c.expect_page() as other:
+        pc.click(modifiers=["ControlOrMeta"])
+    other.value.wait_for_url(re.compile("/assistant/?$"))
+    expect(p.locator(".plongee")).to_have_count(0)
+    assert not errors, errors
+    c.close()
+
+
+def test_the_demo_assistant(open_page):
+    """Démo : Veanio fait le geste à la place du visiteur, puis s'ouvre en grand. Ce qu'on lui demande change la journée ; rien ne part au serveur."""
+    for size in (DESK, PHONE):
+        p, calls = open_page(size), []
+        p.on("request", lambda r: calls.append(r.url) if "/api/" in r.url and not r.url.endswith(("/passage", "/auth/me")) else None)
+        p.goto(f"{SITE}/demo")
+        guide = p.get_by_role("region", name="Veanio vous accompagne")
+        for says in ("Oui, ouvrez-le", "Occupez-vous-en"):
+            guide.get_by_role("button", name=says).click()
+            p.get_by_role("button", name=re.compile("^Aller à")).click()
+        guide.get_by_role("button", name=re.compile("^Ouvrir l'écran de Veanio, 1 proposition")).click()
+        screen = p.get_by_role("dialog", name="L'écran de Veanio, démonstration")
+        expect(screen.get_by_text("attend une réponse", exact=False).first).to_be_visible()
+        field = screen.get_by_label("Votre demande")
+        field.fill("Décale Emma à 18h")
+        field.press("Enter")
+        screen.get_by_role("button", name="Confirmer").click()
+        expect(screen.get_by_text("Fait", exact=True)).to_be_visible()
+        field.fill("Quel temps fait-il à Rennes ?")
+        field.press("Enter")
+        expect(screen.get_by_text("je ne connais que la journée de Camille")).to_be_visible()
+        assert p.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        p.go_back()   # « Retour » du téléphone ferme l'écran, sans quitter la démo
+        expect(screen).to_have_count(0)
+        assert p.url.rstrip("/").endswith("/demo")
+        expect(p.get_by_text("18:00 Emma").first).to_be_attached()
+        assert not calls, calls
+
+
 def test_an_old_app_says_to_update(browser):
     errors: list = []
     p = _in_app(browser, "VeanioApp/3", errors)

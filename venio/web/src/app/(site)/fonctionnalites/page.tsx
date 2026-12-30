@@ -81,6 +81,13 @@ const FEATURES: Feature[] = [
     capture: { src: "app-assistant.jpg", alt: "L'assistant en plein écran : la journée, le cerveau et ses modules, ce qu'il propose (données de démonstration)" },
   },
   {
+    id: "stock", tag: "Nouveau", title: "Stock et produits à racheter",
+    what: "Vous indiquez ce que chaque prestation consomme. Quand un rendez-vous est terminé, Veanio le retire du stock ; s'il est annulé, la quantité revient. Un produit passe sous votre seuil ? Vous êtes prévenu, et la liste à commander se prépare avec les fournisseurs que vous avez notés. Veanio ne commande et ne paie rien à votre place.",
+    benefit: "Vous savez quoi racheter avant d'en manquer.",
+    example: "Une couleur utilise 60 ml de coloration. Après la visite, il reste deux tubes : Veanio le signale et l'ajoute à la liste.",
+    capture: { src: "app-stock.jpg", alt: "Stock d'un salon : produits, niveaux et alerte de stock bas (données de démonstration)" },
+  },
+  {
     id: "campagnes", tag: "Bientôt", title: "Campagnes pour faire revenir vos clients",
     what: "Veanio repère les clients qui ne sont pas revenus, ceux venus une seule fois et vos fidèles. Vous relisez le texte, vous voyez combien de personnes le recevront et ce que cela coûte, et vous choisissez le jour et l'heure. Seuls les clients qui ont accepté sont contactés, et chacun peut dire stop.",
     benefit: "Vous saurez combien de rendez-vous chaque campagne a ramenés.",

@@ -17,8 +17,8 @@ export function HeaderBar({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", read);
   }, []);
   return (
-    <header className={cx("sticky top-0 z-40 h-[72px] transition-[padding] duration-500 ease-out-soft", off ? "px-2 pt-2 md:px-4 md:pt-3" : "bg-paper")}>
-      <div className={cx("relative mx-auto flex items-center justify-between gap-4 transition-[height,max-width,border-radius,box-shadow,padding] duration-500 ease-out-soft", off ? "glass !bg-paper/90 h-14 max-w-[1240px] rounded-[20px] pl-5 pr-2 shadow-float" : "h-[72px] max-w-7xl rounded-none px-5")}>
+    <header className={cx("sticky top-0 z-40 h-[72px] transition-[padding] duration-500 ease-out-soft", off ? "px-2 pt-2 md:px-4 md:pt-3" : "")}>
+      <div className={cx("relative mx-auto flex items-center justify-between gap-4 transition-[height,max-width,border-radius,box-shadow,padding] duration-500 ease-out-soft", off ? "glass h-14 max-w-[1240px] rounded-[20px] pl-5 pr-2 shadow-float" : "h-[72px] max-w-7xl rounded-none px-5")}>
         {children}
         <span aria-hidden className={cx("absolute inset-x-5 bottom-0 h-0.5 overflow-hidden rounded-full transition-opacity duration-300", off ? "opacity-100" : "opacity-0")}><span className="read-thread block h-full origin-left bg-signal" /></span>
       </div>
