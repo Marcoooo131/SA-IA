@@ -67,10 +67,8 @@ export default function MissedCallsPage() {
           <p className="mt-1 text-sm text-ink-muted">Chaque appel sans réponse peut devenir une demande de rendez-vous.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={load} icon={<RefreshCw aria-hidden className="h-4 w-4" />}>Actualiser</Button>
           <Link href="/app/messages" className={buttonClass("secondary")}><MessageSquare aria-hidden className="h-4 w-4" />Répondre</Link>
           <Link href="/app/parametres?onglet=appels" className={buttonClass("secondary")}><Settings aria-hidden className="h-4 w-4" />Réglages</Link>
-          <Button variant="ghost" onClick={() => setSimOpen(true)} disabled={!hasTestLine} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>Simuler un appel manqué</Button>
         </div>
       </div>
 
@@ -85,7 +83,7 @@ export default function MissedCallsPage() {
         ) : (
           <>
           <ul className="space-y-3 md:hidden">
-            {calls.map((c) => <CallCard key={c.call_id} c={c} tz={tz} onDetail={() => setDetail(c)} />)}
+            {calls.map((c) => <CallCard key={c.call_id} c={c} tz={tz} onDetail={() => setDetail(c)} onHandled={async () => { try { await api(`/missed-calls/recoveries/${c.recovery_id}/handled`, { method: "POST" }); toast("C'est noté : traité"); load(); } catch (e) { toast(errorMessage(e), "error"); } }} />)}
           </ul>
           <div className="hidden md:block"><Table>
             <thead><tr><Th>Date</Th><Th>Numéro</Th><Th>Appel</Th><Th>SMS</Th><Th>Suivi</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
@@ -131,14 +129,15 @@ export default function MissedCallsPage() {
       ) : !forward && (
         <Alert kind="info" title="La réponse automatique se fait dans l'application">Installez l&apos;<Link href="/application" className="underline">application Veanio</Link> sur votre téléphone Android, puis ouvrez Menu, Réponse automatique aux appels manqués.{PAYS === "FR" && <> Sur iPhone, demandez votre <Link href="/app/parametres?onglet=appels" className="underline">numéro Veanio</Link>.</>}{!hasTestLine && <> Pour essayer sans envoyer de SMS, <Link href="/app/parametres?onglet=appels" className="underline">ajoutez une ligne de test</Link>.</>}</Alert>
       ))}
-      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Le traitement est réel : règles, décisions, liens suivis et statistiques.</Alert>}
+      {sending === false && !app && lines.length > 0 && <Alert kind="info" title="Mode test">Aucun SMS n&apos;est envoyé pour l&apos;instant. Tout le reste marche déjà : ce qui serait envoyé, à qui, et ce que cela donne.</Alert>}
+      {!!calls?.length && <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={load} icon={<RefreshCw aria-hidden className="h-4 w-4" />}>Actualiser</Button>{hasTestLine && <Button variant="ghost" onClick={() => setSimOpen(true)} icon={<PhoneMissed aria-hidden className="h-4 w-4" />}>Faire un essai</Button>}</div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {stats ? <>
           <Card><Kpi label="Appels manqués" value={stats.missed} hint={`sur ${stats.days} jours`} /></Card>
-          <Card><Kpi label="SMS déclenchés" value={stats.triggered} hint={`${stats.sent} réellement envoyé(s)`} /></Card>
+          <Card><Kpi label="SMS préparés" value={stats.triggered} hint={stats.sent > 1 ? `${stats.sent} vraiment envoyés` : stats.sent ? "1 vraiment envoyé" : "aucun envoyé"} /></Card>
           <Card><Kpi label="Liens ouverts" value={stats.clicked} /></Card>
-          <Card><Kpi label="Rendez-vous récupérés" value={stats.booked} hint={`${stats.started} parcours commencé(s)`} /></Card>
+          <Card><Kpi label="Rendez-vous récupérés" value={stats.booked} hint={stats.started > 1 ? `${stats.started} réservations commencées` : stats.started ? "1 réservation commencée" : undefined} /></Card>
           <Card><Kpi label="Taux de récupération" value={pct(stats.recovery_rate)} hint={stats.reliable ? "rendez-vous / appels manqués" : "Indicatif : moins de 20 appels manqués"} /></Card>
         </> : Array.from({ length: 5 }, (_, i) => <Card key={i} className="space-y-3"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-8 w-1/3" /></Card>)}
       </div>
@@ -147,7 +146,7 @@ export default function MissedCallsPage() {
         <Card>
           <h2 className="mb-3 font-semibold">Pourquoi certains SMS ne sont pas partis</h2>
           <ul className="flex flex-wrap gap-2">
-            {stats.not_sent_reasons.map((r) => <li key={r.reason}><Badge>{r.label || "Raison non enregistrée"} · {r.count}</Badge></li>)}
+            {stats.not_sent_reasons.map((r) => <li key={r.reason}><Badge>{r.label || "Appel ancien"} : {r.count}</Badge></li>)}
           </ul>
         </Card>
       )}
@@ -159,7 +158,7 @@ export default function MissedCallsPage() {
 }
 
 /** Sur téléphone : qui, quand, et un bouton pour rappeler, sans rien faire glisser. */
-function CallCard({ c, tz, onDetail }: { c: McCall; tz: string; onDetail: () => void }) {
+function CallCard({ c, tz, onDetail, onHandled }: { c: McCall; tz: string; onDetail: () => void; onHandled: () => void }) {
   const known = c.client_name || c.callback_name, late = c.outcome === "missed" || c.outcome === "abandoned";
   return (
     <li className="rounded-card border border-line bg-surface p-4">
@@ -175,7 +174,8 @@ function CallCard({ c, tz, onDetail }: { c: McCall; tz: string; onDetail: () => 
       {c.decision === "sent" && <p className="mt-2 text-sm text-ink-muted">SMS : {smsState(c).label.toLowerCase()}</p>}
       <div className="mt-3 flex gap-2">
         {c.number_tel && <a href={`tel:${c.number_tel}`} className={buttonClass("primary", "md", "min-h-11 flex-1")}><Phone aria-hidden className="h-4 w-4" />Rappeler</a>}
-        <Button variant="secondary" className="min-h-11" onClick={onDetail}>Détail</Button>
+        {late && c.recovery_id && !c.handled_at && !c.booked_at && <Button variant="secondary" className="min-h-11" icon={<Check aria-hidden className="h-4 w-4" />} onClick={onHandled}>Traité</Button>}
+        <Button variant="ghost" className="min-h-11 !px-3" onClick={onDetail}>Détail</Button>
       </div>
     </li>
   );

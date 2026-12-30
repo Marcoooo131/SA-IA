@@ -2,12 +2,13 @@
 // Fiche d'un employé : prestations, horaires, congés et heures, informations du contrat.
 import { ArrowLeft, Mail, Plus, UserMinus } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Field, Input, Select, Switch, Tabs, Textarea, useToast, type BadgeTone } from "@/components/ui";
 import { PALETTE } from "@/lib/agenda";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
+import { differs, mayLeave, usePending } from "@/lib/retour";
 import { type Absence, CONTRACTS, type Entry, type Member, type Overview, type Profile, dateLabel, daysLabel } from "@/lib/hr";
 import { Balances, Face, type Rule, WeekEditor } from "./parts";
 import { AbsenceDetail, AbsenceRow, AbsenceSheet, EntryRow, HoursSheet } from "./Sheets";
@@ -27,7 +28,7 @@ export function MemberView({ m, data, onBack, onChanged }: { m: Member; data: Ov
   };
   return (
     <div className="space-y-5">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Tous les employés</button>
+      <button type="button" onClick={() => { if (mayLeave()) onBack(); }} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft aria-hidden className="h-4 w-4" />Tous les employés</button>
       <div className="flex items-center gap-4">
         <Face name={m.name} color={m.color} size="lg" />
         <div className="min-w-0">
@@ -35,7 +36,7 @@ export function MemberView({ m, data, onBack, onChanged }: { m: Member; data: Ov
           <p className="text-sm text-ink-muted first-letter:uppercase">{[m.job_title, m.is_active ? m.today.label.toLowerCase() : "inactif"].filter(Boolean).join(", ")}</p>
         </div>
       </div>
-      <Tabs<Tab> label="Fiche de l'employé" value={tab} onChange={setTab} items={[{ value: "prestations", label: "Prestations et agenda" }, { value: "horaires", label: "Horaires" }, { value: "conges", label: "Congés et heures" }, { value: "fiche", label: "Fiche" }]} />
+      <Tabs<Tab> label="Fiche de l'employé" value={tab} onChange={(t) => { if (mayLeave()) setTab(t); }} items={[{ value: "prestations", label: "Prestations et agenda" }, { value: "horaires", label: "Horaires" }, { value: "conges", label: "Congés et heures" }, { value: "fiche", label: "Fiche" }]} />
       {tab === "prestations" && <ServicesTab m={m} data={data} team={team} profile={profile} onChanged={onChanged} />}
       {tab === "horaires" && <HoursTab m={m} onChanged={onChanged} />}
       {tab === "conges" && <LeaveTab m={m} data={data} onChanged={onChanged} />}
@@ -107,15 +108,16 @@ function ServicesTab({ m, data, team, profile, onChanged }: { m: Member; data: O
 
 function HoursTab({ m, onChanged }: { m: Member; onChanged: () => void }) {
   const toast = useToast();
-  const [rules, setRules] = useState<Rule[] | null>(null);
+  const [rules, setRules] = useState<Rule[] | null>(null), kept = useRef<Rule[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { api<{ id: string; rules: Rule[] }[]>("/settings/resources").then((l) => setRules(l.find((r) => r.id === m.id)?.rules ?? [])).catch((e) => setError(errorMessage(e))); }, [m.id]);
+  usePending(!!rules && !!kept.current && differs(rules, kept.current));   // des horaires changés ne se perdent pas en silence
+  useEffect(() => { api<{ id: string; rules: Rule[] }[]>("/settings/resources").then((l) => { kept.current = l.find((r) => r.id === m.id)?.rules ?? []; setRules(kept.current); }).catch((e) => setError(errorMessage(e))); }, [m.id]);
   if (!rules) return error ? <Alert>{error}</Alert> : <PageSkeleton />;
   const minutes = rules.reduce((n, r) => { const f = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)); return n + Math.max(0, f(r.end_time) - f(r.start_time)); }, 0);
   const save = async () => {
     setBusy(true); setError("");
-    try { await api(`/settings/resources/${m.id}/availability`, { method: "PUT", body: { rules } }); toast("Horaires enregistrés."); onChanged(); } catch (e) { setError(errorMessage(e)); }
+    try { await api(`/settings/resources/${m.id}/availability`, { method: "PUT", body: { rules } }); kept.current = rules; toast("Horaires enregistrés."); onChanged(); } catch (e) { setError(errorMessage(e)); }
     setBusy(false);
   };
   return (

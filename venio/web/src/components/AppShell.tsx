@@ -308,8 +308,8 @@ function EmailBanner({ me }: { me: Me }) {
     try { await api("/auth/email/resend", { method: "POST" }); setState("sent"); } catch { setState("error"); }
   };
   return (
-    <div className="mb-4 flex min-h-11 items-center gap-2 rounded-control bg-sunken pl-3.5 text-sm">
-      <p role="status" className="min-w-0 flex-1 py-2 leading-snug">{state === "sent" ? <>Lien renvoyé à {me.user.email}</> : state === "error" ? <>Envoi impossible, réessayez plus tard.</> : <>Confirmez votre e-mail</>}</p>
+    <div className="mb-4 flex min-h-11 flex-wrap items-center gap-x-2 rounded-control bg-sunken pl-3.5 text-sm">
+      <p role="status" className="min-w-[8.5rem] flex-1 py-2 leading-snug">{state === "sent" ? <>Lien renvoyé à {me.user.email}</> : state === "error" ? <>Envoi impossible, réessayez plus tard.</> : <>Confirmez votre e-mail</>}</p>
       {state !== "sent" && <button type="button" onClick={resend} disabled={state === "sending"} className="inline-flex min-h-11 shrink-0 items-center px-3 font-semibold underline underline-offset-2">{state === "sending" ? "Envoi…" : "Renvoyer le lien"}</button>}
       <IconButton label="Masquer pour aujourd'hui" onClick={() => { try { sessionStorage.setItem(LATER, "1"); } catch { /* le bandeau revient, rien de grave */ } setLater(true); }}><X className="h-4 w-4" /></IconButton>
     </div>

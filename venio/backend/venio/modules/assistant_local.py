@@ -18,7 +18,7 @@ from ..db import fetch_all, tx
 from ..deps import Auth
 from ..telephony import phone
 from ..words import chez
-from . import agenda, assistant_pilot, assistant_site, assistant_suite, automations, clients, connect, gains, inbox, missed_calls, missions, promotions
+from . import agenda, assistant_pilot, assistant_reprise, assistant_site, assistant_suite, automations, clients, connect, gains, inbox, missed_calls, missions, promotions
 from .understand import CALLED, COMMON, DAYS, Wish, clash, corrected, day_name, find_part, find_period, plain, spoken, understand
 
 TALK = ("refus", "laisser", "politesse", "plainte", "retard", "annuler_tout", "bornes")
@@ -264,7 +264,7 @@ def _rest(raw: str, names: list[str]) -> str:
     return re.sub(r"^[\s,]+|[\s,]+$", "", _hole(raw, names).partition("…")[2])
 
 
-async def _book_new(auth: Auth, t: dict, tools, raw: str, w: Wish, known: dict, staff: list[dict], new: dict, today: date) -> dict:
+async def _book_new(auth: Auth, t: dict, tools, raw: str, w: Wish, known: dict, staff: list[dict], new: dict, today: date, plus: dict = {}) -> dict:
     who = clients.fullname(new)
     s, problem = await _which_service(auth, raw, w.names, None, known)
     if problem:
@@ -278,7 +278,7 @@ async def _book_new(auth: Auth, t: dict, tools, raw: str, w: Wish, known: dict, 
         said = re.sub(r"(?i)(?:\b[àa] |\bvers )?\b\d{1,2} ?(?:h|heures?)(?: ?[0-5]\d\b)?", " à …", raw, count=1)
         return {**_reply(f"{day_name(w.day).capitalize()} à {w.at:%H:%M}, « {s['nom']} » n'est pas possible." + await _why(auth, t, known, w.day, near), ask=[_h(h) for h in near[:3]]),
                 **({"context": {"intent": "qui", "said": said[:200], "choices": [_h(h) for h in near]}} if "…" in said else {})}
-    return _card(await tools.prepare_booking(auth, t, s["id"], person, start, nouveau=new, minutes=w.lasting), "Voici ce que je propose : la fiche et le rendez-vous. Rien n'est créé tant que vous ne confirmez pas.")
+    return _card(await tools.prepare_booking(auth, t, s["id"], person, start, nouveau=new, minutes=w.lasting, **{k: v for k, v in plus.items() if k != "fresh"}), "Voici ce que je propose : la fiche et le rendez-vous. Rien n'est créé tant que vous ne confirmez pas.")
 
 
 async def _shut_day(auth: Auth, t: dict, person: str, day: date) -> str:
@@ -494,7 +494,7 @@ def _brief_answer(raw: str) -> bool:
 
 
 _WHO = r"[A-ZÀ-Ý][a-zà-ÿ]+(?:[- ](?:(?:Le|La|De|Du) )?[A-ZÀ-Ý][a-zà-ÿ]+){0,2}"
-SWAP = re.compile(rf"^(?i:(?:(?:non|nan|ah|oh|euh|mince|pardon|attends|mais|pas (?:elle|lui)|c'est pas (?:elle|lui|{_WHO})|je me (?:suis )?tromp[ée]e?|tu t'es tromp[ée]|erreur)[ ,]+)+(?:(?:c'est|pour|plut[ôo]t|mais|je voulais dire|je parlais de)[ ,]+)*)({_WHO})$")
+SWAP = re.compile(rf"^(?i:(?:(?:non|nan|ah|oh|euh|mince|pardon|attends|mais|pas (?:elle|lui)|c'est pas (?:elle|lui|{_WHO})|pas [A-Za-zÀ-ÿ-]+|je me (?:suis )?tromp[ée]e?|tu t'es tromp[ée]|erreur)[ ,]+)+(?:(?:c'est|pour|plut[ôo]t|mais|je voulais dire|je parlais de)[ ,]+)*)({_WHO})$")
 OTHER = re.compile(r"^(?:non |pas (?:elle|lui|celle|celui)[- ]?(?:la|ci)? |c'est |plutot |mais )+l'autre\b.*$")
 ALSO = re.compile(rf"^(?i:et (?:puis )?(?:aussi )?)({_WHO})(?: (.+))?$")
 AND_TELL = re.compile(r"^(?:oui|ok|d'accord|vas[- ]y|c'est bon)\b.*\b(?:previens|prevenir|avertis|dis[- ]lui)")
@@ -532,19 +532,44 @@ OTHER_TOPIC = re.compile(r"^(?:combien|qui|quand|comment|pourquoi|est[- ]ce|tu |
 FRESH = re.compile(r"\b(?:mes|qui|quoi|combien|planning|agenda|journee|creneaux|rendez[- ]?vous|rdv)\b")   # « Mes rendez-vous de demain » n'est pas la réponse à « quelle heure ? »
 
 
+async def _by_first_name(auth: Auth, raw: str, team: list[dict]) -> str:
+    """« Martine Duval est malade » : le nom entier d'une collègue se lit comme son prénom, sauf si un client porte ce nom."""
+    said = plain(raw)
+    if len(said) != len(raw):
+        return raw
+    for p in team:
+        full, first = plain(p["nom"]), p["nom"].split()[0]
+        if " " in full and (m := re.search(rf"\b{re.escape(full)}\b", said)) and sum(plain(x["nom"].split()[0]) == plain(first) for x in team) == 1:
+            if not any(plain(clients.fullname(c)) == full for c in (await clients.list_clients(p["nom"], "tous", 5, 0, False, auth))["clients"]):
+                raw = f"{raw[:m.start()]}{first}{raw[m.end():]}"
+                said = plain(raw)
+    return raw
+
+
 async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = None, ctx: dict | None = None, solo: bool = False) -> dict:
     """`solo` : un morceau d'une demande plus grande, ni mission ni automatisation. `ctx` : de quoi on parlait (client, rendez-vous, question posée). Il ne donne aucun droit : tout est relu dans l'entreprise courante."""
-    today, ctx = datetime.now(ZoneInfo(t["timezone"])).date(), ctx or {}
+    today, ctx = datetime.now(ZoneInfo(t["timezone"])).date(), dict(ctx or {})
+    plus = {k: ctx.pop(k) for k in ("note", "address", "weekly", "fresh") if k in ctx}   # dit avec le rendez-vous, posé avec lui. Vient d'une autre règle, jamais de l'écran
     raw = CALLED.sub("", raw).strip() or raw   # « Veanio, … »
     head = spoken(raw)
     raw = head if ":" in head or assistant_site.TOLD.match(head) else corrected(head)   # un message dicté reste mot pour mot
+    made = await assistant_reprise.just_booked(auth, ctx) if ctx.get("intent") == "rdv" and ctx.get("card") else None
+    if re.match(r"(?i)(?:non|nan)[ ,]+pas [a-zà-ÿ-]+[ ,]+(?:mais )?[a-zà-ÿ-]+$", raw.strip(" .!?")):   # dicté sans majuscule : « non pas nora, rose »
+        raw = re.sub(r"([a-zà-ÿ-]+)([ .!?]*)$", lambda m: m[1].capitalize() + m[2], raw)
+    if made and (SWAP.match(raw.strip(" .!?")) or OTHER.match(plain(raw.strip(" .!?")))):   # « non, Sophie Martin », après avoir accepté : le rendez-vous change de nom, il ne se dédouble pas
+        m = SWAP.match(raw.strip(" .!?"))
+        if m and plain(m[1].split()[0]) not in COMMON and (out := await assistant_suite.answer(auth, t, tools, f"c'était {m[1]}", {}, today, client_id)):
+            return out
     again, gone, said_ = await _after_card(auth, t, tools, raw, ctx)
     if said_:
         return said_
     if again:
         out = await answer(auth, t, tools, again, client_id, {}, solo)
         return {**out, "dropped": [*gone, *(out.get("dropped") or [])]}
+    if made:   # accepté : « finalement mercredi 16h » déplace ce rendez-vous
+        ctx = {**{k: v for k, v in ctx.items() if k not in ("said", "service_id", "minutes")}, "intent": "deplacer", "booking_id": str(made["id"])}
     known = await tools.services(auth, t)
+    raw = await _by_first_name(auth, raw, known["equipe"])
     if ctx.get("intent") == "qui":   # « Laquelle ? » : le nom vient compléter la demande
         said, ctx_names, ctx = ctx.get("said") or "", ctx.get("choices") or [], {}
         w = understand(raw, today)
@@ -606,6 +631,10 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         times = [time.fromisoformat(x) for x in ctx.get("times") or []]
         if w.at is None and w.rank is not None and times:
             w.at = times[w.rank if w.rank < len(times) else -1]
+        if w.day and w.day == w.until and ctx.get("day") and re.fullmatch(rf"(?:.* )?(?:le |ce )?(?:{'|'.join(DAYS)})(?: (?:a )?\d{{1,2}} ?h.*)?", plain(raw.strip(" .!?"))):   # « non, jeudi », après une carte du 6 janvier : le jeudi de cette semaine-là
+            there = date.fromisoformat(ctx["day"])
+            near = there + timedelta(days=w.day.weekday() - there.weekday())
+            w.day = w.until = near if near >= today else w.day
         w.kind, w.day = ctx["intent"], w.day if w.day and w.day == w.until else date.fromisoformat(ctx["day"]) if ctx.get("day") else None
         if not w.at and not w.part and ctx.get("card") and len(times) == 1 and w.day != (date.fromisoformat(ctx["day"]) if ctx.get("day") else None):   # « non, vendredi » : à la même heure
             w.at = times[0]
@@ -629,7 +658,7 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
     try:
         if w.kind in assistant_pilot.KINDS:
             return await assistant_pilot.answer(auth, t, tools, w, today)
-        return await _answer(auth, t, tools, raw, client_id, w, known, staff, today, ctx)
+        return await _answer(auth, t, tools, raw, client_id, w, known, staff, today, ctx, plus)
     except HTTPException as exc:
         return _reply(exc.detail.get("message", "Action impossible.") if isinstance(exc.detail, dict) else "Action impossible.")
 
@@ -716,7 +745,7 @@ async def _talk(auth: Auth, t: dict, tools, w: Wish, today: date, said: str = ""
     return _reply(f"{head} rendez-vous {when} à {_h(f'{at:%H:%M}')}, avec {b['first_name'] or 'un client'}" + (f". Vous finissez à {_h(f'{end:%H:%M}')}." if w.rank == -1 else "."), [_booking_row(b, tz)])
 
 
-async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w: Wish, known: dict, staff: list[dict], today: date, ctx: dict) -> dict:
+async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w: Wish, known: dict, staff: list[dict], today: date, ctx: dict, plus: dict) -> dict:
     if w.kind == "brief":
         return {**_reply("", ask=["Qui attend une réponse ?", "Mes rendez-vous de demain"]), **await tools.quick_answer(auth, t, "brief")}
     if w.kind == "jour":
@@ -782,9 +811,12 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
                 c, problem = await _who(auth, [], there.pop())
         if w.kind == "rdv" and not unknown and w.names and SURELY_NEW.search(plain(raw)):   # « nouveau client Nora 07 55… » alors qu'une Nora existe : jamais l'ancienne sans le dire
             new, same = _new_person(raw, w.names), c
-            if new["phone"] or new["email"]:
+            other = len(w.names) > 1 and not (same or (problem or {}).get("suggestions") and any(plain(" ".join(w.names)) == plain(x) for x in problem["suggestions"]))
+            if new["phone"] or new["email"] or other:
                 if not (same and ((new["phone"] and new["phone"] == phone.normalize(same.get("phone") or "")) or (new["email"] and new["email"].lower() == (same.get("email") or "").lower()))):
-                    out = await _book_new(auth, t, tools, raw, w, known, staff, new, today)
+                    out = await _book_new(auth, t, tools, raw, w, known, staff, new, today, plus)
+                    if other and not (new["phone"] or new["email"]):
+                        return {**out, "text": f"{out['text']} C'est une nouvelle fiche, à part de {' et '.join(clients.fullname(x) for x in (await clients.list_clients(w.names[0], 'tous', 3, 0, False, auth))['clients']) or 'celles que vous avez'}."}
                     old = clients.fullname(same) if same else " et ".join((problem or {}).get("suggestions") or [new["first_name"]])
                     return {**out, "text": f"{out['text']} Attention : vous avez déjà {old}, avec un autre numéro ou e-mail. Si c'est la même personne, refusez cette carte."}
             else:
@@ -795,7 +827,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         if unknown and w.kind == "rdv":
             new = _new_person(raw, w.names)
             if new and (NEW.search(plain(raw)) or new["phone"] or new["email"]):
-                return await _book_new(auth, t, tools, raw, w, known, staff, new, today)
+                return await _book_new(auth, t, tools, raw, w, known, staff, new, today, plus)
             who = " ".join(n[0].upper() + n[1:] for n in w.names)
             problem = _reply(f"Je n'ai pas de client « {who} ». C'est une nouvelle personne ?", ask=[f"Nouveau client {who} {_rest(raw, w.names)}".strip()])
         if unknown and w.kind in ("rdv", "deplacer", "annuler", "ecrire") and (near := await _close(auth, w.names)):   # « Carime » : la dictée a mal entendu, on demande au lieu de deviner
@@ -804,8 +836,9 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
             if w.kind == "client":
                 problem["suggestions"] = [x for x, _ in EXAMPLES]
             return problem
-    if w.kind == "rdv" and w.instead and c and await _next_booking(auth, c["key"]):   # « Yvonne lundi, plutôt à 11h » : son rendez-vous change, il ne se dédouble pas
-        w.kind = "deplacer"
+    if w.kind == "rdv" and w.instead and c and not plus.get("fresh") and (b := await _next_booking(auth, c["key"])):   # « Yvonne lundi, plutôt à 11h » : son rendez-vous change, il ne se dédouble pas
+        if not re.search(r"\bpasse (?:a|au|de)\b", plain(raw)) or not w.day or datetime.fromisoformat(b["starts_at"]).astimezone(ZoneInfo(t["timezone"])).date() == w.day:   # « Karim passe à 11h samedi » : le même jour seulement
+            w.kind = "deplacer"
     if w.kind == "client":
         if w.asks == "numero":
             tel = phone.normalize(c["phone"]) if c.get("phone") else None
@@ -870,6 +903,10 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
                 if date.fromisoformat(x["date"]) != near.date() and len(free) < 3:
                     free.append(f"{day_name(date.fromisoformat(x['date']))} à {_h(h)}")
             return {**_reply(f"À quel jour et quelle heure déplacer {name} ?" + (f" Il reste par exemple {', '.join(free)}." if free else ""), ask=free or ["Demain"]), "context": {**here, "intent": "deplacer"}}
+        if not w.at and not w.part and w.from_at:   # « décale Nora mercredi 16h à jeudi » : la même heure, si elle est libre
+            same = datetime.combine(w.day, b["starts_at"].astimezone(tz).time(), tz)
+            if await _fits(auth, t, str(b["resource_id"]), same, same + (b["ends_at"] - b["starts_at"])):
+                w.at = same.time()
         if not w.at:
             return await _offer_times(auth, t, {"id": str(b["service_id"])}, w.day, b["starts_at"].astimezone(tz).time(), str(b["resource_id"]), {**here, "intent": "deplacer"}, name, w.part)
         start = datetime.combine(w.day, w.at, tz)
@@ -881,6 +918,12 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         return {**_card(await tools.prepare_move(auth, t, str(b["id"]), start.isoformat(), notify=not quiet), "Voici ce que je propose. La place sera vérifiée quand vous confirmerez.", **here, intent="deplacer", day=w.day.isoformat(), times=[f"{w.at:%H:%M}"], card=True), "dropped": gone}
     if w.kind == "rdv":
         s, problem = next((x for x in known["prestations"] if x["id"] == ctx.get("service_id")), None), None
+        named, _, several = _named_services(raw, [*w.names, c["first_name"] or "", c["last_name"] or ""], known)
+        if not s and several and len(named) == 2 and re.search(r"\bpuis\b|\bet\b|\+|\bsuivie? d", plain(raw)):   # « couleur puis brushing » : un seul rendez-vous, la durée des deux
+            said = [w_.rstrip("sx") for w_ in re.findall(r"[a-z]+", plain(raw))]
+            named.sort(key=lambda x: min((said.index(k) for k in _words(x["nom"].partition("(")[0]) if k in said), default=99))
+            s, w.lasting = named[0], w.lasting or named[0]["duree_min"] + named[1]["duree_min"]
+            plus = {**plus, "note": f"{named[0]['nom']}, puis {named[1]['nom']}"}
         if not s:
             s, problem = await _which_service(auth, raw, [*w.names, c["first_name"] or "", c["last_name"] or ""], None if FAMILY.search(plain(raw)) else c["key"], known)
         if problem:
@@ -907,8 +950,12 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         gone = await tools.supersede(auth, "booking", "client_key", c["key"]) if ctx.get("intent") == "rdv" else []   # « non, plutôt 15h »
         twice = [b for b in await _coming(auth, t, w.day, w.day) if (b.get("client") or {}).get("key") == c["key"]]
         warn = f" Attention : {c['first_name']} a déjà un rendez-vous ce jour-là, à {_h(f'{twice[0]['starts_at'].astimezone(ZoneInfo(t['timezone'])):%H:%M}')}." if twice else ""
+        async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+            known_note = " ".join(((await clients._load(conn, c["key"]))["note"] or "").split())
+        if known_note:   # une allergie, une formule, une préférence : dite au moment où elle sert
+            warn += f" À savoir sur sa fiche : « {known_note if len(known_note) <= 160 else '…' + known_note[-158:]} »."
         if m := FAMILY.search(plain(raw)):
             warn += f" Une seule fiche, une seule personne : c'est au nom de {clients.fullname(c)}. Pour l'autre personne ({m[1]}), dites « Nouveau client » avec son nom."
-        return {**_card(await tools.prepare_booking(auth, t, s["id"], person, start, c["key"], minutes=w.lasting, notify=not quiet), f"Voici ce que je propose. Rien n'est réservé tant que vous ne confirmez pas.{warn}", **here, day=w.day.isoformat(), times=[f"{w.at:%H:%M}"], card=True), "dropped": gone}
+        return {**_card(await tools.prepare_booking(auth, t, s["id"], person, start, c["key"], minutes=w.lasting, notify=not quiet, **{k: v for k, v in plus.items() if k != "fresh"}), f"Voici ce que je propose. Rien n'est réservé tant que vous ne confirmez pas.{warn}", **here, day=w.day.isoformat(), times=[f"{w.at:%H:%M}"], card=True), "dropped": gone}
     page = assistant_site.nearest(raw)
     return _reply("Je ne sais pas encore faire cela en parlant. Vous le trouverez ici." if page else "Je n'ai pas compris cette demande. Dites-la autrement, ou demandez-moi « Que sais-tu faire ? ».", [page] if page else None, ask=["Que sais-tu faire ?", *[x for x, _ in EXAMPLES[:3]]])

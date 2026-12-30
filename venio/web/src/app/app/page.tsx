@@ -80,16 +80,16 @@ export default function DashboardPage() {
         <div className={cx("px-1 md:px-4", d && live.length === 0 && "max-md:hidden")}>{d ? <DayThread tz={tz} now={now} stops={live.map((b) => ({ id: b.id, at: b.starts_at, name: b.first_name ?? "Client", what: b.service_name, done: b.status === "completed", missed: b.status === "no_show", href: b.source ? "/app/agenda" : bookingPath(b.id) }))} /> : <div className="h-[132px]" />}</div>
         <div className="mt-2 flex flex-col gap-3 border-t border-white/10 bg-white/[0.04] px-5 py-4 md:flex-row md:items-center md:px-8">
           {soon ? (
-            <div className="flex min-w-0 flex-1 items-center gap-4">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
               <p className="shrink-0 leading-tight">{!next && <span className="block text-sm text-white/65 first-letter:uppercase">{fmtDate(soon.starts_at, tz)}</span>}<span className="tabular text-2xl font-semibold">{fmtTime(soon.starts_at, tz)}</span></p>
-              <p className="min-w-0 flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium [overflow-wrap:anywhere] hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
+              <p className="min-w-[min(100%,7.5rem)] flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium break-words hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
               {where && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} target="_blank" rel="noreferrer" aria-label={`Y aller : ${where}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><MapPin aria-hidden className="h-5 w-5" /></a>}
               {soon.phone && <a href={`tel:${soon.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(soon)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>
           ) : <p className="flex-1 text-sm text-white/65">{d && live.length > 0 ? "Vous pouvez souffler." : "Votre lien de réservation est prêt à être partagé."}</p>}
-          <div className="flex gap-2">
-            <Link href="/app/agenda?nouveau=1" className="press sheen inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-signal px-4 text-sm font-semibold text-ink md:flex-none"><CalendarPlus aria-hidden className="h-4 w-4" />Rendez-vous</Link>
-            <button type="button" onClick={share} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/app/agenda?nouveau=1" className="press sheen inline-flex min-h-11 min-w-fit flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-signal px-4 text-sm font-semibold text-ink md:flex-none"><CalendarPlus aria-hidden className="h-4 w-4" />Rendez-vous</Link>
+            <button type="button" onClick={share} className="press inline-flex min-h-11 min-w-fit flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/20 px-4 text-sm font-medium hover:bg-white/10 md:flex-none"><Link2 aria-hidden className="h-4 w-4" />Mon lien</button>
           </div>
         </div>
         {soon && LANGUE === "fr" && !DEMO && me.role !== "employee" && <Unexpected today={!!next} when={next ? "aujourd'hui" : `le ${new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: tz }).format(new Date(soon.starts_at))}`} />}

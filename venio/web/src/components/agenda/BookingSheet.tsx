@@ -102,6 +102,12 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
         {!d && !b.external && !error && <Spinner label="Chargement de la fiche…" />}
         {d && (
           <>
+            {d.answers.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Sa demande</h3>
+                <dl className="space-y-1.5 text-sm">{d.answers.filter((a) => a.display && a.display !== "—").map((a, i) => <div key={i}><dt className="text-xs text-ink-muted">{a.question}</dt><dd>{a.display}</dd></div>)}</dl>
+              </section>
+            )}
             {!employee && d.client && d.client.visits > 0 && (
               <dl className="grid grid-cols-3 divide-x divide-line rounded-control bg-paper py-3 text-center">
                 <div><dd className="tabular text-lg font-semibold">{d.client.visits}</dd><dt className="text-xs text-ink-muted">visite{d.client.visits > 1 && "s"}</dt></div>
@@ -128,12 +134,6 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             </section>
             {!employee && !!d.messages?.length && <PlannedMessages list={d.messages} name={b.first_name || "ce client"} tz={tz} onChanged={load} />}
             {!employee && d.messages?.length === 0 && b.status === "confirmed" && future && !d.email && <p className="text-sm text-ink-muted">Aucun message ne partira : {b.first_name || "ce client"} n&apos;a pas d&apos;adresse e-mail.</p>}
-            {d.answers.length > 0 && (
-              <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Ses réponses</h3>
-                <dl className="space-y-1.5 text-sm">{d.answers.filter((a) => a.display && a.display !== "—").map((a, i) => <div key={i}><dt className="text-xs text-ink-muted">{a.question}</dt><dd>{a.display}</dd></div>)}</dl>
-              </section>
-            )}
             {d.history.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Autres rendez-vous</h3>

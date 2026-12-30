@@ -23,7 +23,7 @@ export type Metier = {
 
 const COMMON_FAQ = [
   { q: "Combien coûte Veanio ?", a: `Une seule offre à ${PRICE.monthPerCompany}, sans engagement, résiliable à tout moment. Les 14 premiers jours sont gratuits, sans carte bancaire.` },
-  { q: "Faut-il installer une application ?", a: "Pour le SMS automatique après un appel manqué, oui : l'application Veanio, sur votre téléphone Android (sur iPhone, un renvoi d'appel suffit). Pour le reste, votre espace s'utilise aussi depuis le navigateur. Vos clients, eux, n'installent rien : ils réservent depuis un simple lien." },
+  { q: "Faut-il installer une application ?", a: "Pour le SMS automatique après un appel manqué, oui : l'application Veanio, sur votre téléphone Android (sur iPhone, un renvoi d'appel suffit, une fois abonné). Pour le reste, votre espace s'utilise aussi depuis le navigateur. Vos clients, eux, n'installent rien : ils réservent depuis un simple lien." },
   { q: "Où sont hébergées les données de mes clients ?", a: "Dans l'Union européenne. Chaque entreprise n'accède qu'à ses propres données, et vous pouvez les exporter ou les supprimer à tout moment." },
 ];
 
@@ -103,7 +103,7 @@ export const METIERS: Metier[] = typo([
     title: "Logiciel de réservation pour ménage à domicile",
     description: "Femmes de ménage et aides ménagères : vos clients choisissent la prestation, la fréquence et la surface, puis réservent en ligne. Essai gratuit 14 jours.",
     h1: "Vos ménages réservés en ligne, sans passer vos soirées au téléphone.",
-    intro: "Ménage, repassage, fin de bail : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
+    intro: "Seule ou en équipe : vos clients choisissent la prestation, voient le prix et la durée, et réservent un créneau libre chez eux.",
     capture: { src: "mobile-menage.jpg", alt: "Réservation d'un ménage à domicile sur téléphone : choix de la durée (données de démonstration)" },
     benefits: [
       { title: "Prestations, prix et durées", text: "Ménage 2 h, 3 h, grand ménage, repassage, fin de bail : chaque prestation affiche sa durée et votre prix." },
@@ -115,6 +115,7 @@ export const METIERS: Metier[] = typo([
     ],
     steps: ["Choisissez « Ménage à domicile » à l'inscription : les prestations courantes sont prêtes.", "Ajoutez vos prix, vos horaires et votre zone d'intervention.", "Partagez votre lien : SMS, WhatsApp, Facebook, Google."],
     faq: [
+      { q: "Nous sommes plusieurs : est-ce prévu ?", a: "Oui. Chaque personne a ses horaires et sa colonne dans l'agenda. Si l'une est malade, Veanio montre qui est libre et lui confie ses ménages, avec votre accord. Congés et heures se notent au même endroit, sans supplément par personne." },
       { q: "Puis-je proposer une première visite avant un ménage régulier ?", a: "Oui, une prestation « Première visite » de 30 minutes est prévue. Vous pouvez la garder, la modifier ou la désactiver." },
       { q: "Le client indique-t-il la surface et la fréquence ?", a: "Oui : la réservation demande la fréquence souhaitée, la surface, le type de logement, les produits et la présence d'animaux." },
       ...COMMON_FAQ,
@@ -410,7 +411,7 @@ export const METIERS: Metier[] = typo([
       { title: "Filtrage des appels", text: "Démarchage, appels raccrochés aussitôt, clients ayant déjà un rendez-vous : les règles évitent les SMS inutiles." },
       { title: "Vos horaires respectés", text: "Hors de vos horaires, aucun SMS n'est envoyé : vous choisissez quand Veanio répond pour vous." },
       { title: "Suivi des appels récupérés", text: "Appels manqués, SMS envoyés, rendez-vous obtenus : vous voyez ce que la fonction vous rapporte." },
-      { title: "Avec l'application Veanio", text: "Sur Android, elle envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, un renvoi d'appel vers votre numéro Veanio suffit." },
+      { title: "Avec l'application Veanio", text: "Sur Android, elle envoie le SMS depuis votre numéro, même fermée. Sur iPhone ou ligne fixe, un renvoi d'appel vers votre numéro Veanio suffit, une fois abonné." },
     ],
     steps: ["Créez votre espace et votre page de réservation.", "Installez l'application Veanio sur votre téléphone Android et activez la réponse automatique (sur iPhone : le renvoi d'appel).", "Personnalisez le SMS et vos horaires."],
     faq: [

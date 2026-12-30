@@ -217,7 +217,6 @@ function Atelier(p: HeroProps) {
   const { page } = p, r = random(p.d.seed), cell = "border-[var(--brand-text)]/40 px-3 py-2.5 text-sm";
   const box = [["Métier", tradeLabel(page)], ["Secteur", page.profile.service_area || where(page)], ["Téléphone", page.profile.phone], ["Horaires", page.profile.opening_hours?.split("\n")[0]]].filter(([, v]) => v) as [string, string][];
   const dim = (text: string, cls = "") => <div aria-hidden className={`flex items-center gap-2 text-xs text-[var(--brand-text)] ${cls}`}><span className="h-3 w-px bg-current" /><span className="h-px flex-1 bg-current" /><span>{text}</span><span className="h-px flex-1 bg-current" /><span className="h-3 w-px bg-current" /></div>;
-  const mm = 800 + Math.round(r() * 60) * 20;
   return (
     <header className="pp-hero mx-auto max-w-7xl p-3 md:p-8">
       <div className="relative border-[1.5px] border-[var(--brand-text)] bg-paper/70">
@@ -225,7 +224,7 @@ function Atelier(p: HeroProps) {
           <div className="flex flex-col p-5 md:p-10">
             <LogoImg p={p} className="mb-6 h-16 w-16" />
             <Name p={p} className="text-[var(--brand-text)]" style={{ fontSize: `min(${fitWord(page.name, p.d.font, 80, 7)}, max(3.4rem, ${fitWord(page.name, p.d.font, 48, 7)}))` }} />
-            {dim(`${mm} mm`, "mt-4")}
+            {dim(where(page) || tradeLabel(page), "mt-4")}
             {page.profile.tagline && <p className="mt-6 max-w-lg text-lg md:text-xl">{page.profile.tagline}</p>}
             <Plus p={p} className="mt-4 text-ink-muted" /><Rate p={p} className="mt-4" />
             <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 pt-8"><Cta p={p} className="max-md:w-full" /></div>

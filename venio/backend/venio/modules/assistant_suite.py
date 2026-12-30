@@ -198,6 +198,66 @@ async def _old_number(q: Ask) -> dict:
 
 # ----------------------------------------------------------------------------- l'équipe
 
+async def _both_away(q: Ask) -> dict | None:
+    """« Martine et Christine sont en congé le 22 » : une carte pour chacune."""
+    people = [await q.someone(q.part(k)) for k in ("a", "b")]
+    if not all(people):
+        return None
+    state = re.sub(r"^(en vacances|absent|malade|indisponible)(e?)s?\b", r"\1\2", q.part("state"))
+    outs = [await _again(q, f"{p['name'].split()[0]} est {state}") for p in people]
+    cards = [c for o in outs for c in o["actions"]]
+    return {**_reply("Une carte pour chaque personne. Rien ne change tant que vous ne confirmez pas." if len(cards) > 1 else " ".join(o["text"] for o in outs)), "actions": cards}
+
+
+async def _absences(q: Ask, person: dict, a: date) -> list[dict]:
+    lo = datetime.combine(a, time(0), q.tz)
+    return await q.rows("SELECT id, lower(time_range) AS starts_at, upper(time_range) AS ends_at FROM time_off WHERE resource_id = :r AND upper(time_range) > :a ORDER BY 2 LIMIT 3", r=person["id"], a=lo)
+
+
+async def _comes_back(q: Ask) -> dict | None:
+    """« Fatima reprend le 6 » : on vérifie ce qui est noté, on ne devine pas."""
+    p, day = await q.someone(q.part("who")), find_period(plain(q.part("when")), q.today)[0]
+    if not p:
+        return None
+    if not day and (m := re.search(r"\ble (\d{1,2})\b", q.said)):
+        day = next((d for k in range(60) if (d := q.today + timedelta(days=k)).day == int(m[1])), None)
+    if not day:
+        return _reply(f"Quel jour {p['name'].split()[0]} reprend-elle ?")
+    off = await _absences(q, p, q.today)
+    during = [o for o in off if o["starts_at"].astimezone(q.tz).date() <= day < (o["ends_at"] - timedelta(minutes=1)).astimezone(q.tz).date() + timedelta(days=1)]
+    if not during:
+        return _reply(f"C'est bon : aucune absence n'est notée pour {p['name']} {day_name(day)}. Ses créneaux sont ouverts.", [_row("Son planning", "", "/app/employes?onglet=planning")])
+    last = (during[0]["ends_at"] - timedelta(minutes=1)).astimezone(q.tz).date()
+    return _reply(f"{p['name']} est notée absente jusqu'au {day_name(last)}. Pour qu'elle reprenne {day_name(day)}, raccourcissez son absence ici.".replace("notée absente", "en absence"), [_row("Changer son absence", "Employés, Planning", "/app/employes?onglet=planning")])
+
+
+async def _hours_change(q: Ask) -> dict | None:
+    """Horaires d'une collègue, heures en plus : je dis où, sans faire semblant d'avoir compris autre chose."""
+    p = await q.someone(q.part("who"))
+    if not p:
+        return None
+    if re.match(r"a fait", plain(q.part("what"))):
+        return _reply(f"Les heures en plus de {p['name']} se notent dans Employés, en deux appuis. Je ne sais pas encore le faire en parlant.", [_row("Noter ses heures", "Employés, Heures du mois", "/app/employes?onglet=heures")])
+    return _reply(f"La semaine de {p['name']} se change sur sa fiche, onglet Horaires : retirez ce jour, et plus aucun client ne pourra le réserver avec elle.".replace(" avec elle", " avec cette personne"), [_row(f"Les horaires de {p['name']}", "", "/app/employes")])
+
+
+async def _who_replaces(q: Ask) -> dict | None:
+    """« Qui la remplace ? », juste après avoir noté une absence."""
+    a = await q.rows("SELECT payload FROM assistant_action WHERE user_id = :u AND kind = 'site' AND payload->>'do' = 'absence' AND created_at > now() - interval '30 minutes' ORDER BY created_at DESC LIMIT 1", u=q.auth.user_id)
+    if not a:
+        return None
+    x = a[0]["payload"]
+    person = next((p for p in await q.team() if str(p["id"]) == x["resource_id"]), None)
+    rows = [b for b in await q.coming(date.fromisoformat(x["start_date"]), date.fromisoformat(x["end_date"])) if str(b["resource_id"]) == x["resource_id"]]
+    if not person or not rows:
+        return _reply(f"{person['name'] if person else 'Cette personne'} n'a aucun rendez-vous sur cette période : personne à remplacer.")
+    free = await _free_for(q, rows, person["id"])
+    if not free:
+        return _reply(f"Personne n'est libre à ses heures : {_list([f'{q.name(b)}, {q.at(b)}' for b in rows[:4]])}.", [_row("Voir l'agenda", "", "/app/agenda")])
+    first = person["name"].split()[0]
+    return _reply(f"{first} a {len(rows)} rendez-vous. " + ". ".join(f"{p['name']} peut en prendre {n}" for n, p in free[:3]) + ".", ask=[f"{p['name'].split()[0]} remplace {first}" for _, p in free[:3]])
+
+
 class _Undo(Exception):
     pass
 
@@ -312,6 +372,11 @@ async def _whole_day(q: Ask) -> dict | None:
     if b and b != a:
         return None
     rows, late = await q.coming(a, a), re.search(r"\ben retard\b", q.said)
+    me = await q.rows("SELECT id, name FROM resource WHERE user_id = :u AND is_active", u=q.auth.user_id)
+    theirs = [x for x in rows if me and x["resource_id"] != me[0]["id"]] if len([p for p in await q.team() if p["is_active"]]) > 1 and re.search(r"\bje\b|\bj'", q.said) else []
+    rows = [x for x in rows if x not in theirs]   # malade moi-même : les clients des collègues gardent leur rendez-vous
+    if theirs and not rows:
+        return _reply(f"Aucun rendez-vous n'est à votre nom {label or 'aujourd’hui'}. Les {len(theirs)} de votre équipe restent en place.", [_row("Voir la journée", "", f"/app/agenda?jour={a}")], ask=[])
     if not rows:
         return _reply(f"Personne n'est attendu {label or 'aujourd’hui'} : il n'y a personne à prévenir.", ask=[] if late else [f"Ferme {label or 'aujourd’hui'}"])
     cards, alone = [], []
@@ -331,6 +396,7 @@ async def _whole_day(q: Ask) -> dict | None:
             cards += [{"id": res["action_id"], "summary": res["resume"]}] if res.get("action_id") else []
     text = f"{len(rows)} rendez-vous {label or 'aujourd’hui'}. " + (f"{'Une carte par personne : confirmez-les une par une.' if len(cards) > 1 else 'Voici la carte.'} " if cards else "")
     text += "" if late else "Chaque annulation écrit à la personne. "
+    text += f"Les {len(theirs)} rendez-vous de votre équipe ne bougent pas. " if theirs else ""
     text += f"À prévenir vous-même, sans adresse e-mail : {_list(alone)}." if alone else ""
     return {**_reply(text.strip(), ask=[] if late else [f"Ferme {label or 'aujourd’hui'}"]), "actions": cards}
 
@@ -525,7 +591,7 @@ async def _stretch(q: Ask) -> dict | None:
         return _reply("De combien de temps ? Dites par exemple « Rallonge Nora de 30 minutes »." if b else f"{c['first_name']} n'a pas de rendez-vous à venir.")
     row = await q.tools._booking(q.auth, b["id"])
     now = int((row["ends_at"] - row["starts_at"]).total_seconds() // 60)
-    new = now + more if re.match(r"(?:r?allonge|prolonge)", q.said) else now - more
+    new = now - more if re.match(r"(?:raccourcis|reduis)", q.said) else now + more
     if not 5 <= new <= 720:
         return _reply(f"Son rendez-vous dure {now} minutes : ce n'est pas possible.")
     end = row["starts_at"] + timedelta(minutes=new)
@@ -696,6 +762,12 @@ RULES: tuple[tuple[str, Any], ...] = (
     (r"^(?:donne|confie|transfere|passe|attribue|file) (?:le |la |les |tous les |son |ses )?(?:rendez[- ]?vous|rdvs?|clients?|cliente?s?) (?:de |d')(?P<source>.+) a (?P<to>[a-z-]+(?: [a-z-]+)?)$", _hand_over),
     (rf"^(?P<to>[a-z-]+) (?:remplace|remplacera|prend la place de|prend les (?:rendez[- ]?vous|rdvs?|clients?) (?:de|d')) ?(?P<source>[a-z-]+)(?: (?={WHEN}|cette|la semaine).*)?$", _hand_over),
     (r"\b(?:planning|agenda|programme|journee) (?:de |d')?(?:toute )?(?:l'|mon |notre )equipe\b|\bplanning de tout le monde\b|\bqui (?:fait quoi|travaille)\b", _everyone),
+    (r"^(?:annule|annuler|supprime) (?:tous |toutes )?(?:mes |les )?(?:rendez[- ]?vous|rdvs?|clients?|clientes?) (?:de |du |d')(?:demain|aujourd'hui|apres[- ]demain|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: \d{1,2})?)$|^annule (?:tout|toute la journee) (?:demain|aujourd'hui|de demain|d'aujourd'hui)$", _whole_day),
+    (r"^(?:je (?:suis|sui|serai|vais etre)|chuis) (?:trop |tres )?(?:malade|empeche\w*|coince\w*|clou\w* au lit)(?: (?:demain|aujourd'hui|ce matin|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche).*)?$", _whole_day),
+    (r"^(?P<a>[a-z-]+) et (?P<b>[a-z-]+) (?:sont|seront|partent) (?P<state>(?:en conges?|en vacances|absente?s?|malades?|indisponibles?)\b.*)$", _both_away),
+    (r"^(?P<who>[a-z-]+) (?:reprend(?:ra)?|revient|reviendra|est de retour|sera de retour)(?: le travail)? (?P<when>.+)$", _comes_back),
+    (r"^(?P<who>[a-z-]+) (?:ne )?(?P<what>(?:travaille|bosse|vient) (?:plus|pas) (?:le|les) .+|a fait .*(?:\bheures?|\d ?h) ?(?:\d\d )?(?:de plus|en plus|sup\w*|de moins).*)$", _hours_change),
+    (r"^(?:et )?qui (?:peut |pourrait |va )?(?:la|le) remplacer?$|^(?:et )?par qui (?:la|le) remplacer$", _who_replaces),
     (r"\b(?:je (?:suis|serai|vais etre)|j'ai|je sui)\b.*\b(?:malade|absente?|empeche\w*|en retard|du retard)\b.*\b(?:previens?|prevenir|avertis?|dis[- ]le)\b.*\b(?:tout le monde|tous|toutes|(?:mes|les) client\w*)\b|\b(?:previens|avertis|ecris a|dis a) (?:toutes? |tous )?(?:mes |les )client\w* .*\bque je (?:suis|serai) (?:malade|absente?|empeche\w*|en retard)", _whole_day),
     (r"\b(?:je (?:suis|serai|vais etre)|j'ai|j'aurai)\b.*\b(?:en retard|du retard|de retard)\b.*\b(?:previens?|avertis?|dis[- ]le a)[- ](?P<who>(?!la\b|le\b|les\b|lui\b|moi\b)[a-z-]+(?: [a-z-]+)?)$", _late_for),
     (rf"\b(?:n'|ne |arrete d'|arrete de |plus (?:de|d')|coupe|stoppe|supprime|desactive|remets|reactive|active)\b.*\b(?:demandes? d'avis|demander (?:un |des |d')?avis|rappels?(?: automatiques?| la veille)?)\b(?!.*\bappels?\b)|\b(?:n'envoie|n'envoies|ne lui envoie|arrete d'envoyer)\b.*\b(?:rien|{MESSAGE}s?)\b|^(?:ne )?(?:previens|previens) pas (?!que\b).+|^ne (?:la |le )?previens (?:pas|plus) .+", _stop_auto),
@@ -705,13 +777,14 @@ RULES: tuple[tuple[str, Any], ...] = (
     (r"\b(?:prochain|premier|1er) (?:creneau|trou|moment libre)\b|\b(?:prochaine|premiere) (?:place|heure libre|dispo\w*)\b|\ble plus tot possible\b(?=.*\bpour une?\b)", _next_slot),
     (r"^(?:quand|c'(?:est|etait) quand|a quand remonte|depuis quand).*\b(?:vu|recu|venue?|passee?|visite)\b.*?(?P<who>[a-z-]+(?: [a-z-]+)?)?,? (?:la |pour la )?derniere (?:fois|visite)(?: (?:de |d')(?P<x>.+))?$", _last_seen),
     (r"^combien (?:vaut|coute|fait|rapporte|me rapporte) (?:le |son )?(?:rendez[- ]?vous|rdv|visite|passage) (?:de |d')(?P<who>.+)$", _worth),
+    (r"^combien (?:vaut|vaudra|fait|fera|rapporte|va rapporter|me rapporte) (?:la |ma )?(?:journee|semaine)\b.*$|^combien (?:je (?:fais|vais faire|ferai)|ca (?:fait|fera)) (?:demain|cette semaine|la semaine prochaine|aujourd'hui)$", _planned),
     (r"^(?:c'est |il y a |j'ai )?(?:combien|quoi)\b.*\b(?:de prevu|prevus?)\b|^qu'est[- ]ce (?:que j'ai|qui est) (?:de )?prevu\b", _planned),
     (r"\bcombien de temps (?:dure|dur|prend|faut[- ]il pour|il faut pour|pour)\b(?! .*\b(?:entre|reste)\b)|\bquelle (?:est la )?duree (?:de |d'|du |a |pour )", _how_long),
+    (rf"^(?:r?ajoute|mets|compte|prevois)(?:[- ]moi)? (?P<long>{LONG}) (?:de plus |en plus )?(?:a|au|sur|pour)(?: l[ae'])? ?(?:rendez[- ]?vous |rdv |menage |visite |seance |chantier |cours |soin )?(?:de |d'|du )?(?P<who>[a-z-]+(?: [a-z-]+)?)(?: (?:samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|demain).*)?$", _stretch),
     (rf"^(?:r?allonge|prolonge|raccourcis|reduis) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?) (?:de |d')(?P<long>{LONG})$", _stretch),
-    (r"^(?P<who>[a-z-]+(?: [a-z-]+)?) (?:n'a|a|m'a|ne m'a|me doit|doit)(?: toujours| encore)?(?: pas| jamais)? (?:paye|regle|de l'argent|sa seance|son rendez[- ]?vous)\b", _unpaid),
     (r"^(?P<who>[a-z-]+(?: [a-z-]+)?) (?:a|vient de|m'a) (?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)) (?:un |une )?(?P<what>(?:forfait|carnet|pack|abonnement|carte)\b.*|\d{1,3} (?:seances?|cours|lecons?|soins?|passages?|heures?)\b.*)$", _pack),
     (rf"^(?P<verb>{POSE}) (?P<a>{WHO}) (?:a|en) (?:la )?place de (?P<b>{WHO})(?: (?P<rest>(?={WHEN}).*))?$", _instead_of),
-    (rf"^(?:decale|repousse|recule|avance|deplace) (?:tous (?:mes|les) (?:rendez[- ]?vous|rdvs?)|toute? (?:ma |la )?journee|ma journee|mes rendez[- ]?vous|tout)\b.*?\b(?:de |d')(?P<long>{LONG})(?: plus (?:tard|tot))?$", _shift_day),
+    (rf"^(?:decale|repousse|recule|avance|deplace) (?:tous (?:mes|les) (?:rendez[- ]?vous|rdvs?)|toute? (?:ma |la )?journee|ma journee|mes rendez[- ]?vous|tout)\b.*?\b(?:de |d')(?P<long>{LONG})(?: plus (?:tard|tot))?(?:[ ,]+(?:j'ai|je suis|car|parce|suis|c'est|on a)\b.*)?$", _shift_day),
     (rf"^(?:ajoute|garde|bloque|mets|prevois|laisse|reserve)(?:[- ]moi)? (?P<long>{LONG}) (?:de (?:trajet|route|pause|battement|preparation|menage|marge)|libres?)? ?(?P<side>avant|apres) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?)$", _gap),
     (r"^(?P<who>(?!je\b|j')[a-z-]+(?: [a-z-]+)?) (?:arrive(?:ra)?|sera|aura|a|est|va (?:arriver|etre|avoir))\b.*\bretard\b(?!.*\b(?:pay\w*|pai\w*|regle\w*|facture))", _they_are_late),
     (r"^(?:supprime|efface|vire|enleve)(?:[- ]moi)? (?:la fiche (?:de |d'))?(?P<who>(?!la\b|le\b|les\b|l'|mon\b|ma\b|mes\b|tout|ca\b)[a-z-]+(?: [a-z-]+)?)$", _erase),
@@ -740,6 +813,23 @@ def rewrite(raw: str, today: date, ctx: dict) -> str:
         at = datetime.combine(today, time.fromisoformat(base)) + timedelta(minutes=minutes if m["way"] == "tard" else -minutes)
         return f"plutôt à {at:%H}h{at:%M}" if at.date() == today else raw
     raw = _PERSON.sub("Nouveau client", raw)
+    if m := re.match(r"(?i)^(?:annule )?(.+?) (?:annule )?(?:non|ah non|euh non)[ ,]+(?:attends?[ ,]+|finalement[ ,]+)*(?:d[ée]cale|d[ée]place|mets|remets)[- ]l[ae] (?:plut[ôo]t )?(.+)$", raw.strip(" .!?")):   # « Sophie annule, non attends, décale-la plutôt à mardi »
+        if "annule" in said:
+            return f"Décale {re.sub(r'(?i) annule$', '', m[1])} {m[2]}"
+    if m := re.match(r"(?i)^(.+?) (?:a chang[ée] de (?:num[ée]ro|t[ée]l[ée]phone|portable)|a un nouveau (?:num[ée]ro|t[ée]l[ée]phone|portable))[ ,:]+(?:c['’ ]?est |le |maintenant )*(0\d[\d .]+)$", raw.strip(" .!?")):
+        return f"Le numéro de {m[1]} est {m[2]}"
+    if m := re.match(r"(?i)^(.+?) (?:a chang[ée] d['’ ](?:adresse )?(?:e-?)?mail|a un nouveau mail)[ ,:]+(?:c['’ ]?est )?(\S+@\S+)$", raw.strip(" .!?")):
+        return f"Le mail de {m[1]} est {m[2]}"
+    if m := re.match(r"(?i)^rappelle[- ]?moi (?!(?:de |d['’]|dans ))(?=[^,]*$)(.{2,34}?) (?:de |d['’])(.{4,})$", raw.strip(" .!?")):   # « rappelle-moi demain 8h de commander les disques »
+        when = re.sub(r"(?i)(?<![àa] )\b(\d{1,2} ?h(?:[0-5]\d)?)\b", r"à \1", re.sub(r"(?i)\b[àa] (?=\d{1,2} ?h)", "", m[1]))
+        if re.search(r"\d ?h|midi", when):
+            return f"Rappelle-moi de {m[2]} {when}"
+    if m := re.match(r"(?i)^(?:j['’ ]ai|on a) (?:utilis[ée]|consomm[ée]|fini|vid[ée]|sorti) (\d+|une?|deux|trois|quatre|cinq|six|dix) (.+)$", raw.strip(" .!?")):
+        return f"Retire {m[1]} {re.sub(r'(?i) (?:du|au|en) stock$', '', m[2])} du stock"
+    if re.search(r"\b(?:il (?:me |nous )?reste|j'ai|il y a) (?:quoi|encore quoi|des?) (?:comme )?(?:trous?|creneaux?|places?|dispos?)\b|\bqu'est[- ]ce qu'il (?:me )?reste comme (?:trous?|creneaux?|places?)\b", said):
+        return "Mes créneaux libres" + (f" {day_name(d)}" if (d := find_period(said, today)[0]) else "")
+    if re.match(r"(?:ferme|bloque)\b", said) and (m := re.search(r"\b(?:cet apres[- ]midi|ce matin|ce soir)\b", said)) and len(said) == len(raw.strip(" .!?")):
+        raw = f"{raw[:m.start()]}aujourd'hui {m[0].split(' ', 1)[1].replace('apres', 'après')}{raw[m.end():]}"
     raw = re.sub(r"(?i)^(?:finalement|en fait|bon|ah|du coup)[ ,]+(?=je (?:ne )?(?:vais|passe|viens|irai)\b.*\b(?:pas|plus)\b)", "", raw)
     if m := re.match(r"^(.+?) c'est quoi (?:son|sa) (tel\w*|num\w*|mail|e-?mail|adresse)$", said):
         return f"numéro de {raw.strip(' .!?')[:len(m[1])]}" if m[2][0] in "tn" else f"fiche de {raw.strip(' .!?')[:len(m[1])]}"
@@ -757,10 +847,22 @@ def rewrite(raw: str, today: date, ctx: dict) -> str:
     return raw
 
 
+def _all_rules() -> list[tuple[Any, Any]]:
+    """Revenir en arrière d'abord, puis les fiches et les chiffres, puis le reste."""
+    global _EVERY
+    if not _EVERY:
+        from . import assistant_fiche, assistant_reprise
+        _EVERY = [*((re.compile(r), f) for r, f in (*assistant_reprise.RULES, *assistant_fiche.RULES)), *_COMPILED]
+    return _EVERY
+
+
+_EVERY: list[tuple[Any, Any]] = []
+
+
 async def answer(auth: Auth, t: dict, tools, raw: str, ctx: dict, today: date, client_id: str | None, told: bool = False) -> dict | None:
     """`told` : la phrase porte un message à transmettre ; seules les règles qui préviennent toute une journée la lisent."""
     q = Ask(auth, t, tools, raw, ctx, today, client_id)
-    for rule, fn in _COMPILED:
+    for rule, fn in _all_rules():
         if told and fn is not _whole_day:
             continue
         q.m = rule.search(q.said) if rule else None

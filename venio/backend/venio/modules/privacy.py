@@ -176,7 +176,7 @@ async def audit_log(limit: int = Query(default=200, ge=1, le=500), auth: Auth = 
              "data": r["data"], "detail": _detail(r), "actor": r["actor"] or "Veanio"} for r in rows]
 
 
-CHANGED = {"first_name": "prénom", "last_name": "nom", "phone": "téléphone", "email": "e-mail"}
+CHANGED = {"first_name": "prénom", "last_name": "nom", "phone": "téléphone", "email": "e-mail", "address": "adresse"}
 
 
 def _detail(r: dict) -> str:

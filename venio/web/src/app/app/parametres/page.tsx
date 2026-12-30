@@ -251,11 +251,11 @@ function ServicesTab() {
             <Field label="Durée (min)"><Input type="number" min={5} max={600} step={5} value={s.duration_min} onChange={num(s.id, "duration_min")} /></Field>
             <Field label="Prix (€)"><PriceInput cents={s.price_cents} onChange={(c) => set(s.id, { price_cents: c })} /></Field>
             <div className="col-span-2 flex items-end pb-2">
-              <Checkbox checked={s.price_from} onChange={(e) => set(s.id, { price_from: e.target.checked })} label="Prix « à partir de » (varie selon la longueur, les options…)" />
+              <Checkbox checked={s.price_from} onChange={(e) => set(s.id, { price_from: e.target.checked })} label="Prix « à partir de » (varie selon la demande)" />
             </div>
           </div>
           <div className="grid gap-3 md:grid-cols-[1fr_233px]"><Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
-            <Field label="Rubrique" hint="Ex. Coupes, Couleurs. Regroupe vos prestations." optional><Input list="rubriques" maxLength={60} value={s.category ?? ""} onChange={(e) => set(s.id, { category: e.target.value || null })} /></Field></div>
+            <Field label="Rubrique" hint="Pour ranger vos prestations par famille sur votre page." optional><Input list="rubriques" maxLength={60} value={s.category ?? ""} onChange={(e) => set(s.id, { category: e.target.value || null })} /></Field></div>
           <details className="rounded-control border border-line p-3">
             <summary className="cursor-pointer text-sm font-medium">Réglages avancés</summary>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -7,6 +7,7 @@ annuler une fusion. Tant que la migration n'est pas passée, l'ancien regroupeme
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 from datetime import datetime, timezone
@@ -368,13 +369,14 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         pairs = await _pairs(conn, head["id"])
         events = await _timeline(conn, ids, phones, emails, bookings, (head["id"],))
         files = await _files(conn, ids)
+        where, said = place(await address_of(conn, head["id"])), await told(conn, head["id"])
         quiet = ((await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}).get("sans_messages", [])
     return {
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
         "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" and b.get("cancelled_by") != "business" for b in bookings),   # une annulation du professionnel ne compte pas contre le client
         "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
         "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
-        "has_note": bool(head["note"]),
+        "has_note": bool(head["note"]), "address": where or None, "told": said,
         "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped), "quiet": str(head["id"]) in quiet,
         "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files,
     }
@@ -494,7 +496,31 @@ class ClientIn(BaseModel):
         return v.strip()
 
 
+def place(a: dict | None) -> str:
+    """Une adresse sur une ligne, telle qu'on l'écrit."""
+    return ", ".join(x for x in ((a or {}).get("line"), " ".join(y for y in ((a or {}).get("postal_code"), (a or {}).get("city")) if y)) if x)
+
+
+async def address_of(conn, client_id) -> dict | None:
+    """Où aller chez ce client : l'adresse de sa fiche, sinon celle de son dernier rendez-vous chez lui."""
+    r = await fetch_one(conn, "SELECT x.a FROM (SELECT address AS a, created_at AS at, 0 AS o FROM contact WHERE client_id = CAST(:c AS uuid) AND deleted_at IS NULL AND address IS NOT NULL"
+                              " UNION ALL SELECT b.location, b.created_at, 1 FROM booking b JOIN case_file f ON f.id = b.case_file_id JOIN contact k ON k.id = f.contact_id WHERE k.client_id = CAST(:c AS uuid) AND b.location IS NOT NULL) x"
+                              " WHERE coalesce(x.a->>'line', '') <> '' ORDER BY x.o, x.at DESC LIMIT 1", c=str(client_id))
+    return r["a"] if r else None
+
+
+async def told(conn, client_id) -> dict | None:
+    """Ce que la personne a répondu à sa dernière demande : son véhicule, son projet, sa surface…"""
+    r = await fetch_one(conn, "SELECT f.id, f.created_at, f.answers FROM case_file f JOIN contact k ON k.id = f.contact_id WHERE k.client_id = CAST(:c AS uuid) AND k.deleted_at IS NULL"
+                              " AND jsonb_array_length(f.answers) > 0 ORDER BY f.created_at DESC LIMIT 1", c=str(client_id))
+    if not r:
+        return None
+    rows = [{"question": a.get("question") or "", "display": str(a["display"])} for a in r["answers"] if a.get("display") and a["display"] != "—" and a.get("type") != "photos"]
+    return {"case_file_id": str(r["id"]), "at": _iso(r["created_at"]), "answers": rows} if rows else None
+
+
 class ClientPatch(ClientIn):
+    address: str | None = Field(default=None, max_length=300)
     note_was: str | None = Field(default=None, max_length=4000)   # la note affichée quand la personne a commencé à écrire
     first_name: str | None = Field(default=None, min_length=1, max_length=80)
     note: str | None = Field(default=None, max_length=4000)
@@ -557,6 +583,11 @@ async def update(client_id: UUID, body: ClientPatch, auth: Auth = Depends(member
         if "phone" in new and new["phone"] != normalize(old["phone"]):
             await execute(conn, "UPDATE contact SET phone = :v WHERE id = ANY(:ids) AND phone_key(phone) IS NOT DISTINCT FROM phone_key(CAST(:o AS text))", v=new["phone"], ids=ids, o=old["phone"])
             await _redirect(conn, "sms", ids, normalize(old["phone"]), new["phone"])
+        if "address" in given and (line := " ".join((given["address"] or "").split())) != place(await address_of(conn, client_id)):
+            await execute(conn, "UPDATE contact SET address = NULL WHERE client_id = :c", c=client_id)
+            if line:
+                await execute(conn, "UPDATE contact SET address = CAST(:a AS jsonb) WHERE id = (SELECT id FROM contact WHERE client_id = :c AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1)", a=json.dumps({"line": line}, ensure_ascii=False), c=client_id)
+            await _audit(conn, auth, "client.update", client_id, {"champs": ["address"]})
         if given.get("sms_stop") is not None:
             number = normalize((await _load(conn, str(client_id)))["phone"])
             if not number:

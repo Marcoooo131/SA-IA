@@ -181,7 +181,7 @@ export default function SubscriptionPage() {
 
       {b && PAYS === "FR" && (
         <Card>
-          <CardHeader title="Crédits SMS" description="Utilisés par la récupération des appels manqués. Le forfait du mois est consommé en premier, puis les crédits achetés, qui n'expirent pas." />
+          <CardHeader title="Crédits SMS" description="Un SMS envoyé, un crédit : réponse à un appel manqué, rappel par SMS. Le forfait du mois est consommé en premier, puis les crédits achetés, qui n'expirent pas." />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-card border border-line p-4">
               <p className="text-sm text-ink-muted">Forfait du mois</p>

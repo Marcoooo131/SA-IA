@@ -97,7 +97,7 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
     dragRef.current = d; setDrag(d); setHover(null);
   };
 
-  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? 104 : 88}px, 1fr))` };
+  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 3 ? (columns[0]?.resource ? 62 : 104) : 88}px, 1fr))` };
   return (
     <div ref={scroller} className="overflow-auto rounded-card bg-surface shadow-card md:max-h-[calc(100dvh-13rem)]" role="region" aria-label="Grille de l'agenda">
       <div className="min-w-fit">
@@ -172,7 +172,7 @@ function Event({ b, color, tz, top, height, left, width, dragging, movable, who,
         aria-label={`${time}, ${clientName(b)}, ${b.service_name}${tags.length ? `, ${tags.map((t) => t.label).join(", ")}` : ""}`}>
         <span className="flex items-center gap-1 text-xs font-semibold">
           <span className="tabular shrink-0">{time}</span>
-          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}</span>}
+          {height < 34 && <span className={cx("truncate font-medium", off && "line-through")}>{clientName(b)}<span className="text-ink-muted">, {b.service_name}</span></span>}
           <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ink-muted">
             {b.status === "completed" && <Check aria-hidden className="h-3.5 w-3.5 text-success" />}
             {b.note && <StickyNote aria-hidden className="h-3 w-3" />}

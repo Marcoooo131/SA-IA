@@ -168,7 +168,7 @@ export function AgendaView() {
           <Button size="sm" variant="secondary" disabled={days.includes(today) && view !== "mois"} onClick={() => setDay(today)}>Aujourd&apos;hui</Button>
           <IconButton label="Suivant" onClick={() => go(1)}><ChevronRight className="h-5 w-5" /></IconButton>
         </div>
-        <div className="order-3 flex w-full items-center gap-2 md:w-auto">
+        <div className="order-3 flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap">
           <div role="group" aria-label="Affichage" className="flex flex-1 rounded-control bg-sunken p-0.5 md:flex-none">
             {VIEWS.map((v) => <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => setView(v.value)}
               className={cx("press min-h-10 flex-1 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium md:min-h-9 md:flex-none", view === v.value ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>{v.value === "semaine" && small ? "3 jours" : v.label}</button>)}

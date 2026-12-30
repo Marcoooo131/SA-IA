@@ -418,7 +418,7 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
   uploadUrl: string; headers?: Record<string, string>;
   files: { id: string; original_name: string }[]; onFilesChange: (f: { id: string; original_name: string }[]) => void; services: Service[];
 }) {
-  const [draft, setDraft] = useState<unknown>(value ?? (step.type === "multi_choice" || step.type === "photos" ? [] : step.type === "slider" ? Math.round(((step.min ?? 0) + (step.max ?? 100)) / 2) : ""));
+  const [draft, setDraft] = useState<unknown>(value ?? (step.type === "multi_choice" || step.type === "photos" ? [] : step.type === "slider" ? null : ""));   // un curseur part sans valeur : un chiffre que la personne n'a pas choisi serait faux
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -518,11 +518,12 @@ function StepView({ step, value, busy, onAnswer, uploadUrl, headers, files, onFi
         )}
         {step.type === "slider" && (
           <div>
-            <p className="text-center text-4xl font-semibold">{String(draft)} <span className="text-lg font-normal text-ink-muted">{step.unit}</span></p>
+            <p className="flex min-h-11 items-center justify-center text-center">{draft === null ? <span className="text-ink-muted">Faites glisser pour choisir</span> : <span className="text-4xl font-semibold">{String(draft)} <span className="text-lg font-normal text-ink-muted">{step.unit}</span></span>}</p>
             <input type="range" className="mt-4 w-full accent-[var(--brand)]" min={step.min} max={step.max} step={step.step ?? 1}
-              value={Number(draft)} onChange={(e) => setDraft(Number(e.target.value))} aria-label={step.title} />
+              value={draft === null ? Math.round(((step.min ?? 0) + (step.max ?? 100)) / 2) : Number(draft)} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={(e) => setDraft(Number(e.currentTarget.value))} aria-label={step.title} />
             <div className="flex justify-between text-xs text-ink-muted"><span>{step.min} {step.unit}</span><span>{step.max} {step.unit}</span></div>
-            {next(draft)}
+            {next(draft, draft !== null)}
+            {draft === null && skip}
           </div>
         )}
         {step.type === "date" && (

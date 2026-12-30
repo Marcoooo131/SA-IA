@@ -203,6 +203,21 @@ def _value(words: str) -> int | None:
     return int(w) if w.isdigit() else 1 if w == "premier" else next((n for k, n in SPELLED.items() if k.replace("-", " ") == w), None)
 
 
+HUNDREDS = re.compile(rf"(?i)\b(?:(?:{_NUM}|deux|trois|quatre|cinq|six|sept|huit|neuf)[ -])?(?:cents?|mille)\b(?:[ -](?:et )?(?:{_NUM}|cents?|mille)\b)*(?= ?(?:euros?|€))")
+
+
+def _hundreds(m: re.Match) -> str:
+    """« six cents euros », « mille deux cent cinquante euros »."""
+    def read(w: str) -> int:
+        w = w.strip(" -")
+        for word, size in (("mille", 1000), ("cents", 100), ("cent", 100)):
+            a, found, b = w.partition(word)
+            if found:
+                return (read(a) if a.strip(" -") else 1) * size + (read(b) if b.strip(" -") else 0)
+        return _value(w.removeprefix("et ")) or 0
+    return str(read(plain(m[0])))
+
+
 def _hour(m: re.Match) -> str:
     base, mins, more = 12 if m[4] else _value(m[1]), _value(m[2]) if m[2] else 0, plain(m[3] or m[5] or "")
     if base is None or base > 23 or mins is None:
@@ -228,9 +243,9 @@ _YOU = {"ajoutez": "ajoute", "rajoutez": "rajoute", "mettez": "mets", "remettez"
         "notez": "note", "bloquez": "bloque", "debloquez": "débloque", "fermez": "ferme", "ouvrez": "ouvre", "rouvrez": "rouvre", "creez": "crée", "reservez": "réserve", "calez": "cale", "posez": "pose", "placez": "place", "passez": "passe", "envoyez": "envoie",
         "ecrivez": "écris", "dites": "dis", "prevenez": "préviens", "rappelez": "rappelle", "appelez": "appelle", "supprimez": "supprime", "enlevez": "enlève", "retirez": "retire", "montrez": "montre", "affichez": "affiche", "lancez": "lance", "arretez": "arrête",
         "activez": "active", "coupez": "coupe", "preparez": "prépare", "organisez": "organise", "trouvez": "trouve", "cherchez": "cherche", "repondez": "réponds", "acceptez": "accepte", "refusez": "refuse", "changez": "change", "modifiez": "modifie",
-        "marquez": "marque", "oubliez": "oublie", "retenez": "retiens", "faites": "fais", "donnez": "donne", "enregistrez": "enregistre", "programmez": "programme", "inscrivez": "inscris", "masquez": "masque", "confirmez": "confirme"}
+        "marquez": "marque", "oubliez": "oublie", "retenez": "retiens", "faites": "fais", "donnez": "donne", "enregistrez": "enregistre", "programmez": "programme", "inscrivez": "inscris", "masquez": "masque", "confirmez": "confirme", "confiez": "confie", "attribuez": "attribue", "rallongez": "rallonge", "prolongez": "prolonge", "echangez": "échange", "gardez": "garde", "prevoyez": "prévois", "transferez": "transfère"}
 POLITELY = re.compile(r"(?i)(^|[,;.] ?|\b(?:et|puis|ensuite|mais|alors|ne|n['’]|voil[àa]|s['’]il vous pla[iî]t|svp) ?)([a-zà-ÿ]+(?:ez|ites))\b")
-_SHORT = {"dem1": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "dmain": "demain", "2main": "demain", "ki": "qui", "koi": "quoi", "kan": "quand", "kel": "quel", "sui": "suis", "cb": "combien", "bjr": "bonjour", "tt": "tout", "ttes": "toutes", "pr": "pour"}
+_SHORT = {"dem1": "demain", "2m1": "demain", "dm1": "demain", "ajd": "aujourd'hui", "auj": "aujourd'hui", "rdv": "rdv", "dmain": "demain", "2main": "demain", "ki": "qui", "koi": "quoi", "kan": "quand", "kel": "quel", "sui": "suis", "cb": "combien", "bjr": "bonjour", "tt": "tout", "ttes": "toutes", "pr": "pour", "g": "j'ai", "jai": "j'ai", "jsuis": "je suis", "chuis": "je suis", "stp": "stp"}
 # « Je voudrais changer le prix… » : le souhait se lit comme la demande.
 _DO = {"changer": "change", "annuler": "annule", "deplacer": "déplace", "decaler": "décale", "reporter": "reporte", "avancer": "avance", "ajouter": "ajoute", "supprimer": "supprime", "mettre": "mets", "modifier": "modifie", "fermer": "ferme", "bloquer": "bloque", "ouvrir": "ouvre",
        "prendre": "prends", "noter": "note", "creer": "crée", "passer": "passe", "poser": "pose", "augmenter": "augmente", "baisser": "baisse", "donner": "donne", "confier": "confie", "reserver": "réserve", "placer": "place", "caler": "cale", "remettre": "remets", "couper": "coupe", "envoyer": "envoie", "ecrire": "écris"}
@@ -247,6 +262,10 @@ def _simple(head: str) -> str:
     if head != before:   # « Pourriez-vous annuler Nora ? » est une demande, pas une question
         head = head.rstrip(" ?")
     head = POLITELY.sub(lambda m: m[1] + (_YOU[plain(m[2])].capitalize() if m[2][0].isupper() else _YOU[plain(m[2])]) if plain(m[2]) in _YOU else m[0], head)
+    head = re.sub(r"(?i)^met (?=[a-zà-ÿ])|(?<=[,;] )met (?=l[ae]\b)|(?<=\bet )met (?=l[ae]\b)", "mets ", head)
+    head = re.sub(r"(?i)\b(l['’ ]|cet )?(?:aprem|aprèm|aprém|aprm)\b", lambda m: f"{m[1] or ''}après-midi", head)
+    head = re.sub(r"(?i)\bdix (sept|huit|neuf)\b", r"dix-\1", re.sub(r"(?i)\bvingt (deux|trois)(?= ?(?:h\b|heures?\b))", r"vingt-\1", head))   # la dictée oublie les traits d'union
+    head = re.sub(r"(?i)\b(est|sera|suis|serai|soit|tomb[ée]e?) (?:en (?:arr[êe]t(?: maladie| de travail)?|maladie)|arr[êe]t[ée]e?|souffrante?|alit[ée]e?|hospitalis[ée]e?)\b(?! par)", r"\1 malade", head)
     head = re.sub(r"(?i)\b(?:c|ses|cest|c est) (?=(?:ki|koi|qui|quoi|kan|quand)\b)", "c'est ", head)
     head = re.sub(r"(?i)[ ,]*\b(?:s['’ ]il (?:vous|te) pla[iî]t|svp|stp)\b[ ,]*(?=[.!?]*$)", "", head)
     return DAY_SHORT.sub(lambda m: next(d for d in DAYS if d.startswith(m[1].lower())), SHORTER.sub(lambda m: _SHORT[m[1].lower()], head))
@@ -260,7 +279,7 @@ def spoken(raw: str) -> str:
     elif (m := re.match(r"(?s)(.{4,160}?) ?: (.{2,})$", raw)) and re.search(r"\b(ecri|envoie|envoy|message|sms|mail|dis|repond|note|retiens)", plain(m[1])):
         cut = m.start(2)
     head, body = _simple(OPENING.sub("", raw[:cut])), raw[cut:]
-    head = DICTATED_HOUR.sub(_hour, DICTATED_PHONE.sub(_phone, head))
+    head = HUNDREDS.sub(_hundreds, DICTATED_HOUR.sub(_hour, DICTATED_PHONE.sub(_phone, head)))
     for rule, groups in DICTATED_DATES:
         head = rule.sub(lambda m, g=groups: _numbers(m, g), head)
     return head + body
@@ -511,11 +530,13 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
     if re.search(rf"\b(?:ne |n')?(?:veut|souhaite|faut) (?:plus|pas) {_IT}{ACT}\b|\bn'annule (?:pas|plus)\b", t) and not body:   # « Nora ne veut plus annuler »
         return Wish("refus")
     leaving = None
+    if m := re.search(r"[ ,]+(?:au lieu de|et pas|plutot que(?: de)?|a la place de) (?:a )?(\d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|midi)(?!\w)", t):   # « à 15h au lieu de 13h30 » : 13h30 est l'heure quittée
+        leaving, t = find_time(m[1]), t[:m.start()] + t[m.end():]
     if re.search(MOVE, t) and (m := re.search(r"\b(?:de|du) (?:rendez[- ]?vous de |rdv de )?(\d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|midi) (?:a|vers|pour) (?:\d{1,2} ?(?:h|heures?)|midi)", digits(t))):
         leaving = find_time(m[1])
     if re.search(MOVE, t):   # « de 9h à 10h », pour un rendez-vous qu'on déplace : l'heure de départ, puis la nouvelle
         t = re.sub(r"\bde (?:\d{1,2} ?(?:h|heures?)(?: ?[0-5]\d)?|midi) (?=(?:a|vers|pour) (?:\d{1,2} ?(?:h|heures?)|midi))", "", digits(t))
-    aside = re.search(r"\b(?:passe|mets|met|remets|remet)[- ](?:la|le)\b|\b(?:veut|voudrait|prefere|prefererait|aimerait|demande)\b.*\b(?:finalement|plutot|en fait)\b|\b(?:finalement|en fait) (?:elle |il )?(?:veut|voudrait|prefere|prefererait|aimerait)\b|\bprefere(?:rait)?\b", t)
+    aside = re.search(r"\b(?:passe|mets|met|remets|remet)[- ](?:la|le)\b|\b(?:veut|voudrait|prefere|prefererait|aimerait|demande)\b.*\b(?:finalement|plutot|en fait)\b|\b(?:finalement|en fait) (?:elle |il )?(?:veut|voudrait|prefere|prefererait|aimerait)\b|\bprefere(?:rait)?\b|^[a-z-]+(?: [a-z-]+)? (?:plutot|finalement) |^[a-z-]+(?: [a-z-]+)? passe (?:a|au|de)\b", t)
     if m := LATER.match(t):   # « Rose ne peut plus demain, mets-la jeudi à 15h » : un déplacement, pas une annulation
         source, t = find_period(m[1], today)[0], f"deplace{m[2]}"
     elif (m := INSTEAD.match(t)) and (find_period(m[2], today)[0] or find_time(m[2])):   # « Rose demain elle peut pas, elle voudrait plutôt mardi » : décaler, pas annuler
@@ -593,6 +614,8 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
         w.kind = "jour"
     elif w.names and w.day and w.day == w.until and w.day >= today and (w.at or w.part) and "?" not in raw and not w.asks and not re.search(r"\b(?:vient|viendra|est|etait|avait|sera)\b", t):
         w.kind, w.implied, w.instead = "rdv", True, w.instead or bool(re.search(r"\bfinalement\b", t))   # « une couleur pour Rose vendredi à 10h »
+    elif w.names and w.instead and day and day == until and not question:   # « Rose plutôt samedi » : son rendez-vous change de jour
+        w.kind = "rdv"
     elif w.names:
         w.kind = "client"
     elif day and day == until:

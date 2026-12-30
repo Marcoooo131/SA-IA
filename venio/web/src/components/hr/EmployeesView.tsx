@@ -140,8 +140,13 @@ function Planning({ d, people, month, today, onMonth, onAdd, onOpen }: { d: Over
   return (
     <div className="space-y-4">
       <MonthNav month={month} onChange={onMonth} />
-      <div className={cx("overflow-x-auto rounded-card bg-surface shadow-card", !fresh && "opacity-50")} role="region" aria-label="Planning du mois" tabIndex={0}
-        ref={(el) => { if (el && !el.dataset.placed && today.startsWith(month)) { el.dataset.placed = "1"; el.scrollLeft = Math.max(0, (Number(today.slice(8)) - 3) * 36); } }}>
+      <div key={month} className={cx("overflow-x-auto rounded-card bg-surface shadow-card", !fresh && "opacity-50")} role="region" aria-label="Planning du mois" tabIndex={0}
+        ref={(el) => {   // le mois en cours s'ouvre sur aujourd'hui, un autre mois sur sa première absence
+          if (!el || el.dataset.placed || !fresh) return;
+          el.dataset.placed = "1";
+          const first = today.startsWith(month) ? today : d.absences.map((a) => a.start_date).filter((x) => x.startsWith(month)).sort()[0];
+          el.scrollLeft = first ? Math.max(0, (Number(first.slice(8)) - 3) * 36) : 0;
+        }}>
         <table className="border-separate border-spacing-0 text-sm">
           <thead><tr>
             <th scope="col" className="sticky left-0 z-10 border-b border-line bg-surface px-3 text-left font-medium">Équipe</th>

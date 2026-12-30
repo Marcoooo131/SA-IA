@@ -126,7 +126,7 @@ export function Turns({ talk, from = 0, onNavigate, className, still, onDecide, 
                   <p className="mt-1 whitespace-pre-line text-sm">{a.summary}</p>
                   {a.error && <Alert className="mt-3">{a.error}</Alert>}
                   {open && <div className="mt-3 flex gap-2"><Button loading={a.state === "busy"} icon={<Check className="h-4 w-4" />} onClick={() => decide(a, true)}>Confirmer</Button><Button variant="secondary" disabled={a.state === "busy"} icon={<X className="h-4 w-4" />} onClick={() => decide(a, false)}>Non merci</Button></div>}
-                  {a.state === "done" && a.href && <Link href={a.href} onClick={onNavigate} className="mt-2 inline-block text-sm font-medium underline underline-offset-2">Voir</Link>}
+                  {a.state === "done" && a.href && <Link href={a.href} onClick={onNavigate} className="mt-1 inline-flex min-h-11 items-center pr-4 text-sm font-medium underline underline-offset-2">Voir</Link>}
                 </Card>); })}
               {!!t.suggestions?.length && i === turns.length - 1 && <div className="flex flex-wrap gap-2">{t.suggestions.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="press min-h-11 rounded-full border border-line-strong bg-surface px-4 text-left text-sm font-medium">{x}</button>)}</div>}
             </div>)}

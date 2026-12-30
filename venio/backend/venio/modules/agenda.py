@@ -10,6 +10,7 @@ les notes de ses rendez-vous.
 """
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -384,6 +385,13 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
         resource = await _active_resource(conn, body.resource_id)
         contact = await _contact(conn, auth, body)
         location = {"line": body.address.strip()} if body.address.strip() else None
+        if body.client_key and re.fullmatch(r"[0-9a-f-]{36}", body.client_key):   # chez un client connu : son adresse suit, et une nouvelle adresse reste sur sa fiche
+            from .clients import address_of
+            known = await address_of(conn, body.client_key)
+            if location and not known:
+                await execute(conn, "UPDATE contact SET address = CAST(:a AS jsonb) WHERE id = :c", a=j(location), c=contact["id"])
+            elif not location and service.get("meeting_type") == "on_site":
+                location = known
         tz = ZoneInfo(tenant["timezone"])
         first_local = body.start.astimezone(tz)
         length = timedelta(minutes=body.duration_min or service["duration_min"])

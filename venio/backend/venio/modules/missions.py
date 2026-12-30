@@ -219,6 +219,8 @@ async def _do(auth: Auth, action: dict, background: BackgroundTasks) -> tuple[bo
             r = await autonomy.confirm(UUID(path.rpartition("/")[2]), auth)
             return True, r.get("result") or "Fait."
         await assistant.confirm(UUID(action["id"]), background, auth)
+        async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:   # « annule ça » défait toute la mission, pas sa dernière étape
+            await execute(conn, "UPDATE assistant_action SET payload = payload || '{\"mission\": true}'::jsonb WHERE id = :i", i=UUID(action["id"]))
         return True, ""
     except HTTPException as exc:
         return False, exc.detail.get("message", "Action impossible.") if isinstance(exc.detail, dict) else "Action impossible."

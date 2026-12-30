@@ -2,7 +2,7 @@
 // Fiche d'un client : qui il est, comment le joindre, et tout ce qui s'est passé avec lui.
 import { LANGUE } from "@/langues/langue";
 import { LiquidHeart } from "@/components/motion/gestes";
-import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChevronRight, Gift, Mail, MapPin, MessageSquare, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Smartphone, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ShellContext, useMe } from "@/components/AppShell";
@@ -92,6 +92,7 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
                   <dl className="min-w-0 space-y-1 text-sm">
                     <div><dt className="sr-only">Téléphone</dt><dd className={c.phone ? "tabular font-medium" : "text-ink-muted"}>{showPhone(c.phone) || "Pas de téléphone"}</dd></div>
                     <div><dt className="sr-only">E-mail</dt><dd className={cx("break-all", !c.email && "text-ink-muted")}>{c.email ?? "Pas d'adresse e-mail"}</dd></div>
+                    {c.address && <div><dt className="sr-only">Adresse</dt><dd><a className="inline-flex min-h-9 items-center gap-1.5 underline underline-offset-2" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(c.address)}`}><MapPin aria-hidden className="h-4 w-4 shrink-0" />{c.address}</a></dd></div>}
                   </dl>
                   {full && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>Corriger</Button>}
                 </div>
@@ -108,6 +109,12 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               </dl>
             )}
             {c.loyalty?.map((l) => <p key={l.number} className="flex items-center gap-2 text-sm"><Gift aria-hidden className="h-4 w-4 text-signal-strong" />Carte de fidélité : {l.balance_cents ? `${euros(l.balance_cents)} en cagnotte` : `${l.stamps} tampon${l.stamps > 1 ? "s" : ""}`}</p>)}
+
+            {c.told && (
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Sa dernière demande</h3><Link href={caseFilePath(c.told.case_file_id)} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">{showDay(c.told.at)}</Link></div>
+                <dl className="space-y-1.5 text-sm">{c.told.answers.map((a, i) => <div key={i}><dt className="text-xs text-ink-muted">{a.question}</dt><dd>{a.display}</dd></div>)}</dl>
+              </section>)}
 
             <section className="space-y-2">
               <label htmlFor="client-note" className="block text-sm font-semibold">Note privée</label>
@@ -175,7 +182,7 @@ function EventRow({ e, onRead }: { e: ClientEvent; onRead: () => void }) {
 }
 
 function EditForm({ c, busy, onCancel, onSave }: { c: ClientDetail; busy: boolean; onCancel: () => void; onSave: (b: object) => void }) {
-  const [f, setF] = useState({ first_name: c.first_name, last_name: c.last_name ?? "", phone: showPhone(c.phone), email: c.email ?? "" });
+  const [f, setF] = useState({ first_name: c.first_name, last_name: c.last_name ?? "", phone: showPhone(c.phone), email: c.email ?? "", address: c.address ?? "" });
   const [tags, setTags] = useState<string[]>(c.tags ?? []);
   const [tag, setTag] = useState("");
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
@@ -185,6 +192,7 @@ function EditForm({ c, busy, onCancel, onSave }: { c: ClientDetail; busy: boolea
       <div className="grid grid-cols-2 gap-3"><Field label="Prénom"><Input required maxLength={80} value={f.first_name} onChange={set("first_name")} autoComplete="off" /></Field><Field label="Nom"><Input maxLength={80} value={f.last_name} onChange={set("last_name")} autoComplete="off" /></Field></div>
       <Field label="Téléphone"><Input type="tel" inputMode="tel" maxLength={30} value={f.phone} onChange={set("phone")} autoComplete="off" /></Field>
       <Field label="E-mail"><Input type="email" inputMode="email" maxLength={200} value={f.email} onChange={set("email")} autoComplete="off" /></Field>
+      <Field label="Adresse" optional hint="Reprise à chaque rendez-vous chez ce client."><Input maxLength={300} value={f.address} onChange={set("address")} autoComplete="off" /></Field>
       <div className="space-y-1.5">
         <label htmlFor="client-tag" className="text-sm font-medium">Étiquettes</label>
         {tags.length > 0 && <p className="flex flex-wrap gap-1.5">{tags.map((t) => <button key={t} type="button" onClick={() => setTags(tags.filter((x) => x !== t))} aria-label={`Retirer l'étiquette ${t}`} className="press inline-flex min-h-8 items-center gap-1 rounded-full bg-sunken px-3 text-xs font-medium">{t}<X aria-hidden className="h-3.5 w-3.5" /></button>)}</p>}

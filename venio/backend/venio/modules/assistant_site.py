@@ -50,6 +50,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("prestation_montrer", r"^(?:reactive|remets|affiche|active) (?:la |ma )?prestation (.+)"),
     ("prix", rf"^({CHANGE})\b (.+?) (a|de|par) (\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^{CHANGE}\b {P}(?:prix|tarif) (?:de |du |d')(.+)$|^{P}(.+?) (?:passe|passera|coute|coutera|c'est) (?:maintenant |desormais )?(?:a )?(\d+(?:[.,]\d{{1,2}})?) ?(?:€|euros?)(?!\w)|^(?:la|le|les|l') ?(?P<free>.+?) (?:c'est|est|sont|devient) (?:maintenant |desormais )?gratuit(?:e|s|es)?$"),
     ("duree", rf"^({CHANGE})\b (.+?) (a|de|par) (\d{{1,3}}) ?(?:min|mins|minutes?)\b"),
+    ("abonnement_detail", r"\b(?:paye|paie|payer|abonnement|prix|combien|coute)\b.*\b(?:a l'annee|par an|annuel\w*)\b|\b(?:sms|credits?) (?:en plus|de plus|supplementaires?|au[- ]dela)\b|\bcombien (?:coutent?|c'est|valent?) (?:les |un |le |des )?sms\b|\bsms\b.*\b(?:mange\w*|compt\w+|pris|decompt\w+|utilis\w+|consomm\w+)\b.*\b(?:mes|les|dans)\b.*\b(?:100|cent|sms|credits?|forfait)\b"),
     ("abonnement", r"\bcombien (?:coute|vaut) (?:l'|mon |votre |ton )?(?:abonnement|veanio|application|appli)\b|^(?:et )?(?:si )?j'arrete\b|\bresili(?:er|ation)\b|\b(?:un|sans) engagement\b|\bcombien de (?:sms|credits)\b(?=.*\breste)"),
     ("prestations", r"\b(?:mes|les|quelles?(?: sont)?(?: mes)?|liste (?:des|de mes)) (?:prestations?|tarifs?|prix)\b|\bcombien (?:coute|vaut|je facture|je prends)\b|\bquel est le (?:prix|tarif)\b"),
     ("horaires", r"\b(?:mes|les|quels? sont mes) horaires\b|\bquand (?:suis[- ]je|est[- ]ce que je suis|je suis|on est) (?:ouvert|ferme)|\b(?:mes|quelles sont mes) (?:prochaines? )?(?:fermetures?|absences?|vacances)\b|\ba quelle heure (?:j'ouvre|je ferme|on ouvre|on ferme)"),
@@ -668,7 +669,7 @@ PHONE, MAIL = re.compile(r"(?:\+33|0)[\s.\-]?[1-9](?:[\s.\-]?\d{2}){4}"), re.com
 async def _new_client(q: Say) -> dict:
     said = q.part(1, 2)
     tel, mail = PHONE.search(said), MAIL.search(said)
-    name = " ".join(re.sub(r"[,;:]|\b(?:au|avec|(?i:numéro|téléphone|tel|mail|e-mail|email)|son|le|c'est|qui s'appelle|s'appelle)(?!\w)", " ", MAIL.sub(" ", PHONE.sub(" ", said))).split())   # « le » en minuscule : « Le Bihan » garde le sien
+    name = " ".join(re.sub(r"[,;:]|\b(?:au|avec|(?i:numéro|téléphone|tel|mail|e-mail|email)|son|le(?=\s*(?:$|\d))|c'est|qui s'appelle|s'appelle)(?!\w)", " ", MAIL.sub(" ", PHONE.sub(" ", said))).split())   # « le » en minuscule : « Le Bihan » garde le sien
     if len(name) > 60 or len(name.split()) > 5:
         return _missing("Je n'ai pas bien séparé le nom du reste. Dites seulement son prénom, son nom et son numéro.", "Ajoute le client")
     if not name or re.search(r"\d", name) or plain(name) in ("client", "cliente", "nouveau client"):
@@ -1031,6 +1032,22 @@ async def _plan(q: Say) -> dict:
     return _reply(text, [_row("Abonnement et factures", "Changer d'offre, carte, factures", "/app/abonnement")])
 
 
+async def _plan_detail(q: Say) -> dict:
+    """Le prix à l'année, les SMS en plus, ce que les rappels consomment : les chiffres de la page Abonnement, dits simplement."""
+    page = [_row("Abonnement et factures", "Changer d'offre, acheter des SMS", "/app/abonnement")]
+    b = await billing.billing(q.auth)
+    plan = next(iter(b.get("plans") or []), None)
+    if re.search(r"annee|par an|annuel", q.text) and plan and plan.get("yearly_cents"):
+        y, m = plan["yearly_cents"], plan["monthly_cents"]
+        return _reply(f"À l'année : {_euros(y)}, soit {_euros(round(y / 12))} par mois au lieu de {_euros(m)}. Vous gagnez {_euros(m * 12 - y)}. L'engagement est alors de 12 mois.", page)
+    used, packs = b.get("credits") or {}, b.get("packs") or []
+    text = f"{used.get('monthly_limit') or 100} SMS sont compris chaque mois."
+    if re.search(r"rappel", q.text):
+        text += " Oui, un rappel par SMS en utilise un, comme une réponse à un appel manqué. Les e-mails, eux, ne comptent jamais."
+    text += " Au-delà, rien n'est facturé tout seul : les SMS s'arrêtent" + (", ou vous achetez " + " ou ".join(f"{p['credits']} SMS pour {_euros(p['cents'])}" for p in packs) if packs else "") + "."
+    return _reply(text, page)
+
+
 FIELDS = {"phrase d'accueil": "tagline", "phrase d'accroche": "tagline", "accroche": "tagline", "slogan": "tagline", "description": "description", "presentation": "description", "telephone": "phone", "numero": "phone", "adresse": "address", "ville": "service_area"}
 
 
@@ -1071,7 +1088,7 @@ HANDLERS = {
     "aide": _help, "argent": _money, "aller": _go, "semaine": _week, "absence": _away, "fermer": _shut, "rouvrir": _reopen, "ouvrir": _open_day, "horaires": _hours, "prestations": _services, "prix": _set_price, "duree": _set_length,
     "prestation_cacher": _hide, "prestation_montrer": _hide, "prestation_nouvelle": _new_service, "client_nouveau": _new_client, "coordonnees": _contact, "note": _note, "absent": _came, "venu": _came, "avis": _reviews, "avis_repondre": _answer_review,
     "employe_nouveau": _new_employee, "equipe_planning": _their_day, "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
-    "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
+    "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "abonnement_detail": _plan_detail, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
 }
 
 
@@ -1131,7 +1148,7 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
             await missed_calls.mark_handled(UUID(i), auth)
         return "/app/appels"
     if what == "fermer":
-        await settings_api.create_time_off(settings_api.TimeOffIn(resource_id=p["resource_id"], starts_at=p["a"], ends_at=p["b"], reason="Fermé"), auth)
+        await settings_api.create_time_off(settings_api.TimeOffIn(resource_id=p["resource_id"], starts_at=p["a"], ends_at=p["b"], reason=p.get("reason") or "Fermé"), auth)
         return "/app/agenda?jour=" + datetime.fromisoformat(p["a"]).date().isoformat()
     if what == "rouvrir":
         async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:

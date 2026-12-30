@@ -35,18 +35,18 @@ MAX_FILE, MAX_ROWS = 5 * 1024 * 1024, 5000
 
 async def _sheets(conn, tz: ZoneInfo) -> list[tuple[str, list[str], list[list]]]:
     day = lambda v: v.astimezone(tz).date() if v else None   # noqa: E731
-    people = await fetch_all(conn, clients.STATS + " SELECT f.*, k.note FROM fiche f JOIN client k ON k.id = f.id ORDER BY lower(coalesce(f.last_name, f.first_name)), lower(f.first_name)")
-    visits = await fetch_all(conn, f"SELECT b.starts_at, b.ends_at, b.status, {await promotions.revenue_sql(conn)} AS cents, s.name AS service, r.name AS who, c.first_name, c.last_name, c.phone, c.email::text AS email,"
+    people = await fetch_all(conn, clients.STATS + " SELECT f.*, k.note, (SELECT x.address FROM contact x WHERE x.client_id = f.id AND x.deleted_at IS NULL AND x.address IS NOT NULL ORDER BY x.created_at DESC LIMIT 1) AS address FROM fiche f JOIN client k ON k.id = f.id ORDER BY lower(coalesce(f.last_name, f.first_name)), lower(f.first_name)")
+    visits = await fetch_all(conn, f"SELECT b.starts_at, b.ends_at, b.status, {await promotions.revenue_sql(conn)} AS cents, s.name AS service, r.name AS who, c.first_name, c.last_name, c.phone, c.email::text AS email, b.location, cf.answers,"
                                    " (SELECT string_agg(n.body, ' / ' ORDER BY n.created_at) FROM note n WHERE n.case_file_id = b.case_file_id) AS note FROM booking b JOIN service s ON s.id = b.service_id"
                                    " JOIN resource r ON r.id = b.resource_id LEFT JOIN case_file cf ON cf.id = b.case_file_id LEFT JOIN contact c ON c.id = cf.contact_id"
                                    " WHERE b.status NOT IN ('held', 'expired') ORDER BY b.starts_at DESC")
     services = await fetch_all(conn, "SELECT name, category, duration_min, price_cents, is_active FROM service ORDER BY created_at")
     return [
-        ("Clients", ["Prénom", "Nom", "Téléphone", "E-mail", "Étiquettes", "Note", "Visites", "Absences", "Annulations", "Dernière visite", "Prochain rendez-vous", "Fiche créée le"],
-         [[p["first_name"], p["last_name"], p["phone"], p["email"], ", ".join(p["tags"] or []), p["note"], p["visits"], p["no_shows"], p["cancelled"], day(p["last_visit"]), day(p["next_visit"]), day(p["created_at"])] for p in people]),
-        ("Rendez-vous", ["Jour", "Début", "Fin", "Prénom", "Nom", "Téléphone", "E-mail", "Prestation", "Prix", "Avec", "État", "Notes"],
+        ("Clients", ["Prénom", "Nom", "Téléphone", "E-mail", "Adresse", "Étiquettes", "Note", "Visites", "Absences", "Annulations", "Dernière visite", "Prochain rendez-vous", "Fiche créée le"],
+         [[p["first_name"], p["last_name"], p["phone"], p["email"], clients.place(p["address"]), ", ".join(p["tags"] or []), p["note"], p["visits"], p["no_shows"], p["cancelled"], day(p["last_visit"]), day(p["next_visit"]), day(p["created_at"])] for p in people]),
+        ("Rendez-vous", ["Jour", "Début", "Fin", "Prénom", "Nom", "Téléphone", "E-mail", "Prestation", "Prix", "Avec", "État", "Adresse", "Ses réponses", "Notes"],
          [[day(b["starts_at"]), b["starts_at"].astimezone(tz).time(), b["ends_at"].astimezone(tz).time(), b["first_name"], b["last_name"], b["phone"], b["email"], b["service"],
-           Euros(b["cents"] / 100) if b["cents"] is not None else None, b["who"], STATE.get(b["status"], b["status"]), b["note"]] for b in visits]),
+           Euros(b["cents"] / 100) if b["cents"] is not None else None, b["who"], STATE.get(b["status"], b["status"]), clients.place(b["location"]), " / ".join(f"{a.get('question', '').rstrip(' ?…')} : {a['display']}" for a in b["answers"] or [] if a.get("display") and a["display"] != "—"), b["note"]] for b in visits]),
         ("Prestations", ["Nom", "Rubrique", "Durée (min)", "Prix", "Proposée en ligne"],
          [[s["name"], s["category"], s["duration_min"], Euros(s["price_cents"] / 100) if s["price_cents"] is not None else None, s["is_active"]] for s in services]),
     ]

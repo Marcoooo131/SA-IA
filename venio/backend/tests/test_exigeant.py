@@ -934,3 +934,92 @@ async def test_the_refused_hour_is_kept(client_factory, db):
     assert out["actions"] == [] and out["context"]["asked"] == "14:00", out
     out = await _ask(pro, "non mardi", out["context"])
     assert "14:00" in out["actions"][0]["summary"], out
+
+
+# ------------------------------------------------------------------ après avoir accepté, et ce qu'on sait d'un client
+
+async def test_after_the_yes_nothing_changed_is_never_said(client_factory, db):
+    """« Annule ça » après avoir accepté : le rendez-vous existe, on ne dit pas « rien n'a été changé »."""
+    pro, t = await _salon(client_factory, db)
+    day = _day(3)
+    said = f"le {day.day}/{day.month:02d}"
+    assert "rien à annuler" in (await _ask(pro, "annule ce que je viens de faire"))["text"]
+    out = await _ask(pro, f"Mets Rose {said} à 15h pour une coupe homme")
+    await _yes(pro, out)
+    assert "Oui, c'est fait" in (await _ask(pro, "c'est bien noté ?"))["text"]
+    moved = await _ask(pro, "non 16h", out["context"])                               # change le rendez-vous accepté, n'en ajoute pas un
+    assert moved["actions"][0]["summary"].startswith("Déplacer le rendez-vous de Rose") and "16:00" in moved["actions"][0]["summary"], moved
+    await _yes(pro, moved)
+    back = await _ask(pro, "annule ça")
+    assert "C'était déjà fait" in back["text"] and "15:00" in back["actions"][0]["summary"], back
+    await _yes(pro, back)
+    assert await db.fetchval("SELECT count(*) FROM booking WHERE tenant_id = $1 AND status = 'confirmed' AND starts_at > now()", t) == 1
+
+
+async def test_wrong_person_after_the_yes(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    await _visit(db, t, "Yanis", -30, "yanis@exemple.fr")
+    day = _day(3)
+    out = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h pour une coupe homme")
+    await _yes(pro, out)
+    swap = await _ask(pro, "je me suis trompée c'était Yanis", out["context"])
+    assert "Annuler le rendez-vous de Rose" in swap["actions"][0]["summary"] and "pour Yanis" in swap["actions"][0]["summary"], swap
+
+
+@pytest.mark.parametrize("said,card", [
+    ("Rose elle a payé 45 euros", "a payé 45 €"), ("Rose a payé l'acompte de six cents euros", "a payé l'acompte 600 €"), ("Rose a toujours pas payé", "reste à payer"), ("Rose me doit 20 euros", "reste à payer 20 €"),
+    ("Rose est allergique à l'ammoniaque", "Allergique à l'ammoniaque"), ("Rose habite 12 rue des Lilas à Nantes", "adresse « 12 rue des Lilas à Nantes »"), ("adresse de rose : 12 rue des lilas nantes", "adresse « 12 rue des lilas nantes »"),
+    ("ajoute la cliente anne le bihan 06 11 22 33 55", "Anne le bihan"), ("je ferme samedi aprem", "après-midi"), ("demain je finis à midi", "à partir de 12h"), ("je serai chez rose demain toute la journée", "Chez Rose")])
+async def test_said_like_in_real_life(client_factory, db, said, card):
+    pro, _ = await _salon(client_factory, db)
+    out = await _ask(pro, said)
+    assert out["actions"] and card in out["actions"][0]["summary"], out
+
+
+async def test_the_card_reminds_what_matters(client_factory, db):
+    """Une allergie notée revient au moment de réserver ; l'adresse suit le client."""
+    pro, t = await _salon(client_factory, db)
+    await _yes(pro, await _ask(pro, "Rose est allergique à l'ammoniaque"))
+    await _yes(pro, await _ask(pro, "Rose habite 12 rue des Lilas à Nantes"))
+    day = _day(3)
+    out = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 15h pour une coupe homme")
+    assert "À savoir sur sa fiche : « Allergique à l'ammoniaque »" in out["text"], out
+    assert "12 rue des Lilas à Nantes" in (await _ask(pro, "c'est où chez Rose ?"))["text"]
+    key = (await pro.get("/api/clients", params={"q": "rose"})).json()["clients"][0]["key"]
+    assert (await pro.get("/api/clients/detail", params={"key": key})).json()["address"] == "12 rue des Lilas à Nantes"
+
+
+async def test_two_services_and_every_week(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    day = _day(3)
+    out = await _ask(pro, f"Mets Rose le {day.day}/{day.month:02d} à 9h couleur puis brushing")
+    assert "puis Shampoing et brushing" in out["actions"][0]["summary"] and "11:00" in out["actions"][0]["summary"], out
+    name = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")[day.weekday()]
+    out = await _ask(pro, f"Rose tous les {name}s à 17h pendant 4 semaines")
+    assert "chaque semaine à la même heure, 4 rendez-vous" in out["actions"][0]["summary"], out
+    await _yes(pro, out)
+    assert await db.fetchval("SELECT count(*) FROM booking WHERE tenant_id = $1 AND status = 'confirmed' AND starts_at > now()", t) >= 3
+
+
+async def test_the_right_month(client_factory, db):
+    """« Combien j'ai fait en octobre » n'est pas le chiffre des 30 derniers jours."""
+    pro, t = await _salon(client_factory, db)
+    out = await _ask(pro, "combien j'ai fait l'année dernière")
+    assert str(date.today().year - 1) in out["text"] and "30 derniers jours" not in out["text"], out
+    assert "depuis le 1er janvier" in (await _ask(pro, "combien j'ai fait cette année"))["text"]
+
+
+async def test_sick_boss_does_not_cancel_the_team(client_factory, db):
+    pro, t = await _salon(client_factory, db)
+    r = (await pro.post("/api/settings/resources", json={"name": "Martine Duval"})).json()["id"]
+    await pro.put(f"/api/settings/resources/{r}/availability", json={"rules": [{"weekday": d, "start_time": "08:00", "end_time": "19:00"} for d in range(1, 7)]})
+    svc = (await pro.get("/api/settings/services")).json()
+    for s in svc:
+        await pro.put(f"/api/settings/services/{s['id']}", json={**s, "resource_ids": [*s["resource_ids"], r]})
+    day = _day(3)
+    said = f"le {day.day}/{day.month:02d}"
+    await _yes(pro, await _ask(pro, f"Mets Rose {said} à 15h avec Martine"))
+    out = await _ask(pro, f"Je suis malade {said}, préviens tout le monde")
+    assert out["actions"] == [] and "votre équipe restent en place" in out["text"], out
+    out = await _ask(pro, f"Martine Duval est en arrêt maladie {said}")
+    assert "Arrêt maladie de Martine Duval" in out["actions"][0]["summary"], out

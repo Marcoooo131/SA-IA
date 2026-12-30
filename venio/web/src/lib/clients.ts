@@ -17,6 +17,7 @@ export type ClientDetail = ClientRow & {
   note: string; bookings: { id: string; starts_at: string; status: string; service: string; case_file_id: string | null }[];
   // Absents tant que la base n'a pas reçu la mise à jour « fiche client unique ».
   created_at?: string; cancelled?: number; spent_cents?: number; events?: ClientEvent[]; loyalty?: { balance_cents: number; stamps: number; number: string }[];
+  address?: string | null; told?: { case_file_id: string; at: string; answers: { question: string; display: string }[] } | null;   // où aller, et ce que la personne a répondu à sa dernière demande
   sms_stop?: boolean; quiet?: boolean; identities?: Identity[]; duplicates?: Pair[];
   merges?: { id: string; merged_at: string; first_name: string; last_name: string | null; reach: string | null; automatic: boolean }[];
 };

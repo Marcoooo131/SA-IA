@@ -372,7 +372,8 @@ COIFFURE: dict[str, Any] = {
     "flow": {
         "intro": "Bonjour ! Choisissez votre prestation, puis le créneau qui vous convient.",
         "steps": [
-            _choix_prestation("Quelle prestation souhaitez-vous ?", "longueur"),
+            {**_choix_prestation("Quelle prestation souhaitez-vous ?", "longueur"),   # la longueur ne change rien à une coupe homme ou enfant : droit au créneau
+             "routes": [{"when": {"field": "prestation", "op": "in", "value": ["coupe_homme", "coupe_enfant"]}, "goto": "precisions"}]},
             {"id": "longueur", "type": "single_choice", "title": "Quelle est la longueur de vos cheveux ?",
              "options": [
                  {"value": "courts", "label": "Courts", "icon": "scissors"},
