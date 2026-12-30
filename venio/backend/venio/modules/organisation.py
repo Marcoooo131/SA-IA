@@ -18,12 +18,11 @@ from ..config import get_settings
 from ..db import execute, fetch_all, fetch_one, tx
 from ..deps import Auth, require_role
 from ..errors import api_error
-from ..langues import lang_of
-from ..traduire import texte
 from ..flows.templates import TEMPLATES
 from ..langues import country_of, lang_of
 from ..ratelimit import limit
 from ..scheduling.holidays import is_holiday
+from ..traduire import texte
 from . import account_mail, clients, hours, lots, promotions
 from .provisioning import create_tenant
 
