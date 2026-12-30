@@ -39,7 +39,9 @@ UNUSED_AFTER = 24 * 3600      # photo déposée mais jamais enregistrée dans la
 Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 PhotoId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 SECTIONS = ("reservation", "prestations", "galerie", "avant_apres", "equipe", "presentation", "avis", "questions", "infos")
-SectionKey = Literal["reservation", "prestations", "galerie", "avant_apres", "equipe", "presentation", "avis", "questions", "infos"]
+SectionKey = Annotated[str, StringConstraints(pattern=rf"^({'|'.join(SECTIONS)}|bloc_[a-z0-9]{{1,8}})$")]
+MAX_BLOCKS = 8
+Tone = Literal["fond", "surface", "marque", "accent"]
 
 
 class Photo(BaseModel):
@@ -64,6 +66,36 @@ class Section(BaseModel):
     key: SectionKey
     on: bool = True
     title: str = Field(default="", max_length=60)
+    # Mise en forme d'une rubrique, pour le modèle libre.
+    tone: Tone | None = None
+    head: Literal["haut", "centre", "cote", "geant"] | None = None
+    wide: Literal["etroit", "normal", "large"] | None = None
+    list: Literal["menu", "grand", "fiche", "cartes", "pastilles"] | None = None
+
+
+class Item(BaseModel):
+    t: str = Field(min_length=1, max_length=60)
+    d: str = Field(default="", max_length=200)
+
+
+class Block(BaseModel):
+    """Bloc de texte ajouté à la page. Toujours du texte simple : jamais de code."""
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]{1,8}$")]
+    kind: Literal["texte", "citation", "etapes", "atouts", "photo"]
+    text: str = Field(default="", max_length=900)
+    items: Annotated[list[Item], Field(max_length=6)] = []
+    photo: Photo | None = None
+
+
+class Hero(BaseModel):
+    """En-tête du modèle libre."""
+    place: Literal["gauche", "centre", "droite"] = "gauche"
+    height: Literal["plein", "moyen", "court"] = "plein"
+    title: Literal["geant", "grand", "sobre"] = "grand"
+    media: Literal["fond", "cote", "cadre", "ville", "aucun"] = "fond"
+    tone: Tone = "fond"
+    over: str = Field(default="", max_length=60)
+    plaques: bool = False
 
 
 class Question(BaseModel):
@@ -114,26 +146,28 @@ class Links(BaseModel):
 
 class PageDesign(BaseModel):
     seed: int = Field(default=1, ge=0, le=2_147_483_647)
-    template: Literal["classique", "cinema", "magazine", "duo", "mosaique", "carte", "affiche", "atelier", "devanture", "galet"] = "classique"
+    template: Literal["classique", "cinema", "magazine", "duo", "mosaique", "carte", "affiche", "atelier", "devanture", "galet", "nuit", "libre"] = "classique"
     palette: Annotated[str, StringConstraints(pattern=r"^[a-z_]{2,24}$")] = "encre"
     colors: Colors | None = None          # palette personnelle
     font: Annotated[str, StringConstraints(pattern=r"^[a-z_]{2,24}$")] = "moderne"
     corners: Literal["net", "doux", "rond"] = "doux"
     mask: Literal["droit", "arche", "cercle", "galet", "biseau"] = "droit"
     texture: Literal["aucun", "points", "quadrillage", "rayures", "grain", "vagues", "terrazzo"] = "aucun"
-    intro: Literal["aucune", "rideau", "cercle", "lettres", "developpement", "store"] = "aucune"
+    intro: Literal["aucune", "rideau", "cercle", "lettres", "developpement", "store", "lumiere"] = "aucune"
     motion: Literal["aucun", "zoom", "bandeau", "parallaxe"] = "aucun"
     gallery_style: Literal["mosaique", "pellicule", "polaroids", "panorama"] = "mosaique"
     covers: list[Photo] = Field(default_factory=list, max_length=6)
     gallery: list[Photo] = Field(default_factory=list, max_length=24)
     before_after: list[BeforeAfter] = Field(default_factory=list, max_length=8)
     team: dict[UUID, TeamCard] = Field(default_factory=dict)
-    sections: list[Section] = Field(default_factory=list, max_length=len(SECTIONS))
+    sections: list[Section] = Field(default_factory=list, max_length=len(SECTIONS) + MAX_BLOCKS)
     cta: str = Field(default="", max_length=28)
     notice: str = Field(default="", max_length=160)
     notice_until: Annotated[str, StringConstraints(pattern=r"^(\d{4}-\d{2}-\d{2})?$")] = ""
     links: Links = Field(default_factory=Links)
     questions: list[Question] = Field(default_factory=list, max_length=10)
+    hero: Hero = Field(default_factory=Hero)
+    blocks: list[Block] = Field(default_factory=list, max_length=MAX_BLOCKS)
 
     @field_validator("team")
     @classmethod
@@ -144,10 +178,13 @@ class PageDesign(BaseModel):
 
     @model_validator(mode="after")
     def _sections(self) -> "PageDesign":
-        """Chaque rubrique une seule fois ; la réservation reste toujours affichée."""
+        """Chaque rubrique une seule fois ; la réservation reste toujours affichée. Un bloc sans contenu enregistré disparaît."""
         seen: dict[str, Section] = {}
+        self.blocks = list({b.id: b for b in self.blocks}.values())
+        own = {f"bloc_{b.id}" for b in self.blocks}
         for s in self.sections:
-            seen.setdefault(s.key, s)
+            if s.key in SECTIONS or s.key in own:
+                seen.setdefault(s.key, s)
         if self.sections:
             for key in SECTIONS:
                 seen.setdefault(key, Section(key=key, on=key == "reservation"))
@@ -158,6 +195,9 @@ class PageDesign(BaseModel):
 
 class DesignIn(BaseModel):
     design: PageDesign
+    # Textes de l'en-tête et de la présentation, modifiables aussi dans « Ma page ». Vide : inchangés.
+    tagline: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=1500)
     # Couleurs calculées par le studio : reprises par la carte de fidélité, l'affiche et les pages de gestion.
     primary_color: Hex
     accent_color: Hex
@@ -170,6 +210,7 @@ def photo_ids(page: dict[str, Any] | None) -> set[str]:
     for pair in p.get("before_after") or []:
         out += [pair.get("before"), pair.get("after")]
     out += [(c or {}).get("photo") for c in (p.get("team") or {}).values()]
+    out += [(b or {}).get("photo") for b in p.get("blocks") or []]
     return {x["id"] for x in out if x and x.get("id")}
 
 
@@ -259,7 +300,7 @@ async def read(auth: Auth = Depends(current_auth)) -> dict:
 @router.put("")
 async def save(body: DesignIn, auth: Auth = Depends(admin)) -> dict:
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        t = await fetch_one(conn, "SELECT slug, branding, settings FROM tenant WHERE id = :t FOR UPDATE", t=auth.tenant_id)
+        t = await fetch_one(conn, "SELECT slug, branding, settings, public_profile FROM tenant WHERE id = :t FOR UPDATE", t=auth.tenant_id)
         branding, settings = dict(t["branding"] or {}), dict(t["settings"] or {})
         page = body.design.model_dump(mode="json")
         used, before = photo_ids(page), photo_ids(branding.get("page"))
@@ -276,8 +317,9 @@ async def save(body: DesignIn, auth: Auth = Depends(admin)) -> dict:
         elif str(branding.get("cover_url") or "").startswith(prefix):
             branding["cover_url"] = None
         branding.update(page=page, primary_color=body.primary_color, accent_color=body.accent_color)
-        await execute(conn, "UPDATE tenant SET branding = CAST(:b AS jsonb), settings = CAST(:s AS jsonb) WHERE id = :t",
-                      b=j(branding), s=j(settings), t=auth.tenant_id)
+        profile = {**(t["public_profile"] or {}), **{k: v.strip() for k in ("tagline", "description") if (v := getattr(body, k)) is not None}}
+        await execute(conn, "UPDATE tenant SET branding = CAST(:b AS jsonb), settings = CAST(:s AS jsonb), public_profile = CAST(:p AS jsonb) WHERE id = :t",
+                      b=j(branding), s=j(settings), p=j(profile), t=auth.tenant_id)
     if gone:
         await asyncio.to_thread(_remove, str(auth.tenant_id), sorted(gone))
     return {"design": page, "cover_url": branding.get("cover_url")}

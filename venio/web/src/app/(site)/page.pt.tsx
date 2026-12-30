@@ -103,7 +103,7 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-[2.2rem] border-[10px] border-ink shadow-float">
+          <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-[2.2rem] border-[10px] border-[#1c1c1f] shadow-float ring-1 ring-white/15">
             <Capture src="pt-creneaux.jpg" alt="Escolha de um horário no telemóvel (dados de demonstração)" width={390} height={844} />
           </div>
         </div>

@@ -81,3 +81,76 @@
 /* Miniatures du studio : aucune animation, pour rester fluide. */
 .pp-still *, .pp-still { animation: none !important; transition: none !important; }
 .pp-still .pp-curtain, .pp-still .pp-slat { display: none; }
+
+/* ------------------------------------------------------------------ Bureau de nuit : la page de base. Une seule lumière, la couleur de l'entreprise. */
+.pp[data-template="nuit"] { background: radial-gradient(1000px 520px at 88% calc(var(--vh) * .9), color-mix(in srgb, var(--brand) 13%, transparent), transparent 70%), var(--color-paper); }
+.pp-city, .pp-city img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; } .pp-city img { object-fit: cover; object-position: 60% 30%; }
+.pp-nuit { position: relative; isolation: isolate; overflow: clip; }
+.pp-nuit-fond { position: absolute; inset: 0; z-index: -2; mask-image: linear-gradient(#000 62%, transparent 99%); }
+.pp-nuit-fond::after { content: ""; position: absolute; inset: 0; --f: var(--color-paper); background: linear-gradient(90deg, color-mix(in srgb, var(--f) 90%, transparent), color-mix(in srgb, var(--f) 66%, transparent) 42%, color-mix(in srgb, var(--f) 12%, transparent) 78%), linear-gradient(transparent 40%, color-mix(in srgb, var(--f) 72%, transparent)); }
+.pp-lueur { position: absolute; z-index: -1; left: -12%; top: 18%; width: min(900px, 120%); aspect-ratio: 1.6; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 26%, transparent), transparent); pointer-events: none; }
+.pp-nuit-cadre { display: grid; align-items: center; gap: 34px; max-width: 1282px; min-height: calc(var(--vh) * .86); margin: auto; padding: 55px 21px 89px; }
+.pp-nuit-over { margin-bottom: 13px; font-weight: 600; color: var(--brand-text); }
+.pp-enseigne { line-height: 1 !important; text-shadow: 0 0 .5em color-mix(in srgb, var(--brand) 34%, transparent); }
+.pp:not([data-dark]) .pp-enseigne { text-shadow: none; }
+.pp-nuit-texte { max-width: 31em; margin-top: 21px; font-size: clamp(1.1rem, 1.4vw, 1.3rem); line-height: 1.5; text-wrap: pretty; }
+.pp-devant { position: relative; z-index: 1; margin-top: -55px; }
+/* verre fumé, éclairé par le haut */
+.pp-verre, .pp[data-template="nuit"] :is(#reserver, .bg-surface:not(.rounded-full, [type="checkbox"], [type="radio"])) { background: linear-gradient(160deg, rgb(255 255 255 / .1), rgb(255 255 255 / .02) 44%), color-mix(in srgb, var(--color-surface) 90%, transparent); border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent), 0 30px 60px -34px rgb(0 0 0 / .8); }
+.pp-verre { border-radius: var(--radius-card); background-color: color-mix(in srgb, var(--color-surface) 74%, transparent); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); }
+.pp[data-template="nuit"] #reserver { box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent), 0 40px 90px -40px color-mix(in srgb, var(--brand) 55%, #000); }
+.pp[data-template="nuit"]:not([data-dark]) :is(#reserver, .bg-surface:not(.rounded-full, [type="checkbox"], [type="radio"]), .pp-verre) { background: color-mix(in srgb, #fff 82%, var(--color-paper)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent), 0 26px 50px -34px color-mix(in srgb, var(--brand) 60%, #000); }
+.pp[data-template="nuit"] :is(button, a, label).bg-surface { transition: box-shadow .25s, transform .25s var(--ease-out-soft); }
+.pp[data-template="nuit"] :is(button, a, label).bg-surface:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1.5px var(--brand), 0 20px 44px -26px color-mix(in srgb, var(--brand) 80%, #000); }
+.pp[data-template="nuit"] .ring-\[var\(--brand\)\] { box-shadow: inset 0 0 0 2px var(--brand) !important; }
+.pp[data-template="nuit"] :is(.pp-cta, button.bg-\[var\(--brand\)\]) { background: linear-gradient(color-mix(in srgb, var(--brand) 84%, #fff), var(--brand)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 18px 40px -18px color-mix(in srgb, var(--brand) 80%, transparent); }
+.pp[data-template="nuit"]:not([data-dark]) :is(.pp-cta, button.bg-\[var\(--brand\)\]) { background: var(--brand); }
+.pp-plaques { display: grid; gap: 12px; }
+.pp-plaques :is(a, div) { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 13px 21px 13px 13px; border-radius: inherit; } .pp-plaques a:hover { background: rgb(255 255 255 / .07); }
+.pp-plaque-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: var(--brand-fg); background: var(--brand); box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 0 26px -6px var(--brand); }
+@media (min-width: 768px) {
+  .pp-nuit-cadre { grid-template-columns: minmax(0, 1fr) 320px; gap: 55px; padding: 55px 55px 110px; }
+  .pp-nuit .pp-plaques { perspective: 1100px; } .pp-nuit .pp-plaques li { transform: rotateY(-13deg) rotateX(3deg) translateX(calc(var(--i) * -13px)); }
+}
+@media (max-width: 767px) {
+  .pp-nuit .pp-plaques { display: none; } .pp-nuit-cadre { align-items: end; min-height: calc(var(--vh) * .84); } .pp-city img { object-position: 50% 20%; }
+  .pp-nuit-fond::after { background: linear-gradient(color-mix(in srgb, var(--color-paper) 30%, transparent), transparent 22%, color-mix(in srgb, var(--color-paper) 72%, transparent) 46%, color-mix(in srgb, var(--color-paper) 90%, transparent) 70%); }
+}
+
+/* ------------------------------------------------------------------ Modèle libre */
+.pp-libre { --pp-over: var(--brand-text); position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: clip; background: var(--color-paper); color: var(--color-ink); }
+.pp-libre-fond { position: absolute; inset: 0; z-index: -1; }
+.pp-libre-fond::after { content: ""; position: absolute; inset: 0; --f: var(--color-paper); background: linear-gradient(90deg, color-mix(in srgb, var(--f) 94%, transparent) 20%, color-mix(in srgb, var(--f) 72%, transparent) 55%, color-mix(in srgb, var(--f) 20%, transparent)); }
+.pp-libre[data-place="droite"] .pp-libre-fond::after { transform: scaleX(-1); } .pp-libre[data-place="centre"] .pp-libre-fond::after { background: color-mix(in srgb, var(--f) 80%, transparent); }
+.pp-libre[data-photo] { --f: #000; --pp-over: #fff; color: #fff; background: #000; } .pp-libre[data-photo] .pp-libre-fond::after { --f: #000; background: linear-gradient(to top, rgb(0 0 0 / .86), rgb(0 0 0 / .56) 46%, rgb(0 0 0 / .3)); transform: none; }
+.pp-libre-cadre { display: grid; flex: 1; align-items: center; gap: 34px; width: 100%; max-width: 1400px; margin: auto; padding: 55px 21px; }
+.pp-libre[data-height="plein"] .pp-libre-cadre { min-height: calc(var(--vh) * .9); } .pp-libre[data-height="moyen"] .pp-libre-cadre { min-height: calc(var(--vh) * .66); }
+.pp-libre[data-photo] .pp-libre-cadre { align-items: end; }
+.pp-libre-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 21px; margin-top: 34px; }
+.pp-libre-image { width: 100%; aspect-ratio: 4 / 3; max-height: 70svh; }
+.pp-libre-image[data-mask="cercle"], .pp-libre-image[data-mask="arche"] { width: min(100%, 26rem); margin-inline: auto; } .pp-libre-image[data-mask="arche"] { aspect-ratio: 4 / 5; }
+.pp-libre[data-place="centre"] .pp-libre-texte { display: flex; flex-direction: column; align-items: center; margin-inline: auto; text-align: center; } .pp-libre[data-place="centre"] :is(.pp-libre-actions, .pp-libre-texte ul) { justify-content: center; }
+.pp-plaques-ligne { width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 21px 34px; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); color: var(--color-ink); }
+@media (min-width: 768px) {
+  .pp-libre-cadre { padding: 89px 55px; } .pp-plaques-ligne { padding-inline: 55px; }
+  .pp-libre[data-media="cote"] .pp-libre-cadre { grid-template-columns: 1fr 1fr; gap: 55px; } .pp-libre[data-media="cote"][data-place="droite"] .pp-libre-image { order: -1; } .pp-libre[data-media="cote"] .pp-libre-image:not([data-mask="cercle"]) { aspect-ratio: 4 / 5; }
+  .pp-libre[data-place="droite"]:not([data-media="cote"]) .pp-libre-texte { justify-self: end; text-align: right; } .pp-libre[data-place="droite"]:not([data-media="cote"]) :is(.pp-libre-actions, .pp-libre-texte ul) { justify-content: end; } .pp-libre[data-place="droite"]:not([data-media="cote"]) .pp-libre-texte > p { margin-left: auto; }
+  .pp-libre[data-media="cadre"] .pp-libre-image:not([data-mask="cercle"], [data-mask="arche"]) { aspect-ratio: 21 / 9; }
+}
+.pp-bande { background: var(--color-paper); color: var(--color-ink); } .pp-bande[data-tone="fond"] { background: none; }
+/* sur une couleur franche, les étoiles prennent la couleur du texte */
+.pp :is(.pp-hero.bg-\[var\(--brand\)\], [data-tone="marque"], [data-tone="accent"]) .fill-amber-400 { fill: currentColor; color: inherit; } .pp :is([data-tone="marque"], [data-tone="accent"]) .opacity-80 { opacity: 1; }
+.pp-centre :is(p, ul, ol) { margin-inline: auto; } [data-sec="infos"] .pp-centre ul { width: fit-content; } [data-sec="equipe"] .pp-centre ul { justify-content: center; text-align: center; }
+.pp-centre p.pp-display { text-align: center; }
+.pp-etapes { display: grid; gap: 21px; } .pp-etapes li { display: grid; grid-template-columns: 44px 1fr; gap: 13px; } @media (min-width: 768px) { .pp-etapes { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 34px; } .pp-etapes li { grid-template-columns: 1fr; } }
+.pp-etape-n { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-control); font-weight: 650; background: var(--brand); color: var(--brand-fg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pp[data-intro="lumiere"] .pp-hero h1 { animation: pp-allume 1.5s .15s both; } .pp[data-intro="lumiere"] .pp-lueur { animation: pp-halo 1.8s .15s ease-out both; }
+  @keyframes pp-allume { 0% { opacity: .12; } 9% { opacity: .85; } 13% { opacity: .2; } 24% { opacity: .95; } 29% { opacity: .5; } 45%, 100% { opacity: 1; } }
+  @keyframes pp-halo { from { opacity: 0; transform: scale(.7); } }
+}
+/* Aperçu du studio : ce qui se touche s'entoure. */
+@media (hover: hover) { .pp-reglable :is([data-sec], .pp-hero):hover { outline: 2px dashed var(--brand); outline-offset: -6px; cursor: pointer; } }
+.pp input[type="checkbox"]:checked { --check: var(--brand); }
+.pp[data-dark] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfcac0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }

@@ -697,13 +697,15 @@ on("PUT", "/settings/profile", (db, req) => {
 const pageTeam = (t: Tenant) => t.resources.filter((r) => r.is_active).map((r) => ({ id: r.id, name: staffName(t, r.id), job_title: r.job_title ?? null, color: r.color ?? null, visible: t.hr?.profiles[r.id]?.public_visible !== false }));
 on("GET", "/settings/page", (db) => { const { t } = auth(db); return { slug: t.slug, design: t.branding.page ?? null, team: pageTeam(t), max_photos: 60 }; });
 on("PUT", "/settings/page", (db, req) => {
-  const { t } = auth(db), b = req.body as { design: PageDesign; primary_color: string; accent_color: string };
+  const { t } = auth(db), b = req.body as { design: PageDesign; primary_color: string; accent_color: string; tagline?: string; description?: string };
   const handle = (v: string, host: string) => v.trim().replace(new RegExp(`^(https?://)?(www\\.|m\\.)?${host.replace(".", "\\.")}/`), "").split("?")[0].replace(/^@|\/$/g, "").replace(/^@/, "");
   const url = (v: string) => (v.trim() && !v.includes("://") ? `https://${v.trim()}` : v.trim());
   const l = b.design.links, design = { ...b.design, links: { instagram: handle(l.instagram, "instagram.com"), tiktok: handle(l.tiktok, "tiktok.com"), facebook: url(l.facebook), site: url(l.site) } };
   t.branding = { ...t.branding, page: design, primary_color: b.primary_color, accent_color: b.accent_color, cover_url: design.covers[0]?.id ?? null };
+  t.public_profile = { ...t.public_profile, ...(b.tagline !== undefined ? { tagline: b.tagline } : {}), ...(b.description !== undefined ? { description: b.description } : {}) };
   return { design, cover_url: t.branding.cover_url };
 });
+on("POST", "/settings/page/create", (db) => { auth(db); return { design: null, ai: null, why: "absente" }; });   // aucune IA dans la démonstration : le studio compose avec ses règles
 on("GET", "/settings/services", (db) => { const { t } = auth(db); return t.services.map((s) => ({ ...s, promo: promoOf(t, s) })); });
 
 // Promotions

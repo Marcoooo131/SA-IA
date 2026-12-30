@@ -46,8 +46,8 @@ export function PhoneFrame({ children, className, label, size = "md" }: { childr
   const sm = size === "sm";
   return (
     <figure className={cx("mx-auto max-w-full rounded-[2.2rem] border border-ink/15 bg-ink shadow-float", sm ? "w-[210px] p-2" : "w-[300px] p-2.5", className)}>
-      <div className={cx("ecran-clair relative overflow-hidden bg-paper", sm ? "h-[420px] rounded-[1.6rem]" : "h-[560px] rounded-[1.7rem]")}>
-        <span aria-hidden className={cx("absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink", sm ? "top-1.5 h-4 w-14" : "top-2 h-5 w-20")} />
+      <div className={cx("relative overflow-hidden bg-paper", sm ? "h-[420px] rounded-[1.6rem]" : "h-[560px] rounded-[1.7rem]")}>
+        <span aria-hidden className={cx("absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-black", sm ? "top-1.5 h-4 w-14" : "top-2 h-5 w-20")} />
         <div className={cx("h-full overflow-y-auto", sm ? "pt-7" : "pt-9")} tabIndex={0} role="region" aria-label={label ?? "Aperçu sur téléphone"}>{children}</div>
       </div>
       {label && <figcaption className="sr-only">{label}</figcaption>}

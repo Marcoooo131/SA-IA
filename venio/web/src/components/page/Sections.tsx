@@ -2,7 +2,7 @@
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { MEETING_LABELS, byCategory, durationLabel, priceLabel } from "@/lib/format";
-import { type PageDesign, type SectionKey, SECTION_LABELS, type Template } from "@/lib/page-design";
+import { type PageDesign, type SectionKey, type ListLook, type Template, blockOf, labelOf } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
 import { OldPrice, Price, PromoTag } from "@/components/Price";
 import { Compare, Gallery, PickService } from "./Interactive";
@@ -11,7 +11,7 @@ import { Pic } from "./Pic";
 export type SecProps = { page: PublicPageData; d: PageDesign };
 
 /** Prestations : cinq présentations. Chaque ligne lance la réservation de cette prestation. */
-const LIST: Record<Template, "menu" | "grand" | "fiche" | "cartes" | "pastilles"> = { classique: "cartes", mosaique: "cartes", cinema: "menu", magazine: "menu", duo: "menu", affiche: "grand", atelier: "fiche", devanture: "menu", galet: "pastilles", carte: "pastilles" };
+const LIST: Record<Template, ListLook> = { nuit: "cartes", libre: "menu", classique: "cartes", mosaique: "cartes", cinema: "menu", magazine: "menu", duo: "menu", affiche: "grand", atelier: "fiche", devanture: "menu", galet: "pastilles", carte: "pastilles" };
 export function Services({ page, d }: SecProps) {
   const groups = byCategory(page.services);
   if (groups.length < 2) return <ServiceList page={page} d={d} />;
@@ -19,7 +19,7 @@ export function Services({ page, d }: SecProps) {
 }
 
 function ServiceList({ page, d }: SecProps) {
-  const look = LIST[d.template], book = page.accepting_bookings, meet = new Set(page.services.map((s) => s.meeting_type)).size > 1;
+  const look = (d.template === "libre" && d.sections.find((s) => s.key === "prestations")?.list) || LIST[d.template], book = page.accepting_bookings, meet = new Set(page.services.map((s) => s.meeting_type)).size > 1;
   const wrap = (key: string, cls: string, inner: ReactNode) => book ? <PickService serviceKey={key} className={`${cls} w-full text-left`}>{inner}</PickService> : page.external_booking ? <a href={page.external_booking.url} target="_blank" rel="noopener" className={cls}>{inner}</a> : <div className={cls}>{inner}</div>;
   const info = (s: PublicPageData["services"][number]) => `${durationLabel(s.duration_min)}${meet ? `, ${MEETING_LABELS[s.meeting_type].toLowerCase()}` : ""}`;
   const desc = (s: PublicPageData["services"][number]) => s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>;
@@ -72,9 +72,21 @@ export function Questions({ d }: SecProps) {
   return <div className="divide-y divide-line border-y border-line">{d.questions.map((x, i) => <details key={i} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">{x.q}<ChevronDown aria-hidden className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" /></summary><p className="whitespace-pre-line pb-4 text-ink-muted">{x.a}</p></details>)}</div>;
 }
 
+/** Bloc écrit par le professionnel, ou proposé par Veanio puis relu. */
+export function Free({ page, d, id }: SecProps & { id: SectionKey }) {
+  const b = blockOf(d, id); if (!b) return null;
+  const text = b.text && <p className="whitespace-pre-line text-lg leading-relaxed">{b.text}</p>;
+  if (b.kind === "citation") return <p className="pp-display max-w-4xl whitespace-pre-line text-[calc(clamp(1.7rem,4.4vw,3.2rem)*var(--pp-size))] !normal-case !leading-[1.12]">{b.text}</p>;
+  if (b.kind === "photo") return <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">{b.photo && <div className="pp-mask aspect-[4/3]" data-mask={d.mask}><Pic slug={page.slug} photo={b.photo} sizes="(min-width: 768px) 45vw, 92vw" /></div>}{text}</div>;
+  if (b.kind === "etapes") return <div className="space-y-6">{text}<ol className="pp-etapes">{b.items.map((x, i) => <li key={i}><span aria-hidden className="pp-etape-n">{i + 1}</span><span><span className="block text-lg font-semibold">{x.t}</span>{x.d && <span className="mt-1 block text-ink-muted">{x.d}</span>}</span></li>)}</ol></div>;
+  if (b.kind === "atouts") return <div className="space-y-6">{text}<ul className="grid gap-x-10 gap-y-6 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">{b.items.map((x, i) => <li key={i} className="border-t-2 border-[var(--brand)] pt-3"><span className="block text-lg font-semibold">{x.t}</span>{x.d && <span className="mt-1 block text-ink-muted">{x.d}</span>}</li>)}</ul></div>;
+  return <div className="max-w-2xl">{text}</div>;
+}
+
 /** Une rubrique vide n'est jamais affichée au client. */
 export function hasContent(key: SectionKey, { page, d }: SecProps): boolean {
-  const p = page.profile;
+  const p = page.profile, b = blockOf(d, key);
+  if (key.startsWith("bloc_")) return !!b && !!(b.text || b.items.length || b.photo);
   switch (key) {
     case "prestations": return page.services.length > 0;
     case "avis": return !!page.rating?.count;
@@ -97,7 +109,7 @@ export function body(key: SectionKey, { page, d }: SecProps): ReactNode {
     case "presentation": return <p className="max-w-2xl whitespace-pre-line text-lg leading-relaxed">{page.profile.description}</p>;
     case "questions": return <Questions page={page} d={d} />;
     case "infos": return <Infos page={page} d={d} />;
-    default: return null;
+    default: return <Free page={page} d={d} id={key} />;
   }
 }
-export const titleOf = (d: PageDesign, key: SectionKey, page: PublicPageData) => d.sections.find((s) => s.key === key)?.title || (key === "prestations" && page.services.some((s) => priceLabel(s)) ? "Prestations et tarifs" : SECTION_LABELS[key].title);
+export const titleOf = (d: PageDesign, key: SectionKey, page: PublicPageData) => d.sections.find((s) => s.key === key)?.title || (key === "prestations" && page.services.some((s) => priceLabel(s)) ? "Prestations et tarifs" : labelOf(d, key).title);

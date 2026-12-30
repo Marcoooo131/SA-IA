@@ -116,11 +116,11 @@ def choose(models: list[Model], settings: dict | None, question: str, *, spent: 
     return Choice(up, level, why + (f" ; écarté{'s' if len(down) > 1 else ''} après une panne : {', '.join(down)}" if down else ""), down)
 
 
-async def call(m: Model, system: str, turns: list[dict], tools: list[dict]) -> Out:
-    """Un appel, chronométré. Une panne écarte le modèle quelques minutes."""
+async def call(m: Model, system: str, turns: list[dict], tools: list[dict], **size: int) -> Out:
+    """Un appel, chronométré. Une panne écarte le modèle quelques minutes. `size` : réponse plus longue que d'habitude, en jetons."""
     s, t0 = state(m), time.monotonic()
     try:
-        out = await complete(m, system, turns, tools)
+        out = await complete(m, system, turns, tools, **size)
     except Down as exc:
         s.until, s.note = time.monotonic() + REST, str(exc)[:120]
         raise

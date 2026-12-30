@@ -48,7 +48,7 @@ export default function ApplicationPage() {
         <ul tabIndex={0} aria-label="Écrans de l'application" className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
           {SCREENS.map((x) => (
             <li key={x.src} className="w-[64%] shrink-0 snap-center sm:w-auto">
-              <Capture src={x.src} alt={`${x.alt} (données d'exemple)`} width={780} height={1688} className="rounded-[28px] border-[6px] border-ink bg-surface shadow-float" />
+              <Capture src={x.src} alt={`${x.alt} (données d'exemple)`} width={780} height={1688} className="rounded-[28px] border-[6px] border-[#1c1c1f] ring-1 ring-white/15 bg-surface shadow-float" />
               <p className="mt-3 text-center text-sm font-medium">{x.label}</p>
             </li>
           ))}
