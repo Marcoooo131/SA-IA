@@ -68,7 +68,7 @@ type Profile = {
   name: string; slug: string; notification_email: string; timezone: string; holidays_country: string | null;
   branding: { primary_color: string; accent_color: string; logo_url: string | null; cover_url: string | null; show_prices: boolean };
   public_profile: { tagline: string; description: string; phone: string; email: string; address: string; service_area: string; opening_hours: string; reassurance: string[] };
-  settings: { postal_prefixes: string[]; cancel_notice_min: number; sms_reminders?: boolean };
+  settings: { postal_prefixes: string[]; cancel_notice_min: number; sms_reminders?: boolean; hide_address?: boolean };
 };
 
 type RawProfile = Omit<Profile, "branding" | "public_profile" | "settings"> & {
@@ -127,7 +127,8 @@ function ProfileTab() {
           <Field label="Téléphone"><Input value={pp.phone} onChange={setPP("phone")} /></Field>
           <Field label="Email public"><Input type="email" value={pp.email} onChange={setPP("email")} /></Field>
         </div>
-        <Field label="Adresse"><Input value={pp.address} onChange={setPP("address")} /></Field>
+        <Field label="Adresse" hint={p.settings.hide_address ? undefined : "Visible par tous sur votre page."}><Input value={pp.address} onChange={setPP("address")} /></Field>
+        <Checkbox checked={!!p.settings.hide_address} onChange={(e) => setP({ ...p, settings: { ...p.settings, hide_address: e.target.checked } })} label="Donner mon adresse seulement après la réservation" description="Votre page ne la montre plus. Vos clients la reçoivent avec leur confirmation." />
         <Field label="Horaires affichés" hint="Ex. « Du mardi au samedi, 9 h – 19 h ». Les créneaux réservables se règlent dans l'onglet Horaires.">
           <Textarea rows={2} maxLength={300} value={pp.opening_hours} onChange={setPP("opening_hours")} />
         </Field>
@@ -227,7 +228,7 @@ function ServicesTab() {
     if (price !== null && (Number.isNaN(price) || price < 0)) throw new Error("Prix invalide.");
     await api("/settings/services", { method: "POST", body: {
       key: serviceKey(adding.name, services.map((s) => s.key)), name: adding.name.trim(), meeting_type: services[0]?.meeting_type ?? "at_location",
-      duration_min: adding.duration, slot_interval_min: 15, min_notice_min: 60, price_cents: price, price_from: false,
+      duration_min: adding.duration, slot_interval_min: 15, buffer_after_min: services[0]?.buffer_after_min ?? 0, min_notice_min: 60, price_cents: price, price_from: false,
       resource_ids: resources.map((r) => r.id),
     } });
     setAdding({ name: "", duration: 30, price: "" }); setFresh(false);
@@ -248,9 +249,9 @@ function ServicesTab() {
           <Button type="submit" loading={busy}>Ajouter la prestation</Button>
         </form>
       </Card>}
-      {services.some((s) => s.is_active) && <Card className="flex flex-wrap items-center justify-between gap-3 !py-4">
-        <label htmlFor="battement" className="min-w-0 flex-1"><span className="block font-semibold">Temps entre deux rendez-vous</span><span className="block text-sm text-ink-muted">Rangement, trajet : gardé libre après chaque rendez-vous, pour toutes vos prestations.</span></label>
-        <Select id="battement" className="!w-auto" value={gap === null ? "" : String(gap)} onChange={(e) => space(Number(e.target.value))}>
+      {services.some((s) => s.is_active) && <Card className="grid items-center gap-3 !py-4 sm:grid-cols-[1fr_auto]">
+        <label htmlFor="battement"><span className="block font-semibold">Temps entre deux rendez-vous</span><span className="block text-sm text-ink-muted">Rangement, trajet : gardé libre après chaque rendez-vous, pour toutes vos prestations.</span></label>
+        <Select id="battement" value={gap === null ? "" : String(gap)} onChange={(e) => space(Number(e.target.value))}>
           {gap === null && <option value="" disabled>Différent selon la prestation</option>}
           {[...new Set([0, 5, 10, 15, 20, 30, 45, 60, ...(gap === null ? [] : [gap])])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n ? durationLabel(n) : "Aucun"}</option>)}
         </Select>

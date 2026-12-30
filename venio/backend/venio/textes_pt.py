@@ -55,6 +55,8 @@ TEXTES: dict[str, str] = {
     "Aucun acompte en cours pour cette demande.": "Não há nenhum sinal em curso para este pedido.",
     "Le créneau a été pris pendant le paiement : votre acompte est remboursé. Choisissez un autre créneau.": "O horário foi ocupado durante o pagamento: o seu sinal é devolvido. Escolha outro horário.",
     "Rendez-vous introuvable.": "Marcação não encontrada.",
+    "Trop de clients refusés : retirez-en d'abord.": "Demasiados clientes recusados: retire alguns primeiro.",
+    "La réservation en ligne n'est pas possible avec ces coordonnées. Contactez directement l'entreprise.": "Não é possível marcar online com estes contactos. Contacte diretamente a empresa.",
     "Aucun numéro de téléphone n'est associé à ce rendez-vous.": "Não há nenhum número de telefone associado a esta marcação.",
     "Ce rendez-vous ne peut plus être modifié en ligne. Contactez l'entreprise.": "Esta marcação já não pode ser alterada online. Contacte a empresa.",
     "Ce créneau n'est plus disponible. Choisissez-en un autre.": "Este horário já não está disponível. Escolha outro.",

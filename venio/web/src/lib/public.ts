@@ -9,6 +9,7 @@ export type PublicPageData = {
   directory?: { listed: boolean; postal_code: string | null; city: string | null; alternatives?: boolean } | null;
   branding: { primary_color?: string; accent_color?: string; logo_url?: string | null; cover_url?: string | null; show_prices?: boolean; page?: StoredDesign | null };
   team?: TeamMember[];
+  address_after?: boolean;   // l'adresse part avec la confirmation
   profile: { tagline?: string; description?: string; phone?: string; email?: string; address?: string;
     service_area?: string; opening_hours?: string; reassurance?: string[] };
   services: { key: string; name: string; description: string | null; meeting_type: string; duration_min: number;

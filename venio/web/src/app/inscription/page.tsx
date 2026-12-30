@@ -120,7 +120,7 @@ export default function Signup() {
               <button type="button" key={keyOf(v)} onClick={() => { setTrade(keyOf(v)); setTimeout(() => go(1), calm() ? 0 : 260); }} aria-pressed={picked && trade === keyOf(v)}
                 className={cx("press-soft icon-live flex items-center gap-3 rounded-card bg-surface p-3 text-left shadow-card hover:shadow-lift max-sm:min-h-16 max-sm:gap-2.5 max-sm:p-2.5", picked && trade === keyOf(v) && "ring-2 ring-ink")}>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-sunken text-ink max-sm:h-9 max-sm:w-9"><v.Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} /></span>
-                <span className="min-w-0 flex-1"><span className="block font-medium leading-tight max-sm:text-[15px]">{v.label}</span><span className="text-sm text-ink-muted max-sm:hidden">{v.hint}</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-medium leading-tight max-sm:text-sm max-sm:hyphens-auto max-sm:[hyphenate-limit-chars:12] max-sm:[overflow-wrap:anywhere]">{v.label}</span><span className="text-sm text-ink-muted max-sm:hidden">{v.hint}</span></span>
               </button>))}</div>
           </fieldset>)}
         {step === 1 && <>

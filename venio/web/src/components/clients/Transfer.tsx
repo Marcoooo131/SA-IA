@@ -7,7 +7,7 @@ import { Alert, Button, Spinner, buttonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fullName, showPhone } from "@/lib/clients";
 
-type Result = { added: number; known: number; problem_count: number; problems: { line: number; name?: string; why: string; kept?: boolean }[]; sample: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[]; done: boolean };
+type Result = { added: number; known: number; problem_count: number; problems: { line: number; name?: string; why: string; kept?: boolean }[]; sample: { first_name: string; last_name: string | null; phone: string | null; email: string | null; address?: string | null }[]; done: boolean };
 const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
 
 export function ImportSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
@@ -26,7 +26,7 @@ export function ImportSheet({ onClose, onDone }: { onClose: () => void; onDone: 
       <div className="space-y-5">
         <input ref={input} type="file" accept=".xlsx,.csv,.txt" className="sr-only" aria-label="Choisir un fichier" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         {!r?.done && <>
-          <p className="text-sm text-ink-muted">Un tableau <strong className="font-semibold text-ink">.xlsx</strong> ou <strong className="font-semibold text-ink">.csv</strong>. La première ligne donne le nom des colonnes : Prénom, Nom, Téléphone, E-mail, Note. L&apos;ordre ne compte pas.</p>
+          <p className="text-sm text-ink-muted">Un tableau <strong className="font-semibold text-ink">.xlsx</strong> ou <strong className="font-semibold text-ink">.csv</strong>. La première ligne donne le nom des colonnes : Prénom, Nom, Téléphone, E-mail, Adresse, Note. L&apos;ordre ne compte pas.</p>
           <Button variant={r ? "secondary" : "primary"} size="lg" className="w-full" icon={<FileSpreadsheet className="h-5 w-5" />} onClick={() => input.current?.click()}>{r ? "Choisir un autre fichier" : "Choisir mon fichier"}</Button></>}
         {error && <Alert>{error}</Alert>}
         {busy && !r && <Spinner label="Lecture de votre fichier…" />}
@@ -36,7 +36,7 @@ export function ImportSheet({ onClose, onDone }: { onClose: () => void; onDone: 
               {r.known > 0 && <p className="text-sm text-ink-muted">{n(r.known, "client déjà connu, laissé tel quel", "clients déjà connus, laissés tels quels")}.</p>}
               <p className="text-sm text-ink-muted">{r.done ? "Personne n'a reçu de message." : "Rien n'est encore enregistré, et personne ne recevra de message."}</p></div></div>
           {!r.done && r.sample.length > 0 && <div><p className="mb-1 text-sm font-medium">Voici comment les premiers sont lus :</p>
-            <ul className="divide-y divide-line rounded-card bg-paper px-4 text-sm">{r.sample.map((c, i) => <li key={i} className="py-2.5"><span className="block font-medium">{fullName(c)}</span><span className="block break-all text-ink-muted">{[showPhone(c.phone), c.email].filter(Boolean).join(", ") || "Sans coordonnées"}</span></li>)}</ul></div>}
+            <ul className="divide-y divide-line rounded-card bg-paper px-4 text-sm">{r.sample.map((c, i) => <li key={i} className="py-2.5"><span className="block font-medium">{fullName(c)}</span><span className="block break-all text-ink-muted">{[showPhone(c.phone), c.email, c.address].filter(Boolean).join(", ") || "Sans coordonnées"}</span></li>)}</ul></div>}
           {r.problem_count > 0 && <Alert kind="warning" title={n(r.problem_count, "ligne à vérifier", "lignes à vérifier")}><ul className="space-y-1">{r.problems.slice(0, 10).map((p, i) => <li key={i}>Ligne {p.line}{p.name && `, ${p.name}`} : {p.why}{p.kept ? ". Le client est gardé, sans cette coordonnée." : ". Ligne ignorée."}</li>)}</ul>{r.problem_count > 10 && <p className="mt-1">Et {r.problem_count - 10} de plus.</p>}</Alert>}
         </section>}
       </div>

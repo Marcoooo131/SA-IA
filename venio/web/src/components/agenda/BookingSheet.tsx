@@ -6,12 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Alert, Badge, Button, Checkbox, Spinner, Textarea, buttonClass, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { type Booking, type Detail, ORIGIN, clientName, clientTags, dayOf, hm, longDay, minutesOf, smsHref, spanLabel } from "@/lib/agenda";
+import { type Booking, type Detail, type Resource, ORIGIN, clientName, clientTags, dayOf, hm, longDay, minutesOf, smsHref, spanLabel } from "@/lib/agenda";
 import { BOOKING_STATUS, euros, fmtDateTime, fmtTime, priceLabel } from "@/lib/format";
 import { caseFilePath } from "@/lib/routes";
 import { useVeanio } from "@/lib/veanio";
 import { PlannedMessages } from "@/components/messages/Planned";
 import { CareNote } from "@/components/CareNote";
+import { Crew } from "./Crew";
 import { names } from "@/lib/extras";
 import { BookingMoney } from "./Money";
 import { Sheet } from "./Sheet";
@@ -20,8 +21,8 @@ export type Prefill = { client?: { key: string; name: string; phone: string | nu
 
 const big = "flex flex-col items-center gap-1 rounded-control border border-line py-2.5 text-xs font-medium hover:border-ink/40 active:bg-sunken";
 
-export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebook }: {
-  booking: Booking; team: boolean; onClose: () => void; onChanged: () => void; onMove: (b: Booking) => void; onRebook: (p: Prefill) => void;
+export function BookingSheet({ booking, team, resources, onClose, onChanged, onMove, onRebook }: {
+  booking: Booking; team: boolean; resources: Resource[]; onClose: () => void; onChanged: () => void; onMove: (b: Booking) => void; onRebook: (p: Prefill) => void;
 }) {
   const me = useMe();
   const toast = useToast();
@@ -104,6 +105,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
         {address && <p className="text-sm text-ink-muted">{address}</p>}
 
         {!d && !b.external && !error && <Spinner label="Chargement de la fiche…" />}
+        {d && !employee && !b.external && <Crew d={d} resources={resources} onChanged={async () => { onChanged(); await load(); }} />}
         {d && !employee && !b.external && d.offered && <BookingMoney d={d} tz={tz} onChanged={async () => { onChanged(); await load(); }} />}
         {d?.pack && employee && <p className="text-sm text-ink-muted">Séance {d.pack.number} sur {d.pack.total} de son carnet.</p>}
         {d && (
@@ -123,7 +125,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
             )}
             {!employee && d.client?.key && (
               <section className="space-y-2">
-                <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">À savoir sur ce client</h3><Link href={`/app/clients?fiche=${encodeURIComponent(d.client.key)}`} className="text-sm font-medium underline underline-offset-2">Ouvrir sa fiche</Link></div>
+                <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">À savoir sur ce client</h3><Link href={`/app/clients?fiche=${encodeURIComponent(d.client.key)}`} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Ouvrir sa fiche</Link></div>
                 <Textarea rows={2} maxLength={4000} aria-label="À savoir sur ce client" placeholder="Préférences, habitudes, code de l'immeuble… Affiché à chaque visite." value={clientNote ?? d.client_note} onChange={(e) => setClientNote(e.target.value)} />
                 {clientNote !== null && clientNote !== d.client_note && (
                   <Button size="sm" loading={busy === "cnote"} onClick={() => act("cnote", async () => { await api("/clients/note", { method: "PUT", body: { key: d.client!.key, note: clientNote, favorite: d.client!.favorite, was: d.client_note } }); setClientNote(null); }, "Fiche client enregistrée.")}>Enregistrer</Button>

@@ -55,6 +55,23 @@ CREATE TABLE IF NOT EXISTS client_due (
 );
 CREATE INDEX IF NOT EXISTS client_due_client ON client_due (tenant_id, client_id);
 
+-- Un rendez-vous à plusieurs (déménagement, ménage à deux) : l'agenda des autres personnes est pris par un blocage lié au rendez-vous.
+ALTER TABLE time_off ADD COLUMN IF NOT EXISTS booking_id uuid REFERENCES booking(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS time_off_booking ON time_off (booking_id) WHERE booking_id IS NOT NULL;
+-- Déplacé ou annulé, d'où que cela vienne (agenda, client, assistant) : l'équipe suit.
+CREATE OR REPLACE FUNCTION booking_team_follow() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NEW.status IN ('cancelled', 'expired') THEN
+    DELETE FROM time_off WHERE booking_id = NEW.id;
+  ELSIF NEW.starts_at <> OLD.starts_at OR NEW.ends_at <> OLD.ends_at THEN
+    UPDATE time_off SET time_range = tstzrange(NEW.starts_at, NEW.ends_at) WHERE booking_id = NEW.id;
+  END IF;
+  RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS booking_team_follow ON booking;
+CREATE TRIGGER booking_team_follow AFTER UPDATE OF status, starts_at, ends_at ON booking FOR EACH ROW EXECUTE FUNCTION booking_team_follow();
+
 -- Deux fiches réunies : carnets et sommes dues suivent, et reviennent si la fusion est annulée.
 CREATE OR REPLACE FUNCTION client_merge_follow() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -91,4 +108,6 @@ BEGIN
   END LOOP;
   REVOKE ALL ON FUNCTION client_merge_follow() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION client_merge_follow() TO venio_app;
+  REVOKE ALL ON FUNCTION booking_team_follow() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION booking_team_follow() TO venio_app;
 END $$;

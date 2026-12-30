@@ -79,6 +79,8 @@ class TenantSettings(BaseModel):
     show_alternatives: bool = False
     # Rappel par SMS la veille du rendez-vous (décompte des crédits SMS ; désactivé par défaut).
     sms_reminders: bool = False
+    # Reçoit chez soi : l'adresse part avec la confirmation, la page ne montre que la ville. None = inchangé (anciens écrans).
+    hide_address: bool | None = None
 
 
 class ProfileIn(BaseModel):
@@ -117,7 +119,7 @@ async def put_profile(body: ProfileIn, auth: Auth = Depends(admin)) -> dict:
         current = await fetch_one(conn, "SELECT settings, branding, directory_listed, city, postal_code FROM tenant WHERE id = :t FOR UPDATE",
                                   t=auth.tenant_id)
         # Les réglages internes (assistant de démarrage…) ne sont pas dans le formulaire : on les conserve.
-        settings = {**(current["settings"] or {}), **body.settings.model_dump()}
+        settings = {**(current["settings"] or {}), **body.settings.model_dump(exclude_none=True)}
         branding = body.branding.model_dump()
         if page := (current["branding"] or {}).get("page"):   # personnalisation : enregistrée par le studio
             branding["page"] = page
@@ -368,7 +370,7 @@ async def list_time_off(auth: Auth = Depends(current_auth)) -> list[dict]:
             conn, "SELECT id, resource_id, (SELECT r.name FROM resource r WHERE r.id = time_off.resource_id) AS resource_name, "
             + ("EXISTS (SELECT 1 FROM absence a WHERE a.time_off_id = time_off.id AND a.status = 'approved')" if await staffing.ready(conn) else "false") + " AS hr, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason"
             # Les créneaux repris d'un agenda extérieur se gèrent avec cet agenda, pas un par un.
-            " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + " ORDER BY lower(time_range)",
+            " FROM time_off WHERE upper(time_range) > now()" + (" AND calendar_link_id IS NULL" if await lots.ready(conn) else "") + (" AND booking_id IS NULL" if await lots.ready55(conn) else "") + " ORDER BY lower(time_range)",
         )
     return _sid(rows)
 

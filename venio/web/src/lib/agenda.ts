@@ -8,10 +8,10 @@ export type Booking = {
   id: string; starts_at: string; ends_at: string; status: string; case_file_id: string | null; service_id?: string; resource_id?: string;
   resource_name: string; resource_color?: string | null; service_name: string; meeting_type: string | null; price_cents?: number | null; price_from?: boolean; promo?: Promo | null;
   first_name: string | null; last_name: string | null; phone: string | null; note?: string | null; location?: { line?: string; postal_code?: string; city?: string } | null;
-  client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean; can_act?: boolean; staff_requested?: boolean; extras?: Extra[]; covered?: boolean;
+  client?: Client | null; origin?: string | null; deposit?: { amount_cents: number; status: string } | null; external?: boolean; can_act?: boolean; staff_requested?: boolean; extras?: Extra[]; covered?: boolean; people?: { id: string; name: string }[];
 };
 export type Resource = { id: string; name: string; color: string | null; is_active: boolean; rules: { weekday: number; start: string; end: string }[]; special?: { day: string; start: string; end: string }[] };
-export type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null };
+export type TimeOff = { id: string; resource_id: string | null; starts_at: string; ends_at: string; reason: string | null; booking_id?: string | null };
 export type Agenda = { bookings: Booking[]; resources: Resource[]; time_off: TimeOff[]; holidays: string[] };
 export type Detail = Booking & {
   email: string | null; client_note: string; spent_cents: number | null; answers: { question: string; display: string }[]; files: number;
@@ -109,9 +109,9 @@ export function stats(a: Agenda, days: string[], tz: string, who: string | null)
     count += rows.length;
     for (const b of rows) if (b.price_cents != null && !b.covered) { revenue += b.price_cents; priced = true; }
     for (const r of people) {
-      const off = a.time_off.filter((o) => !o.resource_id || o.resource_id === r.id).map((o) => clip(o.starts_at, o.ends_at, day, tz)).filter(Boolean) as Span[];
+      const off = a.time_off.filter((o) => !o.booking_id && (!o.resource_id || o.resource_id === r.id)).map((o) => clip(o.starts_at, o.ends_at, day, tz)).filter(Boolean) as Span[];
       const hours = subtract(openSpans(r, day, a.holidays), off);
-      const mine = rows.filter((b) => b.resource_id === r.id).map((b) => clip(b.starts_at, b.ends_at, day, tz)).filter(Boolean) as Span[];
+      const mine = [...rows.filter((b) => b.resource_id === r.id), ...a.time_off.filter((o) => o.booking_id && o.resource_id === r.id)].map((b) => clip(b.starts_at, b.ends_at, day, tz)).filter(Boolean) as Span[];   // venir en renfort, c'est travailler
       open += total(hours);
       booked += total(hours) - total(subtract(hours, mine));
     }

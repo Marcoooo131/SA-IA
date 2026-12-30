@@ -26,7 +26,7 @@ from ..errors import api_error
 from ..langues import lang_of
 from ..scheduling.holidays import is_holiday
 from ..scheduling.slots import closing
-from . import carnets, extras, hours, notifications, promotions, staffing
+from . import carnets, extras, hours, lots, notifications, promotions, renforts, staffing
 from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
 from .complement import external_rows
@@ -121,11 +121,12 @@ async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
     more = await extras.of_bookings(conn, [r["id"] for r in rows])
     seats = await carnets.covered(conn) if rows else set()
+    team = await renforts.of_bookings(conn, [r["id"] for r in rows])
     out = []
     for r in map(promotions.fold, rows):
         key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
-                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "covered": str(r["id"]) in seats, "can_act": auth.role != "employee" or mine}
+                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "covered": str(r["id"]) in seats, "people": team.get(str(r["id"]), []), "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
             item.update(price_cents=None, price_from=False, origin=None, promo=None, extras=[{**x, "price_cents": None} for x in item["extras"]])
             if item["client"]:
@@ -158,7 +159,7 @@ async def agenda(start: date = Query(alias="from"), end: date = Query(alias="to"
         ids = [r["id"] for r in resources]
         rules = await fetch_all(conn, "SELECT resource_id, weekday, start_time, end_time FROM availability_rule"
                                       " WHERE resource_id = ANY(:ids) ORDER BY weekday, start_time", ids=ids)
-        off = await fetch_all(conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason FROM time_off"
+        off = await fetch_all(conn, "SELECT id, resource_id, lower(time_range) AS starts_at, upper(time_range) AS ends_at, reason" + (", booking_id" if await lots.ready55(conn) else "") + " FROM time_off"
                                     " WHERE time_range && tstzrange(:a, :b) AND (resource_id IS NULL OR resource_id = ANY(:ids))"
                                     " ORDER BY lower(time_range)", a=a, b=b, ids=ids)
         extra = await hours.special(conn, ids, start, end)
@@ -345,6 +346,8 @@ class BookingIn(BaseModel):
     force: bool = False
     repeat_weeks: int = Field(default=0, ge=0, le=12)   # 0 = pas de répétition
     repeat_count: int = Field(default=1, ge=1, le=26)
+    price_cents: int | None = Field(default=None, ge=0, le=100_000_000)   # prix convenu pour ce rendez-vous ; le tarif ne change pas
+    people: list[UUID] = Field(default=[], max_length=renforts.MOST)   # viennent aussi : leur agenda est pris au même moment
     extras: list[UUID] = Field(default=[], max_length=extras.MAX_EXTRAS)   # suppléments ; `duration_min`, s'il est donné, les comprend déjà
 
     @field_validator("start")
@@ -428,6 +431,8 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
             if body.promo:
                 await promotions.freeze(conn, row["id"], service)
             await extras.attach(conn, auth.tenant_id, row["id"], service, promo=body.promo)
+            if body.price_cents is not None and await promotions.ready(conn):
+                await execute(conn, "UPDATE booking SET promo_price_cents = :p, promo_name = NULL, promo_label = NULL, promo_base_cents = NULL WHERE id = :b", p=body.price_cents, b=row["id"])
             case = await fetch_one(
                 conn, "INSERT INTO case_file (tenant_id, contact_id, service_id, status, summary, answers, source)"
                       " VALUES (:t, :c, :s, 'confirmed', 'Rendez-vous ajouté depuis l''agenda', '[]', CAST(:src AS jsonb)) RETURNING id",
@@ -436,6 +441,9 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
             if body.note.strip():
                 await execute(conn, "INSERT INTO note (tenant_id, case_file_id, author_id, body) VALUES (:t, :c, :u, :b)",
                               t=auth.tenant_id, c=case["id"], u=auth.user_id, b=body.note.strip())
+            if body.people:
+                await lots.need55(conn)
+                await renforts.attach(conn, auth, row["id"], body.people, body.force)
             await log_booking_event(conn, auth.tenant_id, row["id"], f"user:{auth.user_id}", "created_by_business")
             if body.notify and start > now:
                 if i == 0:   # une seule confirmation, puis un rappel avant chaque rendez-vous
@@ -484,6 +492,13 @@ async def _move(conn, auth: Auth, tenant: dict, booking_id: UUID, body: MoveIn) 
     end = start + (timedelta(minutes=body.duration_min) if body.duration_min else b["ends_at"] - b["starts_at"])
     if (start, end, resource_id) == (b["starts_at"], b["ends_at"], b["resource_id"]):
         return {"ok": True, "emailed": False}
+
+    team = [UUID(p["id"]) for p in (await renforts.of_bookings(conn, [booking_id])).get(str(booking_id), [])]
+    if resource_id in team:   # la personne qui venait en renfort tient maintenant le rendez-vous
+        await execute(conn, "DELETE FROM time_off WHERE booking_id = :b AND resource_id = :r", b=booking_id, r=resource_id)
+        team.remove(resource_id)
+    if team and not body.force and (why := await renforts.conflict(conn, team, start, end, booking_id)):
+        raise api_error(409, "helper_busy", why, forceable=True)
 
     async def write(x: datetime, y: datetime) -> dict:
         return await fetch_one(conn, "UPDATE booking SET starts_at = :st, ends_at = :en, time_range = tstzrange(:a, :b), resource_id = :r"

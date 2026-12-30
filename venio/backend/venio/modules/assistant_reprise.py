@@ -61,7 +61,7 @@ async def _back(q: Ask, a: dict) -> dict | None:
             return card(await q.tools.prepare_booking(q.auth, q.t, str(b["service_id"]), str(b["resource_id"]), b["starts_at"].isoformat(), str(b["client_id"]), minutes=int((b["ends_at"] - b["starts_at"]).total_seconds() // 60)))
     if a["kind"] == "site" and p.get("do") in ("fermer", "absence"):
         first = datetime.fromisoformat(p["a"]) if p["do"] == "fermer" else datetime.combine(date.fromisoformat(p["start_date"]), time(0), q.tz)
-        off = await q.rows("SELECT id FROM time_off WHERE lower(time_range) >= :a AND lower(time_range) < CAST(:a AS timestamptz) + interval '1 day' AND resource_id IS NOT DISTINCT FROM CAST(:r AS uuid) ORDER BY lower(time_range) LIMIT 1", a=first, r=p.get("resource_id"))
+        off = await q.rows("SELECT id FROM time_off WHERE lower(time_range) >= :a AND lower(time_range) < CAST(:a AS timestamptz) + interval '1 day' AND resource_id IS NOT DISTINCT FROM CAST(:r AS uuid) AND to_jsonb(time_off)->>'booking_id' IS NULL ORDER BY lower(time_range) LIMIT 1", a=first, r=p.get("resource_id"))
         if off:
             return await q.card("rouvrir", {"id": str(off[0]["id"])}, f"Revenir en arrière : {a['summary'].split('.')[0]}, c'est annulé. Les clients pourront de nouveau réserver.")
     return None

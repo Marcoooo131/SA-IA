@@ -181,7 +181,14 @@ def render(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     link = {"client_review_request": ctx.get("review_url"), "client_cancellation": site_url(f"/r/{t['slug']}", lang)}.get(template_key, ctx.get("manage_url", ""))
     text = fill(with_link(ctx["custom"]), {"prenom": c.get("first_name"), "nom": c.get("last_name"), "date": day_time(b["starts_at"], t["timezone"], lang),
                                             "prestation": ctx["service"]["name"], "entreprise": t["name"], "lien": link})
-    return subject, text if template_key.endswith("_sms") else f"{text}{_signature(t, lang)}"
+    place = _place(ctx, lang) if template_key in ("client_confirmation", "client_reminder", "client_rescheduled") else ""
+    return subject, text if template_key.endswith("_sms") else f"{text}{chr(10) if place else ''}{place}{_signature(t, lang)}"
+
+
+def _place(ctx: dict[str, Any], lang: Lang) -> str:
+    """« Adresse : 12 rue des Lilas », quand le client vient chez le professionnel : sur sa page, elle peut être masquée."""
+    where = ((ctx["tenant"].get("public_profile") or {}).get("address") or "").strip() if ctx["service"]["meeting_type"] == "at_location" else ""
+    return f"\n{'Morada:' if lang == 'pt' else 'Adresse :'} {where}" if where else ""
 
 
 def _signature(tenant: dict[str, Any], lang: Lang) -> str:
@@ -202,16 +209,16 @@ def _standard_pt(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
     promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True), "pt")
-    signature = _signature(t, "pt")
+    signature, place = _signature(t, "pt"), _place(ctx, "pt")
     if template_key == "client_confirmation":
         return (f"Marcação confirmada — {when}",
-                f"Olá {first},\n\nA sua marcação «{service}»{staff}, {where}, está confirmada para {when}.{promo}\n\n"
+                f"Olá {first},\n\nA sua marcação «{service}»{staff}, {where}, está confirmada para {when}.{promo}{place}\n\n"
                 f"Para reagendar ou cancelar: {manage}{signature}")
     if template_key == "client_reminder_sms":
         return (None, f"Lembrete {t['name']}: «{service}», {when}. Imprevisto? {manage}")
     if template_key == "client_reminder":
         return (f"Lembrete: a sua marcação, {when}",
-                f"Olá {first},\n\nLembramos a sua marcação «{service}»{staff}, {where}: {when}.{promo}\n\n"
+                f"Olá {first},\n\nLembramos a sua marcação «{service}»{staff}, {where}: {when}.{promo}{place}\n\n"
                 f"Um imprevisto? Reagende ou cancele aqui: {manage}{signature}")
     if template_key == "client_review_request":
         return (f"A sua opinião sobre {t['name']}?",
@@ -225,7 +232,7 @@ def _standard_pt(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Pode voltar a marcar quando quiser: {site_url('/r/' + t['slug'], 'pt')}{signature}")
     if template_key == "client_rescheduled":
         return (f"Marcação alterada — {when}",
-                f"Olá {first},\n\nA sua marcação «{service}»{staff} passou para {when}.\n\n"
+                f"Olá {first},\n\nA sua marcação «{service}»{staff} passou para {when}.{place}\n\n"
                 f"Para alterar: {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nova marcação: {who} — {when}",
@@ -259,17 +266,17 @@ def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
     manage = ctx.get("manage_url", "")
     dash = f"{get_settings().public_base_url}/app/dossiers/{b.get('case_file_id') or ''}"
     promo = promotions.mail_line(ctx.get("promo"), ctx.get("show_prices", True))   # prix promis au client
-    signature = _signature(t, "fr")
+    signature, place = _signature(t, "fr"), _place(ctx, "fr")
     if template_key == "client_confirmation":
         return (f"Rendez-vous confirmé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} {where} est confirmé pour le {when}.{promo}{place}\n\n"
                 f"Pour le reporter ou l'annuler : {manage}{signature}")
     if template_key == "client_reminder_sms":
         short = fr_datetime(b["starts_at"], t["timezone"])
         return (None, f"Rappel {t['name']} : RDV « {service} » le {short}. Empêchement ? {manage}")
     if template_key == "client_reminder":
         return (f"Rappel : votre rendez-vous {when}",
-                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.{promo}\n\n"
+                f"Bonjour {first},\n\nNous vous rappelons votre rendez-vous « {service} »{staff} {where} le {when}.{promo}{place}\n\n"
                 f"Un empêchement ? Reportez ou annulez ici : {manage}{signature}")
     if template_key == "client_review_request":
         return (f"Votre avis sur {t['name']} ?",
@@ -283,7 +290,7 @@ def _standard(template_key: str, ctx: dict[str, Any]) -> tuple[str, str]:
                 f"Vous pouvez reprendre rendez-vous à tout moment : {get_settings().public_base_url}/r/{t['slug']}{signature}")
     if template_key == "client_rescheduled":
         return (f"Rendez-vous déplacé — {when}",
-                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} a été déplacé au {when}.\n\n"
+                f"Bonjour {first},\n\nVotre rendez-vous « {service} »{staff} a été déplacé au {when}.{place}\n\n"
                 f"Pour le modifier : {manage}{signature}")
     if template_key == "business_new_booking":
         return (f"Nouveau rendez-vous : {contact_line.split(' · ')[0]} — {when}",
@@ -302,7 +309,7 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
     booking = await fetch_one(
         conn, "SELECT id, service_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b", b=notif["booking_id"]
     )
-    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings FROM tenant WHERE id = :t", t=notif["tenant_id"])
+    tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings, public_profile FROM tenant WHERE id = :t", t=notif["tenant_id"])
     service = await fetch_one(conn, "SELECT name, meeting_type FROM service WHERE id = :s", s=booking["service_id"])
     from .extras import of_bookings
     more = (await of_bookings(conn, [booking["id"]])).get(str(booking["id"]))

@@ -204,7 +204,24 @@ def _named_services(raw: str, names: list[str], known: dict) -> tuple[list[dict]
     if not full:
         return [r[0] for r in rows if r[1]] if wanted else [], wanted, bool(wanted)   # « couleur et coupe »
     top = max((len(r[1]), -r[3]) for r in full)
-    return [r[0] for r in full if (len(r[1]), -r[3]) == top], wanted, False
+    best = [r[0] for r in full if (len(r[1]), -r[3]) == top]
+    return _by_length(raw, best) if len(best) > 1 else best, wanted, False
+
+
+def _by_length(raw: str, rows: list[dict]) -> list[dict]:
+    """« Massage relaxant (1 heure) » et « Massage relaxant (1 h 30) » : le nom entier, ou la durée dite, les départage."""
+    bare = lambda t: re.sub(r"[^a-z0-9]+", "", re.sub(r"(\d) ?(?:heures?|h)\b", r"\1h", plain(t)))   # noqa: E731
+    whole = [s for s in rows if bare(s["nom"]) in bare(raw)]
+    if len(whole) == 1:
+        return whole
+    said = re.sub(r"\b(?:a|vers|pour|de|des|avant|apres) \d{1,2} ?h(?: ?[0-5]\d)?\b", " ", digits(plain(raw)))   # « à 14h » est une heure, pas une durée
+    long = {90 if re.search(r"heure et demie|1 ?h et demie", said) else 0}
+    for m in re.finditer(r"\b(\d{1,2}) ?(?:h|heures?) ?([0-5]\d)?(?!\d)|\b(\d{1,3}) ?(?:min|minutes?|mn)\b", said):
+        long.add(int(m[3]) if m[3] else int(m[1]) * 60 + int(m[2] or 0))
+    if re.search(r"\bune heure\b(?! et)", plain(raw)):
+        long.add(60)
+    hit = [s for s in rows if s.get("duree_min") in long]
+    return hit if len(hit) == 1 else rows
 
 
 SMALL = {"de", "du", "la", "le", "les", "des", "et", "a", "au", "aux", "avec", "pour", "sa", "son", "ses", "d", "l", "un", "une", "en", "sur", "sans", "pas", "tres", "plus"}
@@ -222,7 +239,7 @@ def leftover(raw: str, names: list[str], known: dict) -> str:
     flat = plain(said)
     if len(flat) != len(said):
         return ""
-    gone = {w for x in [*names, *(p["nom"] for p in known["equipe"])] for w in plain(x).split()} | {w for s in known["prestations"] for w in _words(s["nom"])}
+    gone = {w for x in [*names, *(p["nom"] for p in known["equipe"])] for w in re.findall(r"[a-z]+", plain(x))} | {w for s in known["prestations"] for w in _words(s["nom"])}
     marks = [(m.start(), m.end(), m[0]) for m in re.finditer(r"[a-z]+|\d+", flat)]
     keep = [len(w) >= 4 and not w.isdigit() and w not in IDLE and w not in gone and w.rstrip("sx") not in gone and not any(len(w) >= 5 and g.startswith(w) for g in gone) and w not in DAYS for _, _, w in marks]
     runs, k = [], 0
@@ -268,7 +285,11 @@ async def _which_service(auth: Auth, raw: str, names: list[str], key: str | None
     else:
         return (named[0] if named else await _habit(auth, key, known["prestations"]) or next(iter(known["prestations"]), None)), None
     rest = " ".join(w for w in raw.split() if not ({x.rstrip("sx") for x in re.findall(r"[a-z]+", plain(w))} & words))
-    return None, {**_reply(lead, [{"title": s["nom"], "sub": f"{s['duree_min']} minutes", "href": None} for s in named[:8]], ask=[s["nom"] for s in named[:4]]), "context": {"intent": "qui", "said": f"{rest}, …"[:200]}}
+    return None, {**_reply(lead, [{"title": s["nom"], "sub": f"{s['duree_min']} minutes", "href": None} for s in named[:8]], ask=[s["nom"] for s in named[:4]]), "context": {"intent": "qui", "said": f"{rest}, …"[:200], "first": raw[:200], "choices": [s["nom"][:80] for s in named[:6]]}}
+
+
+async def _reask(auth: Auth, t: dict, tools, raw: str, client_id: str | None) -> dict:
+    return await answer(auth, t, tools, raw, client_id, {})
 
 
 async def _slots(auth: Auth, service_id: str, start: date, days: int, person: str | None = None) -> list[dict]:
@@ -352,8 +373,8 @@ FROM_TO = re.compile(r"\b(?:de )?(\d{1,2}) ?h ?([0-5]\d)? ?(?:a|jusqu'a|-) ?(?:(
 EACH_WEEK = re.compile(r"\b(?:toutes les (?P<two>deux |2 )?semaines|chaque semaine)(?:.*?\b(?:pendant|pour|sur) (?P<n>\d{1,2}) (?P<unit>semaines?|mois|fois))?")
 
 
-async def _after_hours(auth: Auth, t: dict, w: Wish, service: dict, people: list[dict]) -> tuple[str, str] | None:
-    """L'heure dite déborde des horaires, un jour ouvert, et personne d'autre n'est prévu : (début, personne)."""
+async def _after_hours(auth: Auth, t: dict, w: Wish, service: dict, people: list[dict]) -> tuple[str, str, str] | None:
+    """L'heure dite déborde des horaires ou de la pause, un jour ouvert, et personne d'autre n'est prévu : (début, personne, ce qui est dépassé)."""
     start = datetime.combine(w.day, w.at, ZoneInfo(t["timezone"]))
     end = start + timedelta(minutes=w.lasting or service["duree_min"])
     if start <= datetime.now(timezone.utc):
@@ -363,10 +384,10 @@ async def _after_hours(auth: Auth, t: dict, w: Wish, service: dict, people: list
             opens = await fetch_all(conn, "SELECT start_time, end_time FROM availability_rule WHERE resource_id = CAST(:r AS uuid) AND weekday = :d", r=p["id"], d=w.day.isoweekday())
             why = await agenda._outside(conn, await agenda._tenant(conn, auth), UUID(p["id"]), start, end)
         early, late = opens and w.at < min(x["start_time"] for x in opens), opens and (end.date() > start.date() or end.time() > max(x["end_time"] for x in opens))
-        if not opens or not why or why.code != "outside_hours" or not (early or late) or w.at.hour < 6:   # une pause au milieu, un jour fermé, « à 4 h » : on le dit, on ne force pas
+        if not opens or not why or why.code != "outside_hours" or w.at.hour < 6:   # un jour fermé, « à 4 h » : on le dit, on ne force pas
             continue
         if not any(str(b["resource_id"]) == p["id"] and b["starts_at"] < end and b["ends_at"] > start and b["status"] in ("confirmed", "held") for b in (await agenda.agenda(start.date(), end.date(), auth))["bookings"]):
-            return start.isoformat(), p["id"]
+            return start.isoformat(), p["id"], "vos horaires" if early or late else "vos horaires, sur votre pause"   # un déménagement de huit heures passe forcément par midi
     return None
 
 
@@ -618,7 +639,7 @@ async def _by_first_name(auth: Auth, raw: str, team: list[dict]) -> str:
 async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = None, ctx: dict | None = None, solo: bool = False) -> dict:
     """`solo` : un morceau d'une demande plus grande, ni mission ni automatisation. `ctx` : de quoi on parlait (client, rendez-vous, question posée). Il ne donne aucun droit : tout est relu dans l'entreprise courante."""
     today, ctx = datetime.now(ZoneInfo(t["timezone"])).date(), dict(ctx or {})
-    plus = {k: ctx.pop(k) for k in ("note", "address", "weekly", "fresh") if k in ctx}   # dit avec le rendez-vous, posé avec lui. Vient d'une autre règle, jamais de l'écran
+    plus = {k: ctx.pop(k) for k in ("note", "address", "weekly", "fresh", "price", "people") if k in ctx}   # dit avec le rendez-vous, posé avec lui. Vient d'une autre règle, jamais de l'écran
     raw = CALLED.sub("", raw).strip() or raw   # « Veanio, … »
     head = spoken(raw)
     raw = head if ":" in head or assistant_site.TOLD.match(head) else corrected(head)   # un message dicté reste mot pour mot
@@ -640,8 +661,14 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
     known = await tools.services(auth, t)
     raw = await _by_first_name(auth, raw, known["equipe"])
     if ctx.get("intent") == "qui":   # « Laquelle ? » : le nom vient compléter la demande
-        said, ctx_names, ctx = ctx.get("said") or "", ctx.get("choices") or [], {}
+        said, ctx_names, first, ctx = ctx.get("said") or "", ctx.get("choices") or [], ctx.get("first") or "", {}
         w = understand(raw, today)
+        if first and (w.at or (w.day and w.day == w.until)) and re.match(r"(?:ah |euh )?(?:non|en fait|finalement|plutot|enfin|pardon|ou)\b", plain(raw)):   # « non, plutôt 15h » : la question reste, seule l'heure change
+            if w.at:
+                first = re.sub(r"(?i)(?:\b(?:[àa]|vers) )?\b\d{1,2} ?h ?(?:[0-5]\d)?\b(?! ?(?:de |par ))", " ", first, count=1) + f" à {w.at:%H}h{w.at:%M}"
+            if w.day and w.day == w.until:
+                first = re.sub(rf"(?i)\b(?:demain|apr[èe]s[- ]demain|aujourd['’]hui|(?:{'|'.join(DAYS)})(?: \d{{1,2}}(?! ?h))?)\b", " ", first, count=1) + f" le {w.day.day}/{w.day.month:02d}"
+            return await _reask(auth, t, tools, " ".join(first.split()), client_id)
         near = [x for x in ctx_names if set(plain(raw.strip(" .!?")).split()) - {"celui", "celle", "de", "du", "le", "la", "c'est"} <= set(plain(x).split())]
         if len(ctx_names) == 1 and re.match(r"(?:oui|ouais|ok|d'accord|exact(?:ement)?|c'est (?:ca|lui|elle|bon))\b", plain(raw)):
             near = ctx_names
@@ -659,7 +686,11 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         raw = new
     if m := ADD_THEN_BOOK.match(raw.strip()):   # « Ajoute la cliente Léa Morin 06…, puis mets-la jeudi à 16h » : une seule carte
         raw = f"Nouveau client {m[1]} {m[2]}"
-    w = understand(raw, today, [s["nom"] for s in known["prestations"]])
+    bare_ = raw   # « Massage relaxant (1 h 30) » : 1 h 30 fait partie du nom, ce n'est pas une heure de rendez-vous
+    for s_ in known["prestations"]:
+        if "(" in s_["nom"] and len(plain(bare_)) == len(bare_) and (m := re.search(re.escape(plain(s_["nom"].partition("(")[0].strip())) + r" ?\([^)]*\)", plain(bare_))):
+            bare_ = bare_[:m.start()] + s_["nom"].partition("(")[0].strip() + bare_[m.end():]
+    w = understand(bare_, today, [s["nom"] for s in known["prestations"]])
     w.instead = w.instead or (w.implied and bool(re.search(r"\bplutot\b", plain(head))))
     if ctx.get("intent") == "idees":   # « On regarde ? »
         if re.match(r"(oui|ouais|ok|d'accord|vas[- ]y|montre|allez|volontiers|dis[- ]moi)\b", plain(raw)):
@@ -690,6 +721,8 @@ async def answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None = N
         return await _missed(auth, t, raw, w, today)
     if site and not (ctx.get("intent") == "rdv" and re.match(r"(?:non |en fait |finalement )*plutot\b", plain(raw))) and (w.kind not in assistant_pilot.KINDS or site[0] == "aide"):
         return await assistant_site.answer(auth, t, tools, site, today, client_id or ctx.get("client_id"))
+    if ctx.get("intent") == "rdv" and plain(raw.strip(" .!?")) in {plain(s["nom"]) for s in known["prestations"]}:
+        w.at = w.lasting = w.day = None   # « Massage relaxant (1 h 30) » : un nom, pas une heure
     swap = _named_services(raw, [], known) if ctx.get("intent") == "rdv" and ctx.get("day") and ctx.get("client_id") and w.kind in ("inconnu", "client", "rdv") and not w.names and len(raw) < 60 and not w.day and not w.at else None
     if swap and len(swap[0]) == 1 and not swap[2] and not NEW.search(plain(raw)) and not re.search(r"\bpour (?:[A-ZÉ]|elle|lui)", raw):   # « plutôt une couleur » : le même rendez-vous, une autre prestation
         w.kind, w.names, w.day = "rdv", [], date.fromisoformat(ctx["day"])
@@ -1034,7 +1067,7 @@ async def _answer(auth: Auth, t: dict, tools, raw: str, client_id: str | None, w
         start, person, near = await _find_start(auth, t, s, w.day, w.at, staff or known["equipe"], w.lasting)
         late = ""
         if not start and (free := await _after_hours(auth, t, w, s, staff or known["equipe"])):   # la porte est ouverte ce jour-là, l'heure dépasse : c'est au professionnel de décider
-            start, person, late = *free, " C'est en dehors de vos horaires : vos clients ne pourraient pas réserver cette heure, vous si."
+            start, person, late = *free[:2], f" C'est en dehors de {free[2]} : vos clients ne pourraient pas réserver cette heure, vous si."
             plus = {**plus, "force": True}
         if not start and w.lasting and w.lasting != s["duree_min"]:   # la durée demandée ne tient pas : on le dit, et on cherche où elle tient
             tz, who_ = ZoneInfo(t["timezone"]), (staff or known["equipe"])[0]["id"]

@@ -10,6 +10,7 @@ import { plain, serviceLine } from "@/lib/format";
 import { promoText } from "@/lib/promotions";
 import { ExtraPicker } from "@/components/ExtraPicker";
 import { withExtras } from "@/lib/extras";
+import { CrewPicker } from "./Crew";
 import type { Prefill } from "./BookingSheet";
 import { Sheet } from "./Sheet";
 import { When } from "./When";
@@ -47,7 +48,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const [found, setFound] = useState<Found[]>([]);
   const [serviceId, setServiceId] = useState(prefill.serviceId ?? services.find((s) => s.is_active)?.id ?? "");
   const base = services.find((s) => s.id === serviceId), offered = base?.extras ?? [];
-  const [plus, setPlus] = useState<string[]>([]);
+  const [plus, setPlus] = useState<string[]>([]), [crew, setCrew] = useState<string[]>([]);   // suppléments, puis ceux qui viennent aussi
   const service = base && withExtras(base, offered.filter((x) => plus.includes(x.id)));
   const [duration, setDuration] = useState<number | null>(null);
   const [resourceId, setResourceId] = useState(prefill.resourceId ?? people[0]?.id ?? "");
@@ -81,7 +82,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
     const t = setTimeout(() => known(name).then((l) => { if (live) setFound(l); }).catch(() => {}), 220);
     return () => { live = false; clearTimeout(t); };
   }, [name, client]);
-  useEffect(() => { setError(null); }, [day, time, serviceId, resourceId, duration, end, plus]);
+  useEffect(() => { setError(null); }, [day, time, serviceId, resourceId, duration, end, plus, crew]);
 
   const submit = async (force = false, who = client, sure = isNew) => {
     setBusy(true); setError(null);
@@ -100,7 +101,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
       }
       const [first, ...rest] = name.trim().split(/\s+/);
       const made = await api<Created>("/agenda/bookings", { method: "POST", body: {
-        service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration, extras: plus,
+        service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration, extras: plus, people: crew.filter((i) => i !== resourceId),
         ...(who ? { client_key: who.key } : { first_name: first ?? "", last_name: rest.join(" "), phone, email }),
         address, note, notify, promo, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } });
       forget();
@@ -121,7 +122,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
             {twins.map((c) => <button key={c.key} type="button" className="min-h-11 text-left font-semibold underline underline-offset-2" onClick={() => { const mine = { key: c.key, name: clientName(c), phone: c.phone, email: c.email }; setClient(mine); setTwins([]); submit(false, mine); }}>{twins.length > 1 ? `C'est ${clientName(c)}${c.phone ? `, ${c.phone}` : ""}` : "C'est cette personne"}</button>)}
             <button type="button" className="min-h-11 font-semibold underline underline-offset-2" onClick={() => { setTwins([]); setIsNew(true); submit(false, null, true); }}>Non, nouvelle fiche</button>
           </div></Alert>}
-        {error && <Alert kind={error.force ? "warning" : "error"}>{error.text}{error.force && <button type="button" className="ml-1 font-semibold underline" onClick={() => submit(true)}>Placer quand même</button>}</Alert>}
+        {error && <Alert kind={error.force ? "warning" : "error"}>{error.text}{error.force && <button type="button" className="ml-1 min-h-11 font-semibold underline" onClick={() => submit(true)}>Placer quand même</button>}</Alert>}
         <Button form="agenda-new" type="submit" className="w-full" size="lg" loading={busy}>{tab === "rdv" ? "Ajouter le rendez-vous" : "Bloquer"}</Button>
       </div>}>
       <form id="agenda-new" className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
@@ -163,6 +164,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
               <Field label="Durée"><Select value={duration ?? service?.duration_min ?? 60} onChange={(e) => setDuration(Number(e.target.value))}>{durations.map((m) => <option key={m} value={m}>{spanLabel(m)}</option>)}</Select></Field>
               {people.length > 1 && <Field label="Avec"><Select value={resourceId} onChange={(e) => setResourceId(e.target.value)}>{people.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>}
             </div>
+            {people.length > 1 && <details open={crew.length > 0 || undefined}><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-2">Venir à plusieurs</summary><div className="pt-2"><CrewPicker title="Viennent aussi" people={people.filter((r) => r.id !== resourceId)} value={crew} onChange={setCrew} /></div></details>}
             <When day={day} time={time} serviceId={serviceId} resourceId={resourceId} auto={auto} onDay={setDay} onTime={(t, picked) => { setTime(t); if (picked) setAuto(false); }} />
             {service?.meeting_type === "on_site" && <Field label="Adresse du rendez-vous" optional><Input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} /></Field>}
             <Field label="Note" optional><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Visible seulement par votre équipe" /></Field>

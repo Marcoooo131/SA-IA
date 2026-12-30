@@ -146,6 +146,8 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
                   onChange={(v) => run("quiet", () => api(`/clients/${id}/quiet`, { method: "PUT", body: { quiet: v } }), v ? "Ces messages ne partiront plus vers ce client" : "Remis pour ses prochains rendez-vous")} />
                 <Switch label="Ne plus lui envoyer de SMS" description="Rappels, appels manqués et relances. Les e-mails continuent." checked={!!c.sms_stop} disabled={busy === "sms"}
                   onChange={(v) => patch({ sms_stop: v }, v ? "Plus aucun SMS pour ce client" : "SMS réactivés", "sms")} />
+                {(me.role === "owner" || me.role === "admin") && c.refused !== undefined && <Switch label="Ne plus accepter ses réservations en ligne" description="Reconnu à son e-mail ou à son numéro. Il n'est pas prévenu, et vous pouvez toujours lui donner un rendez-vous." checked={!!c.refused} disabled={busy === "refuse"}
+                  onChange={(v) => run("refuse", () => api(`/clients/${id}/refuse`, { method: "PUT", body: { refused: v } }), v ? "Ce client ne peut plus réserver en ligne" : "Ce client peut de nouveau réserver en ligne")} />}
                 {(c.identities?.length ?? 0) > 1 && <Identities list={c.identities!} busy={busy} onSplit={(i) => run(i.contact_ids[0], async () => { const r = await api<{ key: string }>(`/clients/${id}/split`, { method: "POST", body: { contact_ids: i.contact_ids } }); onOpen(r.key); }, "Fiche séparée")} />}
                 {!!c.merges?.length && (
                   <div className="space-y-2">

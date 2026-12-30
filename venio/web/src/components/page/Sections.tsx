@@ -60,6 +60,7 @@ export function Infos({ page, d }: SecProps) {
   return (
     <ul className="space-y-3">
       {p.address && row(MapPin, <>{p.address}{city && !p.address.includes(page.directory?.city ?? "\0") && `, ${city}`}<a className="mt-0.5 block font-medium underline underline-offset-4" target="_blank" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address} ${city}`)}`}>Itinéraire</a></>)}
+      {page.address_after && row(MapPin, <>{city && <>{city}. </>}L&apos;adresse exacte vous est donnée avec la confirmation.</>)}
       {p.service_area && row(MapPin, <>Zone d&apos;intervention : {p.service_area}</>)}
       {p.phone && row(Phone, <a className="underline underline-offset-4" href={`tel:${p.phone}`}>{p.phone}</a>)}
       {p.email && row(Mail, <a className="break-all underline underline-offset-4" href={`mailto:${p.email}`}>{p.email}</a>)}
@@ -84,7 +85,7 @@ export function hasContent(key: SectionKey, { page, d }: SecProps): boolean {
     case "equipe": return !!page.team?.length;
     case "presentation": return !!p.description;
     case "questions": return d.questions.length > 0;
-    case "infos": return !!(p.phone || p.email || p.address || p.service_area || p.opening_hours || Object.values(d.links).some(Boolean));
+    case "infos": return !!(p.phone || p.email || p.address || page.address_after || p.service_area || p.opening_hours || Object.values(d.links).some(Boolean));
     default: return true;
   }
 }

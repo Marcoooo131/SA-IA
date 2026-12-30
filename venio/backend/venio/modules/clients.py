@@ -138,7 +138,7 @@ def _search(q: str | None, notes: bool = False) -> tuple[str, dict[str, Any]]:
     digits = re.sub(r"\D", "", q)
     digits = digits[2:] if digits.startswith("33") else digits.lstrip("0")
     sql = (" AND (name_key(concat(first_name, last_name)) LIKE '%' || name_key(:q) || '%' OR name_key(concat(last_name, first_name)) LIKE '%' || name_key(:q) || '%'"
-           " OR email ILIKE :like" + (" OR note_text ILIKE :like" if notes else "") + " OR EXISTS (SELECT 1 FROM unnest(tags) t WHERE t ILIKE :like)")
+           " OR email ILIKE :like" + (" OR note_text ILIKE :like OR id IN (SELECT client_id FROM contact WHERE address->>'line' ILIKE :like AND deleted_at IS NULL)" if notes else "") + " OR EXISTS (SELECT 1 FROM unnest(tags) t WHERE t ILIKE :like)")
     params: dict[str, Any] = {"q": re.sub(r"[%_\\]", "", q), "like": _like(q)}
     if len(digits) >= 3 and not re.search(r"[A-Za-z@]", q):
         sql += " OR phone_key(phone) LIKE :digits"
@@ -250,6 +250,9 @@ async def merge(body: PairIn, auth: Auth = Depends(member)) -> dict:
         row = await fetch_one(conn, "SELECT client_absorb(:k, :d, :u) AS id", k=body.keep, d=body.drop, u=auth.user_id)
         if not row["id"]:
             raise api_error(404, "not_found", "Une de ces fiches n'existe plus. Rechargez la page.")
+        for kept in ("sans_messages", "refuses"):   # ce qui était décidé pour l'une vaut pour la fiche réunie
+            await execute(conn, f"UPDATE tenant SET settings = jsonb_set(settings, '{{{kept}}}', ((settings->'{kept}') - CAST(:d AS text) - CAST(:k AS text)) || to_jsonb(CAST(:k AS text))) WHERE id = :t AND settings->'{kept}' ? :d",
+                          d=str(body.drop), k=str(body.keep), t=auth.tenant_id)
         await _audit(conn, auth, "client.merge", body.keep)
     return {"key": str(body.keep), "merge_id": str(row["id"])}
 
@@ -386,14 +389,15 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         where, said = place(await address_of(conn, head["id"])), await told(conn, head["id"])
         from .carnets import of_client
         more = await of_client(conn, head["id"])
-        quiet = ((await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}).get("sans_messages", [])
+        chosen = (await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}
+        quiet, refused = chosen.get("sans_messages", []), chosen.get("refuses", [])
     return {
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
         "visits": len(done), "no_shows": sum(b["status"] == "no_show" for b in bookings), "cancelled": sum(b["status"] == "cancelled" and b.get("cancelled_by") != "business" for b in bookings),   # une annulation du professionnel ne compte pas contre le client
         "last_visit": _iso(done[0]["starts_at"]) if done else None, "next_visit": _iso(coming[-1]["starts_at"]) if coming else None,
         "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
         "has_note": bool(head["note"]), "address": where or None, "told": said,
-        "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped), "quiet": str(head["id"]) in quiet,
+        "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped), "quiet": str(head["id"]) in quiet, "refused": str(head["id"]) in refused,
         "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files, **more,
     }
 
@@ -700,11 +704,33 @@ async def erase(client_id: UUID, auth: Auth = Depends(admin)) -> dict:
                     await execute(conn, "DELETE FROM veanio_memory WHERE text ILIKE :w", w=_like(whole))
         await execute(conn, "DELETE FROM waitlist_entry WHERE lower(email::text) = ANY(:e)", e=emails)
         await execute(conn, "DELETE FROM client WHERE id = :c", c=client_id)
-        await execute(conn, "UPDATE tenant SET settings = jsonb_set(settings, '{sans_messages}', (settings->'sans_messages') - CAST(:c AS text)) WHERE id = :t AND settings->'sans_messages' ? :c", c=str(client_id), t=auth.tenant_id)
+        for kept in ("sans_messages", "refuses"):
+            await execute(conn, f"UPDATE tenant SET settings = jsonb_set(settings, '{{{kept}}}', (settings->'{kept}') - CAST(:c AS text)) WHERE id = :t AND settings->'{kept}' ? :c", c=str(client_id), t=auth.tenant_id)
         await execute(conn, "UPDATE audit_log SET data = data - 'avant' WHERE target = :c AND data ? 'avant'", c=str(client_id))   # les anciennes coordonnées aussi
         await _audit(conn, auth, "contact.delete", client_id, {"rendez_vous": done["bookings"], "fichiers": len(keys), "appels": done["calls"]})
     await asyncio.to_thread(_delete_files, keys)
     return {"deleted": True, "files": len(keys), **done}
+
+
+class RefuseIn(BaseModel):
+    refused: bool
+
+
+@router.put("/{client_id}/refuse")
+async def refuse(client_id: UUID, body: RefuseIn, auth: Auth = Depends(admin)) -> dict:
+    """Ne plus accepter les réservations en ligne de cette personne. Ses rendez-vous déjà pris restent ; le professionnel peut toujours lui en donner un."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        if not await fetch_one(conn, "SELECT 1 FROM client WHERE id = :c", c=client_id):
+            raise api_error(404, "not_found", "Client introuvable.")
+        s = (await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t FOR UPDATE", t=auth.tenant_id))["settings"] or {}
+        people = [x for x in s.get("refuses", []) if x != str(client_id)]
+        if body.refused:
+            if len(people) >= 500:
+                raise api_error(409, "too_many", "Trop de clients refusés : retirez-en d'abord.")
+            people.append(str(client_id))
+        await execute(conn, "UPDATE tenant SET settings = CAST(:s AS jsonb) WHERE id = :t", s=json.dumps({**s, "refuses": people}), t=auth.tenant_id)
+        await _audit(conn, auth, "client.refuse" if body.refused else "client.accept", client_id)
+    return {"refused": body.refused}
 
 
 class NoteIn(BaseModel):

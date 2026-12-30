@@ -32,6 +32,8 @@ ACTION_LABELS = {
     "flow.publish": "Publication du parcours",
     "case_file.status": "Changement de statut d'un dossier",
     "client.update": "Fiche client corrigée",
+    "client.refuse": "Client refusé en ligne",
+    "client.accept": "Client de nouveau accepté en ligne",
     "client.import": "Liste de clients importée",
     "client.file.add": "Fichier ajouté à une fiche client",
     "client.file.delete": "Fichier retiré d'une fiche client",

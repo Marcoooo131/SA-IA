@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from . import traduire
 from .config import get_settings
 from .db import dispose_engine, tx
-from .modules import activity, ai_costs, alerts, assistant, audience, automations, autonomy, calendars, campaigns, computers, connect, hours, inbox, message_templates, organisation, outbox, second_factor, billing, business, carnets, clients, deposits, extras, push, reviews, waitlist, contact_requests, crm, demo, missions, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, linkedin, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, muse, agenda, employees, page_design, promotions, stock, support, social, pilotage, publications, transfer, trends
+from .modules import activity, ai_costs, alerts, assistant, audience, automations, autonomy, calendars, campaigns, computers, connect, hours, inbox, message_templates, organisation, outbox, second_factor, billing, business, carnets, clients, deposits, extras, push, reviews, waitlist, contact_requests, crm, demo, missions, directory, identity, site_contacts, missed_calls, public, settings_api, privacy, leads, prospection, prospect_mail, linkedin, trial_mail, loyalty, resellers, sales_demo, complement, team, referrals, google_business, instagram, muse, renforts, agenda, employees, page_design, promotions, stock, support, social, pilotage, publications, transfer, trends
 from .modules.notifications import worker_loop
 from .modules import phone_app
 
@@ -136,7 +136,7 @@ def create_app() -> FastAPI:
     app.include_router(campaigns.public_router)
     app.include_router(calendars.public_router)
     app.include_router(organisation.team_router)
-    for module in (hours, second_factor, computers, connect, missions, automations, autonomy, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, outbox, business, deposits, reviews, waitlist, transfer, carnets, extras, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, prospect_mail, linkedin, loyalty, complement, team, referrals, google_business, instagram, agenda, employees, page_design, promotions, stock, support, publications, trends, social, pilotage, ai_costs, activity, site_contacts, crm, resellers):
+    for module in (hours, second_factor, computers, connect, missions, automations, autonomy, inbox, message_templates, campaigns, calendars, organisation, assistant, audience, identity, public, outbox, business, deposits, reviews, waitlist, transfer, carnets, extras, clients, push, settings_api, missed_calls, billing, demo, privacy, contact_requests, directory, leads, prospection, prospect_mail, linkedin, loyalty, complement, team, referrals, google_business, instagram, renforts, agenda, employees, page_design, promotions, stock, support, publications, trends, social, pilotage, ai_costs, activity, site_contacts, crm, resellers):
         app.include_router(module.router)
     return app
 

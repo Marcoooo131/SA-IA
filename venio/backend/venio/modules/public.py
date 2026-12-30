@@ -153,7 +153,8 @@ async def public_page(slug: str) -> dict:
         "language": lang_of(tenant), "country": country_of(tenant),
         # Salon de démonstration des vendeurs : la page peut s'afficher au nom du prospect (?pour=…).
         "sales_demo": bool(tenant.get("sales_demo")),
-        "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": tenant["public_profile"],
+        "timezone": tenant["timezone"], "branding": tenant["branding"], "profile": _shown_profile(tenant),
+        "address_after": _private_address(tenant),
         # Membre de l'annuaire : la page propose de trouver un autre professionnel disponible à proximité.
         "directory": {"listed": True, "postal_code": tenant.get("postal_code"), "city": tenant.get("city"),
                       "alternatives": bool((tenant.get("settings") or {}).get("show_alternatives"))}
@@ -475,6 +476,7 @@ async def confirm(slug: str, session_id: UUID, body: ConfirmIn, x_resume_token: 
         if service["meeting_type"] in ("on_site", "phone") and not body.phone:
             raise api_error(422, "phone_required", "Un numéro de téléphone est nécessaire pour ce rendez-vous.")
 
+        await _welcome(conn, tenant, body.email, body.phone)
         items = summarize(defn, sess["answers"], lang_of(tenant))
         address = body.address.model_dump() if body.address else None
         contact = await fetch_one(
@@ -602,6 +604,25 @@ async def payment_status(slug: str, session_id: UUID, x_resume_token: str | None
 
 # ----------------------------------------------------------------------------- lien de gestion
 
+async def _welcome(conn, tenant: dict[str, Any], email: str | None, tel: str | None) -> None:
+    """Un client que l'entreprise n'accepte plus : reconnu à son e-mail ou à son numéro, quel que soit le prénom donné."""
+    refused = (tenant.get("settings") or {}).get("refuses") or []
+    if refused and await fetch_one(conn, "SELECT 1 FROM client k LEFT JOIN contact c ON c.client_id = k.id AND c.deleted_at IS NULL WHERE k.id = ANY(CAST(:r AS uuid[]))"
+                                         " AND (lower(k.email::text) = lower(:e) OR lower(c.email::text) = lower(:e) OR phone_key(k.phone) = phone_key(:p) OR phone_key(c.phone) = phone_key(:p)) LIMIT 1",
+                                   r=refused, e=email, p=tel):
+        raise api_error(409, "not_accepted", "La réservation en ligne n'est pas possible avec ces coordonnées. Contactez directement l'entreprise.")
+
+
+def _private_address(tenant: dict[str, Any]) -> bool:
+    """Le professionnel reçoit chez lui : l'adresse n'est donnée qu'aux personnes qui ont réservé."""
+    return bool((tenant.get("settings") or {}).get("hide_address") and (tenant["public_profile"] or {}).get("address"))
+
+
+def _shown_profile(tenant: dict[str, Any]) -> dict[str, Any]:
+    p = tenant["public_profile"] or {}
+    return {**p, "address": ""} if _private_address(tenant) else p
+
+
 async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = False) -> dict[str, Any]:
     b = await fetch_one(
         conn,
@@ -614,7 +635,9 @@ async def _booking_view(conn, tenant, booking_id: UUID, include_link: bool = Fal
     view = {
         "booking": {**b, "id": str(b["id"])},
         "tenant": {"name": tenant["name"], "slug": tenant["slug"], "timezone": tenant["timezone"],
-                   "phone": (tenant["public_profile"] or {}).get("phone")},
+                   "phone": (tenant["public_profile"] or {}).get("phone"),
+                   # Rendez-vous pris : l'adresse où venir, même si la page ne la montre pas.
+                   "address": (tenant["public_profile"] or {}).get("address") if b["meeting_type"] == "at_location" and b["status"] == "confirmed" else None},
         "can_modify": b["status"] == "confirmed" and utcnow() < cutoff,
     }
     asked = await staffing.requested_staff(conn, b["id"])

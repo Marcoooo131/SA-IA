@@ -32,7 +32,7 @@ async def _lives(q: Ask) -> dict | None:
     c, problem = await q.client(q.part("who")) if q.m["who"] else ((await _spoken_of(q)), None)
     if not c:
         return problem
-    where = _cap(re.sub(r"(?i)^(?:au|à|a|c'est|est) (?=\d)", "", q.part("where")))
+    where = _cap(re.sub(r"(?i)^(?:au|à|a|c'est|est) (?=\d)", "", re.sub(r"(?i)[ ,]+(?:pour|lors de) (?:la|le|les|sa|son|ses|notre|chaque|tous) .*$", "", q.part("where"))))
     if len(where) < 4:
         return None
     return {**_reply("Voici ce que je propose. Elle servira à chaque rendez-vous chez cette personne.", context={"client_id": c["key"]}), "actions": [await q.card("client_modifier", {"id": c["key"], "set": {"address": where[:300]}}, f"{clients.fullname(c)} : adresse « {where[:300]} »")]}
@@ -48,6 +48,8 @@ async def _spoken_of(q: Ask) -> dict | None:
 
 async def _at_address(q: Ask) -> dict | None:
     """« Mets Karim lundi à onze heures, adresse 3 rue du port » : l'adresse ne se perd pas."""
+    if re.match(r"(?:note|retiens)\b.*:", q.said):   # une note qui contient une adresse reste une note, en entier
+        return None
     out = await _again(q, q.part("ask"), address=_cap(q.part("where"))[:300])
     return None if out["text"].startswith("Je n'ai pas") else out
 

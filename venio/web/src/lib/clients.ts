@@ -20,7 +20,7 @@ export type ClientDetail = ClientRow & {
   created_at?: string; cancelled?: number; spent_cents?: number; events?: ClientEvent[]; loyalty?: { balance_cents: number; stamps: number; number: string }[];
   address?: string | null; told?: { case_file_id: string; at: string; answers: { question: string; display: string }[] } | null;   // où aller, et ce que la personne a répondu à sa dernière demande
   packs?: Pack[] | null; dues?: Due[] | null;
-  sms_stop?: boolean; quiet?: boolean; identities?: Identity[]; duplicates?: Pair[];
+  sms_stop?: boolean; quiet?: boolean; refused?: boolean; identities?: Identity[]; duplicates?: Pair[];
   merges?: { id: string; merged_at: string; first_name: string; last_name: string | null; reach: string | null; automatic: boolean }[];
 };
 

@@ -18,7 +18,7 @@ export const METIERS_LIENS: Lien[] = [
   { href: "/logiciel-rendez-vous-coiffeur", label: "Coiffeurs" }, { href: "/logiciel-rendez-vous-barbier", label: "Barbiers" }, { href: "/logiciel-rendez-vous-prothesiste-ongulaire", label: "Prothésistes ongulaires" },
   { href: "/logiciel-rendez-vous-artisan", label: "Artisans du bâtiment" }, { href: "/logiciel-rendez-vous-plombier", label: "Plombiers" }, { href: "/logiciel-rendez-vous-electricien", label: "Électriciens" }, { href: "/logiciel-rendez-vous-menuisier", label: "Menuisiers" }, { href: "/logiciel-rendez-vous-cuisiniste", label: "Cuisinistes" }, { href: "/logiciel-reservation-menage-domicile", label: "Ménage à domicile" },
   { href: "/logiciel-reservation-baby-sitter", label: "Baby-sitters" }, { href: "/logiciel-reservation-creche", label: "Crèches et micro-crèches" },
-  { href: "/logiciel-reservation-pet-sitting", label: "Pet sitters" }, { href: "/logiciel-rendez-vous-coach-sportif", label: "Coachs sportifs" }, { href: "/logiciel-rendez-vous-garage", label: "Garages" }, { href: "/logiciel-rendez-vous-demenageur", label: "Déménageurs" },
+  { href: "/logiciel-reservation-pet-sitting", label: "Pet sitters" }, { href: "/logiciel-rendez-vous-coach-sportif", label: "Coachs sportifs" }, { href: "/logiciel-rendez-vous-massage", label: "Massage et bien-être" }, { href: "/logiciel-rendez-vous-garage", label: "Garages" }, { href: "/logiciel-rendez-vous-demenageur", label: "Déménageurs" },
   { href: "/logiciel-rendez-vous-agence-immobiliere", label: "Agences immobilières" },
 ];
 export const USAGES: Lien[] = [

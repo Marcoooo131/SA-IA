@@ -28,7 +28,10 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
       && (c.external ? b.external : c.resource ? b.resource_id === c.resource.id : true));
     const people = c.resource ? [c.resource] : data.resources.filter((r) => r.is_active);
     const offs = data.time_off.filter((o) => (c.resource ? !o.resource_id || o.resource_id === c.resource.id : true))
-      .map((o) => ({ o, span: clip(o.starts_at, o.ends_at, c.day, tz) })).filter((x): x is { o: TimeOff; span: Span } => !!x.span);
+      .map((o) => ({ o, span: clip(o.starts_at, o.ends_at, c.day, tz) })).filter((x): x is { o: TimeOff; span: Span } => !!x.span)
+      // Toute l'équipe dans une colonne : l'absence de Karim est une fine bande à son nom, pas une journée fermée.
+      .map((x) => ({ ...x, one: !c.resource && people.length > 1 && x.o.resource_id ? data.resources.find((r) => r.id === x.o.resource_id)?.name ?? null : null }))
+      .filter((x) => !(x.one && x.o.booking_id));
     // Ouvert dès qu'une des personnes affichées travaille.
     const open = people.flatMap((r) => openSpans(r, c.day, data.holidays));
     return { ...c, open, closed: c.external ? [] : subtract([[0, 1440]], open), offs,
@@ -129,14 +132,15 @@ export function TimeGrid({ data, columns, tz, today, now, onOpen, onAdd, onMove,
                 {c.closed.map(([a, b]) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && <div key={a} aria-hidden className="agenda-closed pointer-events-none absolute inset-x-0" style={{ top: y(s), height: (e - s) * PX }} />; })}
                 {hours.map((h) => <div key={h} aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: y(h) }} />)}
                 {hours.map((h) => <div key={`d${h}`} aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dotted border-line" style={{ top: y(h + 30) }} />)}
-                {c.offs.map(({ o, span: [a, b] }) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && (
-                  <button key={o.id} type="button" onClick={() => onTimeOff(o)} className="agenda-off absolute inset-x-0.5 flex items-start overflow-hidden rounded-control p-1 text-left text-xs font-medium text-ink-muted" style={{ top: y(s) + 1, height: (e - s) * PX - 2 }}>
-                    <span className="truncate rounded bg-surface/85 px-1">{o.reason || "Bloqué"}</span>
+                {c.offs.map(({ o, one, span: [a, b] }, i) => { const s = Math.max(a, from), e = Math.min(b, to); return e > s && (
+                  <button key={o.id} type="button" onClick={() => onTimeOff(o)} aria-label={one ? `${one} : ${o.reason || "absence"}` : undefined} className={cx("absolute flex items-start overflow-hidden rounded-control text-left text-xs font-medium text-ink-muted", one ? "z-[1] w-max max-w-[calc(100%-4px)] border-l-4 border-line-strong bg-sunken px-1.5 py-1" : "agenda-off inset-x-0.5 p-1")}
+                    style={one ? { top: y(s) + 1 + 26 * c.offs.slice(0, i).filter((x) => x.one && x.span[0] === a).length, left: 2 } : { top: y(s) + 1, height: (e - s) * PX - 2 }}>
+                    <span className="truncate rounded bg-surface/85 px-1">{one ? `${one.split(" ")[0]} : ${o.reason || "absence"}` : o.reason || "Bloqué"}</span>
                   </button>); })}
                 {hover?.col === ci && <div aria-hidden className="pointer-events-none absolute inset-x-1 rounded-control border border-dashed border-ink/40 bg-surface/80 px-1.5 text-xs font-medium text-ink-muted" style={{ top: y(hover.at), height: 30 * PX }}>+ {hm(hover.at)}</div>}
                 {c.events.map(({ b, span, lane, of }) => (
                   <Event key={b.id} b={b} color={colorOf(b, data)} tz={tz} top={y(span[0])} height={Math.max(22, (span[1] - span[0]) * PX - 2)} left={(100 * lane) / of} width={100 / of}
-                    dragging={!!drag?.on && drag.b.id === b.id} movable={editable && b.status === "confirmed" && !b.external} who={!c.resource && data.resources.length > 1 ? b.resource_name : null}
+                    dragging={!!drag?.on && drag.b.id === b.id} movable={editable && b.status === "confirmed" && !b.external} who={!c.resource && data.resources.length > 1 ? [b.resource_name, ...(b.people ?? []).map((x) => x.name)].map((x, _, l) => (l.length > 1 ? x.split(" ")[0] : x)).join(" + ") : null}
                     onOpen={() => { if (!moved.current) onOpen(b); moved.current = false; }}
                     onGrab={(e) => grab(e, b, span, ci, "move")} onResize={(e) => grab(e, b, span, ci, "resize")} />
                 ))}

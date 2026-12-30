@@ -27,7 +27,7 @@ type Contact = {
   address: { line: string; postal_code: string; city: string };
   accept_privacy: boolean;
 };
-type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null; extras?: string[] }; manage_url: string };
+type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null; extras?: string[] }; tenant?: { address?: string | null }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
@@ -352,7 +352,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
             {picked.length > 0 && <p className="text-sm text-ink-muted">Avec {names(picked)}</p>}
             <PromoLine promo={service?.promo} />
           </RecapBlock>
-          <RecapBlock title="Votre projet">
+          <RecapBlock title="Votre demande">
             <dl className="divide-y divide-line">
               {state.visited.map((id) => {
                 const st = definition.steps.find((s) => s.id === id)!;
@@ -659,6 +659,7 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
       <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
       <p className="text-ink-muted">{done.booking.service_name}{!!done.booking.extras?.length && ` avec ${done.booking.extras.join(", ")}`} · {MEETING_LABELS[done.booking.meeting_type]}</p>
+      {done.tenant?.address && <p>{done.tenant.address}. <a className="font-medium underline underline-offset-4" target="_blank" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(done.tenant.address)}`}>Itinéraire</a></p>}
       <PromoLine promo={done.booking.promo} />
       <p className="text-sm text-ink-muted">{DEMO ? "Démonstration : aucun email n'est envoyé." : "Un email de confirmation vous est envoyé."} {tenantName} a bien reçu votre demande.</p>
       <div className="flex flex-col gap-2">

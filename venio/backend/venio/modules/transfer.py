@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import tempfile
@@ -113,6 +114,9 @@ COLUMNS = {
     "email": ("e-mail", "email", "mail", "courriel", "adresse e-mail", "adresse email", "adresse mail", "e-mail 1 - value"),
     "note": ("note", "nota", "observacoes", "notes", "commentaire", "commentaires", "remarque", "remarques", "observations"),
     "tags": ("etiquettes", "etiquette", "tags"),
+    "address": ("adresse", "adresse postale", "rue", "morada", "endereco", "address", "street", "adresse complete", "address 1 - formatted"),
+    "postal": ("code postal", "cp", "codigo postal", "zip", "postal code"),
+    "city": ("ville", "commune", "localite", "cidade", "localidade", "city"),
 }
 
 
@@ -143,9 +147,16 @@ def _people(rows: list[list[str]]) -> tuple[list[dict], list[dict]]:
         if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s.]+", email):
             wrong.append({"line": n, "name": f"{first} {last}".strip(), "why": f"e-mail non lu : {email[:60]}", "kept": True})
             email = ""
-        out.append({"first_name": first[:80], "last_name": last[:80] or None, "phone": phone, "email": email[:200] or None, "note": v.get("note", "")[:4000],
+        out.append({"first_name": first[:80], "last_name": last[:80] or None, "phone": phone, "email": email[:200] or None, "note": v.get("note", "")[:4000], "address": _where(v),
                     "tags": [t.strip()[:30] for t in v.get("tags", "").split(",") if t.strip()][:20]})
     return out, wrong
+
+
+def _where(v: dict[str, str]) -> str | None:
+    """« 12 rue des Lilas, 29200 Brest » : la rue, puis la ville si elle est à part et pas déjà écrite."""
+    line = " ".join(v.get("address", "").split())
+    town = " ".join(x for x in (v.get("postal", ""), v.get("city", "")) if x and plain(x) not in plain(line))
+    return ", ".join(x for x in (line, town) if x)[:300] or None if line else None
 
 
 class _Preview(Exception):
@@ -178,12 +189,12 @@ async def import_clients(file: UploadFile = File(...), confirm: bool = Form(Fals
                 if known["id"]:
                     out["known"] += 1
                     continue
-                row = await fetch_one(conn, "INSERT INTO contact (tenant_id, first_name, last_name, email, phone) VALUES (:t, :f, :l, :e, :p) RETURNING client_id", **who)
+                row = await fetch_one(conn, "INSERT INTO contact (tenant_id, first_name, last_name, email, phone, address) VALUES (:t, :f, :l, :e, :p, CAST(:a AS jsonb)) RETURNING client_id", **who, a=json.dumps({"line": p["address"]}) if p["address"] else None)
                 if p["note"] or p["tags"]:
                     await execute(conn, "UPDATE client SET note = :n, tags = :g WHERE id = :c", n=p["note"], g=p["tags"], c=row["client_id"])
                 out["added"] += 1
                 if len(out["sample"]) < 5:
-                    out["sample"].append({k: p[k] for k in ("first_name", "last_name", "phone", "email")})
+                    out["sample"].append({k: p[k] for k in ("first_name", "last_name", "phone", "email", "address")})
             if not confirm:
                 raise _Preview
             await audit(conn, auth, "client.import", None, {"ajoutes": out["added"], "deja_connus": out["known"]})

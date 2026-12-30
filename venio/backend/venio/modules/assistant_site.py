@@ -239,6 +239,9 @@ def span(t: str, today: date) -> tuple[date, date] | None:
         if m := re.search(rf"\b(?:de|du) ({WEEKDAY}) (?:a|au|jusqu'a|jusqu'au) ({WEEKDAY})\b", t):
             a, b = monday + timedelta(days=DAYS.index(m[1])), monday + timedelta(days=DAYS.index(m[2]))
             return (a, b) if a <= b else None
+    if re.search(r"\bsemaine d[ue] (?:\w+ )?\d", t):
+        a, b, _ = find_period(t, today)
+        return (max(a, today), b) if a and b and b >= today else None
     t = re.sub(rf"\bde ({WEEKDAY})( \d{{1,2}})? (?:a|jusqu'a|jusqu'au) ({WEEKDAY})\b", lambda m: f"du {m[1]}{m[2] or ''} au {m[3]}", t)
     end = rf"((?:le )?(?:{WEEKDAY})?(?: ?\d{{1,2}}(?:er)?)?(?: (?:{'|'.join(MONTHS)})|/\d{{1,2}})?|demain|la semaine prochaine|la fin d\w+ mois)"
     if (m := re.search(rf"\b(?:en|tout|au mois d(?:e |')|pendant|pour (?:le mois de )?)(?: mois de)? ?({'|'.join(MONTHS)})\b", t)) and not re.search(rf"\d (?:{'|'.join(MONTHS)})\b", t):   # « en janvier » : tout le mois, à partir d'aujourd'hui s'il a commencé
@@ -966,7 +969,7 @@ async def _team(q: Say) -> dict:
         wait = await pending_leave(conn)
         away = await fetch_all(conn, employees.ABSENCES + " WHERE a.status = 'approved' AND a.end_date >= :d AND a.start_date <= :e ORDER BY a.start_date LIMIT 12", d=lo, e=hi)
         others = await fetch_all(conn, "SELECT r.name, lower(o.time_range) AS a, upper(o.time_range) AS b FROM time_off o JOIN resource r ON r.id = o.resource_id WHERE r.is_active AND upper(o.time_range) > :d AND lower(o.time_range) < :e"
-                                       " AND NOT EXISTS (SELECT 1 FROM absence x WHERE x.time_off_id = o.id) ORDER BY 2 LIMIT 12", d=datetime.combine(lo, time(0), q.tz), e=datetime.combine(hi + timedelta(days=1), time(0), q.tz))
+                                       " AND NOT EXISTS (SELECT 1 FROM absence x WHERE x.time_off_id = o.id) AND to_jsonb(o)->>'booking_id' IS NULL ORDER BY 2 LIMIT 12", d=datetime.combine(lo, time(0), q.tz), e=datetime.combine(hi + timedelta(days=1), time(0), q.tz))
     away = [*away, *({"name": o["name"], "start_date": o["a"].astimezone(q.tz).date(), "end_date": (o["b"] - timedelta(minutes=1)).astimezone(q.tz).date()} for o in others)]
     rows = [_row(f"{a['name']} demande un congé", _dates(a["start_date"], a["end_date"]).capitalize(), "/app/employes") for a in wait] + [_row(f"{a['name']} absent", _dates(a["start_date"], a["end_date"]).capitalize(), "/app/employes") for a in away]
     return _reply((f"{len(wait)} demande{_s(len(wait))} de congé à traiter. " if wait else "") + (f"{len(away)} absence{_s(len(away))} {label}." if away else f"Personne n'est absent {label}."), rows,

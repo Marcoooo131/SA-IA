@@ -89,6 +89,11 @@ def find_period(t: str, today: date) -> tuple[date | None, date | None, str]:
         return d, d, day_name(d)
     if re.search(r"\bsemaine prochaine\b|\bprochaine semaine\b", t):
         return monday + timedelta(days=7), monday + timedelta(days=13), "la semaine prochaine"
+    if m := re.search(rf"\bsemaine d(?:u|e) (?:(?:{'|'.join(DAYS)}) )?(\d{{1,2}})(?:er)?(?:(?: ({'|'.join(MONTHS)}))\b|/(\d{{1,2}})|(?! ?(?:h|:|min|€|euros?)))", t):   # « la semaine du 18 janvier » : du lundi au dimanche
+        d = _date(today, int(m[1]), MONTHS.index(m[2]) + 1 if m[2] else int(m[3]))[0] if m[2] or m[3] else next((today + timedelta(days=k) for k in range(62) if (today + timedelta(days=k)).day == int(m[1])), None)
+        if d:
+            a = d - timedelta(days=d.weekday())
+            return a, a + timedelta(days=6), f"la semaine du {a.day}/{a.month:02d}"
     if re.search(r"\bsemaine (derniere|passee)\b", t):
         return monday - timedelta(days=7), monday - timedelta(days=1), "la semaine dernière"
     if re.search(r"\b(cette|la) semaine\b", t):
@@ -402,7 +407,7 @@ YOURS = {"son": "votre", "sa": "votre", "ses": "vos"}   # « que son rendez-vous
 BRIEF = r"\bbrief\w*\b|\bfais[- ](?:moi )?(?:le|un) point\b|\bquoi de (?:neuf|prevu)\b|\bresume[- ](?:moi )?(?:ma|la) journee\b|\bcommen\w+ (?:ma|la) journee\b"
 # Tâches, mémoire, initiatives. Lues sur la demande sans accents, dans l'ordre ; le premier groupe est ce qu'il faut retenir ou faire.
 ORDERS: tuple[tuple[str, str], ...] = (
-    ("memoire", r"^rappelle[- ]moi (?:ce que|ce qu')(.*)|^qu'est[- ]ce que (?:j'avais|j'ai|tu as|tu sais|tu retiens)(?: (?:decide|dit|note|retenu))?\b(?! fait| remarque| a faire| de prevu| prevu)(.*)|\b(?:ta|la) memoire\b(.*)|^de quoi te souviens[- ]tu(.*)"),
+    ("memoire", r"^rappelle[- ]moi (?:ce que|ce qu')(.*)|^qu'est[- ]ce que (?:j'avais|j'ai|tu as|tu sais|tu retiens)(?: (?:decide|dit|note|retenu))?\b(?! fait| remarque| a faire| de prevu| prevu| (?:le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd|ce |cet |cette |la semaine|\\d))(.*)|\b(?:ta|la) memoire\b(.*)|^de quoi te souviens[- ]tu(.*)"),
     ("retenir", r"^(?:retiens|memorise|souviens[- ]toi|note bien|note|garde en memoire|n'oublie pas)(?: bien)?(?: que |[- ]?qu'| ?: ?)(.+)"),
     ("oublier", r"^oublie(?:s)? (?:que |qu'|ce que je t'ai dit (?:sur|a propos de|concernant) |la note (?:sur |de |que )?)?(.+)"),
     ("tache_faite", r"^(?:j'ai (?:fini|fait|termine)(?: de| d')?|c'est fait pour|coche|termine la tache|enleve la tache|barre) (.+)|^la tache (.+) est (?:faite|terminee|finie)"),
@@ -533,6 +538,7 @@ def understand(raw: str, today: date, services: list[str] = ()) -> Wish:
         first, _, rest = m[2].strip().partition(" ")
         rest = re.sub(r"(?i)\bet ki (?=[a-zà-ÿ])", "et qu'il ", rest)
         body = re.sub(r"(?i)\bje (?:l['’]|la |le |lui )", "je vous ", f"{YOURS.get(first.lower(), first)} {rest}".strip())   # « que je l'attends » s'écrit « Je vous attends »
+        body = re.sub(r"(?i)\bet qu(?:e |['’])(?=\w)", "et ", body)   # « que le vendeur accepte et qu'on peut signer » : « … et on peut signer »
         ask, body = m[1], body[0].upper() + body[1:] + ("" if body[-1] in ".!?" else ".")
     if not body and (m := BARE.match(ask)) and plain(m[2].split()[0]) not in COMMON:
         ask, body = m[1], m[3][0].upper() + m[3][1:]

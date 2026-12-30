@@ -227,14 +227,14 @@ export function AgendaView() {
           {view === "mois" ? <MonthView data={a} days={days} month={day} today={today} tz={tz} who={who} onDay={(d) => { setDay(d); setView("jour"); }} />
             : view === "liste" ? <ListView data={a} days={days} today={today} tz={tz} who={who} cancelled={cancelled} onOpen={(b) => setPanel({ kind: "booking", b })} />
               : <TimeGrid data={a} columns={gridColumns} tz={tz} today={today} now={now} editable={!employee}
-                  onOpen={(b) => setPanel({ kind: "booking", b })} onAdd={startNew} onTimeOff={(o) => setPanel({ kind: "off", o })} onResize={resize}
+                  onOpen={(b) => setPanel({ kind: "booking", b })} onAdd={startNew} onTimeOff={async (o) => { if (!o.booking_id || employee) return setPanel({ kind: "off", o }); try { setPanel({ kind: "booking", b: await api<Booking>(`/agenda/bookings/${o.booking_id}`) }); } catch { setPanel({ kind: "off", o }); } }} onResize={resize}
                   onMove={(b, d, minutes, resourceId) => setPanel({ kind: "move", b, target: { day: d, minutes, resourceId } })} />}
           {!employee && !small && (view === "semaine" || view === "jour") && <p className="text-xs text-ink-muted">Cliquez sur un vide pour ajouter, glissez un rendez-vous pour le déplacer, tirez son bord bas pour l&apos;allonger.</p>}
         </>
       )}
       {!employee && small && <><div className="h-16" />{createPortal(<button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className="fab press pop grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float"><Plus className="h-6 w-6" /></button>, document.querySelector(".espace") ?? document.body)}</>}
 
-      {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} onClose={() => setPanel(null)} onChanged={reload}
+      {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} resources={a?.resources ?? []} onClose={() => setPanel(null)} onChanged={reload}
         onMove={(b) => setPanel({ kind: "move", b })}
         onRebook={(p) => { const d = p.day! > today ? p.day! : today; setPanel({ kind: "new", p: { ...p, day: plusDays(p.day!, Math.max(28, 7 * Math.ceil((Date.parse(d) - Date.parse(p.day!)) / 604800000 + 1))), minutes: p.minutes! } }); }} />}
       {panel?.kind === "new" && a && services.length > 0 && <NewSheet key={JSON.stringify(panel.p)} prefill={panel.p} services={services} resources={a?.resources ?? []} onClose={() => setPanel(null)}

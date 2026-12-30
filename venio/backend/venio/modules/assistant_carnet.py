@@ -9,7 +9,7 @@ from uuid import UUID
 from ..db import tx
 from . import carnets, clients, extras, lots
 from .assistant_fiche import _cap, _spoken_of
-from .assistant_suite import NUMBERS, Ask, _h, _minutes, _reply, _row, _s
+from .assistant_suite import NUMBERS, POSE, Ask, _again, _h, _minutes, _reply, _row, _s
 from .understand import day_name, find_period, plain
 
 NAME = r"[a-z-]+(?: (?:le |la |de |du )?[a-z-]+)?"
@@ -149,8 +149,7 @@ async def _missed_counts(q: Ask) -> dict | None:
     rows = [b for b in (await clients.client_detail(c["key"], q.auth))["bookings"] if b["status"] in ("confirmed", "completed", "no_show") and not b.get("external") and now - timedelta(days=10) < datetime.fromisoformat(b["starts_at"]) <= now + timedelta(minutes=15)]
     state = await _state(q, c["key"])
     if not rows or not state or not state[0]:
-        from .assistant_suite import _again
-        return await _again(q, f"Enlève une séance à {clients.fullname(c)}")
+            return await _again(q, f"Enlève une séance à {clients.fullname(c)}")
     b = rows[0]
     if b["status"] == "no_show" and carnets.seat(state[0], b["id"]):
         return _reply(f"C'est déjà fait : la séance manquée de {c['first_name']} est comptée sur son carnet.", context={"client_id": c["key"]})
@@ -295,6 +294,12 @@ async def _price(q: Ask) -> dict | None:
             "actions": [await q.card("prix_rdv", {"id": str(b["id"]), "cents": cents}, f"{clients.fullname(c)}, {b['service']}, {day_name(at.date())} : {euros(cents) if cents else 'offert'}{f', au lieu de {euros(was)}' if was is not None and was != cents else ''}. Aucun message ne part.")]}
 
 
+async def _booked_at(q: Ask) -> dict | None:
+    """« Mets Nora lundi à 14h pour un soin du visage à 45 € » : un rendez-vous à ce prix, jamais un nouveau tarif."""
+    out = await _again(q, q.part("ask"), price=_cents(q.m["eur"]))
+    return out if out.get("actions") or (out.get("context") or {}).get("intent") else None
+
+
 async def _price_if_client(q: Ask) -> dict | None:
     """« Mets la garde de Nora demain à 40 € » : le prix de ce rendez-vous. « Mets le prix de la coupe à 28 € » : ce n'est pas pour ici."""
     from .assistant_local import _named_services
@@ -330,6 +335,11 @@ async def _swap(q: Ask) -> dict | None:
             return problem
         b = await about(q, c)
         if not b or datetime.fromisoformat(b["starts_at"]) <= datetime.now(timezone.utc):
+            from .assistant_local import _next_booking
+            day, other = find_period(q.said, q.today)[0], await _next_booking(q.auth, c["key"])
+            if day and other:
+                at = datetime.fromisoformat(other["starts_at"]).astimezone(q.tz)
+                return _reply(f"{clients.fullname(c)} n'a pas de rendez-vous {day_name(day)}. Le prochain : {day_name(at.date())} à {_h(at)}. Redites l'échange sans le jour pour prendre celui-là.", context={"client_id": c["key"]})
             return _reply(f"{clients.fullname(c)} n'a pas de rendez-vous à venir : il n'y a rien à échanger.", context={"client_id": c["key"]})
         pair.append((c, b, datetime.fromisoformat(b["starts_at"]).astimezone(q.tz)))
     (a, ba, ta), (c, bc, tc) = pair
@@ -344,7 +354,6 @@ async def _swap(q: Ask) -> dict | None:
 
 async def _same_time(q: Ask) -> dict | None:
     """« Mets Nora à la même heure que Rose » : l'heure de Rose, et son jour s'il n'est pas dit."""
-    from .assistant_suite import _again
     c, problem = await q.client(q.part("who"))
     b = await about(q, c) if c else None
     if not b:
@@ -356,6 +365,7 @@ async def _same_time(q: Ask) -> dict | None:
 
 SAY = r"(?:note (?:bien )?que |retiens que |sache que |attention )?"
 RULES = (
+    (rf"^(?P<ask>{POSE} (?!le prix|la prestation|le tarif).+\b\d{{1,2}} ?h\b.*?|{POSE} (?!le prix|la prestation|le tarif).+\b\d{{1,2}} ?h ?[0-5]\d\b.*?),? (?:a|pour|au prix de|c'est) {EUR}$", _booked_at),
     (rf"^(?P<who>{NAME}?) (?:a (?:rate|manque|loupe|zappe)|etait absente? a|n'est pas venue? a|pas venue? a) (?:sa |son |la |le )?(?:seance|cours|rdv|rendez[- ]?vous|visite)\b.*(?:compte|decompte|garde)[- ]?(?:la|le)?(?: quand meme)?$", _missed_counts),
     (rf"^{SAY}(?P<who>{NAME}) (?:a|vient de|m'a|a re|vient d'|prend|achete) ?(?:re)?(?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)|commande)? ?(?:un |une )?(?P<what>{BOOK} (?:de |d')?{N}\b.*|{BOOK}$|{N} {SEATS}\b(?! (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$", _new),
     (rf"^{SAY}(?P<who>{NAME}?) (?:a|m'a|vient de|nous a) (?:paye|regle|payer|regler) (?P<what>{N} (?:[a-z]+ ){{1,3}}(?:d'avance|en avance).*)$", _new),
@@ -369,7 +379,7 @@ RULES = (
     (rf"^(?:qui (?:a|arrive|termine|finit|va finir|doit reprendre|n'a (?:bientot )?plus)|quels? (?:clients?|{BOOK}s)|quelles? (?:clientes?|{BOOK}s)|(?:montre(?:[- ]moi)? |voir )?(?:tous )?(?:mes|les)|liste(?:r)? (?:des|les|mes))\b(?=.*\b(?:{BOOK}s?|seances?)\b)(?!.*\b(?:demain|aujourd'hui|du jour|cadeau|fidelite|visite|abonnement|vitale|{SAME})\b).*$", _low),
     (rf"^(?P<how>enleve|retire|decompte|deduis|compte|coche|rends|remets|recredite|redonne) (?P<n>{N}) seances? (?:a|de|du carnet de|pour|sur le carnet de) (?P<who>{NAME})$", _adjust),
     (rf"^{SAY}(?P<who>{NAME}) (?:en est a|a (?:deja )?(?:fait|utilise|consomme)|a deja eu) (?:sa |ses )?(?P<n>{N})(?:e|eme|ieme)? seances?(?: deja| (?:sur|de) .*)?$", _adjust),
-    (rf"^{SAY}(?P<who>{NAME}) (?:elle |il )?(?:me |m'|nous )?(?:doit(?: encore| toujours| me payer| payer)?|n'a (?:pas|toujours pas|pas encore|jamais) (?:encore )?(?:paye|regle)|pas (?:encore )?paye|(?:ne )?(?:paye|paie|regle)(?:ra)? (?:pas|jamais|plus)|a oublie de (?:me )?(?:payer|regler)|(?:me |nous )?(?:paiera|paye|reglera|regle)(?:ra)? (?:plus tard|la prochaine fois|apres|en fin de mois|a la fin(?: du mois)?)|part sans payer)(?: (?P<what>(?:sa |son |ses |la |le |les |l')(?!prochaine)[a-z' -]+?))?(?:[ ,:]*(?:de |d'|pour )?{EUR})?(?: (?P<w3>pour .+|de .+|sur .+|la prochaine fois|demain|plus tard))?$", _owes),
+    (rf"^{SAY}(?P<who>{NAME}) (?:elle |il )?(?:me |m'|nous )?(?:doit(?: encore| toujours| me payer| payer)?|n'a (?:pas|toujours pas|pas encore|jamais) (?:encore )?(?:paye|regle)|pas (?:encore )?paye|(?:ne )?(?:paye|paie|regle)(?:ra)? (?:pas|jamais|plus)|a oublie de (?:me )?(?:payer|regler)|(?:me |nous )?(?:paiera|paye|reglera|regle)(?:ra)? (?:plus tard|la prochaine fois|apres|en fin de mois|a la fin(?: du mois)?)|part sans payer)(?: (?P<what>(?:sa |son |ses |la |le |les |l')(?!prochaine)[a-z' -]+?))?(?:[ ,:]*(?:de |d'|pour )?{EUR})?(?:[ ,]+(?P<w3>pour .+|de .+|d'.+|sur .+|la prochaine fois|demain|plus tard))?$", _owes),
     (rf"^{SAY}(?P<who>{NAME}) (?:elle |il )?(?:m'a |nous a |a |vient de |a enfin |a tout |m'a tout )(?:enfin |bien |tout )*(?:paye|payer|regle|regler|rembourse|rembourser|donne|verse)\b(?! (?:un |une )?{BOOK}| {N} {SEATS})(?: .*)?$", _settled),
     (rf"^(?P<who>(?!(?:c'est|tout|bon|oui|non|qui)\b){NAME}?)[ ,]+(?:c'est |tout est |c'est tout )(?:bon )?(?:regle|paye|bon|ok)$", _settled),
     (rf"^(?:c'est |tout est )?(?:regle|paye|bon) (?:pour|avec|par) (?P<who>{NAME})$|^(?P<w2>c'est (?:bon[ ,]+)?(?:regle|paye))$", None),

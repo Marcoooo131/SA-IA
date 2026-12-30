@@ -212,7 +212,7 @@ async def _both_away(q: Ask) -> dict | None:
 
 async def _absences(q: Ask, person: dict, a: date) -> list[dict]:
     lo = datetime.combine(a, time(0), q.tz)
-    return await q.rows("SELECT id, lower(time_range) AS starts_at, upper(time_range) AS ends_at FROM time_off WHERE resource_id = :r AND upper(time_range) > :a ORDER BY 2 LIMIT 3", r=person["id"], a=lo)
+    return await q.rows("SELECT id, lower(time_range) AS starts_at, upper(time_range) AS ends_at FROM time_off WHERE resource_id = :r AND upper(time_range) > :a AND to_jsonb(time_off)->>'booking_id' IS NULL ORDER BY 2 LIMIT 3", r=person["id"], a=lo)
 
 
 async def _comes_back(q: Ask) -> dict | None:
@@ -417,13 +417,18 @@ async def _late_for(q: Ask) -> dict | None:
 async def _stop_auto(q: Ask) -> dict | None:
     """« N'envoie jamais de demande d'avis », « ne préviens pas Rose de son rendez-vous de lundi » : l'envoi se coupe vraiment."""
     s, off = q.said, not re.match(r"(?:remets|reactive|relance|active|reprends)\b", q.said)
+    if re.match(r"(?:annule|deplace|decale|repousse|avance|reporte|mets|cale|place)\b", s):   # « annule Nora, mais ne lui envoie rien » : c'est d'abord une annulation
+        return None
     kinds = [k for k, rule in (("review", r"\bavis\b"), ("reminder", r"\brappels?\b")) if re.search(rule, s)]
     w = understand(q.raw, q.today)
-    who = re.search(r"\bprevien\w* (?:pas|plus) (?!mes\b|les\b|tout|que\b|personne)([a-z-]+(?: (?:le |la )?[a-z-]+)??)(?= (?:de|du|pour|d'|quand)\b| d'|$)|\b(?:rien|avis|rappels?|messages?|sms|mails?|e-mails?) (?:a|pour) (?!mes\b|tou|les\b|personne)([a-z-]+(?: (?:le |la )?[a-z-]+)?)\b", s)
+    who = re.search(r"\bprevien\w* (?:pas|plus) (?!mes\b|les\b|tout|que\b|personne)([a-z-]+(?: (?:le |la )?[a-z-]+)??)(?= (?:de|du|pour|d'|quand)\b| d'|$)|\b(?:rien|avis|rappels?|messages?|sms|mails?|e-mails?)(?: juste| seulement| uniquement)? (?:a|pour|de) (?!mes\b|tou|les\b|personne)([a-z-]+(?: (?:le |la )?[a-z-]+)?)\b", s)
     c, problem = await q.client(next(g for g in who.groups() if g)) if who else (None, None)
     if problem:
         return problem
     note = "Rien ne change tant que vous ne confirmez pas."
+    if c and off and kinds == ["review"]:   # « juste pour Yvonne » : jamais tous les clients
+        return {**_reply(f"Voici ce que je propose. {note}", [_row("Choisir message par message", "Chaque rendez-vous montre ce qui va partir", f"/app/clients?fiche={c['key']}")], context={"client_id": c["key"]}),
+                "actions": [await q.card("envois_client", {"id": c["key"], "quiet": True}, f"Ni demande d'avis ni rappel pour {clients.fullname(c)}, et seulement pour cette personne. La confirmation de ses rendez-vous part toujours.")]}
     if c and off and re.search(r"\bsms\b|\btextos?\b", s):
         if not phone.normalize(c.get("phone") or ""):
             return _reply(f"D'accord. {c['first_name']} n'a pas de numéro sur sa fiche : aucun SMS ne peut partir. Rien n'a été changé.")
@@ -804,6 +809,22 @@ def rewrite(raw: str, today: date, ctx: dict) -> str:
         at = datetime.combine(today, time.fromisoformat(base)) + timedelta(minutes=minutes if m["way"] == "tard" else -minutes)
         return f"plutôt à {at:%H}h{at:%M}" if at.date() == today else raw
     raw = _PERSON.sub("Nouveau client", raw)
+    raw = re.sub(r"(?i)\b(?:non|nan|euh non)[ ,]+(?:attends?|attendez|en fait|finalement|pardon)[ ,]+(?=plut[ôo]t\b)", "ah non ", raw)   # « non attends plutôt vendredi 8 à 11h » : seule la correction compte
+    if m := re.match(r"(?i)^annule(?:r|z)? (?:le (?:rendez[- ]?vous|rdv) (?:de |d['’]))?(.+?) et (?:re)?(?:mets|met|place|cale)[- ](?:la|le|l['’])[ -]?(.+)$", raw.strip(" .!?")):   # « annule Nora lundi et mets-la jeudi 14 à la même heure » : un déplacement, pas un second rendez-vous
+        w = understand(m[1], today)
+        if w.names and find_period(plain(m[2]), today)[0]:
+            old = f" de {day_name(w.day)}" if w.day and w.day == w.until else ""
+            to = re.sub(r"(?i)[ ,]*(?:[àa] (?:la )?|au )?m[êe]me heure", "", m[2])
+            new = find_period(plain(to), today)[0]
+            at = re.search(r"(?i)\b\d{1,2} ?h ?(?:[0-5]\d)?\b", to)
+            return f"Déplace {' '.join(w.names)}{old} à {day_name(new)}" + (f" à {at[0]}" if at else " à la même heure" if re.search(r"(?i)m[êe]me heure", m[2]) else "")
+    if m := re.match(rf"(?i)^((?:d[ée]cale|d[ée]place|repousse|avance|reporte|bouge)\b.*?)[ ,]+(?:(?:ah |euh )?non|en fait|enfin|pardon)[ ,]+plut[ôo]t (?:au |[àa] |le )?((?:{'|'.join(DAYS)}|demain|le \d|\d{{1,2}}[/ ]).*)$", raw.strip(" .!?")):   # « déplace Nora de mardi à jeudi, ah non plutôt vendredi à 11h »
+        head = re.sub(rf"(?i)[ ,]+(?:[àa]|au|pour)(?: le)? (?:{'|'.join(DAYS)}|demain|\d{{1,2}}(?:/| [a-z])).*$", "", m[1])
+        return f"{head} à {m[2]}"
+    if m := re.match(r"(?i)^((?:annule|supprime|enl[èe]ve|retire|d[ée]cale|d[ée]place|repousse|avance|reporte)\b[^,]{4,}?)(?:[ ,]+(?:car|parce qu|vu qu|puisqu)|,? *,[ ]*(?:elle|il|ils|elles|on|c['’]est|sa|son|leur) )(.*)$", raw.strip(" .!?")):   # « annule Rose demain, elle a vendu avec quelqu'un d'autre » : la raison n'est pas un nom
+        if not re.search(r"(?i)\b(?:mets|met|dis|pr[ée]viens|[ée]cris|note|rappelle|envoie|place|plut[ôo]t|veut|pr[ée]f[èe]re|\d{1,2} ?h)\b", m[2]):
+            raw = m[1]
+    raw = re.sub(r"(?i)(\b\d{1,2} ?h ?(?:[0-5]\d)?)[ ,]+([1-5] ?h ?[0-5]\d|\d{2,3} ?min(?:utes)?)$", r"\1 pendant \2", raw.strip()) if re.search(r"(?i)\b(?:mets|rdv|rendez|cale|place|prends|note|r[ée]serve|visite|avec|pour|chez)\b", raw) else raw   # « à 11h, 1h30 » : la durée
     if m := re.match(r"(?i)^(?:annule )?(.+?) (?:annule )?(?:non|ah non|euh non)[ ,]+(?:attends?[ ,]+|finalement[ ,]+)*(?:d[ée]cale|d[ée]place|mets|remets)[- ]l[ae] (?:plut[ôo]t )?(.+)$", raw.strip(" .!?")):   # « Sophie annule, non attends, décale-la plutôt à mardi »
         if "annule" in said:
             return f"Décale {re.sub(r'(?i) annule$', '', m[1])} {m[2]}"
@@ -856,7 +877,7 @@ async def answer(auth: Auth, t: dict, tools, raw: str, ctx: dict, today: date, c
     """`told` : la phrase porte un message à transmettre ; seules les règles qui préviennent toute une journée la lisent."""
     q = Ask(auth, t, tools, raw, ctx, today, client_id)
     for rule, fn in _all_rules():
-        if told and fn is not _whole_day:
+        if told and fn is not _whole_day and fn.__name__ != "_tell_day":
             continue
         q.m = rule.search(q.said) if rule else None
         if rule and not q.m:
