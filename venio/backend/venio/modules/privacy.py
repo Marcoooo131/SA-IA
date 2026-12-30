@@ -153,6 +153,7 @@ async def export(auth: Auth = Depends(owner)) -> Response:
         extra += ["veanio_mission", "veanio_automation", "veanio_run"] if await lots.ready53(conn) else []
         extra += ["veanio_initiative", "veanio_task"] if await lots.ready51(conn) else []   # la mémoire est personnelle : chacun la relit dans son espace
         extra += ["stock_item", "stock_use", "stock_supplier", "stock_offer", "stock_order", "stock_order_line", "stock_move"] if await lots.ready52(conn) else []
+        extra += ["service_extra", "booking_extra", "client_pack", "client_due"] if await lots.ready55(conn) else []
         for table in [*EXPORT_TABLES, *extra]:
             where = "id = :t" if table == "tenant" else "tenant_id = :t"
             rows = await fetch_all(conn, f"SELECT * FROM {table} WHERE {where}", t=auth.tenant_id)

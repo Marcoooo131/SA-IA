@@ -8,6 +8,8 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { type Resource, type Service, clientName, fromHm, hm, spanLabel, toInstant } from "@/lib/agenda";
 import { plain, serviceLine } from "@/lib/format";
 import { promoText } from "@/lib/promotions";
+import { ExtraPicker } from "@/components/ExtraPicker";
+import { withExtras } from "@/lib/extras";
 import type { Prefill } from "./BookingSheet";
 import { Sheet } from "./Sheet";
 import { When } from "./When";
@@ -29,7 +31,9 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
   const [email, setEmail] = useState("");
   const [found, setFound] = useState<Found[]>([]);
   const [serviceId, setServiceId] = useState(prefill.serviceId ?? services.find((s) => s.is_active)?.id ?? "");
-  const service = services.find((s) => s.id === serviceId);
+  const base = services.find((s) => s.id === serviceId), offered = base?.extras ?? [];
+  const [plus, setPlus] = useState<string[]>([]);
+  const service = base && withExtras(base, offered.filter((x) => plus.includes(x.id)));
   const [duration, setDuration] = useState<number | null>(null);
   const [resourceId, setResourceId] = useState(prefill.resourceId ?? people[0]?.id ?? "");
   const [day, setDay] = useState(prefill.day);
@@ -60,7 +64,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
     }).catch(() => {}), 220);
     return () => { live = false; clearTimeout(t); };
   }, [name, client]);
-  useEffect(() => { setError(null); }, [day, time, serviceId, resourceId, duration, end]);
+  useEffect(() => { setError(null); }, [day, time, serviceId, resourceId, duration, end, plus]);
 
   const submit = async (force = false) => {
     setBusy(true); setError(null);
@@ -74,7 +78,7 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
       }
       const [first, ...rest] = name.trim().split(/\s+/);
       onCreated(await api<Created>("/agenda/bookings", { method: "POST", body: {
-        service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration,
+        service_id: serviceId, resource_id: resourceId, start: toInstant(day, fromHm(time), tz).toISOString(), duration_min: duration, extras: plus,
         ...(client ? { client_key: client.key } : { first_name: first ?? "", last_name: rest.join(" "), phone, email }),
         address, note, notify, promo, force, repeat_weeks: repeat, repeat_count: repeat ? count : 1 } }));
     } catch (e) {
@@ -121,8 +125,9 @@ export function NewSheet({ prefill, services, resources, onClose, onCreated, onB
               </div>
             )}
             <Field label="Prestation" hint={service ? serviceLine(service) : undefined}>
-              <Select required value={serviceId} onChange={(e) => { setServiceId(e.target.value); setDuration(null); }}>{services.filter((s) => s.is_active || s.id === serviceId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
+              <Select required value={serviceId} onChange={(e) => { setServiceId(e.target.value); setDuration(null); setPlus([]); }}>{services.filter((s) => s.is_active || s.id === serviceId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
             </Field>
+            <ExtraPicker title="Suppléments" offered={offered} value={plus} onChange={(v) => { setPlus(v); setDuration(null); }} />
             {service?.promo && <Checkbox checked={promo} onChange={(e) => setPromo(e.target.checked)} label={`Appliquer « ${service.promo.name} » (${service.promo.label})`} description={service.promo.price_cents != null ? promoText(service.promo) : undefined} />}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Durée"><Select value={duration ?? service?.duration_min ?? 60} onChange={(e) => setDuration(Number(e.target.value))}>{durations.map((m) => <option key={m} value={m}>{spanLabel(m)}</option>)}</Select></Field>

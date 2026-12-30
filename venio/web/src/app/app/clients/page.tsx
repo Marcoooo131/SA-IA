@@ -12,6 +12,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
 import { type ClientList, type ClientRow, type Counts, SEGMENTS, SEGMENT_HELP, type Segment, fullName, showDay, showPhone } from "@/lib/clients";
 import { PageSkeleton, Pills } from "@/components/motion";
+import { euros } from "@/lib/format";
 import { DEMO } from "@/lib/routes";
 
 type Entry = { id: string; first_name: string; email: string; phone: string | null; note: string | null; service: string | null;
@@ -45,7 +46,7 @@ function Clients() {
   const turn = useRef(0);   // seule la dernière recherche s'affiche
   const url = useSearchParams();   // lien direct vers une fiche ou une recherche, y compris depuis cette page
   useEffect(() => { if (!DEMO) api<NonNullable<typeof choices>>("/clients/filters").then(setChoices).catch(() => {}); }, []);
-  useEffect(() => { if (url.get("campagne")) setBy(`campagne:${url.get("campagne")}`); if (url.get("q")) setQ(url.get("q")!); if (url.get("fiche")) setOpen(url.get("fiche")); if (url.get("importer") && me.role !== "member" && !DEMO) setPanel("import"); }, [url, me.role]);
+  useEffect(() => { if (url.get("campagne")) setBy(`campagne:${url.get("campagne")}`); if (url.get("q")) setQ(url.get("q")!); const kind = SEGMENTS.find(([k]) => k === url.get("segment")); if (kind) setSegment(kind[0]); if (url.get("fiche")) setOpen(url.get("fiche")); if (url.get("importer") && me.role !== "member" && !DEMO) setPanel("import"); }, [url, me.role]);
   const load = useCallback(async (offset = 0, size = PAGE) => {
     const mine = ++turn.current, p = new URLSearchParams({ limit: String(size), offset: String(offset), ...(!offset && { totaux: "1" }), ...(az && { tri: "nom" }), notes: "1" });
     if (q.trim()) p.set("q", q.trim());
@@ -98,6 +99,10 @@ function Clients() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5"><span className="min-w-0 break-words font-medium leading-snug text-ink">{fullName(c)}</span>{c.favorite && <Heart aria-label="Favori" className="h-4 w-4 shrink-0 fill-signal text-ink" />}</span>
                     <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">{showPhone(c.phone) || c.email || "Sans coordonnée"}</span>
+                    {(!!c.owes_cents || (c.pack_left != null && c.pack_left <= 2)) && <span className="mt-1 flex flex-wrap gap-1.5">
+                      {!!c.owes_cents && <Badge tone="warning">À régler {euros(c.owes_cents)}</Badge>}
+                      {c.pack_left != null && c.pack_left <= 2 && <Badge tone={c.pack_left ? "warning" : "bad"}>{c.pack_left ? `Carnet : reste ${c.pack_left}` : "Carnet terminé"}</Badge>}
+                    </span>}
                     {c.found && <span className="block text-sm italic text-ink-muted">Note : {c.found}</span>}
                   </span>
                   <span className="shrink-0 text-right text-sm text-ink-muted">

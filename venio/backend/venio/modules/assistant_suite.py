@@ -622,16 +622,6 @@ async def _unpaid(q: Ask) -> dict | None:
     return {**_reply("Veanio ne suit pas les paiements de vos clients. Je peux l'écrire sur sa fiche, pour que vous le voyiez à sa prochaine visite."), "actions": [await q.card("client_note", {"id": c["key"], "text": f"{q.today:%d/%m/%Y} : reste à payer."}, f"Ajouter à la fiche de {clients.fullname(c)} : « {q.today:%d/%m/%Y} : reste à payer. »")], "context": {"client_id": c["key"]}}
 
 
-async def _pack(q: Ask) -> dict | None:
-    """« Rose a pris 10 séances à 450 € » : Veanio ne décompte pas les forfaits. Il le dit, et l'écrit sur la fiche."""
-    c, problem = await q.client(q.part("who"))
-    if not c:
-        return problem
-    text = f"{q.today:%d/%m/%Y} : {q.part('what')}"
-    return {**_reply("Je ne compte pas encore les séances d'un forfait. Je peux l'écrire sur sa fiche : vous le verrez à chacun de ses rendez-vous."),
-            "actions": [await q.card("client_note", {"id": c["key"], "text": text}, f"Ajouter à la fiche de {clients.fullname(c)} : « {text} »")], "context": {"client_id": c["key"]}}
-
-
 async def _instead_of(q: Ask) -> dict | None:
     """« Mets Sophie Martin à la place de Rose demain » : la place de Rose se libère, puis Sophie la prend. Une mission en deux étapes, dans l'ordre."""
     new, problem = await q.client(q.part("a"))
@@ -782,7 +772,6 @@ RULES: tuple[tuple[str, Any], ...] = (
     (r"\bcombien de temps (?:dure|dur|prend|faut[- ]il pour|il faut pour|pour)\b(?! .*\b(?:entre|reste)\b)|\bquelle (?:est la )?duree (?:de |d'|du |a |pour )", _how_long),
     (rf"^(?:r?ajoute|mets|compte|prevois)(?:[- ]moi)? (?P<long>{LONG}) (?:de plus |en plus )?(?:a|au|sur|pour)(?: l[ae'])? ?(?:rendez[- ]?vous |rdv |menage |visite |seance |chantier |cours |soin )?(?:de |d'|du )?(?P<who>[a-z-]+(?: [a-z-]+)?)(?: (?:samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|demain).*)?$", _stretch),
     (rf"^(?:r?allonge|prolonge|raccourcis|reduis) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?) (?:de |d')(?P<long>{LONG})$", _stretch),
-    (r"^(?P<who>[a-z-]+(?: [a-z-]+)?) (?:a|vient de|m'a) (?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)) (?:un |une )?(?P<what>(?:forfait|carnet|pack|abonnement|carte)\b.*|\d{1,3} (?:seances?|cours|lecons?|soins?|passages?|heures?)\b.*)$", _pack),
     (rf"^(?P<verb>{POSE}) (?P<a>{WHO}) (?:a|en) (?:la )?place de (?P<b>{WHO})(?: (?P<rest>(?={WHEN}).*))?$", _instead_of),
     (rf"^(?:decale|repousse|recule|avance|deplace) (?:tous (?:mes|les) (?:rendez[- ]?vous|rdvs?)|toute? (?:ma |la )?journee|ma journee|mes rendez[- ]?vous|tout)\b.*?\b(?:de |d')(?P<long>{LONG})(?: plus (?:tard|tot))?(?:[ ,]+(?:j'ai|je suis|car|parce|suis|c'est|on a)\b.*)?$", _shift_day),
     (rf"^(?:ajoute|garde|bloque|mets|prevois|laisse|reserve)(?:[- ]moi)? (?P<long>{LONG}) (?:de (?:trajet|route|pause|battement|preparation|menage|marge)|libres?)? ?(?P<side>avant|apres) (?:le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<who>[a-z-]+(?: [a-z-]+)?)$", _gap),
@@ -848,11 +837,11 @@ def rewrite(raw: str, today: date, ctx: dict) -> str:
 
 
 def _all_rules() -> list[tuple[Any, Any]]:
-    """Revenir en arrière d'abord, puis les fiches et les chiffres, puis le reste."""
+    """Revenir en arrière d'abord, puis les carnets et ce qui reste à régler, les fiches et les chiffres, puis le reste."""
     global _EVERY
     if not _EVERY:
-        from . import assistant_fiche, assistant_reprise
-        _EVERY = [*((re.compile(r), f) for r, f in (*assistant_reprise.RULES, *assistant_fiche.RULES)), *_COMPILED]
+        from . import assistant_carnet, assistant_fiche, assistant_reprise
+        _EVERY = [*((re.compile(r), f) for r, f in (*assistant_reprise.RULES, *assistant_carnet.RULES, *assistant_fiche.RULES)), *_COMPILED]
     return _EVERY
 
 

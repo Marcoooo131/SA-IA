@@ -294,6 +294,10 @@ async def _context(conn: AsyncConnection, notif: dict) -> dict[str, Any]:
     )
     tenant = await fetch_one(conn, "SELECT id, slug, name, timezone, branding, settings FROM tenant WHERE id = :t", t=notif["tenant_id"])
     service = await fetch_one(conn, "SELECT name, meeting_type FROM service WHERE id = :s", s=booking["service_id"])
+    from .extras import of_bookings
+    more = (await of_bookings(conn, [booking["id"]])).get(str(booking["id"]))
+    if more and not notif["template_key"].endswith("_sms"):   # un SMS reste court
+        service = {**service, "name": f"{service['name']} {'com' if lang_of(tenant) == 'pt' else 'avec'} {', '.join(x['name'] for x in more)}"}
     contact = None
     case = None
     if booking["case_file_id"]:

@@ -16,6 +16,7 @@ import { euros } from "@/lib/format";
 import { DEMO, caseFilePath } from "@/lib/routes";
 import { MessageText } from "@/components/messages/Planned";
 import { DuplicatePair } from "./Duplicates";
+import { ClientPacks } from "./Carnets";
 import { ClientFiles } from "./Files";
 
 const ICON: Record<ClientEvent["kind"], LucideIcon> = { booking: CalendarCheck, call: PhoneMissed, sms: Smartphone, email: Mail, message: MessageSquareText, loyalty: Gift, review: Star, note: NotebookPen };
@@ -109,6 +110,8 @@ export function ClientSheet({ id, onClose, onChanged, onOpen }: { id: string; on
               </dl>
             )}
             {c.loyalty?.map((l) => <p key={l.number} className="flex items-center gap-2 text-sm"><Gift aria-hidden className="h-4 w-4 text-signal-strong" />Carte de fidélité : {l.balance_cents ? `${euros(l.balance_cents)} en cagnotte` : `${l.stamps} tampon${l.stamps > 1 ? "s" : ""}`}</p>)}
+
+            {c.packs && <ClientPacks id={id} name={c.first_name} packs={c.packs} dues={c.dues ?? []} busy={busy} run={run} />}
 
             {c.told && (
               <section className="space-y-2">

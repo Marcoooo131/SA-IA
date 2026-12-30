@@ -1096,7 +1096,7 @@ HANDLERS = {
 
 # ----------------------------------------------------------------------------- faire, après l'accord
 
-ADMIN_ONLY = {"envois_auto", "absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication"}
+ADMIN_ONLY = {"envois_auto", "absence", "semaine", "ouvrir", "prestation", "prestation_nouvelle", "avis", "promo", "promo_arreter", "conge", "appels", "page", "publication", "supplement"}
 
 
 def complete(said: str, raw: str) -> str:
@@ -1202,6 +1202,9 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         return f"/app/agenda?rdv={p['id']}"
     if what == "confier":
         return await _confide(auth, p)
+    from . import assistant_carnet
+    if what in assistant_carnet.KINDS:
+        return await assistant_carnet.run(auth, p)
     if what == "statut":
         await business.patch_booking(UUID(p["id"]), business.BookingPatch(status=p["status"]), auth)
         return f"/app/agenda?rdv={p['id']}"

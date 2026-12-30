@@ -17,14 +17,14 @@ import { DEEP, navFor } from "@/components/shell/nav";
 import { Alert, Button, Card, CardHeader, Skeleton, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useVeanio } from "@/lib/veanio";
-import { abrege, fmtDate, fmtTime, pct } from "@/lib/format";
+import { euros, abrege, fmtDate, fmtTime, pct } from "@/lib/format";
 import { DEMO, bookingPath, caseFilePath, withBase } from "@/lib/routes";
 import { LANGUE } from "@/langues/langue";
 
 type Dashboard = {
   today: Row[]; upcoming: Row[];
   new_cases: { id: string; created_at: string; summary: string; completeness: number; first_name: string; last_name: string | null; service_name: string }[];
-  counts: Record<string, number>; home?: Partial<Home> | null; gain?: Gain | null;
+  counts: Record<string, number>; home?: Partial<Home> | null; gain?: Gain | null; follow?: { owed: number; owed_cents: number; low: number } | null;
   rates_30d: { conversion: number | null; abandon: number | null; no_show: number | null; sample_size: number; reliable: boolean };
 };
 type Status = { services: { key: string; label: string; state: "on" | "off" | "warn"; text: string; href: string }[]; week: { day: string; count: number }[] };
@@ -95,6 +95,8 @@ export default function DashboardPage() {
         </div>
         {soon && LANGUE === "fr" && !DEMO && me.role !== "employee" && <Unexpected today={!!next} when={next ? "aujourd'hui" : `le ${new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: tz }).format(new Date(soon.starts_at))}`} />}
         {calls > 0 && <Link href="/app/messages" className="press-soft flex min-h-12 items-center gap-3 border-t border-white/10 px-5 py-2 text-sm md:px-8"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" /><span className="flex-1 font-medium">{calls > 1 ? `${calls} personnes attendent une réponse` : "1 personne attend une réponse"}</span><ArrowRight aria-hidden className="h-4 w-4 text-white/65" /></Link>}
+        {([[d?.follow?.owed, "a_regler", `On vous doit ${euros(d?.follow?.owed_cents ?? 0)}`], [d?.follow?.low, "carnets", (d?.follow?.low ?? 0) > 1 ? `${d?.follow?.low} carnets presque finis` : "1 carnet presque fini"]] as const).map(([n, k, text]) => !!n && (
+          <Link key={k} href={`/app/clients?segment=${k}`} className="press-soft flex min-h-12 items-center gap-3 border-t border-white/10 px-5 py-2 text-sm md:px-8"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-white/50" /><span className="flex-1 font-medium">{text}</span><ArrowRight aria-hidden className="h-4 w-4 text-white/65" /></Link>))}
       </section>
 
       <OnboardingCard />

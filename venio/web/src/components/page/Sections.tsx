@@ -1,7 +1,7 @@
 // Rubriques de la page publique. Leur contenu est commun, leur mise en forme dépend du modèle.
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
 import type { ReactNode } from "react";
-import { MEETING_LABELS, byCategory, durationLabel, priceLabel } from "@/lib/format";
+import { MEETING_LABELS, byCategory, durationLabel, euros, priceLabel } from "@/lib/format";
 import { type PageDesign, type SectionKey, SECTION_LABELS, type Template } from "@/lib/page-design";
 import type { PublicPageData } from "@/lib/public";
 import { OldPrice, Price, PromoTag } from "@/components/Price";
@@ -22,7 +22,8 @@ function ServiceList({ page, d }: SecProps) {
   const look = LIST[d.template], book = page.accepting_bookings, meet = new Set(page.services.map((s) => s.meeting_type)).size > 1;
   const wrap = (key: string, cls: string, inner: ReactNode) => book ? <PickService serviceKey={key} className={`${cls} w-full text-left`}>{inner}</PickService> : page.external_booking ? <a href={page.external_booking.url} target="_blank" rel="noopener" className={cls}>{inner}</a> : <div className={cls}>{inner}</div>;
   const info = (s: PublicPageData["services"][number]) => `${durationLabel(s.duration_min)}${meet ? `, ${MEETING_LABELS[s.meeting_type].toLowerCase()}` : ""}`;
-  const desc = (s: PublicPageData["services"][number]) => s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>;
+  const desc = (s: PublicPageData["services"][number]) => (s.description || !!s.extras?.length) && <>{s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>}
+    {!!s.extras?.length && <span className="mt-1 block text-sm text-ink-muted">En plus, si vous voulez : {s.extras.map((x) => (x.price_cents ? `${x.name} (+${euros(x.price_cents)})` : x.name)).join(", ")}</span>}</>;
   if (look === "grand") return (
     <ul className="border-t-2 border-ink">{page.services.map((s) => <li key={s.key} className="border-b-2 border-ink">{wrap(s.key, "group flex items-baseline justify-between gap-4 py-4 transition-colors hover:bg-[var(--brand)] hover:text-[var(--brand-fg)] md:px-4 md:py-5",
       <><span><span className="pp-display block text-[calc(1.5rem*var(--pp-size))] md:text-[calc(2.6rem*var(--pp-size))]">{s.name}<PromoTag promo={s.promo} /></span><span className="text-sm">{info(s)}</span></span><span className="tabular shrink-0 text-xl font-semibold md:text-3xl"><Price s={s} /></span></>)}</li>)}</ul>);

@@ -9,6 +9,7 @@ import { SpecialDays } from "@/components/org/SpecialDays";
 import { DepositSettings } from "@/components/DepositSettings";
 import { ProfileView } from "@/components/ProfileView";
 import { MissedCallSettings } from "@/components/MissedCallSettings";
+import { ExtraEditor, type Draft } from "@/components/ExtraEditor";
 import { ImageField, PriceInput } from "@/components/SettingsFields";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select, Textarea, cx, useToast } from "@/components/ui";
 import { LANGUE, PAYS } from "@/langues/langue";
@@ -181,7 +182,7 @@ function HoursTab() {
 
 type Service = { id: string; key: string; name: string; description: string | null; meeting_type: string; duration_min: number; buffer_before_min: number;
   buffer_after_min: number; slot_interval_min: number; min_notice_min: number; max_horizon_days: number; price_display: string | null;
-  price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[]; category?: string | null };
+  price_cents: number | null; price_from: boolean; is_active: boolean; resource_ids: string[]; category?: string | null; extras?: Draft[] | null };
 
 const serviceKey = (name: string, taken: string[]) => {
   const base = ("p_" + name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")).slice(0, 36);
@@ -205,6 +206,14 @@ function ServicesTab() {
   const num = (id: string, k: keyof Service, factor = 1) => (e: React.ChangeEvent<HTMLInputElement>) => set(id, { [k]: Math.round(Number(e.target.value) * factor) } as Partial<Service>);
   const cents = (v: string) => (v.trim() === "" ? null : Math.round(Number(v.replace(",", ".")) * 100));
 
+  const save = async (s: Service) => {
+    const kept = s.extras?.filter((x) => x.name.trim());
+    await api(`/settings/services/${s.id}`, { method: "PUT", body: s });
+    const extras = kept && differs(kept, saved.current?.find((x) => x.id === s.id)?.extras ?? []) ? await api<Draft[]>(`/services/${s.id}/extras`, { method: "PUT", body: kept }) : kept ?? s.extras;
+    const now = { ...s, extras };
+    saved.current = saved.current?.map((x) => (x.id === s.id ? now : x)) ?? null;
+    setServices((l) => l?.map((x) => (x.id === s.id ? now : x)) ?? l);
+  };
   const add = () => run(async () => {
     const resources = await api<{ id: string }[]>("/settings/resources");
     const price = cents(adding.price);
@@ -245,7 +254,7 @@ function ServicesTab() {
           {on && <div className="space-y-4 border-t border-line p-5">
           <div className="flex items-center justify-between gap-3">
             <Input className="max-w-md font-semibold" value={s.name} onChange={(e) => set(s.id, { name: e.target.value })} aria-label="Nom de la prestation" />
-            <Checkbox checked={s.is_active} onChange={(e) => set(s.id, { is_active: e.target.checked })} label="En ligne" />
+            <Checkbox checked={s.is_active} onChange={(e) => set(s.id, { is_active: e.target.checked })} label="En ligne" className="shrink-0" />
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Field label="Durée (min)"><Input type="number" min={5} max={600} step={5} value={s.duration_min} onChange={num(s.id, "duration_min")} /></Field>
@@ -256,6 +265,7 @@ function ServicesTab() {
           </div>
           <div className="grid gap-3 md:grid-cols-[1fr_233px]"><Field label="Description"><Input value={s.description ?? ""} onChange={(e) => set(s.id, { description: e.target.value })} /></Field>
             <Field label="Rubrique" hint="Pour ranger vos prestations par famille sur votre page." optional><Input list="rubriques" maxLength={60} value={s.category ?? ""} onChange={(e) => set(s.id, { category: e.target.value || null })} /></Field></div>
+          {s.extras && <ExtraEditor list={s.extras} onChange={(extras) => set(s.id, { extras })} />}
           <details className="rounded-control border border-line p-3">
             <summary className="cursor-pointer text-sm font-medium">Réglages avancés</summary>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -272,7 +282,7 @@ function ServicesTab() {
             </div>
           </details>
           {failed === s.id && feedback}
-          <Button loading={busy} onClick={() => { setFailed(s.id); run(() => api(`/settings/services/${s.id}`, { method: "PUT", body: s }).then(() => { saved.current = saved.current?.map((x) => (x.id === s.id ? s : x)) ?? null; }), "Prestation enregistrée."); }}>Enregistrer</Button>
+          <Button loading={busy} onClick={() => { setFailed(s.id); run(() => save(s), "Prestation enregistrée."); }}>Enregistrer</Button>
           </div>}
         </li>); })}</ul>
       <p className="text-sm text-ink-muted">Si votre parcours commence par « Quelle prestation souhaitez-vous ? », vos clients choisissent dans cette liste. Sinon, la prestation dépend de leurs réponses. Une prestation masquée ne se réserve plus.</p>

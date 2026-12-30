@@ -11,6 +11,8 @@ import { BOOKING_STATUS, euros, fmtDateTime, fmtTime, priceLabel } from "@/lib/f
 import { caseFilePath } from "@/lib/routes";
 import { useVeanio } from "@/lib/veanio";
 import { PlannedMessages } from "@/components/messages/Planned";
+import { names } from "@/lib/extras";
+import { BookingMoney } from "./Money";
 import { Sheet } from "./Sheet";
 
 export type Prefill = { client?: { key: string; name: string; phone: string | null; email: string | null }; serviceId?: string; resourceId?: string; day?: string; minutes?: number };
@@ -82,7 +84,7 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
         {error && <Alert>{error}</Alert>}
 
         <div className="text-sm">
-          <p className="text-base font-medium">{b.service_name}</p>
+          <p className="text-base font-medium">{b.service_name}{!!b.extras?.length && ` avec ${names(b.extras)}`}</p>
           <p className="text-ink-muted">{[spanLabel(length), price, team || employee ? null : b.resource_name].filter(Boolean).join(", ")}{team && `, avec ${b.resource_name}`}</p>
           {b.promo && <p className="mt-1 text-ink-muted">Promotion {b.promo.name} ({b.promo.label}){b.promo.old_price_cents != null && `, au lieu de ${euros(b.promo.old_price_cents)}`}</p>}
           {b.deposit && <p className="mt-1 text-ink-muted">Acompte de {euros(b.deposit.amount_cents)} {b.deposit.status === "refunded" ? "remboursé" : "payé"}</p>}
@@ -100,6 +102,8 @@ export function BookingSheet({ booking, team, onClose, onChanged, onMove, onRebo
         {address && <p className="text-sm text-ink-muted">{address}</p>}
 
         {!d && !b.external && !error && <Spinner label="Chargement de la fiche…" />}
+        {d && !employee && !b.external && d.offered && <BookingMoney d={d} tz={tz} onChanged={async () => { onChanged(); await load(); }} />}
+        {d?.pack && employee && <p className="text-sm text-ink-muted">Séance {d.pack.number} sur {d.pack.total} de son carnet.</p>}
         {d && (
           <>
             {d.answers.length > 0 && (

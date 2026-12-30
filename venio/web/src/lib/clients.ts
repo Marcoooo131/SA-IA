@@ -1,10 +1,11 @@
 // Fiches clients : types renvoyés par /api/clients (backend/venio/modules/clients.py) et textes d'affichage.
 import { PAYS } from "@/langues/langue";
+import type { Due, Pack } from "./extras";
 export type ClientRow = { found?: string | null;
   key: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number; no_shows: number;
-  last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean; to_call?: boolean; tags?: string[];
+  last_visit: string | null; next_visit: string | null; favorite: boolean; has_note: boolean; to_call?: boolean; tags?: string[]; owes_cents?: number | null; pack_left?: number | null;
 };
-export type Segment = "tous" | "a_rappeler" | "nouveaux" | "fideles" | "inactifs" | "annules" | "absents";
+export type Segment = "tous" | "a_rappeler" | "nouveaux" | "fideles" | "inactifs" | "annules" | "absents" | "a_regler" | "carnets";
 export type Counts = Record<Segment | "doublons", number>;
 export type ClientList = { clients: ClientRow[]; total?: number; counts?: Counts | null };
 export type PairCard = { id: string; first_name: string; last_name: string | null; email: string | null; phone: string | null; visits: number; last_visit: string | null; next_visit: string | null };
@@ -18,14 +19,15 @@ export type ClientDetail = ClientRow & {
   // Absents tant que la base n'a pas reçu la mise à jour « fiche client unique ».
   created_at?: string; cancelled?: number; spent_cents?: number; events?: ClientEvent[]; loyalty?: { balance_cents: number; stamps: number; number: string }[];
   address?: string | null; told?: { case_file_id: string; at: string; answers: { question: string; display: string }[] } | null;   // où aller, et ce que la personne a répondu à sa dernière demande
+  packs?: Pack[] | null; dues?: Due[] | null;
   sms_stop?: boolean; quiet?: boolean; identities?: Identity[]; duplicates?: Pair[];
   merges?: { id: string; merged_at: string; first_name: string; last_name: string | null; reach: string | null; automatic: boolean }[];
 };
 
 export const SEGMENTS: [Segment, string][] = [
-  ["tous", "Tous"], ["a_rappeler", "À rappeler"], ["nouveaux", "Nouveaux"], ["fideles", "Fidèles"], ["inactifs", "Pas revenus"], ["annules", "Ont annulé"], ["absents", "Absents"]];
+  ["tous", "Tous"], ["a_rappeler", "À rappeler"], ["a_regler", "À régler"], ["carnets", "Carnets"], ["nouveaux", "Nouveaux"], ["fideles", "Fidèles"], ["inactifs", "Pas revenus"], ["annules", "Ont annulé"], ["absents", "Absents"]];
 export const SEGMENT_HELP: Partial<Record<Segment, string>> = {
-  a_rappeler: "Appel manqué ou message encore sans réponse.", nouveaux: "Fiche créée depuis 30 jours ou moins.", fideles: "Au moins 3 visites.",
+  a_rappeler: "Appel manqué ou message encore sans réponse.", a_regler: "Ils vous doivent encore quelque chose.", carnets: "Ils ont pris un carnet de séances.", nouveaux: "Fiche créée depuis 30 jours ou moins.", fideles: "Au moins 3 visites.",
   inactifs: "Dernière visite il y a plus de 3 mois, rien de prévu.", annules: "Au moins un rendez-vous annulé.", absents: "Au moins une absence sans prévenir.",
 };
 

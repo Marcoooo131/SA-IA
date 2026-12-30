@@ -231,11 +231,16 @@ async def create_hold(
     raise SlotUnavailable()
 
 
+def same_length(service: dict[str, Any], booking: dict[str, Any]) -> dict[str, Any]:
+    """Déplacé, un rendez-vous garde sa durée : suppléments choisis, ou temps ajusté par le professionnel."""
+    return {**service, "duration_min": round((booking["ends_at"] - booking["starts_at"]).total_seconds() / 60)}
+
+
 async def reschedule(
     conn: AsyncConnection, tenant: dict[str, Any], booking: dict[str, Any], start: datetime, actor: str,
     only: UUID | None = None,
 ) -> dict[str, Any]:
-    service = await service_by_id(conn, booking["service_id"])
+    service = same_length(await service_by_id(conn, booking["service_id"]), booking)
     start = start.astimezone(timezone.utc)
     await one_at_a_time(conn, tenant["id"])
     slot = await find_slot(conn, tenant, service, start, ignore_booking_id=booking["id"], only=only)

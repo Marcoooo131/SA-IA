@@ -353,7 +353,10 @@ async def _remind_them(q: Ask) -> dict | None:
 
 async def _also(q: Ask) -> dict | None:
     """« Rose veut aussi une couleur demain » : son rendez-vous s'allonge, avec la seconde prestation écrite dessus."""
+    from .assistant_carnet import add_extra
     from .assistant_local import _fits, _named_services, _next_booking
+    if out := await add_extra(q):
+        return out
     named = _named_services(q.part("what"), [], await q.tools.services(q.auth, q.t))[0]
     if len(named) != 1 or find_time(q.said):   # une heure est dite : c'est un rendez-vous à part
         return None

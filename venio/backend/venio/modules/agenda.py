@@ -25,7 +25,7 @@ from ..deps import Auth, current_auth, require_role
 from ..errors import api_error
 from ..langues import lang_of
 from ..scheduling.holidays import is_holiday
-from . import hours, notifications, promotions, staffing
+from . import carnets, extras, hours, notifications, promotions, staffing
 from .booking_core import group_slots_by_day, log_booking_event, one_at_a_time, price_columns, service_by_id, service_slots, spec_of
 from .clients import key_sql, marks
 from .complement import external_rows
@@ -118,13 +118,14 @@ async def _deposits(conn, ids: list[UUID]) -> dict[UUID, dict]:
 async def _decorate(conn, auth: Auth, rows: list[dict]) -> list[dict]:
     stats = await _client_stats(conn, sorted({r["client_key"] for r in rows if r["client_key"]}))
     deposits = await _deposits(conn, [r["id"] for r in rows]) if rows and auth.role != "employee" else {}
+    more = await extras.of_bookings(conn, [r["id"] for r in rows])
     out = []
     for r in map(promotions.fold, rows):
         key, source, mine = r.pop("client_key"), r.pop("source"), r.pop("staff_user") == auth.user_id
         item = {**_out(r), "client": {"key": key, **stats[key]} if key in stats else None, "origin": _source_label(source),
-                "deposit": deposits.get(r["id"]), "can_act": auth.role != "employee" or mine}
+                "deposit": deposits.get(r["id"]), "extras": more.get(str(r["id"]), []), "can_act": auth.role != "employee" or mine}
         if auth.role == "employee":
-            item.update(price_cents=None, price_from=False, origin=None, promo=None)
+            item.update(price_cents=None, price_from=False, origin=None, promo=None, extras=[{**x, "price_cents": None} for x in item["extras"]])
             if item["client"]:
                 item["client"]["key"] = None   # la fiche client complète reste réservée au responsable
         out.append(item)
@@ -222,9 +223,14 @@ async def detail(booking_id: UUID, auth: Auth = Depends(current_auth)) -> dict:
                   " AND template_key IN ('client_reminder', 'client_reminder_sms')", b=booking_id)
         from .outbox import of_booking
         messages = await of_booking(conn, booking_id) if not employee else []
+        person = await fetch_one(conn, "SELECT c.client_id FROM contact c JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c AND c.client_id IS NOT NULL", c=case_id) if case_id else None
+        offered = (await extras.by_service(conn, [row["service_id"]])).get(str(row["service_id"]), []) if not employee else []
+        packs = (await carnets.packs_of(conn, [person["client_id"]])).get(str(person["client_id"]), []) if person else []
+        dues = (await carnets.dues_of(conn, [person["client_id"]])).get(str(person["client_id"]), []) if person and not employee else []
     return {**item, "email": email, "client_note": client_note, "spent_cents": spent if not employee else None,
             "answers": (case or {}).get("answers") or [], "files": files["n"] if files else 0,
-            "notes": [_out(n) for n in notes],
+            "notes": [_out(n) for n in notes], "pack": carnets.seat(packs, booking_id), "dues": dues, "offered": offered,
+            "client_id": str(person["client_id"]) if person and not employee else None,
             "history": [_out(h) for h in history if str(h["id"]) != str(booking_id)][:8],
             "reminder_at": upcoming_reminder["at"] if upcoming_reminder else None, "messages": messages,
             "manage_url": None if employee else notifications.manage_url(tenant["slug"], booking_id, lang_of(tenant))}
@@ -336,6 +342,7 @@ class BookingIn(BaseModel):
     force: bool = False
     repeat_weeks: int = Field(default=0, ge=0, le=12)   # 0 = pas de répétition
     repeat_count: int = Field(default=1, ge=1, le=26)
+    extras: list[UUID] = Field(default=[], max_length=extras.MAX_EXTRAS)   # suppléments ; `duration_min`, s'il est donné, les comprend déjà
 
     @field_validator("start")
     @classmethod
@@ -382,6 +389,7 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
         service = await service_by_id(conn, body.service_id)
         if not service:
             raise api_error(404, "not_found", "Prestation introuvable.")
+        service = await extras.pick(conn, service, body.extras)
         resource = await _active_resource(conn, body.resource_id)
         contact = await _contact(conn, auth, body)
         location = {"line": body.address.strip()} if body.address.strip() else None
@@ -416,6 +424,7 @@ async def create(body: BookingIn, auth: Auth = Depends(member)) -> dict:
                 continue
             if body.promo:
                 await promotions.freeze(conn, row["id"], service)
+            await extras.attach(conn, auth.tenant_id, row["id"], service, promo=body.promo)
             case = await fetch_one(
                 conn, "INSERT INTO case_file (tenant_id, contact_id, service_id, status, summary, answers, source)"
                       " VALUES (:t, :c, :s, 'confirmed', 'Rendez-vous ajouté depuis l''agenda', '[]', CAST(:src AS jsonb)) RETURNING id",

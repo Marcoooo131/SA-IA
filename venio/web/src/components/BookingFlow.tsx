@@ -8,6 +8,8 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { Pic } from "@/components/page/Pic";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { OldPrice, PromoTag } from "@/components/Price";
+import { ExtraPicker } from "@/components/ExtraPicker";
+import { type Extra, names, withExtras } from "@/lib/extras";
 import { type Promo, promoText } from "@/lib/promotions";
 import { MEETING_LABELS, byCategory, euros, fmtDateTime, serviceLine, type Priced } from "@/lib/format";
 import { useBack } from "@/lib/retour";
@@ -16,8 +18,8 @@ import { type Answers, type FlowDefinition, type FlowState, type Step, displayVa
 import { DrawnCheck } from "@/components/motion";
 import { buzz } from "@/lib/motion";
 
-type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null } | null;
-type Service = Priced & { category?: string | null; key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null };
+type Hold = { id: string; starts_at: string; ends_at: string; hold_expires_at: string; staff_name?: string | null; extras?: Extra[] } | null;
+type Service = Priced & { category?: string | null; key: string; name: string; meeting_type: string; deposit_cents?: number | null; promo?: Promo | null; extras?: Extra[] };
 type Payment = { checkout_url: string; amount_cents: number; pending?: boolean };
 type Phase = "questions" | "slots" | "details" | "recap" | "done";
 type Contact = {
@@ -25,7 +27,7 @@ type Contact = {
   address: { line: string; postal_code: string; city: string };
   accept_privacy: boolean;
 };
-type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null }; manage_url: string };
+type Done = { booking: { starts_at: string; ends_at: string; service_name: string; meeting_type: string; staff_name?: string | null; promo?: Promo | null; extras?: string[] }; manage_url: string };
 
 const emptyContact: Contact = {
   first_name: "", last_name: "", email: "", phone: "", address: { line: "", postal_code: "", city: "" },
@@ -54,6 +56,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   // Personne choisie par le client, si l'entreprise le propose pour cette prestation.
   const [staff, setStaff] = useState<string | null>(null);
   const [choice, setChoice] = useState<SlotsResponse["staff"]>(undefined);
+  const [plus, setPlus] = useState<string[]>([]);   // suppléments cochés
   const [fresh, setFresh] = useState(0);   // un créneau vient d'être pris par quelqu'un d'autre : la liste se relit
   const [thumbs, setThumbs] = useState<Record<string, string>>({});   // les photos choisies, visibles sans attendre
   const topRef = useRef<HTMLDivElement>(null);
@@ -63,7 +66,9 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
 
   const headers = useMemo(() => (session ? { "X-Resume-Token": session.token } : undefined), [session]);
   const base = session ? `/public/${slug}/sessions/${session.id}` : "";
-  const service = services.find((s) => s.key === state?.service_key) ?? null;
+  const plain = services.find((s) => s.key === state?.service_key) ?? null, offered = plain?.extras ?? [];
+  const picked = offered.filter((x) => plus.includes(x.id)), service = plain && withExtras(plain, picked);
+  useEffect(() => { if (hold?.extras) setPlus(hold.extras.map((x) => x.id)); }, [hold]);   // le créneau gardé fait foi, même après un rechargement
   const wishedName = services.find((s) => s.key === answers._prestation)?.name ?? null;
 
   const applyServer = useCallback((d: { answers: Answers; state: FlowState; hold?: Hold; definition?: FlowDefinition }) => {
@@ -216,24 +221,25 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
   }
 
   const serviceKey = state?.service_key ?? null;
-  useEffect(() => { setStaff(null); setChoice(undefined); }, [serviceKey]);
+  const last = useRef<string | null>(null);
+  useEffect(() => { setStaff(null); setChoice(undefined); if (last.current && last.current !== serviceKey) setPlus([]); last.current = serviceKey; }, [serviceKey]);
   const loadSlots = useCallback(async (from: string, days: number) => {
     try {
-      const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}`, { headers });
+      const r = await api<SlotsResponse>(`${base}/slots?from=${from}&days=${days}${staff ? `&staff=${staff}` : ""}${plus.map((i) => `&plus=${i}`).join("")}`, { headers });
       setChoice(r.staff);
       return r;
     } catch (e) {
       if (e instanceof ApiError && e.code === "staff_unavailable") setStaff(null);
       throw e;
     }
-  }, [base, headers, staff]);
+  }, [base, headers, staff, plus]);
   const chosen = choice?.members.find((m) => m.id === staff)?.name ?? hold?.staff_name ?? null;
 
   async function pick(startIso: string) {
     setPickingStart(startIso); setWay("next"); buzz();
     setError("");
     try {
-      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff }, headers });
+      const d = await api<{ hold: Hold }>(`${base}/hold`, { method: "POST", body: { start: startIso, staff, extras: plus }, headers });
       setHold(d.hold && { ...d.hold, staff_name: choice?.members.find((m) => m.id === staff)?.name ?? null });
       setPhase("details");
     } catch (e) {
@@ -316,9 +322,10 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <h2 className="text-2xl font-semibold tracking-tight">Choisissez votre rendez-vous</h2>
           {service && <p className="text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
           <PromoLine promo={service?.promo} />
+          <ExtraPicker title="Envie d'ajouter quelque chose ?" offered={offered} value={plus} onChange={(v) => { setPlus(v); setHold(null); }} />
           {choice && choice.mode !== "off" && <StaffPicker slug={slug} choice={choice} value={staff} onChange={setStaff} />}
           <div hidden={choice?.mode === "required" && !staff} className="space-y-4">
-            <SlotPicker key={`${staff ?? ""}`} fresh={fresh} load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
+            <SlotPicker key={`${staff ?? ""}${plus.join()}`} fresh={fresh} load={loadSlots} onPick={pick} busyStart={pickingStart} selected={hold?.starts_at ?? null} />
             <p className="text-xs text-ink-muted">Seuls les créneaux réellement disponibles sont affichés.</p>
           </div>
           {<WaitlistForm slug={slug} serviceKey={service?.key ?? null} tenantName={tenantName} />}
@@ -336,6 +343,7 @@ export function BookingFlow({ slug, tenantName, timezone, services, intro, cance
           <RecapBlock title="Rendez-vous" onEdit={() => setPhase("slots")}>
             <p className="font-medium first-letter:uppercase">{fmtDateTime(hold.starts_at, timezone)}{chosen && `, avec ${chosen}`}</p>
             {service && <p className="text-sm text-ink-muted">{service.name} · {serviceLine(service)} · {MEETING_LABELS[service.meeting_type]}</p>}
+            {picked.length > 0 && <p className="text-sm text-ink-muted">Avec {names(picked)}</p>}
             <PromoLine promo={service?.promo} />
           </RecapBlock>
           <RecapBlock title="Votre projet">
@@ -644,7 +652,7 @@ function Success({ done, tenantName, timezone }: { done: Done; tenantName: strin
       <DrawnCheck burst className="mx-auto h-20 w-20 text-success" />
       <h2 className="text-2xl font-semibold tracking-tight">Rendez-vous confirmé</h2>
       <p className="text-lg first-letter:uppercase">{fmtDateTime(done.booking.starts_at, timezone)}{done.booking.staff_name && `, avec ${done.booking.staff_name}`}</p>
-      <p className="text-ink-muted">{done.booking.service_name} · {MEETING_LABELS[done.booking.meeting_type]}</p>
+      <p className="text-ink-muted">{done.booking.service_name}{!!done.booking.extras?.length && ` avec ${done.booking.extras.join(", ")}`} · {MEETING_LABELS[done.booking.meeting_type]}</p>
       <PromoLine promo={done.booking.promo} />
       <p className="text-sm text-ink-muted">{DEMO ? "Démonstration : aucun email n'est envoyé." : "Un email de confirmation vous est envoyé."} {tenantName} a bien reçu votre demande.</p>
       <div className="flex flex-col gap-2">

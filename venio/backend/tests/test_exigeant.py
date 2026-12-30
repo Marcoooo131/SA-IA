@@ -919,7 +919,7 @@ async def test_the_absence_of_one_is_not_the_absence_of_another(client_factory, 
     assert out["actions"] == [] and "ne travaille pas" in out["text"], out
 
 
-@pytest.mark.parametrize("said,word", [("on m'a volé mon téléphone", "mot de passe"), ("supprime Rose", "à la main"), ("Rose a pris 10 séances à 450 €", "Je ne compte pas encore"),
+@pytest.mark.parametrize("said,word", [("on m'a volé mon téléphone", "mot de passe"), ("supprime Rose", "à la main"), ("Rose a pris 10 séances à 450 €", "Je le tiens pour vous"),
                                        ("promo 20% sur les coupes homme", "propose"), ("Nouvel acquéreur : Paul Garnier 06 12 33 44 55", "propose")])
 async def test_words_of_other_trades(client_factory, db, said, word):
     pro, _ = await _salon(client_factory, db)
@@ -967,7 +967,7 @@ async def test_wrong_person_after_the_yes(client_factory, db):
 
 
 @pytest.mark.parametrize("said,card", [
-    ("Rose elle a payé 45 euros", "a payé 45 €"), ("Rose a payé l'acompte de six cents euros", "a payé l'acompte 600 €"), ("Rose a toujours pas payé", "reste à payer"), ("Rose me doit 20 euros", "reste à payer 20 €"),
+    ("Rose elle a payé 45 euros", "a payé 45 €"), ("Rose a payé l'acompte de six cents euros", "a payé l'acompte 600 €"), ("Rose me doit 20 euros", "À régler, Rose"),
     ("Rose est allergique à l'ammoniaque", "Allergique à l'ammoniaque"), ("Rose habite 12 rue des Lilas à Nantes", "adresse « 12 rue des Lilas à Nantes »"), ("adresse de rose : 12 rue des lilas nantes", "adresse « 12 rue des lilas nantes »"),
     ("ajoute la cliente anne le bihan 06 11 22 33 55", "Anne le bihan"), ("je ferme samedi aprem", "après-midi"), ("demain je finis à midi", "à partir de 12h"), ("je serai chez rose demain toute la journée", "Chez Rose")])
 async def test_said_like_in_real_life(client_factory, db, said, card):

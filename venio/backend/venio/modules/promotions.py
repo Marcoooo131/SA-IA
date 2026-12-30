@@ -115,6 +115,9 @@ async def with_promised_price(conn, booking_id: UUID, service: dict[str, Any]) -
     if p:
         return {**service, "price_cents": p["price_cents"], "promo": p}
     now = service.get("promo")
+    kept = await fetch_one(conn, "SELECT promo_price_cents AS cents FROM booking WHERE id = :b", b=booking_id) if await ready(conn) else None
+    if kept and kept["cents"] is not None:   # prix figé avec les suppléments choisis
+        return {**service, "price_cents": kept["cents"], "promo": None}
     return {**service, "price_cents": now["old_price_cents"], "promo": None} if now else service
 
 

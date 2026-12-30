@@ -114,7 +114,16 @@ SEGMENTS = {
     "absents": "no_shows > 0",
     "a_rappeler": "to_call",
 }
-Segment = Literal["tous", "nouveaux", "fideles", "inactifs", "annules", "absents", "a_rappeler"]
+LATER = {   # après la migration 0055
+    "a_regler": "id IN (SELECT client_id FROM client_due)",
+    "carnets": "id IN (SELECT client_id FROM client_pack)",
+}
+Segment = Literal["tous", "nouveaux", "fideles", "inactifs", "annules", "absents", "a_rappeler", "a_regler", "carnets"]
+
+
+async def _segments(conn) -> dict[str, str]:
+    from .lots import ready55
+    return {**SEGMENTS, **LATER} if await ready55(conn) else SEGMENTS
 
 
 def _like(value: str) -> str:
@@ -146,8 +155,9 @@ async def list_clients(q: str | None = Query(default=None, max_length=80), segme
         if not await ready(conn):
             return await _legacy_list(conn, q)
         where, params = _search(q, notes)
+        kinds = await _segments(conn)
         if segment != "tous":
-            where += f" AND ({SEGMENTS[segment]})"
+            where += f" AND ({kinds.get(segment, 'false')})"
         if prestation:   # venu, ou attendu, pour cette prestation
             where += (" AND EXISTS (SELECT 1 FROM contact c JOIN case_file cf ON cf.contact_id = c.id JOIN booking b ON b.case_file_id = cf.id"
                       " WHERE c.client_id = fiche.id AND b.service_id = :prestation AND b.status IN ('confirmed', 'completed'))")
@@ -164,10 +174,14 @@ async def list_clients(q: str | None = Query(default=None, max_length=80), segme
         counts = None
         if totaux:   # l'écran Clients les demande ; pas les recherches pendant la frappe
             counts = await fetch_one(conn, f"{STATS} SELECT count(*)::int AS tous, "
-                                     + ", ".join(f"count(*) FILTER (WHERE {c})::int AS {n}" for n, c in SEGMENTS.items()) + " FROM fiche")
+                                     + ", ".join(f"count(*) FILTER (WHERE {c})::int AS {n}" for n, c in kinds.items()) + " FROM fiche")
             counts["doublons"] = len(await _duplicates(conn))
+        from . import carnets
+        ids = [r["id"] for r in rows]
+        packs, dues = await carnets.packs_of(conn, ids), await carnets.dues_of(conn, ids)
+        follow = {k: {"pack_left": sum(carnets.show(p)["left"] for p in packs[k]) if k in packs else None, "owes_cents": sum(d["cents"] or 0 for d in dues.get(k, [])) or None} for k in {*packs, *dues}}
     total = rows[0]["total"] if rows else 0
-    return {"clients": [{"key": str(r["id"]), **{k: _iso(v) for k, v in r.items() if k not in ("total", "created_at", "note_text")}, **({"found": _excerpt(r["note_text"], q)} if notes and q else {})} for r in rows],
+    return {"clients": [{"key": str(r["id"]), **follow.get(str(r["id"]), {}), **{k: _iso(v) for k, v in r.items() if k not in ("total", "created_at", "note_text")}, **({"found": _excerpt(r["note_text"], q)} if notes and q else {})} for r in rows],
             "total": total, "counts": counts}
 
 
@@ -370,6 +384,8 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         events = await _timeline(conn, ids, phones, emails, bookings, (head["id"],))
         files = await _files(conn, ids)
         where, said = place(await address_of(conn, head["id"])), await told(conn, head["id"])
+        from .carnets import of_client
+        more = await of_client(conn, head["id"])
         quiet = ((await fetch_one(conn, "SELECT settings FROM tenant WHERE id = :t", t=auth.tenant_id))["settings"] or {}).get("sans_messages", [])
     return {
         **_row({k: v for k, v in head.items() if k != "id"}), "key": str(head["id"]),
@@ -378,7 +394,7 @@ async def client_detail(key: str = Query(max_length=200), auth: Auth = Depends(m
         "spent_cents": sum(b["price_cents"] or 0 for b in done) if auth.role != "member" else None,   # accueil : sans les chiffres
         "has_note": bool(head["note"]), "address": where or None, "told": said,
         "bookings": [_row(b) for b in bookings[:100]], "events": [_row(e) for e in events], "loyalty": cards, "sms_stop": bool(stopped), "quiet": str(head["id"]) in quiet,
-        "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files,
+        "identities": _identities(contacts), "merges": [_row(m) for m in merges], "duplicates": pairs, "files": files, **more,
     }
 
 

@@ -148,7 +148,7 @@ async def prepare_message(auth: Auth, t: dict, client_id: str = "", canal: str =
     return await _prepare(auth, "message", {"client_id": client_id, "channel": canal, "body": text}, f"{'SMS' if canal == 'sms' else 'E-mail'} à {clients.fullname(c)} : « {text[:300]} »")
 
 
-async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", nouveau: dict | None = None, minutes: int | None = None, notify: bool = True, note: str = "", address: str = "", weekly: tuple[int, int] | None = None, **_: Any) -> dict:
+async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne_id: str | None = None, debut: str = "", client_id: str = "", nouveau: dict | None = None, minutes: int | None = None, notify: bool = True, note: str = "", address: str = "", weekly: tuple[int, int] | None = None, plus: list[dict] | None = None, **_: Any) -> dict:
     """`nouveau` : une personne sans fiche (prénom, nom, téléphone, e-mail). La fiche naît avec le rendez-vous, après l'accord."""
     c, known = nouveau or await _client(auth, client_id), await services(auth, t)
     s = next((x for x in known["prestations"] if x["id"] == prestation_id), None)
@@ -156,17 +156,21 @@ async def prepare_booking(auth: Auth, t: dict, prestation_id: str = "", personne
     start = datetime.fromisoformat(debut)
     if not s or not p or start.tzinfo is None or start < datetime.now(timezone.utc):
         return {"erreur": "Prestation, personne ou horaire invalide. Reprends un début exact donné par creneaux_libres."}
-    long = {**({"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}), **({"note": note} if note else {}), **({"address": address} if address else {}), **({"repeat_weeks": weekly[0], "repeat_count": weekly[1]} if weekly else {})}
+    more = plus or []
+    if more:   # suppléments nommés : `minutes` les comprend
+        minutes = minutes or s["duree_min"] + sum(x["minutes"] for x in more)
+    long = {**({"extras": [x["id"] for x in more]} if more else {}), **({"duration_min": minutes} if minutes and minutes != s["duree_min"] else {}), **({"note": note} if note else {}), **({"address": address} if address else {}), **({"repeat_weeks": weekly[0], "repeat_count": weekly[1]} if weekly else {})}
+    chosen = " avec " + " et ".join(x["name"] for x in more) if more else ""
     extra = "".join([f" Puis {'chaque semaine' if weekly[0] == 1 else f'toutes les {weekly[0]} semaines'} à la même heure, {weekly[1]} rendez-vous en tout, jusqu'au {start.astimezone(ZoneInfo(t['timezone'])).date() + timedelta(weeks=weekly[0] * (weekly[1] - 1)):%d/%m/%Y}." if weekly else "",
                      f" Adresse : {address}." if address else "", f" Note : {note}." if note else ""])
     until = f"{fr_datetime(start, t['timezone'])}, jusqu'à {(start + timedelta(minutes=minutes or s['duree_min'])).astimezone(ZoneInfo(t['timezone'])):%H:%M}"   # la fin est dite avant l'accord
     if nouveau:
         reach = ", ".join(x for x in (phone.display(c["phone"]) if c["phone"] else "", c["email"] or "") if x)
         return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, **{k: v or "" for k, v in nouveau.items()}},
-                              f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)} (nouvelle fiche{', ' + reach if reach else ''}), {until}, avec {p['nom']}.{extra}"
+                              f"Rendez-vous « {s['nom']} »{chosen} pour {clients.fullname(c)} (nouvelle fiche{', ' + reach if reach else ''}), {until}, avec {p['nom']}.{extra}"
                               + f" {_told(c['email'], 'Une confirmation lui sera envoyée')}")
     return await _prepare(auth, "booking", {"service_id": s["id"], "resource_id": p["id"], "start": start.isoformat(), **long, "client_key": client_id, **({} if notify else {"notify": False})},
-                          f"Rendez-vous « {s['nom']} » pour {clients.fullname(c)}, {until}, avec {p['nom']}.{extra} {_told(c['email'], 'Une confirmation lui sera envoyée', await _then(auth, client_id, start)) if notify else SILENT}")
+                          f"Rendez-vous « {s['nom']} »{chosen} pour {clients.fullname(c)}, {until}, avec {p['nom']}.{extra} {_told(c['email'], 'Une confirmation lui sera envoyée', await _then(auth, client_id, start)) if notify else SILENT}")
 
 
 async def _mail_of(auth: Auth, b: dict) -> str | None:
@@ -458,6 +462,7 @@ class Context(BaseModel):
     client_id: str | None = Field(default=None, max_length=60)
     booking_id: UUID | None = None
     service_id: UUID | None = None
+    extras: list[UUID] = Field(default_factory=list, max_length=12)
     day: date | None = None
     times: list[str] = Field(default_factory=list, max_length=6)
     card: bool | None = None   # une carte est affichée pour cette heure : « une heure plus tard » part de là
