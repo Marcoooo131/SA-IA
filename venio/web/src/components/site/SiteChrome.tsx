@@ -108,11 +108,12 @@ export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string
 }
 
 /** Capture réelle du produit (générée depuis l'espace de démonstration). */
-export function Capture({ src, alt, width, height, priority, className }: { src: string; alt: string; width: number; height: number; priority?: boolean; className?: string }) {
-  // Fichiers WebP préparés par scripts/images.mjs à partir des JPEG d'origine : une petite et une grande taille.
+export function Capture({ src, alt, width, height, priority, className, sizes }: { src: string; alt: string; width: number; height: number; priority?: boolean; className?: string; sizes?: string }) {
+  // Fichiers WebP préparés par scripts/images.mjs à partir des JPEG d'origine : une petite, une grande, et une très grande pour les captures d'ordinateur.
+  // `sizes` : la largeur affichée, si elle n'est pas celle d'une demi-page ; sans elle, le navigateur prendrait une image trop petite, donc floue.
   const file = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/captures/${src.replace(/\.jpg$/, "")}`, mobile = height > width;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${file}.webp`} srcSet={mobile ? `${file}-s.webp 420w, ${file}.webp 780w` : `${file}-s.webp 640w, ${file}.webp 1280w`}
-    sizes={mobile ? "300px" : "(min-width: 1024px) 560px, 92vw"} alt={alt} width={width} height={height}
+  return <img src={`${file}.webp`} srcSet={mobile ? `${file}-s.webp 420w, ${file}.webp 780w` : `${file}-s.webp 640w, ${file}.webp 1280w${width >= 2560 ? `, ${file}-l.webp 2560w` : ""}`}
+    sizes={sizes ?? (mobile ? "300px" : "(min-width: 1024px) 600px, 92vw")} alt={alt} width={width} height={height}
     loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className={cx("h-auto w-full", className)} />;
 }

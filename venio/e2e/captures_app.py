@@ -48,6 +48,9 @@ def main(apk: str) -> None:
     ailleurs = (19 - datetime.now(ZoneInfo("UTC")).hour + 12) % 24 - 12
     sql(f"UPDATE tenant SET timezone = 'Etc/GMT{-ailleurs:+d}'")
     relancer(); shot("accueil-soir")
+    shell(f"am force-stop {APP}"); shell("settings put global animator_duration_scale 1"); shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    for n in range(1, 7):   # l'introduction, image par image
+        shot(f"intro-{n}")
 
 
 main(sys.argv[1])
