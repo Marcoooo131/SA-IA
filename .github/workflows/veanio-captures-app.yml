@@ -1,0 +1,90 @@
+name: Captures de l’application (branche temporaire)
+on:
+  push:
+    branches: [claude/veanio-captures-app]
+permissions:
+  contents: write
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: venio/mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Construire l'application d'essai (site local, puce de l'émulateur, service vocal factice)
+        working-directory: venio/mobile
+        env:
+          EXPO_PUBLIC_VEANIO_SITE: http://localhost:3000
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew --no-daemon assembleRelease -PveanioEssai -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/voix.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: application-voix, path: voix.apk, retention-days: 3 }
+
+  scenarios:
+    needs: application
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      VENIO_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      CAPTURES: captures-voix-${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: venio/web/package-lock.json }
+      - run: pip install --require-hashes -r venio/backend/requirements.lock && pip install -e venio/backend
+      - uses: actions/download-artifact@v4
+        with: { name: application-voix }
+      - name: Accélération matérielle
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Lancer le serveur et le site
+        env: { VENIO_API_URL: "http://127.0.0.1:8000" }
+        run: |
+          python venio/e2e/server.py > api.log 2>&1 &
+          (cd venio/web && npm ci && npm run build)
+          (cd venio/web && npm start > ../../site.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:8000/api/health && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done
+          tail -n 50 api.log site.log; exit 1
+      - name: Scénarios
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python venio/e2e/captures_app.py voix.apk
+      - name: Journaux
+        if: always()
+        run: tail -n 40 api.log site.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "captures-voix-${{ matrix.api }}", path: "captures-voix-${{ matrix.api }}" }
+      - name: Déposer les images sur une branche à part
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp "captures-voix-${{ matrix.api }}"/*.png /tmp/r/ && cd /tmp/r && git init -q -b resultat && git add . && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Captures de l'application"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" resultat:claude/veanio-captures-app-images
