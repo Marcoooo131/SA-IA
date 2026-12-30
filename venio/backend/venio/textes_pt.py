@@ -602,4 +602,5 @@ TEXTES: dict[str, str] = {
     "Ce carnet n'existe plus.": "Este pacote já não existe.",
     "Beaucoup de sommes sont déjà notées pour ce client. Effacez celles qui sont réglées.": "Já há muitos valores anotados para este cliente. Apague os que já foram pagos.",
     "C'est déjà effacé.": "Já foi apagado.",
+    "Ces deux rendez-vous ne peuvent plus être échangés.": "Estas duas marcações já não podem ser trocadas.",
 }

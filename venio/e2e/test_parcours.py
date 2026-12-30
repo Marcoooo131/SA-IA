@@ -1159,3 +1159,62 @@ def test_team_follows_the_ai_credit(open_page):
     p.get_by_label("Solde affiché maintenant ($)").fill("20")
     p.get_by_role("button", name="Enregistrer").click()
     expect(gauge).to_have_attribute("aria-valuetext", "20,00 $ sur 20,00 $")
+
+
+def test_a_supplement_a_pack_and_what_is_owed(open_page):
+    """Le pro ajoute un supplément, le client le coche en réservant ; puis un carnet et une somme due, sur la fiche du client."""
+    pro, visitor = open_page(), open_page()
+    me = sign_up(pro)
+    pro.goto(f"{SITE}/app/parametres?onglet=prestations")
+    first = pro.locator("main li button[aria-expanded]").first
+    first.click()
+    pro.get_by_label("Prix (€)").first.fill("40")
+    pro.get_by_role("button", name="Ajouter un supplément").click()
+    box = pro.get_by_role("group", name="Suppléments")
+    box.get_by_label("Nom").fill("Soin brillance")
+    box.get_by_label("Prix (€)").fill("15")
+    box.get_by_label("Durée (min)").fill("30")
+    pro.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(pro.get_by_text("Prestation enregistrée.")).to_be_visible()
+
+    visitor.goto(f"{SITE}/r/{me['slug']}")
+    visitor.locator('[data-sec="prestations"] button').first.click()
+    tick = visitor.get_by_label("Soin brillance")
+    for _ in range(10):
+        visitor.wait_for_timeout(700)
+        if tick.count():
+            break
+        skip, choice = visitor.get_by_text("Passer cette question"), visitor.locator("#reserver .grid.grid-cols-2.gap-3 > button")
+        (skip if skip.count() else choice.first).click()
+    tick.check()
+    expect(visitor.locator("#reserver").get_by_text("55 €")).to_be_visible()
+    pick_slot(visitor)
+    visitor.get_by_label("Prénom").fill("Rose")
+    visitor.get_by_label("Email").fill(f"{secrets.token_hex(4)}@exemple.fr")
+    visitor.get_by_label("Téléphone").fill("06 39 98 00 22")
+    visitor.locator("#reserver input[type=checkbox]").last.check()
+    visitor.get_by_role("button", name="Vérifier ma demande").click()
+    expect(visitor.get_by_text("Avec Soin brillance")).to_be_visible()
+    visitor.get_by_role("button", name="Confirmer le rendez-vous").click()
+    expect(visitor.get_by_role("heading", name=re.compile("confirmé", re.I)).first).to_be_visible()
+    cents, extra, start, end = sql("SELECT b.promo_price_cents, x.name, b.starts_at, b.ends_at FROM booking b JOIN tenant t ON t.id = b.tenant_id JOIN booking_extra x ON x.booking_id = b.id WHERE t.slug = %s", me["slug"])[0]
+    minutes = sql("SELECT s.duration_min FROM service s JOIN tenant t ON t.id = s.tenant_id WHERE t.slug = %s ORDER BY s.created_at LIMIT 1", me["slug"])[0][0]
+    assert cents == 5500 and extra == "Soin brillance" and (end - start).total_seconds() / 60 == minutes + 30
+
+    pro.goto(f"{SITE}/app/clients")
+    pro.get_by_role("button", name="Rose").first.click()
+    sheet = pro.get_by_role("dialog", name="Rose")
+    sheet.get_by_role("button", name="Ajouter un carnet").click()
+    sheet.get_by_label("Déjà faites").fill("9")
+    sheet.get_by_role("button", name="Ajouter le carnet").click()
+    expect(sheet.get_by_text("Reste 1")).to_be_visible()
+    sheet.get_by_role("button", name="Noter une somme due").click()
+    sheet.get_by_label("Somme (€)").fill("20")
+    sheet.get_by_role("button", name="Noter", exact=True).click()
+    expect(sheet.get_by_text("Doit encore 20 €")).to_be_visible()
+    pro.goto(f"{SITE}/app")
+    pro.get_by_role("link", name="On vous doit 20 €").click()
+    expect(pro.get_by_text("À régler 20 €")).to_be_visible()
+    pro.get_by_role("button", name="Rose").first.click()
+    sheet.get_by_role("button", name="C'est réglé").click()
+    expect(sheet.get_by_text("Doit encore")).to_have_count(0)

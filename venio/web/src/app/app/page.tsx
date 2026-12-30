@@ -83,7 +83,7 @@ export default function DashboardPage() {
           {soon ? (
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
               <p className="shrink-0 leading-tight">{!next && <span className="block text-sm text-white/65 first-letter:uppercase">{fmtDate(soon.starts_at, tz)}</span>}<span className="tabular text-2xl font-semibold">{fmtTime(soon.starts_at, tz)}</span></p>
-              <p className="min-w-[min(100%,7.5rem)] flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium break-words hover:underline">{person(soon)}</Link><span className="block truncate text-sm text-white/65">{soon.service_name}</span></p>
+              <p className="min-w-[min(100%,7.5rem)] flex-1 leading-tight"><Link href={soon.source ? "/app/agenda" : bookingPath(soon.id)} className="block py-1 font-medium break-words hover:underline">{person(soon)}</Link><span className="line-clamp-2 text-sm text-white/65">{soon.service_name}</span></p>
               {where && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} target="_blank" rel="noreferrer" aria-label={`Y aller : ${where}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><MapPin aria-hidden className="h-5 w-5" /></a>}
               {soon.phone && <a href={`tel:${soon.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${person(soon)}`} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/20"><Phone aria-hidden className="h-5 w-5" /></a>}
             </div>

@@ -4,7 +4,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 
 from conftest import qualified_session, signup
-from test_exigeant import _ask, _day, _salon, _t, _visit, db  # noqa: F401
+from test_exigeant import PARIS, _ask, _day, _salon, _t, _visit, db  # noqa: F401
 
 
 async def _service(pro, name=None):
@@ -255,3 +255,24 @@ async def test_extras_and_prices_said_out_loud(client_factory, db):  # noqa: F81
     out = await _say(pro, "Rose, c'est 60 €")
     assert (await one()).json()["bookings"][0]["price_cents"] == 6000, out
     assert (await _service(pro, "Coupe homme"))["price_cents"] == s["price_cents"]
+
+
+async def test_two_bookings_trade_places(client_factory, db):  # noqa: F811
+    pro, t = await _salon(client_factory, db)
+    await _visit(db, t, "Nora", -30, "nora@exemple.fr")
+    s, rose, day = await _service(pro, "Coupe homme"), await _rose(pro), _day(3)
+    nora = (await pro.get("/api/clients?q=Nora")).json()["clients"][0]["key"]
+    a, b = await _book(pro, rose, s, day, 10, duration_min=60), await _book(pro, nora, s, day, 11)
+    at = lambda x: pro.get(f"/api/agenda/bookings/{x}")   # noqa: E731
+    out = await _say(pro, "Échange Rose et Nora")
+    assert "Échanger : Rose" in out["actions"][0]["summary"], out
+    ra, rb = (await at(a)).json(), (await at(b)).json()
+    assert datetime.fromisoformat(ra["starts_at"]).astimezone(PARIS).hour == 11 and datetime.fromisoformat(rb["starts_at"]).astimezone(PARIS).hour == 10, (ra, rb)
+    assert datetime.fromisoformat(ra["ends_at"]) - datetime.fromisoformat(ra["starts_at"]) == timedelta(hours=1)
+    # La place de l'un ne suffit pas à l'autre : rien ne bouge.
+    await _say(pro, "échange les rendez-vous de Nora et Rose")
+    await _book(pro, nora, s, day, start=datetime(day.year, day.month, day.day, 11, 30, tzinfo=PARIS).isoformat())
+    r = await pro.post("/api/agenda/swap", json={"a": a, "b": b, "notify": False})
+    assert r.status_code == 409 and (await at(b)).json()["starts_at"] == ra["starts_at"], r.text
+    out = await _ask(pro, f"Mets Nora le {day.day}/{day.month:02d} à la même heure que Rose")
+    assert "à 10:00" in out["text"] and "Coupe homme" in out["text"], out

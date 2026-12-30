@@ -460,51 +460,75 @@ async def move(booking_id: UUID, body: MoveIn, auth: Auth = Depends(member)) -> 
     if body.start is not None and body.start.tzinfo is None:
         raise api_error(422, "invalid_date", "Fuseau horaire manquant.")
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        tenant = await _tenant(conn, auth)
-        b = await fetch_one(conn, "SELECT id, service_id, resource_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b"
-                                  " AND status NOT IN ('held', 'expired') FOR UPDATE", b=booking_id)
-        if not b:
-            raise api_error(404, "not_found", "Rendez-vous introuvable.")
-        if b["status"] != "confirmed":
-            raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.")
-        if body.was is not None and body.was.tzinfo and body.was != b["starts_at"] and body.start != b["starts_at"]:
-            at = b["starts_at"].astimezone(ZoneInfo(tenant["timezone"]))
-            raise api_error(409, "moved_meanwhile", f"Ce rendez-vous vient d'être déplacé sur un autre écran : il est maintenant le {at:%d/%m} à {at:%H:%M}. Rouvrez sa fiche avant de le changer.")
-        resource_id = body.resource_id or b["resource_id"]
-        if resource_id != b["resource_id"]:
-            await _active_resource(conn, resource_id)
-        service = await service_by_id(conn, b["service_id"])
-        start = body.start.astimezone(timezone.utc) if body.start else b["starts_at"]
-        end = start + (timedelta(minutes=body.duration_min) if body.duration_min else b["ends_at"] - b["starts_at"])
-        if (start, end, resource_id) == (b["starts_at"], b["ends_at"], b["resource_id"]):
-            return {"ok": True, "emailed": False}
+        return await _move(conn, auth, await _tenant(conn, auth), booking_id, body)
 
-        async def write(x: datetime, y: datetime) -> dict:
-            return await fetch_one(conn, "UPDATE booking SET starts_at = :st, ends_at = :en, time_range = tstzrange(:a, :b), resource_id = :r"
-                                         " WHERE id = :id RETURNING id, starts_at, ends_at", st=start, en=end, a=x, b=y, r=resource_id, id=booking_id)
-        try:
-            row = await _place(conn, tenant, service, resource_id, start, end, body.force, write, ignore=booking_id)
-        except Refused as why:
-            raise why.http() from None
-        moved = start != b["starts_at"]
-        await log_booking_event(conn, auth.tenant_id, booking_id, f"user:{auth.user_id}", "rescheduled" if moved else "reassigned" if resource_id != b["resource_id"] else "resized",
-                                {"from": b["starts_at"], "to": start} if moved else None)
-        contact = await fetch_one(conn, "SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
-                                        " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=b["case_file_id"]) if b["case_file_id"] else None
-        emailed = False
-        if moved and contact:
-            if body.notify and start > datetime.now(timezone.utc):
-                # L'entreprise est à l'origine du déplacement : inutile de lui écrire.
-                await notifications.on_booking_rescheduled(conn, {**tenant, "notification_email": None}, {**b, **row}, contact)
-                emailed = bool(contact["email"])
-            else:
-                had = await fetch_one(conn, "SELECT 1 FROM notification WHERE booking_id = :b AND status = 'scheduled'"
-                                            " AND template_key = ANY(:k) LIMIT 1", b=booking_id,
-                                      k=["client_reminder", "client_reminder_sms", "client_review_request"])
-                if had:   # les rappels déjà prévus suivent la nouvelle heure
-                    await notifications.cancel_pending(conn, booking_id, reminders_only=True)
-                    await notifications.schedule_reminders(conn, tenant, {**b, **row}, contact)
+
+async def _move(conn, auth: Auth, tenant: dict, booking_id: UUID, body: MoveIn) -> dict:
+    b = await fetch_one(conn, "SELECT id, service_id, resource_id, case_file_id, starts_at, ends_at, status FROM booking WHERE id = :b"
+                              " AND status NOT IN ('held', 'expired') FOR UPDATE", b=booking_id)
+    if not b:
+        raise api_error(404, "not_found", "Rendez-vous introuvable.")
+    if b["status"] != "confirmed":
+        raise api_error(409, "not_confirmed", "Seul un rendez-vous confirmé peut être déplacé.")
+    if body.was is not None and body.was.tzinfo and body.was != b["starts_at"] and body.start != b["starts_at"]:
+        at = b["starts_at"].astimezone(ZoneInfo(tenant["timezone"]))
+        raise api_error(409, "moved_meanwhile", f"Ce rendez-vous vient d'être déplacé sur un autre écran : il est maintenant le {at:%d/%m} à {at:%H:%M}. Rouvrez sa fiche avant de le changer.")
+    resource_id = body.resource_id or b["resource_id"]
+    if resource_id != b["resource_id"]:
+        await _active_resource(conn, resource_id)
+    service = await service_by_id(conn, b["service_id"])
+    start = body.start.astimezone(timezone.utc) if body.start else b["starts_at"]
+    end = start + (timedelta(minutes=body.duration_min) if body.duration_min else b["ends_at"] - b["starts_at"])
+    if (start, end, resource_id) == (b["starts_at"], b["ends_at"], b["resource_id"]):
+        return {"ok": True, "emailed": False}
+
+    async def write(x: datetime, y: datetime) -> dict:
+        return await fetch_one(conn, "UPDATE booking SET starts_at = :st, ends_at = :en, time_range = tstzrange(:a, :b), resource_id = :r"
+                                     " WHERE id = :id RETURNING id, starts_at, ends_at", st=start, en=end, a=x, b=y, r=resource_id, id=booking_id)
+    try:
+        row = await _place(conn, tenant, service, resource_id, start, end, body.force, write, ignore=booking_id)
+    except Refused as why:
+        raise why.http() from None
+    moved = start != b["starts_at"]
+    await log_booking_event(conn, auth.tenant_id, booking_id, f"user:{auth.user_id}", "rescheduled" if moved else "reassigned" if resource_id != b["resource_id"] else "resized",
+                            {"from": b["starts_at"], "to": start} if moved else None)
+    contact = await fetch_one(conn, "SELECT c.id, c.first_name, c.last_name, c.email::text AS email, c.phone FROM contact c"
+                                    " JOIN case_file cf ON cf.contact_id = c.id WHERE cf.id = :c", c=b["case_file_id"]) if b["case_file_id"] else None
+    emailed = False
+    if moved and contact:
+        if body.notify and start > datetime.now(timezone.utc):
+            # L'entreprise est à l'origine du déplacement : inutile de lui écrire.
+            await notifications.on_booking_rescheduled(conn, {**tenant, "notification_email": None}, {**b, **row}, contact)
+            emailed = bool(contact["email"])
+        else:
+            had = await fetch_one(conn, "SELECT 1 FROM notification WHERE booking_id = :b AND status = 'scheduled'"
+                                        " AND template_key = ANY(:k) LIMIT 1", b=booking_id,
+                                  k=["client_reminder", "client_reminder_sms", "client_review_request"])
+            if had:   # les rappels déjà prévus suivent la nouvelle heure
+                await notifications.cancel_pending(conn, booking_id, reminders_only=True)
+                await notifications.schedule_reminders(conn, tenant, {**b, **row}, contact)
     return {"ok": True, "emailed": emailed}
+
+
+class SwapIn(BaseModel):
+    a: UUID
+    b: UUID
+    notify: bool = True
+
+
+@router.post("/swap")
+async def swap(body: SwapIn, auth: Auth = Depends(member)) -> dict:
+    """Échanger deux rendez-vous à venir : chacun prend la place de l'autre et garde sa durée. Les deux, ou rien."""
+    async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+        tenant, now = await _tenant(conn, auth), datetime.now(timezone.utc)
+        two = {r["id"]: r for r in await fetch_all(conn, "SELECT id, starts_at, resource_id FROM booking WHERE id = ANY(:i) AND status = 'confirmed' AND starts_at > :n ORDER BY id FOR UPDATE", i=[body.a, body.b], n=now)}
+        if len(two) != 2:
+            raise api_error(409, "not_confirmed", "Ces deux rendez-vous ne peuvent plus être échangés.")
+        a, b = two[body.a], two[body.b]
+        await one_at_a_time(conn, auth.tenant_id)
+        await execute(conn, "UPDATE booking SET time_range = 'empty' WHERE id = ANY(:i)", i=[body.a, body.b])   # les deux places se libèrent, le temps de l'échange
+        told = [await _move(conn, auth, tenant, x["id"], MoveIn(start=y["starts_at"], resource_id=y["resource_id"], notify=body.notify)) for x, y in ((a, b), (b, a))]
+    return {"ok": True, "emailed": any(r["emailed"] for r in told)}
 
 
 @router.post("/bookings/{booking_id}/reopen")

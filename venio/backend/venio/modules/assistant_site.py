@@ -1202,6 +1202,10 @@ async def _run(auth: Auth, action_id: UUID, p: dict[str, Any], background: Backg
         return f"/app/agenda?rdv={p['id']}"
     if what == "confier":
         return await _confide(auth, p)
+    if what == "echanger":
+        from . import agenda
+        await agenda.swap(agenda.SwapIn(a=UUID(p["a"]), b=UUID(p["b"]), notify=p.get("notify", True)), auth)
+        return f"/app/agenda?rdv={p['a']}"
     from . import assistant_carnet
     if what in assistant_carnet.KINDS:
         return await assistant_carnet.run(auth, p)

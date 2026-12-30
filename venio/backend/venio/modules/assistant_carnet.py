@@ -283,6 +283,40 @@ async def told(auth, key: str, first_name: str, service_id: str) -> str:
     return out
 
 
+async def _swap(q: Ask) -> dict | None:
+    """« Échange Rose et Nora » : chacune prend la place de l'autre."""
+    from .assistant import _told
+    pair = []
+    for g in ("a", "b"):
+        c, problem = await q.client(q.part(g))
+        if not c:
+            return problem
+        b = await about(q, c)
+        if not b or datetime.fromisoformat(b["starts_at"]) <= datetime.now(timezone.utc):
+            return _reply(f"{clients.fullname(c)} n'a pas de rendez-vous à venir : il n'y a rien à échanger.", context={"client_id": c["key"]})
+        pair.append((c, b, datetime.fromisoformat(b["starts_at"]).astimezone(q.tz)))
+    (a, ba, ta), (c, bc, tc) = pair
+    if ba["id"] == bc["id"]:
+        return None
+    show = lambda d: f"{day_name(d.date())} à {d:%H:%M}"   # noqa: E731
+    mails = [bool(x[0].get("email")) for x in pair]
+    who = "Les deux seront prévenus par e-mail." if all(mails) else _told(None, "") if not any(mails) else f"Seule la fiche de {clients.fullname(pair[mails.index(True)][0])} a une adresse e-mail : prévenez l'autre personne vous-même."
+    return {**_reply("Chacun garde sa prestation et sa durée. La place est vérifiée quand vous confirmez : les deux changent, ou rien."),
+            "actions": [await q.card("echanger", {"a": str(ba["id"]), "b": str(bc["id"])}, f"Échanger : {clients.fullname(a)} passe {show(tc)}, {clients.fullname(c)} passe {show(ta)}. {who}")]}
+
+
+async def _same_time(q: Ask) -> dict | None:
+    """« Mets Nora à la même heure que Rose » : l'heure de Rose, et son jour s'il n'est pas dit."""
+    from .assistant_suite import _again
+    c, problem = await q.client(q.part("who"))
+    b = await about(q, c) if c else None
+    if not b:
+        return problem or _reply(f"{clients.fullname(c)} n'a pas de rendez-vous à venir. Dites le jour et l'heure.")
+    at, said = datetime.fromisoformat(b["starts_at"]).astimezone(q.tz), q.part("ask")
+    day = "" if find_period(plain(said), q.today)[0] else f" le {at.day}/{at.month:02d}"
+    return await _again(q, f"{said}{day} à {at.hour}h{at.minute:02d}")
+
+
 SAY = r"(?:note (?:bien )?que |retiens que |sache que |attention )?"
 RULES = (
     (rf"^{SAY}(?P<who>{NAME}) (?:a|vient de|m'a|a re|vient d'|prend|achete) ?(?:re)?(?:pris|prend(?:re)?|achet(?:e|er)|pay(?:e|er)|regl(?:e|er)|commande)? ?(?:un |une )?(?P<what>{BOOK} (?:de |d')?{N}\b.*|{BOOK}$|{N} {SEATS}\b(?! (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$", _new),
@@ -302,6 +336,8 @@ RULES = (
     (r"^(?:ajoute|cree|mets|propose|nouveau|nouvelle) ?(?:un |une |en )?(?:nouveau |nouvelle )?(?:supplement|option|extra)s? ?:? ?(?P<what>.+)$", _new_extra),
     (rf"^(?:le (?:prix|tarif) (?:du rendez[- ]?vous )?(?:de |d'|pour )|(?:mets|note|compte) (?:le rendez[- ]?vous de )?)?(?P<who>{NAME})(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?[ ,]+(?:c'est|ce sera|ca fait|ca fera|sera a|est a|a|paiera|paie|paye|au prix de|pour) (?:au prix de |a )?{EUR}(?: (?:cette fois|demain|aujourd'hui|exceptionnellement|seulement))?$", _price),
     (rf"^(?:fais|fait|accorde|mets|applique) (?:une? (?:remise|reduction|rabais) (?:de )?)?(?:moins |-)?(?:{EUR}|\d{{1,3}} ?(?:%|pour ?cents?))(?: (?:de )?(?:remise|reduction|rabais|moins))?(?: (?:a|pour|sur le rendez[- ]?vous de) )(?P<who>{NAME})(?: (?:demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))?$", _price),
+    (rf"^(?:echange|inverse|intervertis|permute|swap)r? (?:les (?:rendez[- ]?vous|rdv|heures|places) (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d'))?(?P<a>{NAME}) (?:et|avec|contre) (?:celui (?:de |d')|le (?:rendez[- ]?vous|rdv) (?:de |d')|de |d')?(?P<b>{NAME}?)(?: (?:demain|aujourd'hui|{SAME}).*)?$", _swap),
+    (rf"^(?P<ask>.+?),? (?:a la |a )meme (?:heure|temps) que (?:pour |celui de )?(?P<who>{NAME})$", _same_time),
     (rf"^(?:fais payer|compte|facture) {EUR} (?:a|pour) (?P<who>{NAME})(?: .*)?$", _price),
     (rf"^(?:j'offre|offre|offert) (?:la |le |son |sa |ses )?(?:seance|rendez[- ]?vous|prestation|coupe|soin|visite) (?:a|de|pour) (?P<who>{NAME})(?: .*)?$", _price),
 )
