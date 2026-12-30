@@ -98,7 +98,7 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
           <Turns talk={talk} from={since.current.at} />
         </div></div>
       )}
-      {(!home || !wide) && <div className="relative z-10 shrink-0 border-t border-line bg-[#070d20]/90">{write}</div>}
+      {(!home || !wide) && <div className="relative z-10 shrink-0 border-t border-line bg-paper/90">{write}</div>}
 
       {voice && <Voice talk={talk} name={first} onClose={() => { setVoice(false); look(); }} />}
       {rules && <PilotSheet pilot={pilot} first={rules} onClose={() => setRules(null)} />}

@@ -45,7 +45,7 @@ export function Menu({ me, open, logout }: { me: Me; open: (path: string, title?
   return (
     <ScrollView contentContainerStyle={{ padding: 21, paddingTop: 5, paddingBottom: 89, gap: 34 }}>
       <Rise><Touch haptic="tap" depth={0.98} onPress={() => open("/app/profil", t("Mon profil"))} style={{ flexDirection: "row", alignItems: "center", gap: 13, padding: 21, borderRadius: 22, backgroundColor: C.night, overflow: "hidden" }}>
-        <LinearGradient colors={[C.blueLight, C.blue]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
+        <LinearGradient colors={[C.nightLight, C.night]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
         <Image source={require("../../assets/glow-orange.png")} style={{ position: "absolute", left: -110, bottom: -130, width: 260, height: 260, opacity: 0.8 }} />
         <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "700", fontSize: 17 }}>{initials}</Text></View>
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ fontFamily: TITLE, fontSize: 22, color: "#fff" }}>{name}</Text><Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", marginTop: 2 }}>{me.tenant.name}{t(", mon profil")}</Text></View>

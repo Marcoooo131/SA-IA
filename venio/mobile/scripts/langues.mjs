@@ -9,7 +9,7 @@ import ts from "typescript";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const files = ["App.tsx", ...["src", "src/screens", "src/components"].flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f}`))];
-const CODE = new Set(["Fraunces", "Europe/Paris"]);
+const CODE = new Set(["Fraunces", "Inter", "Europe/Paris"]);
 // Textes venus du téléphone (modules/veanio-calls), affichés par les écrans.
 const NATIF = fs.readdirSync(path.join(root, "modules/veanio-calls/android/src/main/java/fr/veanio/calls")).filter((f) => !/^(Notifier|Words|Schedule|Background)\.kt$/.test(f))
   .flatMap((f) => [...fs.readFileSync(path.join(root, "modules/veanio-calls/android/src/main/java/fr/veanio/calls", f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "").matchAll(/"([A-ZÀ-Ý][a-zà-ÿ]*'?[^"$]* [^"$]*)"/g)].map((m) => m[1]))

@@ -37,15 +37,15 @@ export function DayThread({ stops, tz, now, label = "Votre journée" }: { stops:
         <path d={line(from, to)} fill="none" stroke="rgb(255 255 255 / 0.2)" strokeWidth={2} strokeLinecap="round" pathLength={1} className="trace" />
         {here > from && <path d={line(from, here)} fill="none" stroke="url(#fil)" strokeWidth={3} strokeLinecap="round" pathLength={1} className="trace" />}
         <g style={{ transform: `translate(${x(here)}px, ${y(here)}px)`, transition: drawn && !calm() ? "transform 1s linear" : undefined }}>
-          <circle r={7} fill="#f28c28" className="now-dot" /><circle r={7} fill="#f28c28" stroke="#070d1e" strokeWidth={3} /></g>
+          <circle r={7} fill="#f28c28" className="now-dot" /><circle r={7} fill="#f28c28" stroke="#111113" strokeWidth={3} /></g>
         {hours.map((m, i) => <text key={m} x={i === 0 ? PAD - 6 : i === 2 ? W - PAD + 6 : x(m)} y={H - 4} fontSize={12} textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"} fill="rgb(255 255 255 / 0.5)">{m / 60} h</text>)}
       </svg>
       {stops.map((s, i) => {
         const past = s.done || at[i] < cur, next = i === nextI;
-        const ring = <span className={cx("block rounded-full border-[3px] transition-transform", next ? "h-[22px] w-[22px] border-white bg-[#070d1e] shadow-[0_0_0_5px_rgb(255_255_255/0.14)]" : "h-4 w-4", s.missed ? "border-[#ff7a68] bg-[#070d1e]" : past ? "border-white/85 bg-white/85" : "border-white bg-[#070d1e]")} />;
+        const ring = <span className={cx("block rounded-full border-[3px] transition-transform", next ? "h-[22px] w-[22px] border-white bg-[#111113] shadow-[0_0_0_5px_rgb(255_255_255/0.14)]" : "h-4 w-4", s.missed ? "border-[#ff7a68] bg-[#111113]" : past ? "border-white/85 bg-white/85" : "border-white bg-[#111113]")} />;
         const cls = "press group absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full", pos = { left: x(at[i]), top: y(at[i]) };
         const hour = `${String(Math.floor(at[i] / 60)).padStart(2, "0")}:${String(at[i] % 60).padStart(2, "0")}`;
-        const text = <span className={cx("pointer-events-none absolute left-1/2 top-[-14px] max-w-24 -translate-x-1/2 truncate whitespace-nowrap text-center text-xs transition-opacity", next ? "font-semibold text-white" : "text-white/65", !shown.has(i) && "z-10 rounded-full bg-white px-2 py-0.5 !text-ink opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")}>{hour} {s.name}</span>;
+        const text = <span className={cx("pointer-events-none absolute left-1/2 top-[-14px] max-w-24 -translate-x-1/2 truncate whitespace-nowrap text-center text-xs transition-opacity", next ? "font-semibold text-white" : "text-white/65", !shown.has(i) && "z-10 rounded-full bg-white px-2 py-0.5 !text-[#14120f] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")}>{hour} {s.name}</span>;
         const name = `${hour}, ${s.name}, ${s.what}`;
         return <span key={s.id} className={drawn ? undefined : "pop"} style={{ animationDelay: `${300 + i * 60}ms` }}>{s.href ? <Link href={s.href} aria-label={name} className={cls} style={pos}>{ring}{text}</Link> : <span aria-label={name} role="img" className={cls} style={pos}>{ring}{text}</span>}</span>;
       })}

@@ -214,7 +214,7 @@ export function AgendaView() {
           {!employee && !small && (view === "semaine" || view === "jour") && <p className="text-xs text-ink-muted">Cliquez sur un vide pour ajouter, glissez un rendez-vous pour le déplacer, tirez son bord bas pour l&apos;allonger.</p>}
         </>
       )}
-      {!employee && small && <><div className="h-16" />{createPortal(<button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className="fab press pop grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float"><Plus className="h-6 w-6" /></button>, document.body)}</>}
+      {!employee && small && <><div className="h-16" />{createPortal(<button type="button" onClick={() => startNew()} aria-label="Nouveau rendez-vous" className="fab press pop grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-float"><Plus className="h-6 w-6" /></button>, document.querySelector(".espace") ?? document.body)}</>}
 
       {panel?.kind === "booking" && <BookingSheet key={panel.b.id} booking={panel.b} team={team} onClose={() => setPanel(null)} onChanged={reload}
         onMove={(b) => setPanel({ kind: "move", b })}

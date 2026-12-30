@@ -29,7 +29,7 @@ for s in 'lp':
             if aube: a=film(L['ville']*.34+L['lampe']*.8+L['ecran']*.55+L['mur']*.3)
             else:
                 if s not in lueur:   # le halo des lumières vient de la photo entière : il dépasse du cadre
-                    B=lire(SRC+('large_.exr' if s=='l' else 'portrait_p_.exr')); lueur[s]=halo(orange(B['lampe']),24)+halo(B['appel'],30)
+                    B=lire(SRC+('large_.exr' if s=='l' else 'portrait_p_.exr')); e=B['lampe'].shape[1]/(2048 if s=='l' else 1000); lueur[s]=halo(orange(B['lampe']),24*e)+halo(B['appel'],30*e)
                 g=lueur[s]; gh,gw=g.shape[:2]; Y=np.linspace(y/100*gh-.5,(y+h)/100*gh-.5,H).clip(0,gh-1); X=np.linspace(x/100*gw-.5,(x+w)/100*gw-.5,W).clip(0,gw-1)
                 y0=np.floor(Y).astype(int); x0=np.floor(X).astype(int); y1=np.minimum(y0+1,gh-1); x1=np.minimum(x0+1,gw-1); fy=(Y-y0)[:,None,None].astype(np.float32); fx=(X-x0)[None,:,None].astype(np.float32)
                 hl=(g[y0][:,x0]*(1-fx)+g[y0][:,x1]*fx)*(1-fy)+(g[y1][:,x0]*(1-fx)+g[y1][:,x1]*fx)*fy
