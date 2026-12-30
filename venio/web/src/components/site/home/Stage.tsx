@@ -40,7 +40,7 @@ export function Phone3D({ children, className }: { children: ReactNode; classNam
       <div ref={ref} className="tilt phone-rest relative">
         <div className="device device-edge relative rounded-[2.6rem] p-[3px]">
           <div className="rounded-[2.45rem] bg-black p-2">
-            <div className="relative h-[560px] overflow-hidden rounded-[2.05rem] bg-[#0b1a3c]">
+            <div className="relative h-[560px] overflow-hidden rounded-[2.05rem] bg-[#0d0d0f]">
               {children}
               <span aria-hidden className="absolute left-1/2 top-2.5 z-20 h-3 w-3 -translate-x-1/2 rounded-full bg-black ring-1 ring-white/10" />
               <span aria-hidden className="glare pointer-events-none absolute inset-0 z-20" />
@@ -57,7 +57,7 @@ export function Phone3D({ children, className }: { children: ReactNode; classNam
 export function Slab({ icon, title, text, tone = "light", className }: { icon: ReactNode; title: string; text: string; tone?: "light" | "missed" | "ok"; className?: string }) {
   return (
     <div aria-hidden className={cx("slab flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left", tone === "missed" ? "slab-missed text-white" : "slab-light text-ink", className)}>
-      <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white", tone === "missed" ? "bg-[#d8183a]" : tone === "ok" ? "bg-[#1fc96b]" : "bg-signal")}>{icon}</span>
+      <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white", tone === "missed" ? "bg-[#b4481d]" : tone === "ok" ? "bg-[#2b9a62]" : "bg-signal")}>{icon}</span>
       <span className="pr-2"><span className="block whitespace-nowrap text-sm font-bold leading-tight">{title}</span><span className={cx("block whitespace-nowrap text-xs", tone === "missed" ? "text-white/60" : "text-ink-muted")}>{text}</span></span>
     </div>
   );
@@ -69,7 +69,7 @@ export function Shards() {
     <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30">
       {[...Array(26)].map((_, i) => {
         const a = i * 2.399, d = 70 + ((i * 47) % 130);
-        return <i key={i} className="shard absolute block rounded-[2px]" style={{ width: 5 + (i % 4) * 3, height: 5 + (i % 3) * 4, background: i % 6 === 0 ? "#fff" : i % 5 === 0 ? "#f28c28" : i % 2 ? "#d8183a" : "#8d0f26",
+        return <i key={i} className="shard absolute block rounded-[2px]" style={{ width: 5 + (i % 4) * 3, height: 5 + (i % 3) * 4, background: i % 6 === 0 ? "#fff" : i % 5 === 0 ? "#f28c28" : i % 2 ? "#c9650c" : "#7a3a0c",
           "--x": `${Math.round(Math.cos(a) * d * 1.3)}px`, "--y": `${Math.round(Math.sin(a) * d - 30)}px`, "--r": `${(i * 97) % 720}deg`, animationDelay: `${(i % 5) * 15}ms` } as React.CSSProperties} />;
       })}
     </span>

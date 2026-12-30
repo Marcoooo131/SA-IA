@@ -35,6 +35,8 @@ def _kind(text):
 
 
 @pytest.mark.parametrize("text,kind", [
+    ("Crée ma page", "page_creer"), ("Refais-moi ma page, sombre et chic", "page_creer"), ("Veanio, rends ma page plus chaleureuse", "page_creer"), ("Compose une nouvelle page de réservation : douce, dans les verts", "page_creer"),
+    ("Change la description de ma page : un salon calme", "page"), ("Ouvre ma page", "aller"),
     ("Veanio, que sais-tu faire ?", "aide"), ("Ferme vendredi", "fermer"), ("je suis en vacances du 3 au 10 janvier", "fermer"), ("Je ne travaille pas mercredi", "fermer"),
     ("je ne travaille pas le mercredi après-midi", "semaine"), ("Ferme tous les lundis", "semaine"), ("change mes horaires du mardi : 9h à 19h", "semaine"), ("Ouvre samedi de 9h à 13h", "ouvrir"),
     ("Rouvre vendredi", "rouvrir"), ("annule mes vacances", "rouvrir"), ("Sarah est absente demain", "absence"), ("Passe la coupe femme à 35 €", "prix"), ("augmente la coupe de 5 euros", "prix"),

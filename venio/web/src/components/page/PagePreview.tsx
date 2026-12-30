@@ -16,7 +16,12 @@ export function PagePreview() {
     window.addEventListener("message", on);
     window.parent?.postMessage({ type: "veanio:pret" }, window.location.origin);
     // Aperçu : les liens ne quittent pas la page.
-    const stay = (e: MouseEvent) => { const a = (e.target as HTMLElement).closest?.("a"); if (a && !a.getAttribute("href")?.startsWith("#")) e.preventDefault(); };
+    // Un appui dit au studio quelle partie régler.
+    const stay = (e: MouseEvent) => {
+      const el = e.target as HTMLElement, a = el.closest?.("a"); if (a && !a.getAttribute("href")?.startsWith("#")) e.preventDefault();
+      const key = el.closest?.("#reserver") ? "reservation" : el.closest?.<HTMLElement>("[data-sec]")?.dataset.sec ?? (el.closest?.(".pp-hero") && !a ? "haut" : "");
+      if (key && e.isTrusted) window.parent?.postMessage({ type: "veanio:touche", key }, window.location.origin);
+    };
     document.addEventListener("click", stay, true);
     return () => { window.removeEventListener("message", on); document.removeEventListener("click", stay, true); };
   }, []);
@@ -28,7 +33,7 @@ export function PagePreview() {
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [m]);
   if (!m) return <div className="min-h-dvh bg-sunken" />;
-  return <PublicPage key={m.replay ?? 0} page={m.page} booking={<FakeBooking page={m.page} />} />;
+  return <div className="pp-reglable"><PublicPage key={m.replay ?? 0} page={m.page} booking={<FakeBooking page={m.page} />} /></div>;
 }
 
 function FakeBooking({ page }: { page: PublicPageData }) {

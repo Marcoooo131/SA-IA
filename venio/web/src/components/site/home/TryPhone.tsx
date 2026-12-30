@@ -37,7 +37,7 @@ export function TryPhone() {
 
   return (
     <section data-tilt-zone className="night relative overflow-hidden text-white">
-      <span aria-hidden className={cx("absolute inset-0 bg-[radial-gradient(60%_55%_at_70%_55%,#a3112c_0%,#3d0611_45%,transparent_75%)] transition-opacity duration-700", step === "missed" ? "opacity-100" : "opacity-0")} />
+      <span aria-hidden className={cx("absolute inset-0 bg-[radial-gradient(60%_55%_at_70%_55%,#7a3a0c_0%,#2a1204_45%,transparent_75%)] transition-opacity duration-700", step === "missed" ? "opacity-100" : "opacity-0")} />
       <div className="relative mx-auto grid max-w-6xl items-center gap-x-16 gap-y-8 px-5 py-16 md:py-24 lg:grid-cols-[1fr_1.05fr]">
         <div>
           <h2 className="caps text-[2rem] md:text-5xl">Vivez-le côté client. <span className="text-signal">Appelez le salon.</span></h2>
@@ -53,12 +53,12 @@ export function TryPhone() {
 
         <div className="relative mx-auto w-full max-w-[440px]">
           <p aria-live="polite" key={step} className="slab-in mx-auto mb-6 flex w-fit items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-sm font-bold text-ink">
-            <span className={cx("grid h-6 w-6 place-items-center rounded-full text-xs", step === "missed" ? "bg-[#d8183a] text-white" : step === "done" ? "bg-[#1fc96b] text-white" : "bg-signal text-ink")}>{step === "done" ? <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} /> : at + 1}</span>{HELP[step]}
+            <span className={cx("grid h-6 w-6 place-items-center rounded-full text-xs", step === "missed" ? "bg-[#b4481d] text-white" : step === "done" ? "bg-[#7ad3a0] text-[#14120f]" : "bg-signal text-ink")}>{step === "done" ? <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} /> : at + 1}</span>{HELP[step]}
           </p>
           <div className="relative">
             <Phone3D>
-              <div className={cx("absolute inset-0 transition-opacity duration-500", call ? "bg-[linear-gradient(180deg,#0b1f4d,#1d4c9a)]" : "bg-[#f6f7fa]")} />
-              <div className={cx("absolute inset-0 bg-[linear-gradient(180deg,#8d0f26,#c81a38)] transition-opacity duration-500", step === "missed" ? "opacity-100" : "opacity-0")} />
+              <div className={cx("absolute inset-0 transition-opacity duration-500", call ? "bg-[linear-gradient(180deg,#0f0f11,#29292d)]" : "bg-[radial-gradient(120%_46%_at_90%_8%,rgb(242_140_40/.2),transparent_70%),#0d0d0f]")} />
+              <div className={cx("absolute inset-0 bg-[linear-gradient(180deg,#2a1204,#8a3f10)] transition-opacity duration-500", step === "missed" ? "opacity-100" : "opacity-0")} />
               <div className={cx("absolute inset-0 flex flex-col", call ? "text-white" : "text-ink")}>
                 <div aria-hidden className="flex items-center justify-between px-6 pt-2 text-[11px] font-semibold"><span>{call ? "10:42" : "10:43"}</span><span>5G</span></div>
                 {call && (
@@ -77,10 +77,10 @@ export function TryPhone() {
 
                 {step === "sms" && (
                   <div className="flex flex-1 flex-col px-3">
-                    <div className="mt-6 flex flex-col items-center border-b border-ink/10 pb-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-ink text-lg font-bold text-white">S</span><span className="mt-1 text-xs font-medium">Salon Camille</span></div>
-                    <div className="slab-in mt-5 max-w-[92%] rounded-2xl rounded-bl-md bg-white p-3.5 text-[14px] leading-snug shadow-[0_10px_24px_-10px_rgb(20_33_61/.35)]">
+                    <div className="mt-6 flex flex-col items-center border-b border-ink/10 pb-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-signal text-lg font-bold">S</span><span className="mt-1 text-xs font-medium">Salon Camille</span></div>
+                    <div className="slab-in mt-5 max-w-[92%] rounded-2xl rounded-bl-md bg-[#29292d] p-3.5 text-[14px] leading-snug shadow-[0_10px_24px_-10px_#000]">
                       Bonjour, ici le Salon Camille. Désolée, j&apos;étais avec une cliente&nbsp;! Réservez en une minute&nbsp;:
-                      <button type="button" ref={focus} onClick={() => go("service")} className="call-hint mt-3 flex min-h-11 w-full items-center justify-between rounded-xl bg-signal whitespace-nowrap px-3 text-left text-[12.5px] font-bold text-ink">veanio.fr/r/salon-camille<ChevronRight aria-hidden className="h-4 w-4" /></button>
+                      <button type="button" ref={focus} onClick={() => go("service")} className="call-hint mt-3 flex min-h-11 w-full items-center justify-between rounded-xl bg-signal whitespace-nowrap px-3 text-left text-[12.5px] font-bold">veanio.fr/r/salon-camille<ChevronRight aria-hidden className="h-4 w-4" /></button>
                     </div>
                   </div>
                 )}
@@ -109,7 +109,7 @@ export function TryPhone() {
 
                 {step === "done" && (
                   <div className="flex flex-1 flex-col items-center px-5 pt-20 text-center">
-                    <span className="slab-in grid h-24 w-24 place-items-center rounded-full bg-[#1fe07d] text-white"><Check aria-hidden className="h-12 w-12" strokeWidth={3} /></span>
+                    <span className="slab-in grid h-24 w-24 place-items-center rounded-full bg-[#7ad3a0] text-[#14120f]"><Check aria-hidden className="h-12 w-12" strokeWidth={3} /></span>
                     <p className="mt-6 text-2xl font-extrabold leading-tight tracking-tight">Rendez-vous réservé</p>
                     <p className="mt-2 text-sm text-ink-muted">Mardi, {slot}<br />{SERVICES[service][0]}</p>
                     <Link href="/inscription" className={cx(buttonClass("primary", "lg"), "mt-auto w-full")}>Essai gratuit</Link>

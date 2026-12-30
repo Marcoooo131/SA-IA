@@ -269,7 +269,7 @@ export default function MyPage() {
 function StudioCard() {
   return (
     <Link href="/app/ma-page/studio" className="group flex flex-col justify-between gap-5 rounded-card bg-ink p-5 text-white">
-      <span><span className="block text-lg font-semibold">Une page qui vous ressemble</span><span className="mt-1 block text-sm text-white/80">Dix modèles, vos couleurs, les photos de votre lieu et de votre équipe, des avant/après et des animations. Vous voyez le résultat en direct.</span></span>
+      <span><span className="block text-lg font-semibold">Une page qui vous ressemble</span><span className="mt-1 block text-sm text-white/80">Décrivez-la en une phrase, Veanio la compose. Ou réglez tout vous-même : douze modèles, vos couleurs, vos photos, vos textes. Vous voyez le résultat en direct.</span></span>
       <span className="inline-flex w-fit items-center gap-2 rounded-control bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-transform group-hover:-translate-y-0.5"><Palette aria-hidden className="h-4 w-4" />Ouvrir le studio</span>
     </Link>
   );

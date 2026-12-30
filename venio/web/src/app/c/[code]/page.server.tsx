@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ClientShell } from "@/components/ClientShell";
 import { OpenRecoveryLink } from "@/components/OpenRecoveryLink";
 
 // Lien court des SMS d'appels manqués : /c/<code> → page de réservation de l'entreprise.
@@ -6,5 +7,5 @@ import { OpenRecoveryLink } from "@/components/OpenRecoveryLink";
 export const metadata: Metadata = { title: "Prendre rendez-vous", robots: { index: false, follow: false } };
 
 export default async function RecoveryLinkPage({ params }: { params: Promise<{ code: string }> }) {
-  return <OpenRecoveryLink code={(await params).code} />;
+  return <ClientShell><OpenRecoveryLink code={(await params).code} /></ClientShell>;
 }

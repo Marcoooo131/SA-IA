@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -35,6 +36,7 @@ ORDERS: tuple[tuple[str, str], ...] = (
     ("aide", r"\bque (?:sais|peux)[- ]tu faire\b|\bqu'est[- ]ce que tu (?:sais|peux) faire\b|\ba quoi (?:tu sers|sers[- ]tu)\b|\btu (?:sais|peux) faire quoi\b|^aide(?:[- ]moi)?$"),
     ("argent", r"^(?!.*\bcombien\b).*\b(?:resilie|resilier|rembourse|rembourser|paie|paye|payer|achete|acheter)\b|\bsupprime\w* (?:mon compte|mon espace|la fiche|le client|la cliente|tous les)\b|\bchange\w* (?:de forfait|ma carte bancaire)\b"),
     ("devis", rf"^(?:{CREATE}|ecris|envoie)\b.*\b(?:devis|factures?)\b(?: (?:pour|a|de) (.+))?"),
+    ("page_creer", r"^(?:(?:re)?(?:cree|creer|compose|composer|dessine|dessiner|genere|fais|faire|refais|refaire|invente|imagine)|ameliore|embellis|modernise|change|transforme|personnalise|rends)(?:[- ]moi)? (?:toi[- ]meme )?(?:entierement |completement )?(?:ma|une|la) (?:(?:nouvelle|belle|jolie) )?(?:page(?! (?:instagram|facebook|google))|vitrine)(?: de (?:reservation|mon (?:salon|entreprise|institut)))?(?: web| internet| en ligne)?(?: toi[- ]meme)?(?:$|[ ,:]+(.*)$)"),
     ("semaine", rf"^(?:ferme|fermer|je ferme|on ferme|ouvre|ouvrir|j'ouvre|on ouvre|je travaille|je bosse|je (?:ne )?(?:travaille|bosse) (?:pas|plus))\b.*\b(?:tous les|chaque|le) ({WEEKDAY})s?\b(?! \d)(.*)|\bhoraires? (?:du|de|des|le) ({WEEKDAY})s?\b(?! \d)(.*\d.*)"),
     ("aller", r"^(?:ouvre|ouvrir|va|aller|emmene[- ]moi)\b(?: (?:dans|sur|a|aux?|vers))? (.+)$"),
     ("absence", r"^(?!qui\b|elle\b|il\b)([a-z-]+) (?:est|sera) (?:absente?|en conges?|en vacances|malade|indisponible)\b(.*)"),
@@ -94,7 +96,7 @@ PAGES: tuple[tuple[str, str, str, bool], ...] = (   # mots, adresse, ce qui est 
     (r"google|outlook|synchronis\w+", "/app/parametres?onglet=agendas", "la liaison d'agendas", False), (r"parametres?|reglages?", "/app/parametres", "vos paramètres", False), (r"abonnement|factures?|forfait|paiement", "/app/abonnement", "votre abonnement", False),
     (r"profil|mot de passe|compte|securite", "/app/profil", "votre profil", False), (r"support|contact|aide", "/app/contact", "le contact avec Veanio", False), (r"autonomie|memoire|journal", "/app/assistant?reglages=1", "mes réglages", False),
 )
-MANAGE = {"semaine", "ouvrir", "prestation_nouvelle", "prestation_cacher", "prestation_montrer", "prix", "duree", "avis_repondre", "promo_creer", "promo_arreter", "conge", "appels_auto", "publication", "publications", "page", "equipe"}
+MANAGE = {"page_creer", "semaine", "ouvrir", "prestation_nouvelle", "prestation_cacher", "prestation_montrer", "prix", "duree", "avis_repondre", "promo_creer", "promo_arreter", "conge", "appels_auto", "publication", "publications", "page", "equipe"}
 
 
 Found = tuple[str, re.Match, str, str]
@@ -122,7 +124,7 @@ def recognise(raw: str) -> Found | None:
     return None
 
 
-DICTATED = {"avis_repondre", "support", "note", "publication", "page"}   # celles qui portent elles-mêmes un texte
+DICTATED = {"page_creer", "avis_repondre", "support", "note", "publication", "page"}   # celles qui portent elles-mêmes un texte
 
 
 def _page(words: str) -> tuple[str, str, bool] | None:
@@ -922,6 +924,13 @@ async def _plan(q: Say) -> dict:
 FIELDS = {"phrase d'accueil": "tagline", "phrase d'accroche": "tagline", "accroche": "tagline", "slogan": "tagline", "description": "description", "presentation": "description", "telephone": "phone", "numero": "phone", "adresse": "address", "ville": "service_area"}
 
 
+async def _create_page(q: Say) -> dict:
+    """Le studio s'ouvre et compose tout de suite. Rien n'est en ligne avant que la personne enregistre."""
+    wish = q.told(1) if q.m[1] else ""
+    href = "/app/ma-page/studio?idee=" + quote(wish[:300])
+    return _reply("J'ouvre le studio et je compose votre page. Regardez-la, changez ce que vous voulez, puis enregistrez : rien n'est en ligne avant.", [_row("Le studio de votre page", wish[:80], href)], go=href)
+
+
 async def _page_text(q: Say) -> dict:
     key, value = FIELDS[q.m[1]], q.told(2)
     label = {"tagline": "la phrase d'accueil", "description": "la description", "phone": "le téléphone affiché", "address": "l'adresse affichée", "service_area": "la zone affichée"}[key]
@@ -959,7 +968,7 @@ HANDLERS = {
     "aide": _help, "argent": _money, "aller": _go, "semaine": _week, "absence": _away, "fermer": _shut, "rouvrir": _reopen, "ouvrir": _open_day, "horaires": _hours, "prestations": _services, "prix": _set_price, "duree": _set_length,
     "prestation_cacher": _hide, "prestation_montrer": _hide, "prestation_nouvelle": _new_service, "client_nouveau": _new_client, "coordonnees": _contact, "note": _note, "absent": _came, "venu": _came, "avis": _reviews, "avis_repondre": _answer_review,
     "appel_traite": _handled, "stock": _stock, "stock_bouger": _stock_move, "carte": _new_card, "tampon": _stamp, "fidelite": _loyalty, "promos": _promos, "promo_creer": _new_promo, "promo_arreter": _stop_promo, "attente": _waiting, "equipe": _team, "conge": _leave, "appels_auto": _auto_reply, "appels": _calls,
-    "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "publication": _post, "publications": _posts, "support": _write_us,
+    "lien": _link, "lien_envoyer": _send_link, "devis": _quote, "parrainage": _referral, "abonnement": _plan, "page": _page_text, "page_creer": _create_page, "publication": _post, "publications": _posts, "support": _write_us,
 }
 
 

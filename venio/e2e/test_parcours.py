@@ -1215,3 +1215,51 @@ def test_a_quote_and_a_plan_by_talking(open_page):
     p.get_by_role("button", name="Annuler").click()
     p.get_by_role("button", name="Annuler").click()
     expect(sink).to_have_accessible_name("Évier, repère 1, à 600 mm de la gauche")
+
+
+def test_veanio_creates_the_page(open_page):
+    """Studio : une phrase suffit, un appui sur l'aperçu ouvre le bon réglage, et rien n'est en ligne avant « Enregistrer »."""
+    p = open_page(DESK)
+    me = sign_up(p)
+    public = lambda: p.request.get(f"{SITE}/api/public/{me['slug']}").json()   # noqa: E731
+    assert public()["branding"]["page"].get("auto")
+    p.goto(f"{SITE}/r/{me['slug']}")
+    assert p.locator(".pp").get_attribute("data-template") == "nuit"   # la page de base
+
+    # Demandée à l'assistant : le studio s'ouvre et compose, sans IA puisqu'elle n'est pas activée.
+    p.goto(f"{SITE}/app/assistant")
+    r = p.request.post(f"{SITE}/api/assistant/ask", data={"turns": [{"role": "user", "text": "Crée ma page, sombre et chic"}]}, headers={"Origin": SITE}).json()
+    assert r["go"].startswith("/app/ma-page/studio?idee=")
+    p.goto(SITE + r["go"])
+    expect(p.get_by_text("Voici votre page")).to_be_visible()
+    page = p.frame_locator("iframe[title='Aperçu de votre page']")
+    expect(page.locator(".pp[data-template=libre][data-dark]")).to_be_visible()
+    expect(page.get_by_text("Comment ça se passe")).to_be_visible()
+    assert public()["branding"]["page"].get("auto")   # rien n'est publié
+
+    # Une page rendue par l'IA : disposition libre et textes, repris tels quels dans l'aperçu.
+    design = {"template": "libre", "palette": "aube", "font": "couture", "colors": {"bg": "#f3e9dd", "ink": "#2a1a12", "brand": "#8c3b1e", "accent": "#d99a4e"}, "hero": {"place": "centre", "height": "moyen", "title": "geant", "media": "aucun", "tone": "marque", "over": "Prenez le temps", "plaques": False},
+              "blocks": [{"id": "v1", "kind": "citation", "text": "On parle d'abord, on coupe ensuite.", "items": []}], "sections": [{"key": "bloc_v1", "on": True, "tone": "accent", "head": "centre"}, {"key": "reservation", "on": True}, {"key": "prestations", "on": True, "list": "grand"}]}
+    p.route("**/api/settings/page/create", lambda x: x.fulfill(json={"design": design, "tagline": "Un salon calme", "idea": "Une page couleur terre.", "steps": ["Votre nom en géant"], "dropped": 1, "ai": {"name": "essai", "place": "essai"}, "why": None}))
+    p.get_by_label("Ce que vous voulez").fill("Chaleureux")
+    p.get_by_role("button", name="Créer ma page").click()
+    expect(p.get_by_text("Une page couleur terre.")).to_be_visible()
+    expect(p.get_by_text("J'ai retiré ce que je ne pouvais pas vérifier")).to_be_visible()
+    expect(page.get_by_text("On parle d'abord, on coupe ensuite.")).to_be_visible()
+    # Toucher l'aperçu ouvre le réglage de cette partie.
+    page.get_by_text("On parle d'abord, on coupe ensuite.").click()
+    box = p.get_by_label("Votre phrase")
+    expect(box).to_have_value("On parle d'abord, on coupe ensuite.")
+    box.fill("On prend le temps.")
+    expect(page.get_by_text("On prend le temps.")).to_be_visible()
+    # Comparer avec la page en ligne, puis enregistrer.
+    p.get_by_role("button", name="Voir la page en ligne").click()
+    expect(page.locator(".pp[data-template=nuit]")).to_be_visible()
+    p.get_by_role("button", name="Voir la page en ligne").click()
+    p.get_by_role("button", name="Enregistrer").click()
+    expect(p.get_by_text("Votre page est en ligne.")).to_be_visible()
+    got = public()
+    assert got["branding"]["page"]["template"] == "libre" and got["branding"]["page"]["blocks"][0]["text"] == "On prend le temps." and got["profile"]["tagline"] == "Un salon calme"
+    p.goto(f"{SITE}/r/{me['slug']}")
+    expect(p.get_by_text("On prend le temps.")).to_be_visible()
+    expect(p.get_by_text("Prenez le temps")).to_be_visible()

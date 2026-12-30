@@ -239,8 +239,8 @@ TOOLS: dict[str, tuple[Tool, str, dict, list[str]]] = {
     "preparer_rendez_vous": (prepare_booking, "Prépare un rendez-vous. « debut » vient de creneaux_libres.", {"prestation_id": S, "personne_id": S, "debut": S, "client_id": S}, ["prestation_id", "debut", "client_id"]),
     "preparer_deplacement": (prepare_move, "Prépare le déplacement d'un rendez-vous.", {"rendez_vous_id": S, "debut": S}, ["rendez_vous_id", "debut"]),
     "preparer_annulation": (prepare_cancel, "Prépare l'annulation d'un rendez-vous.", {"rendez_vous_id": S}, ["rendez_vous_id"]),
-    "demander_a_veanio": (by_rules, "Pour tout le reste de l'espace : fermetures, horaires, prix, prestations, avis, fidélité, promotions, stock, congés, appels manqués, textes de la page, automatisations, missions. "
-                          "Une seule demande par appel, à l'impératif, avec les noms et les valeurs. Exemples : « Ferme le salon le 2 janvier », « Passe la coupe à 30 € », « J'ai reçu 3 shampoings », « Quand un client annule, préviens-moi ».",
+    "demander_a_veanio": (by_rules, "Pour tout le reste de l'espace : fermetures, horaires, prix, prestations, avis, fidélité, promotions, stock, congés, appels manqués, création et textes de la page, automatisations, missions. "
+                          "Une seule demande par appel, à l'impératif, avec les noms et les valeurs. Exemples : « Ferme le salon le 2 janvier », « Passe la coupe à 30 € », « J'ai reçu 3 shampoings », « Quand un client annule, préviens-moi », « Crée ma page, sombre et chic ».",
                           {"phrase": S}, ["phrase"]),
     **chantier.TOOLS,   # tarifs, devis, plans
 }

@@ -116,6 +116,19 @@ class Studio:
                 choix.first.click()
         c.close()
 
+    def cliche(self, p, dossier, nom, marques=()):
+        """La photo elle-même, de la page telle qu'elle est."""
+        # Adresse du serveur d'essai remplacée par la vraie : c'est celle que voit un professionnel.
+        p.evaluate("(u)=>{const w=document.createTreeWalker(document.body,4);while(w.nextNode())w.currentNode.data=w.currentNode.data.replaceAll(u,'https://veanio.fr');document.querySelectorAll('input').forEach(i=>{if(i.value.includes(u))i.value=i.value.replaceAll(u,'https://veanio.fr')})}", SITE)
+        p.add_style_tag(content="[role=note]{display:none!important}") if STATIQUE else None
+        boites = []
+        for n, (ou, texte) in enumerate(marques, 1):
+            e = p.locator(ou).locator("visible=true").first
+            b = e.bounding_box(timeout=5000)
+            boites.append([b["x"], b["y"], b["width"], b["height"], texte, n])
+        p.evaluate(CADRES, boites)
+        p.screenshot(path=PUBLIC / dossier / f"{nom}.jpg", type="jpeg", quality=82)
+
     def photo(self, dossier, nom, chemin, attendre=None, marques=(), avant=None, tel=False, bas=0):
         if ARGS and nom not in ARGS:
             return
@@ -130,16 +143,7 @@ class Studio:
             if bas:
                 p.evaluate("(y)=>scrollTo(0,y)", bas)
                 p.wait_for_timeout(500)
-            # Adresse du serveur d'essai remplacée par la vraie : c'est celle que voit un professionnel.
-            p.evaluate("(u)=>{const w=document.createTreeWalker(document.body,4);while(w.nextNode())w.currentNode.data=w.currentNode.data.replaceAll(u,'https://veanio.fr');document.querySelectorAll('input').forEach(i=>{if(i.value.includes(u))i.value=i.value.replaceAll(u,'https://veanio.fr')})}", SITE)
-            p.add_style_tag(content="[role=note]{display:none!important}") if STATIQUE else None
-            boites = []
-            for n, (ou, texte) in enumerate(marques, 1):
-                e = p.locator(ou).locator("visible=true").first
-                b = e.bounding_box(timeout=5000)
-                boites.append([b["x"], b["y"], b["width"], b["height"], texte, n])
-            p.evaluate(CADRES, boites)
-            p.screenshot(path=PUBLIC / dossier / f"{nom}.jpg", type="jpeg", quality=82)
+            self.cliche(p, dossier, nom, marques)
             print("ok", nom)
         except Exception as x:   # noqa: BLE001 — une photo manquée n'arrête pas les autres
             print("RATÉ", nom, str(x).split("\n")[0][:140])
@@ -232,12 +236,12 @@ def main():
         g("c26-employes", "/app/employes", "text=Yasmine", [('main button:has-text("Employé")', "Ajouter une personne")])
         g("c26-fiche", "/app/employes", "text=Yasmine", avant=clic("Yasmine"))
         g("c26-planning", "/app/employes", "text=Yasmine", avant=lambda p: p.get_by_role("tab", name="Planning").click())
-        g("c27-studio", "/app/ma-page/studio", "text=Surprenez-moi", avant=lambda p: p.wait_for_timeout(2500))
+        g("c27-studio", "/app/ma-page/studio", "text=Décrivez votre page", avant=lambda p: p.wait_for_timeout(2500))
         g("c29-messages", "/app/messages", "text=06 39 98 00", [('[role=tab]:has-text("À traiter")', "Ce qui attend une réponse")])
         g("c29-modeles", "/app/messages", "text=06 39 98 00", [('main button:has-text("Confirmation")', "Touchez un modèle pour le modifier")], avant=lambda p: p.get_by_role("tab", name=re.compile("Modèles")).click())
         g("c31-campagnes", "/app/campagnes", None, [('main button:has-text("Tous les clients")', "Touchez un groupe")])
         g("c12-ajouter", "/app/agenda?nouveau=1", "dialog[open]", tel=True)
-        g("c27-photos", "/app/ma-page/studio", "text=Surprenez-moi", tel=True, avant=lambda p: p.get_by_role("tab", name="Photos").click())
+        g("c27-photos", "/app/ma-page/studio", "text=Décrivez votre page", tel=True, avant=lambda p: p.get_by_role("tab", name="Photos").click())
         g("c28-contact", "/app/contact", tel=True)
         g("c28-promotion", "/app/promotions", None, tel=True, avant=suite(bouton("première promotion|Nouvelle promotion|Ajouter"), lambda p: p.locator("dialog[open] input").first.fill("Offre de Noël")))
         g("c30-assistant", "/app/assistant", "text=voici ce que je vous propose", tel=True, avant=lambda p: (p.get_by_label("Votre demande").fill("Mets Nora jeudi à 16h"), p.get_by_role("button", name="Envoyer", exact=True).click(), p.wait_for_timeout(2500)))
@@ -258,4 +262,5 @@ def main():
         s.nav.close()
 
 
-main()
+if __name__ == "__main__":
+    main()
