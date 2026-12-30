@@ -117,6 +117,17 @@ ROOM = re.compile(rf"{LEN}{BY}{LEN}(?:{BY}{LEN})?")
 AREA = re.compile(rf"({NUM})\s*(?:m2|m²|metres? carres?)(?![a-z0-9])")
 
 
+def dimensions(t: str) -> re.Match | None:
+    """Les dimensions de la pièce, pas celles d'un objet : « meuble vasque 120 x 85 x 50 » mesure le meuble. `t` : texte sans accents."""
+    from .plan import NOMS
+    things = "|".join(sorted((re.escape(k) for k in NOMS if k not in ("cloison", "bureau")), key=len, reverse=True))
+    for m in ROOM.finditer(t):
+        before = re.split(r"[,;]|\.\s|\bet\b", t[:m.start()])[-1]
+        if NAMED.search(before) or not re.search(rf"\b(?:{things})", before):
+            return m
+    return None
+
+
 def lire(raw: str) -> Piece:
     """Les dimensions d'une pièce, telles qu'elles sont dites. Ce qui n'est pas dit reste vide : rien n'est deviné, sauf une porte courante, et c'est écrit."""
     raw = chiffres(raw)
@@ -143,7 +154,7 @@ def lire(raw: str) -> Piece:
     if m := TALL.search(left):
         p.hauteur = _cm(m, 1 if m[1] else 6)
         left = left[:m.start()] + " " * (m.end() - m.start()) + left[m.end():]
-    if (m := ROOM.search(left)) and not m[11] and not p.hauteur and re.search(r"\b(?:mur|cloison|facade|pignon|credence)s?\b(?: de| du fond| fait| :|,)*\s*$", left[:m.start()]):
+    if (m := dimensions(left)) and not m[11] and not p.hauteur and re.search(r"\b(?:mur|cloison|facade|pignon|credence)s?\b(?: de| du fond| fait| :|,)*\s*$", left[:m.start()]):
         p.longueur, p.hauteur, p.seul = _cm(m, 1), _cm(m, 6), True
     elif m:
         p.longueur, p.largeur = _cm(m, 1), _cm(m, 6)

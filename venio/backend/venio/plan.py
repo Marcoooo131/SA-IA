@@ -33,6 +33,8 @@ NOMS = {"porte": "porte", "porte-fenetre": "fenetre", "fenetre": "fenetre", "bai
         "bibliotheque": "placard", "etagere": "etagere", "chauffe-eau": "chauffe_eau", "ballon": "chauffe_eau", "cumulus": "chauffe_eau", "chaudiere": "chaudiere", "poele": "poele", "cheminee": "poele", "lit": "lit", "bureau": "bureau", "television": "television", "tele": "television",
         "applique": "luminaire", "luminaire": "luminaire", "cloison": "cloison", "meuble": "autre"}
 OUVERTURES = ("porte", "fenetre")
+RELATIFS = ("apres", "avant", "au_dessus", "sous", "derriere")
+AXE = ("au_dessus", "sous", "derriere")          # centrés sur l'objet de référence
 AU_MUR = ("miroir", "prise", "interrupteur", "luminaire", "television", "etagere", "tableau_electrique")
 
 
@@ -53,9 +55,9 @@ class Objet(BaseModel):
     hauteur: int | None = Field(default=None, ge=1, le=1000)
     profondeur: int | None = Field(default=None, ge=1, le=1000)
     bas: int | None = Field(default=None, ge=0, le=1000)              # du sol au bas de l'objet
-    depuis: Literal["gauche", "droite", "centre", "apres", "avant", "au_dessus"] = "gauche"
+    depuis: Literal["gauche", "droite", "centre", "apres", "avant", "au_dessus", "sous", "derriere"] = "gauche"
     distance: int = Field(default=0, ge=0, le=3000)
-    repere: str = Field(default="", max_length=60)                    # l'objet auquel « apres », « avant » et « au_dessus » se réfèrent
+    repere: str = Field(default="", max_length=60)                    # l'objet auquel « apres », « avant », « au_dessus », « sous » et « derriere » se réfèrent
     recul: int = Field(default=0, ge=0, le=3000)                      # au sol seulement : distance depuis le mur du fond
 
     @model_validator(mode="after")
@@ -105,7 +107,7 @@ def _long(plan: Plan, mur: str) -> int | None:
 
 def placer(plan: Plan) -> tuple[list[Pose], list[str]]:
     """Donne à chaque objet sa place exacte. Rend aussi ce qui mérite attention : chevauchement, passage de porte, dimension supposée."""
-    poses, alerts, high = [], [], plan.hauteur or 250
+    poses, alerts, high, hidden = [], [], plan.hauteur or 250, set()
     if not plan.hauteur:
         alerts.append("Hauteur sous plafond non donnée : dessinée à 2,50 m, à vérifier.")
     for i, o in enumerate(plan.objets, 1):
@@ -114,17 +116,19 @@ def placer(plan: Plan) -> tuple[list[Pose], list[str]]:
             raise Impossible(f"Pour placer « {o.nom} » sur le {MURS[o.mur].lower()}, il me faut la profondeur de la pièce.")
         dl, dh, dp, dy = FORMES[o.forme]
         ref = next((p for p in reversed(poses) if o.repere and (plain(o.repere) in plain(p.nom) or plain(p.nom) in plain(o.repere))), None)
-        if o.depuis in ("apres", "avant", "au_dessus") and ref is None:
+        if o.depuis in RELATIFS and ref is None:
             raise Impossible(f"« {o.nom} » se place par rapport à « {o.repere or '?'} », que je ne trouve pas. Donnez-moi sa distance depuis un mur.")
         if o.depuis == "au_dessus" and o.largeur is None and o.forme in ("miroir", "meuble_haut", "hotte"):
             dl = ref.l
         l, h, p = o.largeur or dl, o.hauteur or (high if o.forme in ("cloison", "placard") else dh), o.profondeur or dp
-        y = o.bas if o.bas is not None else (ref.y + ref.h + (o.distance or 15) if o.depuis == "au_dessus" else dy)
+        y = o.bas if o.bas is not None else (ref.y + ref.h + (o.distance or 15) if o.depuis == "au_dessus" else max(0, round(ref.y + (ref.h - h) / 2)) if o.depuis == "derriere" else dy)
         guess = [k for k, given in (("largeur", o.largeur or (ref and o.depuis == "au_dessus")), ("hauteur", o.hauteur), ("profondeur", o.profondeur or o.forme in (*AU_MUR, *OUVERTURES)),
-                                    ("hauteur du bas", o.bas is not None or o.depuis == "au_dessus" or dy == 0)) if not given]
+                                    ("hauteur du bas", o.bas is not None or o.depuis in ("au_dessus", "derriere") or dy == 0)) if not given]
         x = {"gauche": o.distance, "droite": long - o.distance - l, "centre": round((long - l) / 2), "apres": ref.x + ref.l + o.distance if ref else 0, "avant": ref.x - o.distance - l if ref else 0,
-             "au_dessus": round(ref.x + (ref.l - l) / 2) if ref else 0}[o.depuis]
-        mur = ref.mur if ref else o.mur
+             }.get(o.depuis, round(ref.x + (ref.l - l) / 2) if ref else 0)
+        mur = ref.mur if ref and o.depuis in RELATIFS else o.mur
+        if o.depuis == "derriere":
+            hidden.add((i, ref.n))
         if x < 0 or x + l > long:
             over = -x if x < 0 else x + l - long
             raise Impossible(f"« {o.nom} » dépasse de {over} cm : le {MURS[mur].lower() if mur != 'sol' else 'sol'} fait {long} cm et l'objet {l} cm.")
@@ -136,7 +140,7 @@ def placer(plan: Plan) -> tuple[list[Pose], list[str]]:
         poses.append(Pose(i, o.nom[0].upper() + o.nom[1:], o.forme, mur, x, y, l, h, p, o.recul, guess))
     for i, a in enumerate(poses):
         for b in poses[i + 1:]:
-            if a.mur == b.mur != "sol" and a.x < b.x + b.l and b.x < a.x + a.l and a.y < b.y + b.h and b.y < a.y + a.h:
+            if (b.n, a.n) not in hidden and a.mur == b.mur != "sol" and a.x < b.x + b.l and b.x < a.x + a.l and a.y < b.y + b.h and b.y < a.y + a.h:
                 over = min(a.x + a.l, b.x + b.l) - max(a.x, b.x)
                 alerts.append(f"« {a.nom} » et « {b.nom} » se chevauchent sur {over} cm.")
     alerts += _heurts(plan, poses)

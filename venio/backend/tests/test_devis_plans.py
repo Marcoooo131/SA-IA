@@ -174,6 +174,26 @@ async def test_a_plan_by_talking_with_a_photo(client_factory):
     assert (await c.delete(f"/api/plans-cotes/{doc['id']}")).status_code == 200 and (await c.get(p["photos"][0])).status_code == 404
 
 
+async def test_sizes_given_for_an_object_are_kept(client_factory):
+    """« 120 x 85 x 50 » après un meuble mesure ce meuble : ni la pièce, ni une dimension courante à sa place."""
+    c, _ = await _pro(client_factory)
+    out = await _ask(c, "Plan technique : meuble vasque 120 x 85 x 50 à 40 cm du mur de gauche, miroir 120 x 70 au-dessus de la vasque, douche 90 x 200 x 90 à 0 cm de la droite sur le mur de droite, salle de bain 3 m sur 2,40, hauteur 2,50")
+    p = (await c.get(f"/api/plans-cotes/{out['documents'][0]['id']}")).json()
+    assert (p["plan"]["longueur"], p["plan"]["largeur"], p["plan"]["hauteur"]) == (300, 240, 250)
+    assert [x["taille"] for x in p["legend"]] == ["120 × 85 × 50 cm", "120 × 70 cm", "90 × 200 × 90 cm"] and p["alerts"] == []
+
+
+async def test_a_place_not_said_is_asked(client_factory):
+    c, _ = await _pro(client_factory)
+    out = await _ask(c, "Dessine le plan : mur de 3m50, hauteur 2m40, télé 145 x 83 centrée à 90 cm du sol, prise derrière la télé, meuble de 2 mètres sous la télé et radiateur")
+    assert out["text"].startswith("Où placer radiateur ?") and not out["documents"]
+    out = await _ask(c, "radiateur à 10 cm de la droite", out["context"])
+    p = (await c.get(f"/api/plans-cotes/{out['documents'][0]['id']}")).json()
+    assert [(x["nom"], x["place"].split(", ", 1)[1]) for x in p["legend"]] == [("Télé", "à 102 cm de la gauche, bas à 90 cm du sol"), ("Prise", "à 170 cm de la gauche, bas à 128 cm du sol"),
+                                                                              ("Meuble", "à 74 cm de la gauche, posé au sol"), ("Radiateur", "à 260 cm de la gauche, bas à 15 cm du sol")]
+    assert not any("« Télé » et « Prise »" in a for a in p["alerts"])
+
+
 async def test_the_ai_fills_the_tools_and_never_the_amounts(client_factory, ai):  # noqa: F811
     script, seen = ai
     c, _ = await _pro(client_factory)

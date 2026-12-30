@@ -8,7 +8,8 @@ import { api, errorMessage } from "@/lib/api";
 import { WALLS, type PlanDoc, type PlanSpec, type Thing } from "@/lib/devis";
 import { PdfActions, Views } from "./Cards";
 
-const SIDES: Record<Thing["depuis"], string> = { gauche: "Depuis la gauche", droite: "Depuis la droite", centre: "Centré", apres: "À droite de", avant: "À gauche de", au_dessus: "Au-dessus de" };
+const SIDES: Record<Thing["depuis"], string> = { gauche: "Depuis la gauche", droite: "Depuis la droite", centre: "Centré", apres: "À droite de", avant: "À gauche de", au_dessus: "Au-dessus de", sous: "Sous", derriere: "Derrière" };
+const RELATIVE: string[] = ["apres", "avant", "au_dessus", "sous", "derriere"];
 const num = (v: string) => { const n = Math.round(Number(v.replace(",", "."))); return v.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
 
 export function PlanSheet({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
@@ -33,7 +34,7 @@ export function PlanSheet({ id, onClose, onChanged }: { id: string; onClose: () 
               <div className="flex items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-signal text-xs font-semibold text-signal-strong">{i + 1}</span><p className="min-w-0 flex-1 truncate font-medium">{o.nom[0].toUpperCase() + o.nom.slice(1)}</p><button type="button" aria-label={`Retirer ${o.nom}`} onClick={() => setEdit({ ...edit, objets: edit.objets.filter((_, k) => k !== i) })} className="press grid h-11 w-11 place-items-center rounded-full text-ink-muted"><X aria-hidden className="h-5 w-5" /></button></div>
               <div className="grid grid-cols-4 gap-2">{cm(i, "largeur", "Largeur")}{cm(i, "hauteur", "Hauteur")}{cm(i, "profondeur", "Profond.")}{cm(i, "bas", "Du sol")}</div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_5.5rem]"><Field label="Mur"><Select value={o.mur} onChange={(e) => thing(i, { mur: e.target.value as Thing["mur"] })}>{Object.entries(WALLS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
-                <Field label="Place"><Select value={o.depuis} onChange={(e) => thing(i, { depuis: e.target.value as Thing["depuis"] })}>{Object.entries(SIDES).filter(([k]) => o.repere || !["apres", "avant", "au_dessus"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}{["apres", "avant", "au_dessus"].includes(k) ? ` ${o.repere}` : ""}</option>)}</Select></Field>
+                <Field label="Place"><Select value={o.depuis} onChange={(e) => thing(i, { depuis: e.target.value as Thing["depuis"] })}>{Object.entries(SIDES).filter(([k]) => o.repere || !RELATIVE.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}{RELATIVE.includes(k) ? ` ${o.repere}` : ""}</option>)}</Select></Field>
                 <Field label="À, en cm"><Input inputMode="numeric" disabled={o.depuis === "centre"} value={o.distance} onChange={(e) => thing(i, { distance: num(e.target.value) ?? 0 })} /></Field></div></li>))}</ul>
         </div>
       ) : (

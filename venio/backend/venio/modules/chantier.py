@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from ..db import fetch_all, fetch_one, tx
 from ..deps import Auth
-from ..metre import AREA, BY, LEN, NAMED, NUM, OPEN, ROOM, TALL, UNITS, _cm, chiffres, fr, lire
+from ..metre import AREA, BY, LEN, NAMED, NUM, OPEN, ROOM, TALL, UNITS, _cm, chiffres, dimensions, fr, lire
 from ..plan import MURS, NOMS, Impossible, Objet, Plan, forme
 from . import clients, devis, lots, plans
 from .devis import Incomplete, ItemIn, LineIn, QuoteIn, RoomIn, euros
@@ -203,7 +203,7 @@ TOOLS = {
                                  "Pour corriger un plan, donne plan_id et la description complète."),
                       {"titre": S, "piece": S, "mur_du_fond_m": {**N, "description": "longueur du mur principal"}, "profondeur_m": {**N, "description": "du mur du fond à l'entrée, si elle est connue"}, "hauteur_m": N, "client_id": S, "client_nom": S, "note": S, "plan_id": S,
                        "objets": {"type": "array", "items": {"type": "object", "properties": {"nom": S, "mur": {"type": "string", "enum": ["fond", "droite", "face", "gauche", "sol"]}, "largeur_cm": B, "hauteur_cm": B, "profondeur_cm": B, "bas_cm": {**B, "description": "du sol au bas de l'objet"},
-                                  "depuis": {"type": "string", "enum": ["gauche", "droite", "centre", "apres", "avant", "au_dessus"], "description": "gauche ou droite : distance depuis ce côté du mur ; apres, avant, au_dessus : par rapport à repere"}, "distance_cm": B, "repere": {**S, "description": "nom d'un objet déjà placé"}}, "required": ["nom", "mur", "depuis"]}}},
+                                  "depuis": {"type": "string", "enum": ["gauche", "droite", "centre", "apres", "avant", "au_dessus", "sous", "derriere"], "description": "gauche ou droite : distance depuis ce côté du mur ; les autres, sauf centre : par rapport à repere"}, "distance_cm": B, "repere": {**S, "description": "nom d'un objet déjà placé"}}, "required": ["nom", "mur", "depuis"]}}},
                       ["titre", "mur_du_fond_m", "objets"]),
     "preparer_envoi_devis": (tool_send, "Prépare l'envoi d'un devis par e-mail à son client. La personne devra confirmer.", {"devis_id": S}, ["devis_id"]),
 }
@@ -248,7 +248,7 @@ def _blank(raw: str) -> str:
     """La phrase sans ses dimensions de pièce ni ses ouvertures : restent les prestations."""
     t = plain(raw).replace("m²", "m2")
     for rx in (OPEN, TALL, ROOM, AREA):
-        for m in list(rx.finditer(t)):
+        for m in filter(None, [dimensions(t)] if rx is ROOM else list(rx.finditer(t))):
             if rx is OPEN and not m[3] and (re.search(r"\b(?:pose|fourniture|changer|remplace\w*|peindre|peinture)\b[^,.;]{0,18}$", t[:m.start()]) or not re.search(r"\b(?:avec|une|un|et|deux|\d)\s*$", t[max(0, m.start() - 6):m.start(2)])):
                 continue
             t = t[:m.start()] + " " * (m.end() - m.start()) + t[m.end():]
@@ -433,17 +433,20 @@ async def _amend(auth: Auth, raw: str, known: list[dict], doc_id: str) -> dict |
 
 WALL = re.compile(r"\b(?:sur|contre|au)\s+(?:le\s+)?mur\s+(?:de\s+l'|de\s+|du\s+|d')?(droite|gauche|fond|entree|en face)\b|\bau (sol|centre de la piece)\b")
 SIDE = re.compile(rf"(?:a\s+)?{LEN}\s+(?:du|de la|depuis (?:le|la)|a partir (?:du|de la))\s*(?:mur|cote|bord|angle|coin)?\s*(?:de\s+)?(gauche|droite?)\b")
-NEXT = re.compile(rf"(?:(?:a\s+)?{LEN}\s+)?(apres|a cote|a droite|avant|a gauche|au[- ]dessus)\s+(?:du|de la|de l'|des|de|le|la|l')\s*(.+)$")
+NEXT = re.compile(rf"(?:a\s+{LEN}\s+)?(apres|a cote|a droite|avant|a gauche|au[- ]dessus|sous|en dessous|derriere)\s+(?:du|de la|de l'|des|de|le|la|l')\s*(.+)$")
 HIGH = re.compile(rf"(?:a\s+)?{LEN}\s*(?:du sol|de haut\b|du bas|de hauteur\b)")
+LEFT = re.compile(r"\b(?:a|tout a|cote|angle|coin)(?: de)?(?: la)? gauche\b|\bcontre le mur (?:de )?gauche\b")
 SIZE3 = re.compile(rf"{LEN}{BY}{LEN}(?:{BY}{LEN})?")
 
 
-def objects(said: str) -> list[Objet]:
-    """« meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite »."""
+def objects(said: str, lost: list[str] | None = None) -> list[Objet]:
+    """« meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus de la vasque, WC à 30 cm de la droite ». `lost` reçoit les objets dont la place n'est pas dite."""
     out: list[Objet] = []
     for chunk in filter(None, (c.strip() for c in CUT.split(said))):
         low = plain(chunk).replace("m²", "m2")
         if re.match(r"(?:la |le |une |un |ma |mon )?(?:piece|mur|hauteur|plafond)\b", low) and not WALL.search(low):
+            continue
+        if NAMED.fullmatch(re.sub(r"^(?:la|le|les|un|une|ma|mon)\s+|^plan (?:de (?:la )?|du )?", "", low).strip()):   # « toilettes 1 m 20 par 1 m 60 » : la pièce, pas la cuvette
             continue
         high = HIGH.search(low)
         if high:
@@ -454,21 +457,28 @@ def objects(said: str) -> list[Objet]:
         if not names:
             continue
         key = max(names, key=lambda k: (len(k), -head.find(k.rstrip("s"))))
-        o: dict[str, Any] = {"nom": key.replace("wc", "WC"), "mur": "fond", "forme": forme(key)}
+        shown = re.search(rf"\b{re.escape(key.rstrip('s'))}\w*", plain(chunk))
+        name = chunk[shown.start():shown.end()] if shown and len(chunk) == len(plain(chunk)) else key   # avec ses accents, comme il a été dit
+        o: dict[str, Any] = {"nom": "WC" if key == "wc" else name, "mur": "fond", "forme": forme(key)}
         if w := WALL.search(low):
             o["mur"] = {"droite": "droite", "gauche": "gauche", "fond": "fond", "entree": "face", "en face": "face"}.get(w[1] or "", "sol")
         body = head
         if (s := SIDE.search(low)) and not near:
             o["depuis"], o["distance"], body = s[6][:6].replace("droit", "droite").replace("droitee", "droite"), _cm(s, 1), body.replace(s[0], " ")
         elif near:
-            o["depuis"] = "au_dessus" if near[6].startswith("au") else "avant" if near[6] in ("avant", "a gauche") else "apres"
-            o["repere"] = re.sub(r"[,;.].*$", "", near[7]).strip()[:60]
+            o["depuis"] = "au_dessus" if near[6].startswith("au") else "derriere" if near[6] == "derriere" else "sous" if near[6] in ("sous", "en dessous") else "avant" if near[6] in ("avant", "a gauche") else "apres"
+            o["repere"] = re.sub(r"[,;.].*$", "", near[7]).strip()
+            if far := re.search(rf"\s+a\s+{LEN}\s*$", o["repere"]):   # « à droite de l'évier à 60 cm »
+                o["repere"], o["distance"] = o["repere"][:far.start()], _cm(far, 1)
+            o["repere"] = o["repere"][:60]
             if near[1]:
                 o["distance"] = _cm(near, 1)
         elif re.search(r"\b(?:centre\w*|au milieu)\b", low):
             o["depuis"] = "centre"
         elif re.search(r"\b(?:a|tout a|cote) droite\b|\bdans l'angle droit\b", low):
             o["depuis"] = "droite"
+        elif not LEFT.search(low) and lost is not None:
+            lost.append(o["nom"])
         if high:
             o["bas"] = _cm(high, 1)
         if m := SIZE3.search(body):
@@ -477,6 +487,12 @@ def objects(said: str) -> list[Objet]:
                 o["profondeur"] = _cm(m, 11)
         elif m := re.search(rf"\b(?:de|en|fait|largeur|{re.escape(key)}s?)\s+{LEN}", body):
             o["largeur"] = _cm(m, 1)
+        waiting = next((x for x in lost or [] if plain(x) == plain(o["nom"])), None) if o.get("depuis") or LEFT.search(low) else None
+        if waiting and lost:   # la place arrive dans la réponse suivante : elle complète l'objet déjà nommé
+            old = next(k for k, x in enumerate(out) if x.nom == waiting)
+            out[old] = out[old].model_copy(update={k: v for k, v in Objet(**o).model_dump().items() if k in o and k != "nom"})
+            lost.remove(waiting)
+            continue
         out.append(Objet(**o))
     return out
 
@@ -488,11 +504,14 @@ async def _plan(auth: Auth, t: dict, said: str, raw: str, known: list[dict], ctx
     if not p.longueur and (m := re.search(rf"\bmur\b[^\d]{{0,20}}{LEN}|{LEN}\s+de (?:mur|long|large)", plain(said))):
         p.longueur = _cm(m, 1 if m[1] else 6)
     rest = _blank(said)
-    things = objects(rest)
+    lost: list[str] = []
+    things = objects(rest, lost)
     if not p.longueur:
         return _reply(f"{'Photo bien reçue. ' if photos else ''}Quelles sont les dimensions ? Par exemple « mur de 3 m, hauteur 2,50 », ou la pièce entière : « 3 m sur 2,40, hauteur 2,50 ».", context=keep)
     if not things:
         return _reply("Que faut-il placer, et où ? Par exemple « meuble vasque de 120 à 40 cm du mur de gauche, miroir au-dessus, WC à 30 cm de la droite ».", context=keep)
+    if lost:   # une place non dite se demande : la mettre à gauche en silence donnerait un plan faux
+        return _reply(f"Où placer {' et '.join(lost[:3])} ? Par exemple « {lost[0]} à 40 cm du mur de gauche », « {lost[0]} centré » ou « à droite de… ».", context=keep)
     try:
         plan = Plan(titre=" ".join(x for x in (p.nom or "Plan", name) if x), piece=p.nom, longueur=p.longueur, largeur=None if p.seul else p.largeur, hauteur=p.hauteur, objets=things)
         plans.dessiner(plan)

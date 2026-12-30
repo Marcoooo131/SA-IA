@@ -17,6 +17,8 @@ CASES = [
     ("peindre 3 portes, couloir 6m x 1m10 hauteur 2m50", "Couloir", 600, 110, 250, []),
     ("3 m 20 x 2 m 40 et 3 prises", "", 320, 240, None, []),
     ("salle de bain trois mètres vingt sur deux mètres quarante, hauteur deux mètres cinquante, une porte de quatre-vingt-trois par deux cent quatre", "Salle de bain", 320, 240, 250, [(83, 204, 1)]),
+    ("receveur 90 x 90, meuble 120 x 85 x 50, salle de bain 3 x 2,4", "Salle de bain", 300, 240, None, []),
+    ("bureau 3 x 4 avec un placard 200 x 250", "Bureau", 300, 400, None, []),
     ("chambre de quatre mètres par trois mètres, un mètre dix de haut", "Chambre", 400, 300, 110, []),
 ]
 
