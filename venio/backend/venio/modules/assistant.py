@@ -33,7 +33,7 @@ from ..deps import Auth, require_role
 from ..errors import api_error
 from ..ratelimit import limit
 from ..telephony import phone
-from . import agenda, assistant_local, assistant_pilot, assistant_site, business, clients, inbox, lots
+from . import agenda, assistant_local, assistant_pilot, assistant_site, business, chantier, clients, inbox, lots, plans
 from .notifications import fr_datetime
 from .understand import understand
 
@@ -242,15 +242,17 @@ TOOLS: dict[str, tuple[Tool, str, dict, list[str]]] = {
     "demander_a_veanio": (by_rules, "Pour tout le reste de l'espace : fermetures, horaires, prix, prestations, avis, fidélité, promotions, stock, congés, appels manqués, création et textes de la page, automatisations, missions. "
                           "Une seule demande par appel, à l'impératif, avec les noms et les valeurs. Exemples : « Ferme le salon le 2 janvier », « Passe la coupe à 30 € », « J'ai reçu 3 shampoings », « Quand un client annule, préviens-moi », « Crée ma page, sombre et chic ».",
                           {"phrase": S}, ["phrase"]),
+    **chantier.TOOLS,   # tarifs, devis, plans
 }
 
 
-async def call_tool(auth: Auth, t: dict, name: str, args: dict) -> dict:
+async def call_tool(auth: Auth, t: dict, name: str, args: dict, **own: Any) -> dict:
+    """`own` : ce que Veanio ajoute lui-même, comme les photos jointes. Le modèle ne peut pas le fournir."""
     if name not in TOOLS:
         return {"erreur": "Outil inconnu."}
     allowed = TOOLS[name][2]
     try:
-        return await TOOLS[name][0](auth, t, **{k: v for k, v in (args or {}).items() if k in allowed})
+        return await TOOLS[name][0](auth, t, **{k: v for k, v in (args or {}).items() if k in allowed}, **own)
     except HTTPException as exc:
         return {"erreur": exc.detail.get("message", "Action impossible.") if isinstance(exc.detail, dict) else "Action impossible."}
     except (ValueError, TypeError):
@@ -360,7 +362,7 @@ async def _remember(auth: Auth, question: str, answer: dict | None, *, ai: bool,
                     model: Model | None = None, took: float = 0, route: str = "", refusal: str | None = None) -> None:
     """Journal et historique personnel. Question et réponse s'effacent après 30 jours."""
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        kept = {k: v for k, v in (answer or {}).items() if k in ("text", "rows", "actions")}
+        kept = {k: v for k, v in (answer or {}).items() if k in ("text", "rows", "actions", "documents")}
         full = await lots.ready40(conn)
         if not full and not ai:
             return
@@ -430,7 +432,7 @@ class TurnIn(BaseModel):
 
 class Context(BaseModel):
     """De quoi on parlait. Rendu avec la réponse précédente, renvoyé par l'écran : relu et vérifié ici, il ne donne aucun droit."""
-    intent: Literal["rdv", "deplacer", "idees", "site", "qui"] | None = None
+    intent: Literal["rdv", "deplacer", "idees", "site", "qui", "devis", "plan"] | None = None
     said: str | None = Field(default=None, max_length=200)   # la demande à compléter, quand il manquait une information
     client_id: str | None = Field(default=None, max_length=60)
     booking_id: UUID | None = None
@@ -439,6 +441,9 @@ class Context(BaseModel):
     times: list[str] = Field(default_factory=list, max_length=6)
     minutes: int | None = Field(default=None, ge=5, le=720)   # la durée demandée, tant que l'heure se cherche
     choices: list[str] = Field(default_factory=list, max_length=6)   # les noms proposés : « la première »
+    brief: str | None = Field(default=None, max_length=1500)   # devis et plans : ce qui a déjà été dit, à compléter
+    doc_id: UUID | None = None                                  # le devis dont on parle
+    photos: list[UUID] = Field(default_factory=list, max_length=4)
 
     @field_validator("times")
     @classmethod
@@ -452,6 +457,7 @@ class AskIn(BaseModel):
     context: Context | None = None
     turns: list[TurnIn] = Field(min_length=1, max_length=12)
     client_id: str | None = Field(default=None, max_length=60)   # fiche ouverte à l'écran
+    photos: list[UUID] = Field(default_factory=list, max_length=4)   # déposées juste avant par /api/plans-cotes/photos
 
 
 async def _usage(conn) -> int:
@@ -473,9 +479,9 @@ async def spent(conn) -> float:
     return float((await fetch_one(conn, "SELECT coalesce(sum(cost_usd), 0) AS n FROM assistant_log WHERE created_at >= date_trunc('month', now())"))["n"])
 
 
-async def _choose(auth: Auth, t: dict, question: str):
+async def _choose(auth: Auth, t: dict, question: str, level: str | None = None):
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
-        return brain.choose(await models_for(conn, auth), t["settings"], question, spent=await spent(conn), budget=get_settings().ai_monthly_usd)
+        return brain.choose(await models_for(conn, auth), t["settings"], question, spent=await spent(conn), budget=get_settings().ai_monthly_usd, level=level)
 
 
 @router.get("")
@@ -539,10 +545,13 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     question = body.turns[-1].text
     ctx = body.context.model_dump(mode="json", exclude_none=True) if body.context else None
     # Tâches, mémoire, journée et réglages du site : compris ici par des règles, jamais confiés à un prestataire.
-    own = understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in (*assistant_pilot.KINDS, *assistant_local.TALK) or (ctx or {}).get("intent") in ("idees", "site", "qui") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question)
-    choice = None if own else await _choose(auth, t, question)
+    work = chantier.concerns(question, ctx, body.photos)   # devis, plan, tarifs, photo
+    own = not work and (understand(question, datetime.now(ZoneInfo(t["timezone"])).date()).kind in (*assistant_pilot.KINDS, *assistant_local.TALK) or (ctx or {}).get("intent") in ("idees", "site", "qui") or bool(assistant_site.recognise(question)) or assistant_local.bigger(question))
+    choice = None if own else await _choose(auth, t, question, "complexe" if work == "plan" or body.photos else None)
+    if choice and body.photos:
+        choice.models = [m for m in choice.models if m.provider in SEES]   # un modèle qui ne lit pas les images répondrait à côté
     if not choice or not choice.models:
-        out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+        out = await _rules(auth, t, question, body, ctx, work)
         await _remember(auth, question, out, ai=False)
         return out
     async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
@@ -553,24 +562,36 @@ async def ask(body: AskIn, auth: Auth = Depends(member)) -> dict:
     if body.client_id:
         c = await _client(auth, body.client_id)
         system += f"\nLa personne a ouvert la fiche du client {_short(c['first_name'], c['last_name'])} (client_id {body.client_id}). « ce client », « lui » ou « elle » le désignent."
+    system += chantier.RULES if work else ""
+    pictures = await plans.for_ai(auth, body.photos) if body.photos else []
     tools = [{"name": n, "description": d, "schema": {"type": "object", "properties": p, "required": r}} for n, (_, d, p, r) in TOOLS.items()]
     for m in choice.models[:3]:   # un modèle en panne : la même question repart au suivant, sans rien garder de l'essai précédent
         t0, talk = time.monotonic(), Talk()
         try:
-            await _converse(auth, t, m, system, [{"role": x.role, "text": x.text} for x in body.turns], tools, talk)
+            await _converse(auth, t, m, system, [{"role": x.role, "text": x.text, **({"images": pictures} if pictures and x is body.turns[-1] else {})} for x in body.turns], tools, talk, body.photos)
         except (Down, KeyError, ValueError, TypeError) as exc:
             why = " ".join(filter(None, (exc.kind, exc.where))) if isinstance(exc, Refused) else ""
             log.warning("assistant : %s n'a pas répondu (%s%s)", m.key, exc if isinstance(exc, Down) else type(exc).__name__, f", {why}" if why else "")
             await _drop(auth, talk.actions)
             await _remember(auth, question, None, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), outcome="error", refusal=exc.kind if isinstance(exc, Refused) else None, model=m, took=time.monotonic() - t0, route=choice.why)
             continue
-        answer = {"text": plain(talk.text) or "Voici ce que j'ai préparé.", "rows": talk.rows[:20], "actions": talk.actions}
+        answer = {"text": plain(talk.text) or "Voici ce que j'ai préparé.", "rows": talk.rows[:20], "actions": talk.actions, **({"documents": talk.docs} if talk.docs else {})}
         await _remember(auth, question, answer, ai=True, tools=talk.used, tokens=(talk.tin, talk.tout), model=m, took=time.monotonic() - t0, route=choice.why)
-        return {**answer, "tools": sorted(set(talk.used)), "model": {"name": m.label, "place": m.place, "why": choice.why}}
+        return {**answer, "steps": talk.steps, **({"context": {"intent": talk.docs[-1]["type"], **({"doc_id": talk.docs[-1]["id"]} if talk.docs[-1]["type"] == "devis" else {})}} if talk.docs else {"context": ctx} if work and ctx else {}), "tools": sorted(set(talk.used)), "model": {"name": m.label, "place": m.place, "why": choice.why}}
     # Aucun modèle ne répond : les règles prennent le relais, et c'est dit.
-    out = await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
+    out = await _rules(auth, t, question, body, ctx, work)
     await _remember(auth, question, out, ai=False)
     return {**out, "model": {"name": None, "place": None, "why": "L'IA ne répond pas pour le moment : réponse sans IA."}}
+
+
+SEES = ("claude", "openai")   # fournisseurs dont les modèles lisent une photo
+
+
+async def _rules(auth: Auth, t: dict, question: str, body: AskIn, ctx: dict | None, work: str | None) -> dict:
+    """La réponse sans IA : devis, plans et tarifs d'un côté, tout le reste de l'autre."""
+    if work:
+        return await chantier.answer(auth, t, question, work, ctx, body.photos)
+    return await assistant_local.answer(auth, t, sys.modules[__name__], question, body.client_id, ctx)
 
 
 @dataclass
@@ -579,11 +600,13 @@ class Talk:
     used: list[str] = dataclass_field(default_factory=list)
     actions: list[dict] = dataclass_field(default_factory=list)
     rows: list[dict] = dataclass_field(default_factory=list)      # affiché à la personne, jamais rendu au modèle
+    docs: list[dict] = dataclass_field(default_factory=list)      # devis et plans créés, affichés dans la conversation
+    steps: list[str] = dataclass_field(default_factory=list)      # ce qui a réellement été fait, dans l'ordre
     tin: int = 0
     tout: int = 0
 
 
-async def _converse(auth: Auth, t: dict, m, system: str, turns: list[dict], tools: list[dict], talk: Talk) -> None:
+async def _converse(auth: Auth, t: dict, m, system: str, turns: list[dict], tools: list[dict], talk: Talk, photos: list[UUID] | None = None) -> None:
     for _ in range(MAX_ROUNDS):
         out = await brain.call(m, system, turns, tools)
         talk.tin, talk.tout, talk.text = talk.tin + out.tokens_in, talk.tout + out.tokens_out, out.text
@@ -594,8 +617,12 @@ async def _converse(auth: Auth, t: dict, m, system: str, turns: list[dict], tool
         turns.append({"role": "assistant", "text": out.text, "raw": out.raw})
         results = []
         for c in out.calls[:8]:
-            res = await call_tool(auth, t, c.name, c.args)
+            res = await call_tool(auth, t, c.name, c.args, **({"photos": photos} if photos and c.name == "dessiner_plan" else {}))
             talk.used.append(c.name)
+            for d in res.pop("documents", []):   # un devis corrigé deux fois de suite ne s'affiche qu'une fois
+                talk.docs = [*(x for x in talk.docs if x["id"] != d["id"]), d]
+            if step := res.pop("etape", None):
+                talk.steps.append(step)
             talk.rows += res.pop("ecran", [])
             for a in res.pop("cartes", []):
                 talk.actions.append(a)
@@ -647,6 +674,10 @@ async def confirm(action_id: UUID, background: BackgroundTasks, auth: Auth = Dep
         elif a["kind"] == "cancel":
             await business.patch_booking(UUID(p["booking_id"]), business.BookingPatch(status="cancelled"), auth)
             href = f"/app/agenda?rdv={p['booking_id']}"
+        elif a["kind"] == "site" and p["do"] == "devis":
+            async with tx(tenant_id=auth.tenant_id, user_id=auth.user_id) as conn:
+                await chantier.devis.send_mail(conn, auth, UUID(p["devis_id"]))
+            href = f"/app/devis?devis={p['devis_id']}"
         elif a["kind"] == "site":
             href = await assistant_site.run(auth, action_id, p, background)
     except (HTTPException, ValidationError):

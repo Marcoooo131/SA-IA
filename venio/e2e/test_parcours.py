@@ -2,6 +2,7 @@
 
 Le site (port 3000) et l'API de test (e2e/server.py, port 8000) doivent tourner. Chaque test échoue aussi à la moindre erreur JavaScript.
 """
+import io
 import os
 import re
 import secrets
@@ -468,7 +469,7 @@ def test_the_assistant_takes_the_whole_screen(open_page):
     assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, DESK["width"], DESK["height"])
     p.get_by_role("button", name="Agenda : 0 rendez-vous").click()
     p.get_by_role("button", name=re.compile("Mes créneaux libres")).first.click()
-    expect(p.get_by_role("complementary", name="Conversation").get_by_text(re.compile("Créneaux libres pour"))).to_be_visible()
+    expect(p.get_by_role("region", name="Conversation").get_by_text(re.compile("Créneaux libres pour"))).to_be_visible()
     p.set_viewport_size(PHONE)
     expect(p.get_by_label("Votre demande")).to_be_visible()   # la page change de disposition : la mesurer seulement une fois redessinée
     p.wait_for_timeout(400)
@@ -1156,6 +1157,64 @@ def test_team_follows_the_ai_credit(open_page):
     p.get_by_label("Solde affiché maintenant ($)").fill("20")
     p.get_by_role("button", name="Enregistrer").click()
     expect(gauge).to_have_attribute("aria-valuetext", "20,00 $ sur 20,00 $")
+
+
+def test_a_quote_and_a_plan_by_talking(open_page):
+    """On parle, le document se fait : tarifs dictés, devis calculé avec les mesures, photo, plan coté."""
+    from PIL import Image
+    p = open_page()
+    sign_up(p)
+    p.goto(f"{SITE}/app/assistant")
+
+    def say(text: str) -> None:
+        p.get_by_label("Votre demande").fill(text)
+        p.get_by_role("button", name="Envoyer", exact=True).click()
+        expect(p.get_by_text("Je regarde…")).to_have_count(0, timeout=20_000)
+    say("Carrelage au sol 45 € du m², peinture des murs 18 € du m²")
+    expect(p.get_by_text("2 tarifs enregistrés")).to_be_visible()
+    say("Devis pour Claire Morel, cuisine 4 m sur 3 m, carrelage au sol et peinture des murs")
+    expect(p.get_by_text("Il me manque la hauteur sous plafond")).to_be_visible()
+    say("2 m 50")
+    card = p.get_by_role("article", name=re.compile("^Devis D"))
+    expect(card).to_contain_text("12 m²")
+    expect(card).to_contain_text("35 m²")                                  # 14 m de tour × 2,50 m
+    expect(card).to_contain_text(re.compile(r"1\s287,00"))                 # (540 + 630) + 10 % de TVA
+    pdf = p.request.get(SITE + card.get_by_role("link", name="PDF").get_attribute("href"))
+    assert pdf.ok and pdf.body().startswith(b"%PDF-")
+    photo = io.BytesIO()
+    Image.new("RGB", (1200, 900), (200, 190, 180)).save(photo, "JPEG")
+    p.get_by_label("Photo du lieu").set_input_files({"name": "mur.jpg", "mimeType": "image/jpeg", "buffer": photo.getvalue()})
+    expect(p.get_by_alt_text("Photo à envoyer")).to_be_visible()
+    say("Dessine le plan de ce mur : mur de 4 m, hauteur 2,50 ; évier de 80 à 60 cm de la gauche, lave-vaisselle à droite de l'évier")
+    plan = p.get_by_role("article", name="Plan")
+    expect(plan.get_by_role("img", name=re.compile("Vue de face"))).to_be_visible()
+    plan.get_by_role("tab", name="Dessus").click()
+    img = plan.get_by_role("img", name=re.compile("Vue de dessus"))
+    expect(img).to_be_visible()
+    assert img.evaluate("(i) => i.decode().then(() => i.naturalWidth > 0)")
+    plan.get_by_role("link", name="Ouvrir").click()
+    expect(p.get_by_alt_text("Photo du lieu")).to_be_visible()
+    p.get_by_role("button", name="Corriger les mesures").click()
+    p.get_by_label("À, en mm").first.fill("3900")
+    p.get_by_role("button", name="Redessiner").click()
+    expect(p.get_by_text(re.compile("dépasse de"))).to_be_visible()        # ce qui ne rentre pas est refusé, et dit
+    p.get_by_role("button", name="Annuler").click()
+    p.get_by_role("button", name="Déplacer ou ajouter au doigt").click()   # la vue de dessus se modifie comme dans l'Atelier
+    sink, wash = (p.get_by_role("button", name=re.compile(n)) for n in ("^Évier, repère", "^Lave-vaisselle, repère"))
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 600 mm de la gauche")
+    box = sink.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    p.mouse.move(x, y)
+    p.mouse.down()
+    p.mouse.move(x - box["width"] * 0.72, y, steps=6)                      # 58 cm vers la gauche : il se colle au mur
+    p.mouse.up()
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 0 mm de la gauche")
+    expect(wash).to_have_accessible_name("Lave-vaisselle, repère 2, à 1400 mm de la gauche")   # le voisin ne bouge pas
+    p.get_by_label("Ajouter un élément").select_option("Tiroirs")
+    expect(p.get_by_role("button", name="Tiroirs, repère 2, à 800 mm de la gauche")).to_be_visible()   # dans la première place libre
+    p.get_by_role("button", name="Annuler").click()
+    p.get_by_role("button", name="Annuler").click()
+    expect(sink).to_have_accessible_name("Évier, repère 1, à 600 mm de la gauche")
 
 
 def test_veanio_creates_the_page(open_page):

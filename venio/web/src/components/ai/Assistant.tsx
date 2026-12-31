@@ -12,6 +12,7 @@ import { ago } from "@/components/shell/ActivityList";
 import { Alert, Button, Skeleton, Tabs, cx, useToast } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { Composer, QuickChips, Turns, quickFor, useTalk, type Past } from "./conversation";
+import { FreeTalk, WorkChips } from "./FreeTalk";
 import { Noticed, PilotSheet, Tasks, usePilot } from "./Pilot";
 import { Automations } from "./Automations";
 import { Connect } from "./Connect";
@@ -61,12 +62,13 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
   const quiet = p?.ready && (p.pause || !p.initiatives.length);
   const write = (
     <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2">
-      {home && <QuickChips list={list} busy={talk.busy} onPick={talk.quick} />}
-      <Composer talk={talk} onVoice={() => setVoice(true)} className="mt-2 !border-line-strong" />
+      {home && !chat && <QuickChips list={list} busy={talk.busy} onPick={talk.quick} lead={<WorkChips vertical={me.tenant.vertical} busy={talk.busy} onAsk={(q) => talk.ask(q)} />} />}
+      <Composer talk={talk} photo onVoice={() => setVoice(true)} className="mt-2 !border-line-strong" />
       <p className="mt-2 text-center text-xs leading-snug text-ink-muted">{ai ? <>{s.used} question{s.used > 1 && "s"} sur {s.limit} ce mois-ci, vérifiez les réponses. <Link href="/app/assistant?vue=connexions#ia" className="underline">Modèles</Link></>
-        : "Compris dans votre abonnement."}{!ai && s.available && s.can_enable && <> <Link href="/app/assistant?vue=connexions#ia" className="underline">Aller plus loin avec l&apos;IA</Link></>}</p>
+        : "Compris dans votre abonnement."}</p>
     </div>
   );
+  const free = !ai && s.available && s.can_enable && <FreeTalk limit={s.limit} onDone={talk.load} />;
   const ideas = <><Noticed pilot={pilot} />{quiet && <p className="rounded-card bg-surface p-4 text-ink-muted shadow-card">{p.pause ? "Je suis en pause : je ne remarque rien et je n'agis pas seul." : "Rien à signaler pour l'instant. Je vous préviens si un créneau se libère ou si quelqu'un attend une réponse."}</p>}<Tasks pilot={pilot} /></>;
   return (
     <div ref={page} className="cockpit cockpit-page night">
@@ -83,12 +85,14 @@ export function Assistant({ talking = false }: { talking?: boolean }) {
           {wide && <aside aria-label="Votre journée" className="cockpit-side space-y-6 px-6 pb-6 pt-4"><Clock now={now} zone={zone} /><DayPanel d={day.d} off={day.off} now={now} zone={zone} /></aside>}
           <div className="flex min-h-0 flex-col lg:h-full">
             {!wide && !chat && <div className="flex items-end justify-between gap-4 px-4 pt-3"><Clock now={now} zone={zone} /><p className="max-w-[46%] pb-0.5 text-right text-sm leading-snug text-ink-muted">Bonjour {first}, {mood}</p></div>}
-            {wide && <p className="px-6 pt-5 text-center text-xl font-semibold tracking-[-0.02em] xl:text-2xl">{chat ? `Autre chose, ${first} ?` : `Bonjour ${first}, ${mood}`}</p>}
-            <Core talk={talk} modules={modules} ideas={p?.ready && !p.pause ? p.initiatives.length : 0} onTalk={() => setVoice(true)} className={cx("px-3", wide ? "min-h-0 flex-1" : chat ? "h-[330px]" : "h-[min(56dvh,500px)] min-h-[410px]")} />
+            {/* Dès qu'on parle, la conversation prend la place du cerveau : un devis ou un plan se lit en grand, au milieu. */}
+            {chat ? <section aria-label="Conversation" className={cx(wide && "cockpit-side min-h-0 flex-1")}><div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-6 pt-5"><Turns talk={talk} />{free}</div></section> : <>
+              {wide && <p className="px-6 pt-5 text-center text-xl font-semibold tracking-[-0.02em] xl:text-2xl">{`Bonjour ${first}, ${mood}`}</p>}
+              <Core talk={talk} modules={modules} ideas={p?.ready && !p.pause ? p.initiatives.length : 0} onTalk={() => setVoice(true)} className={cx("px-3", wide ? "min-h-0 flex-1" : "h-[min(56dvh,500px)] min-h-[410px]")} /></>}
             {wide && write}
           </div>
-          {wide ? <aside aria-label={chat ? "Conversation" : "Ce que Veanio propose"} className="cockpit-side space-y-6 px-6 pb-6 pt-4">{chat ? <Turns talk={talk} /> : ideas}</aside>
-            : <div className="space-y-6 px-4 pb-6 pt-5">{chat ? <Turns talk={talk} /> : <>{ideas}<DayPanel d={day.d} off={day.off} now={now} zone={zone} /></>}</div>}
+          {wide ? <aside aria-label="Ce que Veanio propose" className="cockpit-side space-y-6 px-6 pb-6 pt-4">{!chat && free}{ideas}</aside>
+            : !chat && <div className="space-y-6 px-4 pb-6 pt-5">{free}{ideas}<DayPanel d={day.d} off={day.off} now={now} zone={zone} /></div>}
         </div>
       ) : (
         <div className="cockpit-side relative min-h-0 flex-1"><div className="mx-auto max-w-3xl space-y-6 px-4 pb-6 pt-5">

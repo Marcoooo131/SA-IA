@@ -18,7 +18,9 @@ PUBLIC = {"/api/health", "/api/health/ready", "/api/plans", "/api/push/key", "/a
 # Ce que l'accueil peut modifier : le quotidien (agenda, clients, messages, fidélité), jamais les réglages, l'équipe, l'argent ni les campagnes.
 MEMBER_WRITES = ("/api/agenda/", "/api/bookings/", "/api/case-files/", "/api/clients", "/api/inbox/", "/api/requests/", "/api/waitlist/", "/api/loyalty/cards", "/api/assistant/", "/api/push/",
                  "/api/support", "/api/auth/", "/api/hr/me/", "/api/missed-calls/exclusions", "/api/missed-calls/preview", "/api/missed-calls/recoveries/", "/api/missed-calls/simulate",
-                 "/api/templates/replies", "/api/templates/{key}/preview", "/api/settings/time-off", "/api/stock/items/{item_id}/move", "/api/stock/orders/{order_id}/receive", "/api/onboarding", "/api/dashboard/home", "/api/connect/computers")   # relier son propre ordinateur est personnel
+                 "/api/templates/replies", "/api/templates/{key}/preview", "/api/settings/time-off", "/api/stock/items/{item_id}/move", "/api/stock/orders/{order_id}/receive", "/api/onboarding", "/api/devis/{quote_id}", "/api/plans-cotes", "/api/dashboard/home", "/api/connect/computers")   # relier son propre ordinateur est personnel
+
+MEMBER_EXACT = {"/api/devis"}   # faire un devis ; les tarifs et la fiche de l'entreprise restent au responsable
 
 
 def is_public(path: str) -> bool:
@@ -80,7 +82,7 @@ async def test_reception_never_changes_settings_team_or_money(client_factory, da
     await signup(boss, "coiffure")
     lisa, bad = await _member(boss, client_factory, database, "member"), []
     for method, path in routes():
-        if method != "GET" and not is_public(path) and not path.startswith(MEMBER_WRITES):
+        if method != "GET" and not is_public(path) and not path.startswith(MEMBER_WRITES) and path not in MEMBER_EXACT:
             r = await lisa.request(method, fill(path), json={})
             if r.status_code != 403:
                 bad.append((method, path, r.status_code))

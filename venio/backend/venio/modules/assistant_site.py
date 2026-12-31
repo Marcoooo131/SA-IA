@@ -905,7 +905,7 @@ async def _send_link(q: Say) -> dict:
 
 async def _quote(q: Say) -> dict:
     who = f" de {q.part(1)}" if q.part(1) else ""
-    return _reply("Veanio ne fait pas encore les devis ni les factures. Je peux vous le rappeler, pour qu'il ne soit pas oublié.", ask=[f"Rappelle-moi de faire le devis{who} demain"])
+    return _reply("Veanio ne fait pas de factures : gardez votre logiciel de facturation. Je peux vous le rappeler, pour qu'elle ne soit pas oubliée. Pour un devis, dites « Devis pour… ».", ask=[f"Rappelle-moi de faire la facture{who} demain"])
 
 
 async def _referral(q: Say) -> dict:

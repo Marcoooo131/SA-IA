@@ -22,6 +22,7 @@ dependencies = [
   "pywebpush>=2.0",
   "pyjwt[crypto]>=2.8",
   "cryptography>=42",
+  "fpdf2>=2.8",
 ]
 
 [project.optional-dependencies]
@@ -39,4 +40,4 @@ build-backend = "setuptools.build_meta"
 include = ["venio*"]
 
 [tool.setuptools.package-data]
-venio = ["migrations/*.sql"]
+venio = ["migrations/*.sql", "fonts/*"]

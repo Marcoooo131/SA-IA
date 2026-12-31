@@ -322,4 +322,4 @@ async def test_calls_are_one_touch_away(client_factory, db):
     assert (await _ask(pro, "Appelle Noralie"))["rows"][0]["href"] == "tel:+33639981122"
     await _call(db, t, "+33639980009")
     out = await _ask(pro, "Appelle-moi les trois derniers clients qui ont demandé un devis")
-    assert "ne gère pas encore les devis" in out["text"] and out["rows"][0]["href"] == "tel:+33639980009"
+    assert "dans la page Devis" in out["text"] and out["rows"][0]["href"] == "tel:+33639980009"

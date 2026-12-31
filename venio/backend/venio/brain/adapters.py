@@ -17,7 +17,7 @@ import httpx
 from ..config import get_settings
 
 ANTHROPIC, VERSION = "https://api.anthropic.com/v1/messages", "2026-10-21"
-MAX_TOKENS, TIMEOUT = 2000, 60
+MAX_TOKENS, TIMEOUT = 4000, 60
 
 
 class Down(Exception):
@@ -124,6 +124,8 @@ def _claude_messages(turns: list[dict]) -> list[dict]:
             out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": r["id"], "content": r["text"]} for r in t["results"]]})
         elif t["role"] == "assistant" and t.get("raw"):
             out.append({"role": "assistant", "content": t["raw"]})
+        elif t.get("images"):
+            out.append({"role": t["role"], "content": [*({"type": "image", "source": {"type": "base64", "media_type": x["mime"], "data": x["data"]}} for x in t["images"]), {"type": "text", "text": t["text"]}]})
         else:
             out.append({"role": t["role"], "content": t["text"]})
     return out
@@ -148,6 +150,8 @@ def chat_body(m: Model, system: str, turns: list[dict], tools: list[dict], size:
             messages += [{"role": "tool", "tool_call_id": r["id"], "content": r["text"]} for r in t["results"]]
         elif t["role"] == "assistant" and t.get("raw"):
             messages.append(t["raw"])
+        elif t.get("images"):
+            messages.append({"role": t["role"], "content": [*({"type": "image_url", "image_url": {"url": f"data:{x['mime']};base64,{x['data']}"}} for x in t["images"]), {"type": "text", "text": t["text"]}]})
         else:
             messages.append({"role": t["role"], "content": t["text"]})
     body: dict[str, Any] = {"model": m.name, "messages": messages, "stream": False}
